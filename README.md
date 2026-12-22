@@ -7,7 +7,7 @@
 **لغة برمجة عربية مصرية بتبني تطبيقات أندرويد حقيقية (APK)**
 واجهة Material 3 هادية تلقائياً · أيقونات Material رسمية · حركة وLottie · صلاحيات وAPIs الهاتف بعمق
 
-[![Tests](https://img.shields.io/badge/tests-28%20passing-2F6B45)](#)
+[![Tests](https://img.shields.io/badge/tests-40%20passing-2F6B45)](#)
 [![APK](https://img.shields.io/badge/sample%20APK-61KB-2F6B45)](#)
 [![Studio](https://img.shields.io/badge/Sahl%20Studio-85KB-2F6B45)](#)
 
@@ -131,13 +131,13 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
 - `sahlc.py` — مترجم CLI: `run` / `build` (APK) / `export` (GitHub Actions)
 - `runtime/` — مكتبة تشغيل أندرويد (Material 3 UI + أيقونات + APIs)
 - `studio-src/` — استوديو سهل (محرر + مفسر Java + معاينة + تصدير)
-- `examples/` — `pro_app.sahl` تطبيق كامل، آلة حاسبة، لعبة تخمين، مهام
-- `tests/` — 28 اختبار: `python3 tests/test_sahl.py`
+- `examples/` — `expenses.sahl` تطبيق «مصروفاتي» كامل، `pro_app.sahl`، آلة حاسبة، لعبة تخمين، مهام
+- `tests/` — 40 اختبار: `python3 tests/test_sahl.py`
 - `dist/` — APKs جاهزة: `SahlPro.apk` و`SahlStudio.apk`
 
 ## حدود صريحة وخطوات جاية
 
-- دي نسخة 0.2 تجريبية: مفيش كلاسات (`صنف`) ولا مكتبات خارجية (`استورد`) لسه.
+- دي نسخة 0.3: فيها أصناف (`صنف`) ومعالجة أخطاء (`حاول/امسك/اخيرا`) ومكتبات (`استورد رياضيات/نصوص/قوائم/وقت`) ودوال مجهولة وتلميحات أنواع وشغل غير متزامن (`بعد/خلفية`) وشريط تقدم ومفتاح. لسه مفيش وراثة ولا generics كاملة ولا مكتبات خارجية من الإنترنت. المواصفة الكاملة في `SPEC.md`.
 - مكوّن `متحرك` مشغّل Lottie مبسط مدمج (حركة هادية جاهزة)،
   مش مكتبة Lottie الكاملة — دمجها خطوة جاية.
 - التوقيع بمفتاح تجريبي؛ للنشر على المتجر محتاج مفتاحك الخاص.
@@ -154,7 +154,7 @@ device info, storage, sharing, runtime permissions) — all through
 official Android APIs and permissions. Run instantly in **Sahl Studio**
 on your phone, export a project, and build a signed APK on GitHub
 Actions without a computer, or use the `sahlc.py` compiler CLI locally.
-Sample APK is 61KB; Studio is 85KB. Honest limits: no language can
+Sample APKs are 61-68KB; Studio is 85KB. v0.3 adds classes, try/catch/finally, throw, imports (math/strings/lists/time stdlib), lambdas, type hints, async (after/background), progress bar and switch UI. Full spec in SPEC.md. Honest limits: no language can
 exceed Android OS limits or bypass user permission consent; JNI/native
 bridges, classes and full Lottie are on the roadmap.
 
