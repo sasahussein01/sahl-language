@@ -29,3 +29,6 @@ Mostafa: no trick, no pre-made/finished-now version delivered at time. Real cont
 
 ## 00:54 wave1-A done
 Default+named params, null safety ?./?:, ranges, interpolation, collections, sealed, extensions, annotations, generic bounds, match expression. +62 tests, total 653 all passing.
+
+## 00:57 wave2 started
+Parity (interpreter UI + stdlib codegen), structured concurrency+strict+error quality, emulator+benchmarks+large app, bug hunt 15 programs+fuzz.
