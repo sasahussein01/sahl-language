@@ -6,7 +6,49 @@ UI_KINDS = ("heading", "subtitle", "card", "row", "column", "button",
             "avatar", "chip", "divider", "badge", "group", "glass",
             "gradientcard")
 CONTAINER_KINDS = ("card", "row", "column", "animate", "glass", "gradientcard")
-DECL_KINDS = ("let", "fun", "class")
+DECL_KINDS = ("let", "fun", "class", "type_alias")
+
+
+def stmt_extras(stmt):
+    """قاموس الإضافات الاختياري في آخر عقدة صنف/دالة/لامبدا (0.7) أو {}.
+
+    العقد القديمة من غير إضافات تفضل زي ما هي بالظبط (توافق خلفي):
+    class = (class, name, body, line[, extras]) حيث extras فيها
+    kind/parent/interfaces/type_params/is_abstract/enum_members/data_fields.
+    fun = (fun, name, params, body, line[, extras]) حيث extras فيها
+    type_params/param_types/return_type/is_async/is_abstract.
+    """
+    if isinstance(stmt, tuple) and stmt and isinstance(stmt[-1], dict):
+        return stmt[-1]
+    return {}
+
+
+def class_kind(stmt):
+    return stmt_extras(stmt).get("kind", "class")
+
+
+def split_type(hint):
+    """«صندوق<رقم>؟» -> (الاسم الأساسي، [وسائط النوع]، قابل_للفراغ)."""
+    if not hint:
+        return None, [], False
+    nullable = hint.endswith("؟") or hint.endswith("?")
+    core = hint[:-1] if nullable else hint
+    if "<" in core and core.endswith(">"):
+        base, rest = core.split("<", 1)
+        args, depth, cur = [], 0, ""
+        for ch in rest[:-1]:
+            if ch == "<":
+                depth += 1
+            elif ch == ">":
+                depth -= 1
+            if ch in "،," and depth == 0:
+                args.append(cur.strip()); cur = ""
+            else:
+                cur += ch
+        if cur.strip():
+            args.append(cur.strip())
+        return base.strip(), args, nullable
+    return core.strip(), [], nullable
 
 # أجزاء الجملة اللي فيها قوائم جمل فرعية، حسب النوع
 _CHILD_BLOCKS = {
@@ -22,6 +64,8 @@ _CHILD_BLOCKS = {
 
 def child_blocks(stmt):
     """قوائم الجمل الفرعية المباشرة لجملة واحدة."""
+    if stmt[0] == "match":
+        return [case[2] for case in stmt[2]]
     out = []
     for idx in _CHILD_BLOCKS.get(stmt[0], ()):
         if idx < len(stmt) and isinstance(stmt[idx], list):
@@ -74,10 +118,18 @@ def stmt_exprs(stmt):
            "navitem": (1, 2), "dialog": (1, 2), "sheet": (1,), "toast": (1,),
            "confirm": (1, 2), "listitem": (1, 2), "search": (1,),
            "avatar": (1, 2), "chip": (1, 2), "badge": (1,),
-           "group": (1,)}.get(kind, ())
+           "group": (1,), "match": (1,)}.get(kind, ())
     exprs = [stmt[i] for i in idx if i < len(stmt) and isinstance(stmt[i], tuple)]
     if kind == "print":
         exprs += list(stmt[1])
+    if kind == "match":
+        for _patterns, guard, _body in stmt[2]:
+            if guard is not None:
+                exprs.append(guard)
+    if kind == "class":
+        for _mname, mvalue in stmt_extras(stmt).get("enum_members", []):
+            if mvalue is not None:
+                exprs.append(mvalue)
     return exprs
 
 
@@ -135,7 +187,7 @@ def contains_ui(stmts):
 def component_functions(stmts):
     """أسماء الدوال اللي جسمها فيه واجهة (مكونات قابلة لإعادة الاستخدام)."""
     return [s[1] for s in walk_stmts(stmts)
-            if s[0] == "fun" and contains_ui(s[3])]
+            if s[0] == "fun" and s[3] and contains_ui(s[3])]
 
 
 def icon_names(stmts):

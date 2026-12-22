@@ -1,0 +1,26 @@
+{
+  "name": "صياد النجوم",
+  "package": "com.mostafa.sahlgame",
+  "entry": "src/main.sahl",
+  "version": "1.0.0",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "theme": "calm-light",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "integrations": [],
+  "assets": "assets",
+  "icon": {
+    "letter": "ص",
+    "gradient": [
+      "#256B57",
+      "#8FC7B0"
+    ]
+  }
+}

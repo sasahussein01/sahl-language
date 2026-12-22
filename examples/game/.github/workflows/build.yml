@@ -1,0 +1,17 @@
+name: Build Sahl APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Install Android SDK packages
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0"
+      - name: Build APK with Sahl compiler
+        run: python3 sahlc.py build . -o app.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: sahl-app-apk, path: app.apk }

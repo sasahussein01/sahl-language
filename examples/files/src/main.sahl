@@ -1,0 +1,22 @@
+# ملفات سهل — نقطة الدخول الوحيدة
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "services/storage.sahl"
+استورد "services/files.sahl"
+استورد "models/file_item.sahl"
+استورد "components/file_row.sahl"
+استورد "screens/home.sahl"
+استورد "screens/storage.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "ملفات سهل" {
+    صلاحية "اهتزاز"
+    صفحة "ملفاتي" ايقونة "folder_open" { شاشة_ملفاتي() }
+    صفحة "التخزين" ايقونة "storage" { شاشة_التخزين() }
+    صفحة "الإعدادات" ايقونة "settings" { شاشة_الإعدادات() }
+    شريط_تنقل {
+        عنصر_تنقل "ملفاتي" ايقونة "folder_open"
+        عنصر_تنقل "التخزين" ايقونة "storage"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "متجر سهل",
+  "package": "com.mostafa.sahlstore",
+  "entry": "src/main.sahl",
+  "version": "1.0.0",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "theme": "calm-light",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "integrations": [],
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#256B57",
+      "#4E8A74"
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "ملفات سهل",
+  "package": "com.mostafa.sahlfiles",
+  "entry": "src/main.sahl",
+  "version": "1.0.0",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "theme": "calm-light",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "integrations": [],
+  "assets": "assets",
+  "icon": {
+    "letter": "ل",
+    "gradient": [
+      "#2F5D50",
+      "#5E8A7A"
+    ]
+  }
+}

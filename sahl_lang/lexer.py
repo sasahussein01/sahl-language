@@ -58,9 +58,10 @@ def tokenize(src):
         two = src[i:i + 2]
         if two in ("==", "!=", "<=", ">=", "+=", "-=", "*=", "/=", "//", "&&", "||"):
             tokens.append(Token(two, two, line)); i += 2; continue
-        if c in "+-*/%(){}[],:=<>!. ":
+        if c in "+-*/%(){}[],:=<>!.؟? ":
             if c != " ":
-                tokens.append(Token(c, c, line))
+                # ؟ العربية = ? (نوع قابل للفراغ: نص؟)
+                tokens.append(Token("?" if c == "؟" else c, c, line))
             i += 1; continue
         raise SahlError(f"حرف مش مفهوم: {c!r}", line)
     tokens.append(Token("EOF", None, line))

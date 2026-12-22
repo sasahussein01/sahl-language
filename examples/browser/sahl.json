@@ -1,0 +1,26 @@
+{
+  "name": "متصفح سهل",
+  "package": "com.mostafa.sahlbrowser",
+  "entry": "src/main.sahl",
+  "version": "1.0.0",
+  "permissions": [
+    "انترنت"
+  ],
+  "theme": "calm-light",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "integrations": [],
+  "assets": "assets",
+  "icon": {
+    "letter": "س",
+    "gradient": [
+      "#256B57",
+      "#4E8A74"
+    ]
+  }
+}

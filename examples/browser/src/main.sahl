@@ -1,0 +1,26 @@
+# متصفح سهل — نقطة الدخول الوحيدة
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "services/storage.sahl"
+استورد "components/header.sahl"
+استورد "screens/home.sahl"
+استورد "screens/library.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "متصفح سهل" {
+    صلاحية "انترنت"
+    صفحة "التصفح" ايقونة "language" {
+        شاشة_التصفح()
+    }
+    صفحة "المكتبة" ايقونة "favorite" {
+        شاشة_المكتبة()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "التصفح" ايقونة "language"
+        عنصر_تنقل "المكتبة" ايقونة "favorite"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

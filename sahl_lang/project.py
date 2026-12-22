@@ -263,6 +263,61 @@ def check_target(path):
     return target, program, errors
 
 
+REQUIRED_TREE = [
+    "sahl.json", "README.md", "AGENTS.md", "src/main.sahl",
+    "src/screens", "src/components", "src/services", "src/models",
+    "src/themes", "assets/images", "assets/icons", "assets/fonts",
+    "assets/lottie", "tests", "docs", "config", "build",
+]
+
+
+def doctor(path):
+    """فحص شجرة مشروع سهل كاملة؛ يرجع (مشاكل, تحذيرات, إحصائيات).
+
+    المشروع الاحترافي لازم يكون شجرة ملفات/مجلدات كاملة، مش ملف واحد.
+    أي وكيل يقدر يشغل: python3 sahlc.py doctor <project>
+    """
+    problems, warnings = [], []
+    if not os.path.isdir(path):
+        return ([f"«{path}» مش مجلد مشروع — اعمل مشروع كامل بـ: "
+                 f"python3 sahlc.py new <name> --template app"], [], {})
+    root = os.path.abspath(path)
+    for rel in REQUIRED_TREE:
+        if not os.path.exists(os.path.join(root, rel)):
+            problems.append(f"ناقص من الشجرة: {rel}")
+    sahl_files = []
+    for dirpath, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in ("build", ".git", "__pycache__")]
+        for fn in files:
+            if fn.endswith(".sahl"):
+                sahl_files.append(os.path.join(dirpath, fn))
+    if len(sahl_files) < 5:
+        problems.append(
+            f"المشروع فيه {len(sahl_files)} ملف سهل بس — المشروع الاحترافي "
+            "لازم يتقسم شاشات/مكونات/خدمات/نماذج (5 ملفات على الأقل). "
+            "استخدم sahlc.py new أو قسم الكود واستورد الملفات.")
+    stats = {"sahl_files": len(sahl_files)}
+    try:
+        target, program, errors = check_target(root)
+        stats["loaded_files"] = len(program.files)
+        stats["pages"] = sum(1 for st in walk_stmts(program.stmts)
+                              if st[0] == "page")
+        for e in errors:
+            problems.append(str(e))
+    except SahlError as e:
+        problems.append(str(e))
+    # لا Java/Kotlin مكتوب يدوياً في مصدر المشروع (المولد في build/ بس)
+    for dirpath, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in ("build", ".git", "__pycache__")]
+        for fn in files:
+            if fn.endswith((".java", ".kt")):
+                rel = os.path.relpath(os.path.join(dirpath, fn), root)
+                problems.append(
+                    f"ملف {rel} مكتوب يدوياً — ممنوع: المشروع كله سهل، "
+                    "والمترجم بيولد Java في build/ لوحده.")
+    return problems, warnings, stats
+
+
 def slugify(name, fallback="sahl-app"):
     slug = re.sub(r"[^a-z0-9]+", "-", str(name).lower()).strip("-")
     return slug or fallback
@@ -413,6 +468,8 @@ def manifest_xml(package, app_name, permissions, activity=".MainActivity",
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <receiver android:name="com.sahl.runtime.SahlMedia$NotifyReceiver"
+            android:exported="false" />
     </application>
 </manifest>
 """

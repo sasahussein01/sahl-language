@@ -1,0 +1,22 @@
+# صياد النجوم — نقطة الدخول الوحيدة
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "services/storage.sahl"
+استورد "services/engine.sahl"
+استورد "models/round.sahl"
+استورد "components/board.sahl"
+استورد "screens/home.sahl"
+استورد "screens/results.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "صياد النجوم" {
+    صلاحية "اهتزاز"
+    صفحة "اللعب" ايقونة "play_arrow" { شاشة_اللعب() }
+    صفحة "النتائج" ايقونة "star" { شاشة_النتائج() }
+    صفحة "الإعدادات" ايقونة "settings" { شاشة_الإعدادات() }
+    شريط_تنقل {
+        عنصر_تنقل "اللعب" ايقونة "play_arrow"
+        عنصر_تنقل "النتائج" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

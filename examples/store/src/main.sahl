@@ -1,0 +1,22 @@
+# متجر سهل — نقطة الدخول الوحيدة
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "services/storage.sahl"
+استورد "services/cart.sahl"
+استورد "models/product.sahl"
+استورد "components/product_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/cart.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "متجر سهل" {
+    صلاحية "اهتزاز"
+    صفحة "المنتجات" ايقونة "apps" { شاشة_المنتجات() }
+    صفحة "السلة" ايقونة "favorite" { شاشة_السلة() }
+    صفحة "الإعدادات" ايقونة "settings" { شاشة_الإعدادات() }
+    شريط_تنقل {
+        عنصر_تنقل "المنتجات" ايقونة "apps"
+        عنصر_تنقل "السلة" ايقونة "favorite"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

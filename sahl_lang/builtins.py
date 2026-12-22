@@ -192,4 +192,51 @@ def make_builtins(out, after, background):
         "احفظ_في_قاعدة": lambda a, line: _db.__setitem__(to_text(a[0]), a[1]) or a[1],
         "اقرا_من_قاعدة": lambda a, line: _db.get(to_text(a[0]), a[1] if len(a) > 1 else ""),
     })
+    # ---- متصفح وميديا (0.7) — المفسر: قيم رمزية ----
+    _web = {"__browser": "", "__tabs": 1, "__history": [], "__bookmarks": [],
+            "__extensions": []}
+    def _browser(a, line):
+        b = dict(_web); b["__browser"] = a[0] if a else ""
+        b["__history"] = []; b["__bookmarks"] = []; b["__extensions"] = []
+        return b
+    builtins.update({
+        "متصفح": _browser, "عارض_ويب": _browser, "webview": _browser,
+        "browser": _browser,
+        "افتح_في_المتصفح": lambda a, line: a[0].__setitem__("__browser", a[1]) or a[1] if isinstance(a[0], dict) else a[1],
+        "رجوع_متصفح": lambda a, line: True, "تقدم_متصفح": lambda a, line: True,
+        "حدث_المتصفح": lambda a, line: True, "اوقف_المتصفح": lambda a, line: True,
+        "رابط_الحالي": lambda a, line: a[0].get("__browser", "") if isinstance(a[0], dict) else "",
+        "عنوان_الصفحة": lambda a, line: "",
+        "تبويب_جديد": lambda a, line: a[0].__setitem__("__tabs", a[0].get("__tabs", 1) + 1) or a[0]["__tabs"] if isinstance(a[0], dict) else 1,
+        "اقفل_تبويب": lambda a, line: 1, "بدل_تبويب": lambda a, line: a[1] if len(a) > 1 else 0,
+        "عدد_التبويبات": lambda a, line: a[0].get("__tabs", 1) if isinstance(a[0], dict) else 1,
+        "سجل_المتصفح": lambda a, line: a[0].get("__history", []) if isinstance(a[0], dict) else [],
+        "امسح_السجل": lambda a, line: True,
+        "ضيف_مفضلة": lambda a, line: a[0]["__bookmarks"].append(f"{a[1]}\t{a[2]}") or True if isinstance(a[0], dict) else True,
+        "المفضلة": lambda a, line: a[0].get("__bookmarks", []) if isinstance(a[0], dict) else [],
+        "نزل_رابط": b_noop("تنزيل"), "اعداد_متصفح": lambda a, line: True,
+        "ابحث_في_الصفحة": lambda a, line: True,
+        "امسح_بيانات_المتصفح": lambda a, line: True,
+        "عند_تحميل_صفحة": lambda a, line: a[1] if len(a) > 1 else None,
+        "اضافة_متصفح": lambda a, line: a[0]["__extensions"].append(a[1]) or True if isinstance(a[0], dict) else True,
+        "بدل_اضافة": lambda a, line: True,
+        "اضافات_المتصفح": lambda a, line: a[0].get("__extensions", []) if isinstance(a[0], dict) else [],
+        "شغل_جافاسكربت": b_noop("جافاسكربت"),
+        "فيديو": lambda a, line: {"__video": a[0] if a else ""},
+        "video": lambda a, line: {"__video": a[0] if a else ""},
+        "شغل_فيديو": lambda a, line: True, "اوقف_فيديو": lambda a, line: True,
+        "شغل_صوت": b_noop("صوت"), "اوقف_صوت": lambda a, line: True,
+        "خريطة": lambda a, line: {"__map": a[:3]}, "map": lambda a, line: {"__map": a[:3]},
+        "افتح_خرائط": b_noop("خرائط"), "اتجاهات": b_noop("اتجاهات"),
+        "افتح_كاميرا": b_noop("كاميرا"), "اختر_ملف": b_noop("ملف"),
+        "اختر_صورة": b_noop("صورة"), "شارك_ملف": b_noop("مشاركة ملف"),
+        "عند_حساس": lambda a, line: True, "اوقف_حساس": lambda a, line: True,
+        "اشعار_بعد": b_noop("إشعار مجدول"),
+        "رسم_بياني": lambda a, line: {"__chart": a[0] if a else "", "__values": a[1] if len(a) > 1 else []},
+        "chart": lambda a, line: {"__chart": a[0] if a else "", "__values": a[1] if len(a) > 1 else []},
+        "حدث_رسم": lambda a, line: a[0] if a else None,
+        "بطارية": lambda a, line: 100, "انسخ": b_noop("نسخ"),
+        "اتصل": b_noop("اتصال"), "ابعت_رسالة": b_noop("رسالة"),
+        "ابعت_ايميل": b_noop("إيميل"),
+    })
     return builtins

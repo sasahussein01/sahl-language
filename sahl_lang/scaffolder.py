@@ -11,7 +11,7 @@ import shutil
 from .errors import SahlError
 from .project import REPO_ROOT, WORKFLOW_YML, slugify
 
-TEMPLATES = ("app", "expenses", "todo", "calculator")
+TEMPLATES = ("app", "expenses", "todo", "calculator", "browser", "chat", "media")
 
 _VARIANTS = {
     "app": {
@@ -77,7 +77,79 @@ _VARIANTS = {
         }
     }''',
     },
+    "browser": {
+        "title": "متصفحي", "theme": "calm-light", "permissions": ["انترنت"],
+        "home": '''    متغير المتصفح = متصفح("https://duckduckgo.com")
+    صف {
+        زر "مفضلة" ايقونة "favorite" {
+            ضيف_مفضلة(المتصفح, عنوان_الصفحة(المتصفح), رابط_الحالي(المتصفح))
+            تنبيه "اتضافت للمفضلة"
+        }
+        زر "تبويب" ايقونة "add" { تبويب_جديد(المتصفح, "https://example.com") }
+        زر "سجل" ايقونة "history" { تنبيه نص(طول(سجل_المتصفح(المتصفح))) + " صفحة في السجل" }
+    }''',
+    },
+    "chat": {
+        "title": "محادثة", "theme": "calm-light", "permissions": ["اهتزاز"],
+        "home": '''    متغير الشات = شاشة_محادثة("مساعد", "سريع")
+    اقتراحات_محادثة(الشات, ["أهلا", "اعملي خطة"])
+    عند_ارسال(الشات, دالة(رسالة) {
+        اضف_رسالة(الشات, "مساعد", "وصلتني رسالتك: " + رسالة)
+    })''',
+    },
+    "media": {
+        "title": "وسائط", "theme": "calm-light", "permissions": ["انترنت"],
+        "home": '''    بطاقة {
+        عنوان "وسائط ورسوم"
+        متغير رسم = رسم_بياني("أعمدة", [10, 25, 15, 40])
+        صف {
+            زر "كاميرا" ايقونة "photo" { افتح_كاميرا() }
+            زر "ملف" ايقونة "folder" { اختر_ملف("*/*") }
+            زر "خريطة" ايقونة "place" { افتح_خرائط(30.0444, 31.2357, "القاهرة") }
+        }
+    }''',
+    },
 }
+
+
+AGENTS_MD = """# دليل الوكلاء — مشروع سهل
+
+أي وكيل ذكاء اصطناعي يشتغل على المشروع ده يتبع القواعد دي حرفياً:
+
+## قواعد إلزامية
+1. المشروع كله بلغة سهل بس. ممنوع كتابة Java أو Kotlin أو أي لغة تانية
+   في كود التطبيق. المترجم بيولد Java في `build/` لوحده — متلمسوش.
+2. المشروع شجرة ملفات ومجلدات كاملة، مش ملف واحد أبداً:
+   `src/main.sahl` نقطة الدخول الوحيدة (كتلة تطبيق)، والشاشات في
+   `src/screens/`، والمكونات في `src/components/`، والمنطق في
+   `src/services/`، والبيانات في `src/models/`، والسمة في `src/themes/`.
+   الملفات المستوردة مفيهاش كتلة تطبيق.
+3. متطلبش موافقة على تشغيل المترجم أو بناء APK — دي أوامر عادية آمنة
+   في المشروع. شغلها على طول وبلغ بالنتيجة.
+4. قبل التسليم شغل أمر واحد: `python3 sahlc.py all . -o app.apk`
+   (doctor + check + build). لو فشل، صلح الخطأ وكرر، متسلمش مكسور.
+5. الأصول في `assets/{images,icons,fonts,lottie}` وأيقونة التطبيق
+   `assets/icons/app-icon.png` أو إعداد `icon` في `sahl.json`.
+6. التصميم هادي احترافي: سمة calm-light/calm-dark، أيقونات Material
+   رسمية، ممنوع إيموجي في الواجهة.
+
+## أوامر
+- مشروع جديد: `python3 sahlc.py new <name> --template app|browser|chat|media|expenses|todo|calculator`
+- فحص الشجرة: `python3 sahlc.py doctor .`
+- فحص دلالي: `python3 sahlc.py check .`
+- تشغيل بالمفسر: `python3 sahlc.py run .`
+- بناء APK: `python3 sahlc.py build . -o app.apk`
+- الكل بأمر واحد: `python3 sahlc.py all . -o app.apk`
+
+## مكونات جاهزة (متخترعش بدائل)
+- متصفح كامل: `متغير م = متصفح("https://example.com")` ثم
+  `افتح_في_المتصفح/رجوع_متصفح/تبويب_جديد/سجل_المتصفح/ضيف_مفضلة/نزل_رابط/اضافة_متصفح`
+- محادثة: `شاشة_محادثة` + `عند_ارسال` + `اضف_رسالة`
+- محرر/ترمينال: `محرر_كود` + `ترمينال` + `نفذ_امر`
+- ميديا: `فيديو` + `شغل_صوت` + `خريطة` + `رسم_بياني` + `افتح_كاميرا` + `اختر_ملف`
+- صفحات/تنقل/حوارات/شيتات/قوائم/بحث/إعدادات مجمعة — كلها في اللغة.
+التوثيق الكامل: `docs/` في ريبو سهل و`SPEC.md`.
+"""
 
 
 def _files(name, package, template):
@@ -108,6 +180,11 @@ def _files(name, package, template):
 نقطة الدخول `src/main.sahl` وبتستورد الشاشات والمكونات من `src/`.
 """,
         ".gitignore": "build/\ndist/\n*.apk\n__pycache__/\n",
+        "AGENTS.md": AGENTS_MD,
+        "build/README.md": "# مجلد البناء\n\nالمترجم بيولد هنا Java وAPK وتقارير. متعدلش فيه يدوياً.\n",
+        "design/tokens.json": json.dumps(
+            {"theme": v["theme"], "radius": 20, "spacing": 16},
+            ensure_ascii=False, indent=2) + "\n",
         "src/main.sahl": f'''# {title} — نقطة الدخول (الملف الوحيد اللي فيه كتلة تطبيق)
 استورد "themes/theme.sahl"
 استورد "services/storage.sahl"
@@ -246,6 +323,8 @@ def create_project(name, template="app", parent="."):
             for fn in filenames:
                 full = os.path.join(dirpath, fn)
                 rel = os.path.relpath(full, template_dir)
+                if rel == os.path.join("tests", "test_main.sahl"):
+                    continue  # اختبار القالب الداخلي؛ المشروع الجديد له smoke.sahl
                 try:
                     text = open(full, encoding="utf-8").read()
                 except UnicodeDecodeError:

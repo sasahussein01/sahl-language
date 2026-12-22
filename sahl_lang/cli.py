@@ -5,11 +5,14 @@ import sys
 import time
 
 from . import __version__
+from .deps import (CATALOG, cache_status, doctor_report as deps_doctor,
+                   load_project_deps, offline_cache_dir, write_lock)
 from .errors import SahlError
 from .interpreter import Interpreter
-from .project import (build_apk, check_target, export_project, load_program,
+from .project import (build_apk, check_target, doctor, export_project, load_program,
                       resolve_target, write_preview)
 from .scaffolder import TEMPLATES, create_project, gallery_source
+from .tools import format_target, lint_target, run_project_tests
 
 _EPILOG = """أمثلة:
   python3 sahlc.py new myapp --template expenses
@@ -19,11 +22,20 @@ _EPILOG = """أمثلة:
   python3 sahlc.py preview myapp        # يكتب build/preview.json
   python3 sahlc.py gallery myapp        # يولد src/screens/gallery.sahl
   python3 sahlc.py tree myapp
+  python3 sahlc.py doctor myapp         # فحص شجرة المشروع الكاملة
+  python3 sahlc.py all myapp            # doctor + check + build بأمر واحد
   python3 sahlc.py build myapp -o app.apk
   python3 sahlc.py export myapp -o myapp.zip
+  python3 sahlc.py deps myapp           # التبعيات: ترخيص/حجم/كاش أوفلاين
+  python3 sahlc.py deps --catalog       # كتالوج المكتبات المعروفة
+  python3 sahlc.py lock myapp           # كتابة sahl.lock.json
+  python3 sahlc.py fmt myapp            # تنسيق ملفات .sahl (--check للفحص بس)
+  python3 sahlc.py lint myapp           # تدقيق أسلوبي (--strict: التحذير يفشل)
+  python3 sahlc.py test myapp           # تشغيل tests/*.sahl
 إعدادات المشروع في sahl.json: name/package/entry/version/permissions/theme
 (theme: sage|night|sand|ocean أو قاموس ألوان) و hot_reload
-({"enabled": true, "watch": ["src"], "debounce_ms": 300})."""
+({"enabled": true, "watch": ["src"], "debounce_ms": 300}) و dependencies
+(Maven مثبّت/محلي/git — شوف docs/dependencies.md)."""
 
 
 def _tree(path):
@@ -87,6 +99,87 @@ def _run_watch(path):
     return 0
 
 
+def _doctor_all(path):
+    """doctor الشجرة + تقرير التبعيات (ترخيص/حجم/قفل/كاش) في نتيجة واحدة."""
+    problems, warnings, stats = doctor(path)
+    if os.path.isdir(path):
+        d_problems, d_warnings, d_stats = deps_doctor(path)
+        problems += d_problems
+        warnings += d_warnings
+        stats.update(d_stats)
+    return problems, warnings, stats
+
+
+def _deps(path, catalog=False):
+    if catalog:
+        print("كتالوج مكتبات سهل المعروفة (الحجم تقريبي):")
+        for name in sorted(CATALOG):
+            e = CATALOG[name]
+            print(f"  {name}: {e['coordinate']}:<version> | "
+                  f"{e['license']} | ~{e['approx_mb']}MB")
+            print(f"      {e['notes']}")
+        return 0
+    if not path or not os.path.isdir(path):
+        print("deps محتاجة مجلد مشروع فيه sahl.json", file=sys.stderr)
+        return 1
+    report = load_project_deps(path)
+    if not report.dependencies and not report.errors:
+        print("مفيش تبعيات معلنة في sahl.json — المشروع بيشتغل بمكتبة سهل بس")
+    cached = {c["coordinate"]: c for c in cache_status(report, path)}
+    for dep in report.dependencies:
+        what = dep.coordinate or dep.path or dep.url
+        extra = ""
+        if dep.approx_mb:
+            extra += f" | ~{dep.approx_mb}MB"
+        if dep.kind == "maven":
+            extra += " | في الكاش" if cached.get(
+                dep.coordinate, {}).get("cached") else " | مش في الكاش"
+        print(f"  {dep.name} [{dep.kind}] {what} | "
+              f"{dep.license or 'ترخيص غير معروف'}{extra}")
+    if report.repositories:
+        print("المستودعات:", ", ".join(report.repositories))
+    if report.dependencies:
+        print(f"الإجمالي: {len(report.dependencies)} تبعية، حجم تقريبي "
+              f"{report.approx_mb}MB، الكاش الأوفلاين: "
+              f"{offline_cache_dir(path)}")
+    for w in report.warnings:
+        print("تحذير:", w)
+    for e in report.errors:
+        print("مشكلة:", e, file=sys.stderr)
+    return 1 if report.errors else 0
+
+
+def _lint(path, strict=False):
+    issues = lint_target(path)
+    for issue in issues:
+        print(issue)
+    errors = sum(1 for i in issues if i.severity == "error")
+    warnings = sum(1 for i in issues if i.severity == "warning")
+    print(f"lint: {errors} خطأ، {warnings} تحذير، "
+          f"{len(issues) - errors - warnings} ملحوظة")
+    return 1 if errors or (strict and warnings) else 0
+
+
+def _test(path):
+    results = run_project_tests(path)
+    if not results:
+        print("مفيش اختبارات: حط ملفات .sahl في tests/ في المشروع",
+              file=sys.stderr)
+        return 1
+    failed = 0
+    for r in results:
+        name = os.path.basename(r["file"])
+        if r["ok"]:
+            print(f"  ✓ {name}")
+            if r["output"].strip():
+                print("   ", r["output"].strip().replace("\n", "\n    "))
+        else:
+            failed += 1
+            print(f"  ✗ {name}: {r['error']}", file=sys.stderr)
+    print(f"test: {len(results) - failed}/{len(results)} نجح")
+    return 1 if failed else 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="مترجم لغة سهل Sahl", epilog=_EPILOG,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -114,9 +207,33 @@ def main(argv=None):
     p.add_argument("file")
     p.add_argument("-o", "--out", default="app.apk")
     p.add_argument("--package", default=None)
+    p = sub.add_parser("doctor", help="فحص شجرة المشروع الكاملة (مش ملف واحد)")
+    p.add_argument("file")
+    p = sub.add_parser("all", help="doctor + check + build بأمر واحد")
+    p.add_argument("file")
+    p.add_argument("-o", "--out", default="app.apk")
+    p.add_argument("--no-build", action="store_true", help="فحص بس من غير بناء")
+    p.add_argument("--full", action="store_true",
+                   help="زود lint + test قبل البناء")
     p = sub.add_parser("export", help="تصدير مشروع + GitHub Actions")
     p.add_argument("file")
     p.add_argument("-o", "--out", default="sahl-project.zip")
+    p = sub.add_parser("deps", help="عرض/فحص تبعيات sahl.json والكاش")
+    p.add_argument("file", nargs="?", default=None)
+    p.add_argument("--catalog", action="store_true",
+                   help="عرض كتالوج المكتبات المعروفة")
+    p = sub.add_parser("lock", help="كتابة sahl.lock.json من التبعيات")
+    p.add_argument("file")
+    p = sub.add_parser("fmt", help="تنسيق ملفات .sahl")
+    p.add_argument("file")
+    p.add_argument("--check", action="store_true",
+                   help="فحص بس: يفشل لو فيه ملف محتاج تنسيق")
+    p = sub.add_parser("lint", help="تدقيق أسلوبي لملفات .sahl")
+    p.add_argument("file")
+    p.add_argument("--strict", action="store_true",
+                   help="التحذيرات تفشل الأمر كمان")
+    p = sub.add_parser("test", help="تشغيل tests/*.sahl بالمفسر")
+    p.add_argument("file", nargs="?", default=".")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "new":
@@ -155,10 +272,68 @@ def main(argv=None):
             print(f"معرض المكونات: {out}")
         elif args.cmd == "tree":
             return _tree(args.file)
+        elif args.cmd == "doctor":
+            problems, warnings, stats = _doctor_all(args.file)
+            for w in warnings:
+                print("تحذير:", w)
+            if problems:
+                for prob in problems:
+                    print("مشكلة:", prob, file=sys.stderr)
+                return 1
+            print(f"المشروع سليم: شجرة كاملة، {stats.get('sahl_files', 0)} ملف سهل، "
+                  f"{stats.get('loaded_files', 0)} محمل، {stats.get('pages', 0)} صفحة، "
+                  f"{stats.get('dependencies', 0)} تبعية "
+                  f"(~{stats.get('deps_approx_mb', 0)}MB)")
+        elif args.cmd == "all":
+            problems, warnings, stats = _doctor_all(args.file)
+            for w in warnings:
+                print("تحذير:", w)
+            if problems:
+                for prob in problems:
+                    print("مشكلة:", prob, file=sys.stderr)
+                return 1
+            print(f"doctor: سليم ({stats.get('sahl_files', 0)} ملف سهل، "
+                  f"{stats.get('dependencies', 0)} تبعية)")
+            if args.full:
+                if _lint(args.file):
+                    return 1
+                if _test(args.file):
+                    return 1
+            _target, program, errors = check_target(args.file)
+            if errors:
+                for e in errors:
+                    print("خطأ دلالي:", e, file=sys.stderr)
+                return 1
+            print(f"check: سليم ({len(program.files)} ملف محمل)")
+            if not args.no_build:
+                build_apk(args.file, args.out)
         elif args.cmd == "build":
             build_apk(args.file, args.out, args.package)
         elif args.cmd == "export":
             export_project(args.file, args.out)
+        elif args.cmd == "deps":
+            return _deps(args.file, catalog=args.catalog)
+        elif args.cmd == "lock":
+            if not os.path.isdir(args.file):
+                print("lock محتاجة مجلد مشروع فيه sahl.json", file=sys.stderr)
+                return 1
+            out, lock = write_lock(args.file)
+            print(f"اتقفلت {len(lock['dependencies'])} تبعية في {out} "
+                  f"(حجم تقريبي {lock['approx_total_mb']}MB)")
+        elif args.cmd == "fmt":
+            changed = format_target(args.file, check=args.check)
+            for path in changed:
+                print(("محتاج تنسيق: " if args.check else "اتنسق: ") + path)
+            if not changed:
+                print("كل الملفات منسقة")
+            elif args.check:
+                return 1
+            else:
+                print(f"fmt: اتنسق {len(changed)} ملف")
+        elif args.cmd == "lint":
+            return _lint(args.file, strict=args.strict)
+        elif args.cmd == "test":
+            return _test(args.file)
     except SahlError as e:
         print("خطأ في سهل:", e, file=sys.stderr)
         return 1

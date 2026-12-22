@@ -1,8 +1,9 @@
 """فحص دلالي (semantic): أسماء مكررة، استيراد مجهول، قواعد تطبيق/صفحات، أنواع، سمة/حركة."""
 import re
 
-from .ast_utils import (app_blocks, child_blocks, literal_type, stmt_line,
-                        top_level_declarations, walk_stmts)
+from .ast_utils import (app_blocks, child_blocks, literal_type, split_type,
+                        stmt_exprs, stmt_extras, stmt_line,
+                        top_level_declarations, walk_exprs, walk_stmts)
 from .errors import SahlError
 from .stdlib_registry import STDLIB_MODULES, is_stdlib_module
 
@@ -36,18 +37,60 @@ def _check_declarations(stmts, errors, scope_label):
     return seen
 
 
-def _check_types_and_params(stmts, errors):
+def _collect_declarations(stmts, imported_stmts=None):
+    """أصناف/واجهات/تعدادات وأسماء أنواع ودوال معلنة (للفحص الدلالي)."""
+    classes, aliases, functions, type_params = {}, {}, {}, set()
+    groups = [stmts] + list(imported_stmts or [])
+    for group in groups:
+        for stmt in walk_stmts(group):
+            if stmt[0] == "class":
+                classes.setdefault(stmt[1], stmt)
+                type_params.update(stmt_extras(stmt).get("type_params", []))
+            elif stmt[0] == "type_alias":
+                aliases.setdefault(stmt[1], stmt[2])
+            elif stmt[0] == "fun":
+                functions.setdefault(stmt[1], stmt)
+                type_params.update(stmt_extras(stmt).get("type_params", []))
+    return classes, aliases, functions, type_params
+
+
+def _type_known(hint, classes, aliases, type_params):
+    base, args, _nullable = split_type(hint)
+    if base not in KNOWN_TYPES and base not in classes and base not in aliases \
+            and base not in type_params:
+        return False
+    return all(_type_known(a, classes, aliases, type_params) for a in args)
+
+
+def _check_hint(hint, line, errors, classes, aliases, type_params):
+    if hint and not _type_known(hint, classes, aliases, type_params):
+        errors.append(SahlError(
+            f"نوع مش معروف: «{hint}» — المتاح: رقم، نص، منطقي، قائمة، قاموس، "
+            f"اي، أو صنف/واجهة/تعداد/اسم_نوع معرف، و؟ للفراغ (نص؟)", line))
+
+
+def _check_types_and_params(stmts, errors, decls=None):
+    classes, aliases, _functions, type_params = decls or _collect_declarations(stmts)
     for stmt in walk_stmts(stmts):
         if stmt[0] == "let" and len(stmt) > 4 and stmt[4]:
             hint = stmt[4]
-            if hint not in KNOWN_TYPES:
-                errors.append(SahlError(
-                    f"نوع مش معروف: «{hint}» — المتاح: رقم، نص، منطقي، قائمة، قاموس، اي",
-                    stmt_line(stmt)))
-            elif stmt[2] is not None:
+            _check_hint(hint, stmt_line(stmt), errors, classes, aliases, type_params)
+            if stmt[2] is not None:
                 got = literal_type(stmt[2])
-                want = _TYPE_ALIASES.get(hint, hint)
-                if got and want not in ("اي", "أي", "عنصر") and got != want:
+                resolved, seen_alias = hint, set()
+                while True:
+                    b, _a, _n = split_type(resolved)
+                    if b in aliases and b not in seen_alias:
+                        seen_alias.add(b)
+                        target = aliases[b]
+                        resolved = target + ("؟" if _n and not
+                                             target.endswith("؟") else "")
+                    else:
+                        break
+                base, _args, nullable = split_type(resolved)
+                want = _TYPE_ALIASES.get(base, base)
+                if got and want not in ("اي", "أي", "عنصر") and got != want \
+                        and not (got == "فاضي" and nullable):
                     errors.append(SahlError(
                         f"النوع غلط: «{stmt[1]}» مستني «{hint}» بس جاله «{got}»",
                         stmt_line(stmt)))
@@ -56,6 +99,184 @@ def _check_types_and_params(stmts, errors):
             if len(set(params)) != len(params):
                 errors.append(SahlError(
                     f"معاملات مكررة في الدالة «{stmt[1]}»", stmt_line(stmt)))
+            extras = stmt_extras(stmt)
+            for hint in list(extras.get("param_types", {}).values()) + \
+                    ([extras["return_type"]] if extras.get("return_type") else []):
+                _check_hint(hint, stmt_line(stmt), errors, classes, aliases,
+                            type_params)
+            tp = extras.get("type_params", [])
+            if len(set(tp)) != len(tp):
+                errors.append(SahlError(
+                    f"معاملات نوع مكررة في الدالة «{stmt[1]}»", stmt_line(stmt)))
+        if stmt[0] == "type_alias":
+            _check_hint(stmt[2], stmt_line(stmt), errors, classes, aliases,
+                        type_params)
+            if stmt[1] in KNOWN_TYPES:
+                errors.append(SahlError(
+                    f"اسم_نوع «{stmt[1]}» بيصطدم بنوع أساسي", stmt_line(stmt)))
+
+
+def _class_methods(stmt):
+    return {m[1]: m for m in stmt[2] if m[0] == "fun"}
+
+
+def _check_classes(stmts, errors, decls):
+    classes, _aliases, functions, _tp = decls
+
+    def extras_of(name):
+        return stmt_extras(classes[name]) if name in classes else {}
+
+    def kind_of(name):
+        return extras_of(name).get("kind", "class")
+
+    def ancestors(name):
+        out, seen, cur = [], set(), extras_of(name).get("parent")
+        while cur and cur in classes and cur not in seen:
+            seen.add(cur)
+            out.append(cur)
+            cur = extras_of(cur).get("parent")
+        return out
+
+    def all_interfaces(name):
+        out, seen = [], set()
+
+        def visit(iface):
+            if iface in seen or iface not in classes:
+                return
+            seen.add(iface)
+            out.append(iface)
+            for parent_iface in extras_of(iface).get("interfaces", []):
+                visit(parent_iface)
+
+        for cls_name in [name] + ancestors(name):
+            for iface in extras_of(cls_name).get("interfaces", []):
+                visit(iface)
+        return out
+
+    for stmt in walk_stmts(stmts):
+        if stmt[0] == "match":
+            _check_match(stmt, errors, classes)
+        # عدد وسائط النوع في نداء عام: صندوق<رقم>(...) / هوية<نص>(...)
+        for expr in stmt_exprs(stmt):
+            for node in walk_exprs(expr):
+                if node[0] == "call" and len(node) > 4 and node[1][0] == "var":
+                    target = classes.get(node[1][1]) or functions.get(node[1][1])
+                    if target is not None:
+                        want = len(stmt_extras(target).get("type_params", []))
+                        if len(node[4]) != want:
+                            errors.append(SahlError(
+                                f"«{node[1][1]}» بياخد {want} معامل نوع، "
+                                f"جاله {len(node[4])}", stmt_line(stmt)))
+        if stmt[0] != "class":
+            continue
+        name, extras, line = stmt[1], stmt_extras(stmt), stmt_line(stmt)
+        kind = extras.get("kind", "class")
+        tp = extras.get("type_params", [])
+        if len(set(tp)) != len(tp):
+            errors.append(SahlError(f"معاملات نوع مكررة في «{name}»", line))
+        parent = extras.get("parent")
+        if parent:
+            if kind == "enum":
+                errors.append(SahlError(f"التعداد «{name}» ماينفعش يرث", line))
+            elif parent not in classes:
+                errors.append(SahlError(
+                    f"الأب «{parent}» مش معرف — عرفه قبل «{name}» أو استورده", line))
+            elif kind_of(parent) in ("interface", "enum"):
+                errors.append(SahlError(
+                    f"ماينفعش ترث من «{parent}» — الواجهة بتتنفذ بـ ينفذ", line))
+            if name in ancestors(name):
+                errors.append(SahlError(f"وراثة دائرية حوالين «{name}»", line))
+        for iface in extras.get("interfaces", []):
+            if iface not in classes:
+                errors.append(SahlError(
+                    f"الواجهة «{iface}» مش معرفة — عرفها قبل «{name}» أو استوردها",
+                    line))
+            elif kind_of(iface) != "interface":
+                errors.append(SahlError(f"«{iface}» مش واجهة عشان تتنفذ بـ ينفذ", line))
+        # أعضاء مكررة
+        member_names = [m[1] for m in stmt[2] if m[0] in ("let", "fun")]
+        for mname in sorted({m for m in member_names if member_names.count(m) > 1}):
+            errors.append(SahlError(f"عضو مكرر في «{name}»: «{mname}»", line))
+        if kind == "enum":
+            members = [m for m, _v in extras.get("enum_members", [])]
+            if not members:
+                errors.append(SahlError(f"التعداد «{name}» فاضي", line))
+            for mname in sorted({m for m in members if members.count(m) > 1}):
+                errors.append(SahlError(f"عضو تعداد مكرر في «{name}»: «{mname}»", line))
+        if kind == "data" and any(m[0] == "fun" and m[1] in ("انشئ", "بناء")
+                                  for m in stmt[2]):
+            errors.append(SahlError(
+                f"صنف_بيانات «{name}» بيتبني من حقوله — مفيهوش انشئ", line))
+        # فرض المجرد/الواجهات على الأصناف الخرسانية
+        if kind in ("class", "data") and not extras.get("is_abstract"):
+            own = _class_methods(stmt)
+            for mname, method in own.items():
+                if stmt_extras(method).get("is_abstract") or method[3] is None:
+                    errors.append(SahlError(
+                        f"الدالة المجردة «{mname}» في صنف مش مجرد «{name}» — "
+                        f"خليه مجرد صنف أو اديها جسم", line))
+            required = {}
+            for anc in ancestors(name):
+                for mname, method in _class_methods(classes[anc]).items():
+                    if stmt_extras(method).get("is_abstract") or method[3] is None:
+                        required.setdefault(mname, method)
+            for iface in all_interfaces(name):
+                for mname, method in _class_methods(classes[iface]).items():
+                    if stmt_extras(method).get("is_abstract") or method[3] is None:
+                        required.setdefault(mname, method)
+            implemented = dict(own)
+            for anc in ancestors(name):
+                for mname, method in _class_methods(classes[anc]).items():
+                    implemented.setdefault(mname, method)
+            for iface in all_interfaces(name):
+                for mname, method in _class_methods(classes[iface]).items():
+                    if method[3] is not None:
+                        implemented.setdefault(mname, method)
+            for mname, decl in sorted(required.items()):
+                impl = implemented.get(mname)
+                if impl is None or impl[3] is None:
+                    errors.append(SahlError(
+                        f"الصنف «{name}» ناقصه تنفيذ «{mname}» "
+                        f"(من واجهة أو صنف مجرد)", line))
+                elif len(impl[2]) != len(decl[2]):
+                    errors.append(SahlError(
+                        f"تنفيذ «{mname}» في «{name}» بياخد {len(impl[2])} معامل "
+                        f"بس الإعلان بياخد {len(decl[2])}", line))
+        # انشئ الابن لازم ينادي الأب(...) لو الأب عنده انشئ بمعاملات
+        if kind == "class" and parent in classes:
+            own_init = _class_methods(stmt).get("انشئ") or \
+                _class_methods(stmt).get("بناء")
+            parent_init = _class_methods(classes[parent]).get("انشئ") or \
+                _class_methods(classes[parent]).get("بناء")
+            if own_init is not None and parent_init is not None and parent_init[2]:
+                calls_super = any(
+                    node[0] == "call" and node[1][0] == "var"
+                    and node[1][1] in ("الأب", "فوق", "super")
+                    for inner in walk_stmts(own_init[3] or [])
+                    for expr in stmt_exprs(inner)
+                    for node in walk_exprs(expr))
+                if not calls_super:
+                    errors.append(SahlError(
+                        f"انشئ «{name}» لازم تنادي الأب(...) عشان الأب "
+                        f"«{parent}» يتبني", line))
+
+
+def _check_match(stmt, errors, classes):
+    seen_catch_all = False
+    for patterns, _guard, _body in stmt[2]:
+        if seen_catch_all:
+            errors.append(SahlError(
+                "حالة بعد حالة شاملة (_ أو ربط) مش هتتوصل أبداً", stmt_line(stmt)))
+        for pattern in patterns:
+            if pattern[0] in ("wildcard", "var") and _guard is None:
+                seen_catch_all = True
+            if pattern[0] == "enum" and pattern[1] in classes:
+                members = [m for m, _v in
+                           stmt_extras(classes[pattern[1]]).get("enum_members", [])]
+                if members and pattern[2] not in members:
+                    errors.append(SahlError(
+                        f"التعداد «{pattern[1]}» مفيهوش عضو «{pattern[2]}»",
+                        stmt_line(stmt)))
 
 
 def _check_theme_animate(stmts, errors):
@@ -157,7 +378,9 @@ def analyze(stmts, project_mode=False, imported_stmts=None):
                 errors.append(SahlError(
                     f"استيراد مجهول: «{name}» — المكتبات: {'، '.join(STDLIB_MODULES)}، "
                     f"أو ملف: استورد \"screens/home.sahl\"", stmt[2]))
-    _check_types_and_params(stmts, errors)
+    decls = _collect_declarations(stmts, imported_stmts)
+    _check_types_and_params(stmts, errors, decls)
+    _check_classes(stmts, errors, decls)
     _check_theme_animate(stmts, errors)
     _check_pages(stmts, errors)
     _check_control_flow(stmts, errors)
