@@ -19,12 +19,23 @@ def _shift_lines(node, line):
 _NAME_TOKEN_TYPES = (
     "HEADING", "SUBTITLE", "CARD", "ROW", "COLUMN", "BUTTON",
     "ICON", "SPACER", "PAGE", "SEARCH", "CHIP", "BADGE",
-    "AVATAR", "DIALOG", "SHEET", "TOAST", "GROUP")
+    "AVATAR", "DIALOG", "SHEET", "TOAST", "GROUP",
+    "CANCEL", "LAUNCH", "SCOPE")  # كلمات سياقية تنفع أسماء قديمة
+
+
+class StmtList(list):
+    """قائمة جمل شايلة علم الوضع الصارم (#صارم) من المحلل اللفظي."""
+    strict = False
 
 
 class Parser:
     def __init__(self, tokens):
         self.toks, self.pos = tokens, 0
+        self.strict = bool(getattr(tokens, "strict", False))
+
+    @staticmethod
+    def _err(msg, tok):
+        return SahlError(msg, tok.line, column=getattr(tok, "column", None))
 
     def peek(self, ahead=0):
         return self.toks[min(self.pos + ahead, len(self.toks) - 1)]
@@ -38,7 +49,7 @@ class Parser:
     def expect(self, type_, what=""):
         t = self.peek()
         if t.type != type_:
-            raise SahlError(f"كنت مستني {what or type_} بس لقيت {t.value!r}", t.line)
+            raise self._err(f"كنت مستني {what or type_} بس لقيت {t.value!r}", t)
         return self.advance()
 
     def match(self, *types):
@@ -46,8 +57,10 @@ class Parser:
             return self.advance()
         return None
 
+
     def parse(self):
-        stmts = []
+        stmts = StmtList()
+        stmts.strict = self.strict
         while self.peek().type != "EOF":
             stmts.append(self.statement())
         return stmts
@@ -63,7 +76,10 @@ class Parser:
     # ---------- أنواع وأصناف متقدمة (0.7) ----------
     def parse_type(self):
         """نوع: اسم [<نوع، ...>] [؟]  مثال: نص؟ ، صندوق<رقم> ، قائمة<نص>"""
-        name = self.expect("IDENT", "اسم النوع").value
+        if self.peek().type == "FUN":  # دالة كنوع: متغير ف: دالة
+            name = self.advance().value
+        else:
+            name = self.expect("IDENT", "اسم النوع").value
         if self.match("<"):
             args = [self.parse_type()]
             while self.match(","):
@@ -74,12 +90,21 @@ class Parser:
             name += "؟"
         return name
 
+    _VARIANCE = {"منتج": "out", "out": "out",
+                 "مستهلك": "in", "in": "in"}
+
     def parse_type_params(self):
-        """<نوع> أو <نوع يرث حيوان> أو <نوع: حيوان> -> (أسماء، {اسم: حد})"""
+        """<نوع> / <نوع يرث حيوان> / <منتج نوع> / <مستهلك نوع: حد>
+        -> (أسماء، {اسم: حد}، {اسم: "out"|"in"}) — منتج=out، مستهلك=in."""
         if not self.match("<"):
-            return [], {}
-        params, bounds = [], {}
+            return [], {}, {}
+        params, bounds, variance = [], {}, {}
         while True:
+            t = self.peek()
+            if t.type in ("IDENT", "IN") and t.value in self._VARIANCE \
+                    and self.peek(1).type == "IDENT":
+                variance[self.peek(1).value] = self._VARIANCE[t.value]
+                self.advance()
             pname = self.expect("IDENT", "اسم معامل النوع").value
             params.append(pname)
             if self.match("EXTENDS") or self.match(":"):
@@ -87,7 +112,7 @@ class Parser:
             if not self.match(","):
                 break
         self.expect(">", ">")
-        return params, bounds
+        return params, bounds, variance
 
     def parse_params(self):
         """(أ، ب: رقم = 5) -> (أسماء، {اسم: نوع}، {اسم: قيمة_افتراضية})"""
@@ -95,7 +120,15 @@ class Parser:
         params, param_types, param_defaults = [], {}, {}
         if self.peek().type != ")":
             while True:
-                pname = self.expect("IDENT", "اسم معامل").value
+                if self.peek().type in ("IDENT",) + _NAME_TOKEN_TYPES:
+                    ptok = self.advance()
+                else:
+                    ptok = self.expect("IDENT", "اسم معامل")
+                pname = ptok.value
+                if pname in params:
+                    raise SahlError(
+                        f"المعامل «{pname}» مكرر — كل معامل ليه اسم مختلف",
+                        ptok.line)
                 params.append(pname)
                 if self.match(":"):
                     param_types[pname] = self.parse_type()
@@ -110,12 +143,15 @@ class Parser:
     def _fun_tuple(name, params, body, line, type_params=(), param_types=None,
                    return_type=None, is_async=False, is_abstract=False,
                    param_defaults=None, type_bounds=None, annotations=None,
-                   receiver_type=None, extension_property=False):
+                   receiver_type=None, extension_property=False,
+                   type_variance=None):
         extras = {}
         if type_params:
             extras["type_params"] = list(type_params)
         if type_bounds:
             extras["type_bounds"] = dict(type_bounds)
+        if type_variance:
+            extras["type_variance"] = dict(type_variance)
         if param_types:
             extras["param_types"] = dict(param_types)
         if param_defaults:
@@ -140,7 +176,7 @@ class Parser:
         t = self.peek()
         if t.type == "IDENT" or t.type in _NAME_TOKEN_TYPES:
             return self.advance().value
-        raise SahlError(f"كنت مستني {what} بس لقيت {t.value!r}", t.line)
+        raise self._err(f"كنت مستني {what} بس لقيت {t.value!r}", t)
 
     def parse_annotations(self):
         """@اسم أو @اسم(قيم) أو @اسم(مفتاح = قيمة) — قبل تعريف."""
@@ -193,7 +229,7 @@ class Parser:
         receiver = self.parse_type()
         self.expect(".", ". بين نوع الامتداد واسم الدالة")
         name = self.expect_name("اسم دالة الامتداد")
-        type_params, type_bounds = self.parse_type_params()
+        type_params, type_bounds, type_variance = self.parse_type_params()
         if self.peek().type == "(":
             params, param_types, param_defaults = self.parse_params()
             is_property = False
@@ -209,7 +245,8 @@ class Parser:
         return self._fun_tuple(
             name, params, body, line, type_params, param_types, return_type,
             is_async, False, param_defaults, type_bounds, annotations,
-            receiver_type=receiver, extension_property=is_property)
+            receiver_type=receiver, extension_property=is_property,
+            type_variance=type_variance)
 
     def parse_fun(self, line, is_async=False, is_abstract=False,
                   allow_no_body=False, annotations=None):
@@ -220,7 +257,7 @@ class Parser:
                                 line)
             return self.parse_extension_fun(line, is_async, annotations)
         name = self.expect_name("اسم الدالة")
-        type_params, type_bounds = self.parse_type_params()
+        type_params, type_bounds, type_variance = self.parse_type_params()
         params, param_types, param_defaults = self.parse_params()
         return_type = self.parse_type() if self.match(":") else None
         if allow_no_body and self.peek().type != "{":
@@ -229,7 +266,8 @@ class Parser:
             body = self.block()
         return self._fun_tuple(name, params, body, line, type_params,
                                param_types, return_type, is_async, is_abstract,
-                               param_defaults, type_bounds, annotations)
+                               param_defaults, type_bounds, annotations,
+                               type_variance=type_variance)
 
     def parse_class_body(self, kind="class"):
         """جسم صنف/واجهة: متغيرات ودوال (مجرد/غير_متزامن مسموحة)."""
@@ -337,7 +375,7 @@ class Parser:
                 bind = self.advance().value
                 return ("type", t.value, bind)
             return ("var", t.value)
-        raise SahlError(f"نمط مش مفهوم عند {t.value!r}", t.line)
+        raise self._err(f"نمط مش مفهوم عند {t.value!r}", t)
 
     def parse_class_decl(self, t):
         """[مجرد] [مختوم] صنف/واجهة اسم<نوع يرث حد>(أبناء مسموحين) يرث/ينفذ { }"""
@@ -352,13 +390,13 @@ class Parser:
         kind_tok = self.peek()
         if kind_tok.type not in ("CLASS", "INTERFACE"):
             if is_sealed:
-                raise SahlError("«مختوم» بييجي قبل صنف أو واجهة", t.line)
+                raise self._err("«مختوم» بييجي قبل صنف أو واجهة", t)
             self.expect("FUN", "صنف أو دالة بعد مجرد")
             return self.parse_fun(t.line, is_abstract=True, allow_no_body=True)
         self.advance()
         is_interface = kind_tok.type == "INTERFACE"
         name = self.expect("IDENT", "اسم الواجهة" if is_interface else "اسم الصنف").value
-        type_params, type_bounds = self.parse_type_params()
+        type_params, type_bounds, type_variance = self.parse_type_params()
         permitted = []
         if is_sealed and self.match("("):
             permitted.append(self.expect("IDENT", "اسم صنف ابن مسموح").value)
@@ -385,6 +423,8 @@ class Parser:
             extras["type_params"] = type_params
         if type_bounds:
             extras["type_bounds"] = type_bounds
+        if type_variance:
+            extras["type_variance"] = type_variance
         body = self.parse_class_body("interface" if is_interface else "class")
         return self._class_tuple(name, body, t.line, extras)
 
@@ -403,16 +443,26 @@ class Parser:
             is_async = bool(self.match("ASYNC"))
             self.expect("FUN", "دالة بعد امتداد")
             return self.parse_extension_fun(t.line, is_async=is_async)
+        if t.type == "SCOPE" and self.peek(1).type == "{":
+            self.advance()
+            return ("scope", self.block(), t.line)
+        if t.type == "CANCEL" and self.peek(1).type != "=":
+            self.advance()
+            target = None
+            nxt = self.peek()
+            if nxt.line == t.line and nxt.type in ("IDENT", "("):
+                target = self.expression()
+            return ("cancel", target, t.line)
         if t.type == "LET":
             self.advance()
-            name = self.expect("IDENT", "اسم متغير")
+            name = self.expect_name("اسم متغير")  # قيمة نصية
             type_hint = None
             if self.match(":"):
                 type_hint = self.parse_type()
             value = None
             if self.match("="):
                 value = self.expression()
-            return ("let", name.value, value, t.line, type_hint)
+            return ("let", name, value, t.line, type_hint)
         if t.type == "PRINT":
             self.advance()
             args = [self.expression()]
@@ -474,7 +524,7 @@ class Parser:
         if t.type == "DATACLASS":
             self.advance()
             name = self.expect("IDENT", "اسم صنف البيانات").value
-            type_params, type_bounds = self.parse_type_params()
+            type_params, type_bounds, type_variance = self.parse_type_params()
             self.expect("(", "(")
             fields = []
             if self.peek().type != ")":
@@ -493,6 +543,8 @@ class Parser:
                 extras["type_params"] = type_params
             if type_bounds:
                 extras["type_bounds"] = type_bounds
+            if type_variance:
+                extras["type_variance"] = type_variance
             methods = self.parse_class_body() if self.peek().type == "{" else []
             return self._class_tuple(name, fields + methods, t.line, extras)
         if t.type == "TYPEALIAS":
@@ -541,7 +593,7 @@ class Parser:
             self.advance()
             mod = self.peek()
             if mod.type not in ("IDENT", "STRING"):
-                raise SahlError("استورد بياخد اسم مكتبة، مثال: استورد رياضيات", t.line)
+                raise self._err("استورد بياخد اسم مكتبة، مثال: استورد رياضيات", t)
             self.advance()
             return ("import", mod.value, t.line)
         if t.type == "RETURN":
@@ -653,7 +705,7 @@ class Parser:
             op = self.advance()
             value = self.expression()
             if expr[0] not in ("var", "index", "safe_index"):
-                raise SahlError("التعيين لازم يكون لمتغير أو عنصر قائمة", op.line)
+                raise self._err("التعيين لازم يكون لمتغير أو عنصر قائمة", op)
             return ("assign", expr, op.type, value, op.line)
         return ("expr", expr, t.line)
 
@@ -694,21 +746,36 @@ class Parser:
         return left
 
     def comparison(self):
+        # مقارنات متسلسلة زي بايثون: 1 <= س <= 10 معناها (1 <= س) و (س <= 10)
+        # ملحوظة: الحد الأوسط بيتحسب مرتين لو فيه نداء دالة
         left = self.range_expr()
+        parts = []
         while True:
             t = self.peek()
             if t.type in ("<", ">", "<=", ">="):
                 # < ممكن تكون بداية وسائط نوع لنداء عام اتعالجت في postfix
                 self.advance()
-                left = ("bin", t.type, left, self.range_expr(), t.line)
+                right = self.range_expr()
+                parts.append(("bin", t.type, left, right, t.line))
+                left = right
             elif t.type == "IN":
                 self.advance()
-                left = ("bin", "in", left, self.range_expr(), t.line)
+                right = self.range_expr()
+                parts.append(("bin", "in", left, right, t.line))
+                left = right
             elif t.type == "NOT" and self.peek(1).type == "IN":
                 self.advance(); self.advance()
-                left = ("bin", "notin", left, self.range_expr(), t.line)
+                right = self.range_expr()
+                parts.append(("bin", "notin", left, right, t.line))
+                left = right
             else:
-                return left
+                break
+        if not parts:
+            return left
+        result = parts[0]
+        for part in parts[1:]:
+            result = ("bin", "and", result, part, part[4])
+        return result
 
     def range_expr(self):
         """1..3 شامل الطرفين، 1..<3 من غير الأخير، [خطوة س]."""
@@ -719,8 +786,7 @@ class Parser:
             right = self.additive()
             step = self.additive() if self.match("STEP") else None
             if self.peek().type in ("..", "..<"):
-                raise SahlError("المدى مايتكررش — اكتب مدى واحد بس",
-                                self.peek().line)
+                raise self._err("المدى مايتكررش — اكتب مدى واحد بس", self.peek())
             return ("range", left, right, t.type == "..", step, t.line)
         return left
 
@@ -746,6 +812,22 @@ class Parser:
         if t.type == "AWAIT":
             self.advance()
             return ("await", self.unary(), t.line)
+        if t.type == "LAUNCH":
+            if self.peek(1).type in ("=", "+", "-", "*", "/", "%", ")", "]",
+                                     ",", "}", "EOF", ".", "?", "==", "!=",
+                                     "<", ">", "<=", ">=", "AND", "OR",
+                                     ":", "ELSE", "CATCH", "FINALLY"):
+                return self.postfix()  # متغير اسمه اطلق
+            self.advance()
+            if self.peek().type == "{":
+                body = self.block()
+                return ("launch", ("lambda", [], body, t.line), t.line)
+            return ("launch", self.postfix(), t.line)
+        if t.type == "CANCEL":
+            if self.peek(1).type not in ("IDENT", "("):
+                return self.postfix()  # متغير اسمه الغاء
+            self.advance()
+            return ("cancel_expr", self.postfix(), t.line)
         return self.postfix()
 
     def parse_call_args(self):
@@ -797,7 +879,7 @@ class Parser:
                 type_args.append(self.parse_type())
             self.expect(">", ">")
             if self.peek().type != "(":
-                raise SahlError("مش نداء", self.peek().line)
+                raise self._err("مش نداء", self.peek())
         except SahlError:
             self.pos = saved
             return None
@@ -941,6 +1023,10 @@ class Parser:
             return self._string_node(t.value, t.line)
         if t.type == "MATCH":
             return self._match_expr(t.line)
+        if t.type == "SCOPE" and self.peek().type == "{":
+            return ("scope_expr", self.block(), t.line)
+        if t.type in ("CANCEL", "LAUNCH", "SCOPE"):
+            return ("var", t.value, t.line)
         if t.type == "TRUE":
             return ("bool", True, t.line)
         if t.type == "FALSE":
@@ -953,14 +1039,15 @@ class Parser:
             return ("var", "بحث", t.line)
         if t.type in ("HEADING", "SUBTITLE", "CARD", "ROW", "COLUMN",
                       "BUTTON", "ICON", "SPACER", "PAGE", "CHIP", "BADGE",
-                      "AVATAR", "DIALOG", "SHEET", "TOAST", "GROUP"):
+                      "AVATAR", "DIALOG", "SHEET", "TOAST", "GROUP",
+                      "CANCEL", "LAUNCH", "SCOPE"):  # أسماء سياقية قديمة
             # كلمة واجهة كاسم دالة/متغير في تعبير: وصف(2)
             return ("var", t.value, t.line)
         if t.type in ("FUN", "ASYNC"):  # دالة مجهولة: دالة(س) { رجع س * 2 }
             is_async = t.type == "ASYNC"
             if is_async:
                 self.expect("FUN", "دالة بعد غير_متزامن")
-            type_params, type_bounds = self.parse_type_params()
+            type_params, type_bounds, type_variance = self.parse_type_params()
             params, param_types, param_defaults = self.parse_params()
             return_type = self.parse_type() if self.match(":") else None
             extras = {}
@@ -968,6 +1055,8 @@ class Parser:
                 extras["type_params"] = type_params
             if type_bounds:
                 extras["type_bounds"] = type_bounds
+            if type_variance:
+                extras["type_variance"] = type_variance
             if param_types:
                 extras["param_types"] = param_types
             if param_defaults:
@@ -1003,4 +1092,4 @@ class Parser:
                         break
             self.expect("}", "}")
             return ("dict", pairs, t.line)
-        raise SahlError(f"تعبير مش مفهوم عند {t.value!r}", t.line)
+        raise self._err(f"تعبير مش مفهوم عند {t.value!r}", t)

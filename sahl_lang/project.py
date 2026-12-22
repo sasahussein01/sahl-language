@@ -42,6 +42,7 @@ class ProjectConfig:
     integrations: list = field(default_factory=list)  # مثال: ["http", "weather"]
     icon: object = None   # "assets/icons/app-icon.png" أو {letter, gradient:[أ,ب]}
     assets: str = "assets"  # مجلد الأصول: images/icons/fonts/lottie
+    strict_mode: bool = False  # وضع_صارم: تحذيرات الأنواع تبقى أخطاء
     raw: dict = field(default_factory=dict)
 
     def to_dict(self):
@@ -49,7 +50,8 @@ class ProjectConfig:
                 "version": self.version, "permissions": list(self.permissions),
                 "theme": self.theme, "hot_reload": dict(self.hot_reload),
                 "integrations": list(self.integrations),
-                "icon": self.icon, "assets": self.assets}
+                "icon": self.icon, "assets": self.assets,
+                "وضع_صارم": self.strict_mode}
 
 
 def load_config(project_dir):
@@ -101,6 +103,20 @@ def load_config(project_dir):
         if not isinstance(raw["assets"], str):
             raise SahlError("sahl.json: «assets» لازم يكون اسم مجلد")
         cfg.assets = raw["assets"]
+    for key in ("وضع_صارم", "strict", "strict_mode"):
+        if key in raw:
+            value = raw[key]
+            if isinstance(value, bool):
+                cfg.strict_mode = value
+            elif isinstance(value, str) and value.strip() in (
+                    "مفعل", "صح", "true", "on", "yes"):
+                cfg.strict_mode = True
+            elif isinstance(value, str) and value.strip() in (
+                    "مقفل", "غلط", "false", "off", "no"):
+                cfg.strict_mode = False
+            else:
+                raise SahlError(
+                    "sahl.json: «وضع_صارم» لازم يكون true/false")
     return cfg
 
 
@@ -177,6 +193,7 @@ class MergedProgram:
     entry: str
     imported_stmts: list = field(default_factory=list)  # AST لكل ملف مستورد
     sources: dict = field(default_factory=dict)         # path -> source
+    strict: bool = False  # أي ملف فيه توجيه #صارم
 
     @property
     def app_name(self):
@@ -191,6 +208,7 @@ class _Loader:
         self.files = []
         self.imported_stmts = []
         self.sources = {}
+        self.strict = False
 
     def load_file(self, path, is_entry=False):
         path = os.path.abspath(path)
@@ -212,7 +230,10 @@ class _Loader:
         try:
             stmts = Parser(tokenize(source)).parse()
         except SahlError as e:
-            raise SahlError(e.msg, e.line, filename=os.path.basename(name))
+            raise SahlError(e.msg, e.line, filename=os.path.basename(name),
+                            column=e.column)
+        if getattr(stmts, "strict", False):
+            self.strict = True
         self.sources[name] = source
         if name not in self.files:
             self.files.append(name)
@@ -245,7 +266,7 @@ def load_program(entry_path, project_mode=False):
     return MergedProgram(stmts=stmts, files=loader.files,
                          entry=os.path.abspath(entry_path),
                          imported_stmts=loader.imported_stmts,
-                         sources=loader.sources)
+                         sources=loader.sources, strict=loader.strict)
 
 
 def load_source_program(source, base_dir=None, name="<source>", project_mode=False):
@@ -253,15 +274,17 @@ def load_source_program(source, base_dir=None, name="<source>", project_mode=Fal
     stmts = loader.load_source(source, base_dir, name)
     return MergedProgram(stmts=stmts, files=loader.files, entry=name,
                          imported_stmts=loader.imported_stmts,
-                         sources=loader.sources)
+                         sources=loader.sources, strict=loader.strict)
 
 
 def check_target(path):
     """فحص دلالي لملف/مشروع؛ يرجع (Target, MergedProgram, [errors])."""
     target = resolve_target(path)
     program = load_program(target.entry, project_mode=target.is_project)
+    strict = program.strict or bool(
+        target.config is not None and target.config.strict_mode)
     errors = analyze(program.stmts, project_mode=target.is_project,
-                     imported_stmts=program.imported_stmts)
+                     imported_stmts=program.imported_stmts, strict=strict)
     return target, program, errors
 
 
@@ -788,15 +811,16 @@ def build_apk(source_path, out_apk, package=None, extra_java_dirs=None,
                 "أو حطهم في .toolchain جنب sahlc.py")
 
     program = load_program(target.entry, project_mode=target.is_project)
+    strict = program.strict or bool(cfg is not None and cfg.strict_mode)
     errors = analyze(program.stmts, project_mode=target.is_project,
-                     imported_stmts=program.imported_stmts)
+                     imported_stmts=program.imported_stmts, strict=strict)
     if errors:
         raise errors[0]
     source = program.sources[target.entry]
     java_code, app_name, permissions = transpile(
         source, package, base_dir=os.path.dirname(target.entry),
         filename=target.entry, project_mode=target.is_project,
-        theme=cfg.theme if cfg else None, _program=program)
+        theme=cfg.theme if cfg else None, _program=program, strict=strict)
     app_name = app_name_override or (cfg.name if cfg and not program.app_name else app_name)
     for perm in normalize_permissions(cfg.permissions if cfg else []) + \
             integration_permissions(cfg.integrations if cfg else []) + \

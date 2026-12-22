@@ -5,12 +5,15 @@ from .ast_utils import (COLLECTION_BUILTINS, app_blocks, child_blocks,
                         literal_type, split_type, stmt_exprs, stmt_extras,
                         stmt_line, top_level_declarations, walk_exprs,
                         walk_stmts)
-from .errors import SahlError
+from .errors import SahlError, did_you_mean
 from .stdlib_registry import STDLIB_MODULES, is_stdlib_module
 
 KNOWN_TYPES = {"رقم", "نص", "منطقي", "قائمة", "قاموس", "فاضي", "اي", "أي",
                "عنصر", "مدى", "دالة", "number", "string", "bool", "list",
-               "dict", "any", "range", "function"}
+               "dict", "any", "range", "function",
+               # تزامن منظم: مهمة<رقم>، قناة<نص>، تدفق<رقم>
+               "مهمة", "قناة", "تدفق", "مستقبل",
+               "task", "channel", "flow", "future"}
 _TYPE_ALIASES = {"number": "رقم", "string": "نص", "bool": "منطقي",
                  "list": "قائمة", "dict": "قاموس", "any": "اي"}
 THEME_NAMES = ("sage", "night", "sand", "ocean", "هادي", "ليلي", "رملي", "بحري",
@@ -74,9 +77,13 @@ def _type_known(hint, classes, aliases, type_params):
 
 def _check_hint(hint, line, errors, classes, aliases, type_params):
     if hint and not _type_known(hint, classes, aliases, type_params):
+        base = split_type(hint)[0]
         errors.append(SahlError(
-            f"نوع مش معروف: «{hint}» — المتاح: رقم، نص، منطقي، قائمة، قاموس، "
-            f"اي، أو صنف/واجهة/تعداد/اسم_نوع معرف، و؟ للفراغ (نص؟)", line))
+            f"نوع مش معروف: «{hint}»"
+            + did_you_mean(base, KNOWN_TYPES | set(classes) | set(aliases)
+                           | set(type_params))
+            + " — المتاح: رقم، نص، منطقي، قائمة، قاموس، مهمة، قناة، تدفق، "
+            "اي، أو صنف/واجهة/تعداد/اسم_نوع معرف، و؟ للفراغ (نص؟)", line))
 
 
 def _check_types_and_params(stmts, errors, decls=None):
@@ -566,6 +573,256 @@ def _check_v10(stmts, errors, decls):
                             f"«{callee}» ناقصه قيمة المعامل «{pname}»", line))
 
 
+def _hint_contains(hint, name):
+    if not hint:
+        return False
+    base, args, _n = split_type(hint)
+    return base == name or any(_hint_contains(a, name) for a in args)
+
+
+def _is_nullable_hint(hint, aliases):
+    if not hint:
+        return True
+    base, _a, nullable = split_type(hint)
+    if nullable or base in ("اي", "أي", "عنصر", "any", "فاضي"):
+        return True
+    if base in aliases:
+        return _is_nullable_hint(aliases[base], aliases)
+    return False
+
+
+def _declared_var_types(stmts):
+    """اسم متغير/معامل/حقل -> نوعه المعلن (أول إعلان يكسب)."""
+    types = {}
+    for stmt in walk_stmts(stmts):
+        if stmt[0] == "let" and len(stmt) > 4 and stmt[4]:
+            types.setdefault(stmt[1], stmt[4])
+        if stmt[0] == "fun":
+            for pname, hint in stmt_extras(stmt).get("param_types", {}).items():
+                types.setdefault(pname, hint)
+        for expr in stmt_exprs(stmt):
+            for node in walk_exprs(expr):
+                if node[0] == "lambda":
+                    for pname, hint in stmt_extras(node).get(
+                            "param_types", {}).items():
+                        types.setdefault(pname, hint)
+    return types
+
+
+def _check_strict(stmts, errors, decls):
+    """الوضع الصارم (#صارم / وضع_صارم في sahl.json): التحذيرات أخطاء.
+
+    متغير/معامل من غير نوع، وتعيين فاضي (أو قيمة قابلة للفراغ)
+    لهدف نوعه مش قابل للفراغ.
+    """
+    _classes, aliases, _functions, _tp = decls
+    var_types = _declared_var_types(stmts)
+
+    def null_problem(target_hint, value_node, what, line):
+        if not target_hint or _is_nullable_hint(target_hint, aliases):
+            return
+        if value_node is not None and value_node[0] == "null":
+            errors.append(SahlError(
+                f"الوضع الصارم: {what} نوعه «{target_hint}» مش قابل للفراغ، "
+                f"ماينفعش ياخد فاضي (اكتب {target_hint}؟ لو ممكن يبقى فاضي)",
+                line))
+        elif value_node is not None and value_node[0] == "var":
+            source_hint = var_types.get(value_node[1])
+            if source_hint and _is_nullable_hint(source_hint, aliases) \
+                    and split_type(source_hint)[2]:
+                errors.append(SahlError(
+                    f"الوضع الصارم: {what} نوعه «{target_hint}» مش قابل "
+                    f"للفراغ، بس «{value_node[1]}» نوعه «{source_hint}» "
+                    f"ممكن يبقى فاضي — استخدم ?: أو ?.", line))
+
+    def visit(block, return_type=None):
+        for stmt in block or []:
+            kind, line = stmt[0], stmt_line(stmt)
+            extras = stmt_extras(stmt)
+            if kind == "let":
+                hint = stmt[4] if len(stmt) > 4 else None
+                if not hint:
+                    errors.append(SahlError(
+                        f"الوضع الصارم: المتغير «{stmt[1]}» من غير نوع — "
+                        f"اكتب: متغير {stmt[1]}: رقم = ... (أو نص/منطقي/اي)",
+                        line))
+                # فاضي حرفي في let بيتمسك أصلاً في فحص الأنواع العام
+            if kind == "fun":
+                param_types = extras.get("param_types", {})
+                for pname in stmt[2]:
+                    if pname not in param_types:
+                        errors.append(SahlError(
+                            f"الوضع الصارم: المعامل «{pname}» في الدالة "
+                            f"«{stmt[1]}» من غير نوع — اكتب {pname}: رقم",
+                            line))
+                visit(stmt[3], extras.get("return_type"))
+                continue
+            if kind == "class":
+                for member in stmt[2]:
+                    visit([member])
+                continue
+            if kind == "assign" and stmt[2] == "=":
+                target = stmt[1]
+                if target[0] == "var":
+                    null_problem(var_types.get(target[1]), stmt[3],
+                                 f"«{target[1]}»", line)
+                elif target[0] == "index" and target[2][0] == "str":
+                    null_problem(var_types.get(target[2][1]), stmt[3],
+                                 f"الحقل «{target[2][1]}»", line)
+            if kind == "return" and return_type:
+                null_problem(return_type, stmt[1], "قيمة الرجوع", line)
+            # معاملات لامبدا من غير نوع
+            for expr in stmt_exprs(stmt):
+                for node in walk_exprs(expr):
+                    if node[0] == "lambda":
+                        ptypes = stmt_extras(node).get("param_types", {})
+                        for pname in node[1]:
+                            if pname not in ptypes:
+                                errors.append(SahlError(
+                                    f"الوضع الصارم: معامل الدالة المجهولة "
+                                    f"«{pname}» من غير نوع — اكتب {pname}: رقم",
+                                    node[3]))
+            for child in child_blocks(stmt):
+                visit(child, return_type)
+    visit(stmts)
+
+
+def analyze_warnings(stmts, imported_stmts=None):
+    """تحذيرات الوضع الصارم من غير ما تبقى أخطاء (للمدقق/المحرر)."""
+    errors = []
+    _check_strict(stmts, errors, _collect_declarations(stmts, imported_stmts))
+    return errors
+
+
+def _check_variance(stmts, errors, decls):
+    """تباين عام: منتج (out) مخرجات بس، مستهلك (in) مدخلات بس.
+
+    + توافق تعيين: مصدر<منتج نوع> يقبل ابن، مستقبل<مستهلك نوع>
+    يقبل أب، والثابت لازم نفس النوع.
+    """
+    classes, aliases, _functions, _tp = decls
+    var_types = _declared_var_types(stmts)
+
+    def position_problem(owner, variance, hint, where, line):
+        for param, kind in (variance or {}).items():
+            if not _hint_contains(hint, param):
+                continue
+            if kind == "out" and where == "in":
+                errors.append(SahlError(
+                    f"تباين غلط: «{param}» منتج (out) في «{owner}» بيطلع "
+                    f"قيم بس، ماينفعش يبقى معامل/حقل بيستقبل «{hint}»", line))
+            if kind == "in" and where == "out":
+                errors.append(SahlError(
+                    f"تباين غلط: «{param}» مستهلك (in) في «{owner}» بيستقبل "
+                    f"قيم بس، ماينفعش يرجع/يطلع «{hint}»", line))
+
+    for stmt in walk_stmts(stmts):
+        line, extras = stmt_line(stmt), stmt_extras(stmt)
+        variance = extras.get("type_variance", {})
+        if stmt[0] == "class" and variance:
+            for member in stmt[2]:
+                if member[0] == "let" and len(member) > 4 and member[4]:
+                    # حقل متغير = مدخل ومخرج معاً: أي تباين ممنوع فيه
+                    position_problem(stmt[1], variance, member[4], "in", line)
+                    position_problem(stmt[1], variance, member[4], "out", line)
+                if member[0] == "fun":
+                    mextras = stmt_extras(member)
+                    for hint in mextras.get("param_types", {}).values():
+                        position_problem(stmt[1], variance, hint, "in", line)
+                    if mextras.get("return_type"):
+                        position_problem(stmt[1], variance,
+                                         mextras["return_type"], "out", line)
+        if stmt[0] == "fun" and variance:
+            for hint in extras.get("param_types", {}).values():
+                position_problem(stmt[1], variance, hint, "in", line)
+            if extras.get("return_type"):
+                position_problem(stmt[1], variance, extras["return_type"],
+                                 "out", line)
+
+    def assignment_problem(target_hint, value_node, line):
+        if not target_hint or value_node is None:
+            return
+        tbase, targs, _tn = split_type(target_hint)
+        if tbase not in classes or not targs:
+            return
+        source_hint = None
+        if value_node[0] == "var":
+            source_hint = var_types.get(value_node[1])
+        elif value_node[0] == "call" and value_node[1][0] == "var" \
+                and value_node[1][1] == tbase and len(value_node) > 4 \
+                and value_node[4]:
+            source_hint = f"{tbase}<{'، '.join(value_node[4])}>"
+        if not source_hint:
+            return
+        sbase, sargs, _sn = split_type(source_hint)
+        if sbase != tbase or len(sargs) != len(targs):
+            return
+        info = stmt_extras(classes[tbase])
+        variance = info.get("type_variance", {})
+        for param, want, got in zip(info.get("type_params", []), targs, sargs):
+            kind = variance.get(param)
+            ok = (_is_subtype_name(got, want, classes, aliases)
+                  if kind == "out" else
+                  _is_subtype_name(want, got, classes, aliases)
+                  if kind == "in" else
+                  split_type(got)[0] == split_type(want)[0])
+            if not ok:
+                label = {"out": "منتج (out)", "in": "مستهلك (in)"}.get(
+                    kind, "ثابت")
+                errors.append(SahlError(
+                    f"تباين غلط: «{tbase}» معاملها «{param}» {label} — "
+                    f"«{source_hint}» ماينفعش يتعين في «{target_hint}»", line))
+
+    for stmt in walk_stmts(stmts):
+        if stmt[0] == "let" and len(stmt) > 4:
+            assignment_problem(stmt[4], stmt[2], stmt_line(stmt))
+        if stmt[0] == "assign" and stmt[1][0] == "var":
+            assignment_problem(var_types.get(stmt[1][1]), stmt[3],
+                               stmt_line(stmt))
+
+
+def _check_concurrency(stmts, errors):
+    """فحص تزامن: اطلق/الغاء/قناة/تدفق/مهمة بوسائط معقولة."""
+    for stmt in walk_stmts(stmts):
+        line = stmt_line(stmt)
+        if stmt[0] == "cancel" and stmt[1] is not None \
+                and stmt[1][0] in ("num", "str", "bool", "list", "dict"):
+            errors.append(SahlError(
+                "«الغاء» بياخد مهمة: الغاء م (أو م.الغ())", line))
+        for expr in stmt_exprs(stmt):
+            for node in walk_exprs(expr):
+                if node[0] == "launch" and node[1][0] in (
+                        "num", "str", "bool", "list", "dict", "null"):
+                    errors.append(SahlError(
+                        "«اطلق» بياخد دالة أو نداء دالة: "
+                        "اطلق دالة() { ... } أو اطلق شغل()", node[2]))
+                if node[0] == "cancel_expr" and node[1] is not None \
+                        and node[1][0] in ("num", "str", "bool", "list", "dict"):
+                    errors.append(SahlError(
+                        "«الغاء» بياخد مهمة: الغاء م (أو م.الغ())", node[2]))
+                if node[0] == "call" and node[1][0] == "var":
+                    name, args = node[1][1], node[2]
+                    if name in ("قناة", "channel") and args:
+                        got = literal_type(args[0])
+                        if got and got != "رقم":
+                            errors.append(SahlError(
+                                "سعة «قناة» لازم تكون رقم: قناة(2)", line))
+                        if (args[0][0] == "num" and args[0][1] < 0) or \
+                                (args[0][0] == "unary" and args[0][1] == "-"
+                                 and args[0][2][0] == "num"):
+                            errors.append(SahlError(
+                                "سعة «قناة» ماينفعش تكون سالبة", line))
+                    if name in ("مهمة", "task") and not args:
+                        errors.append(SahlError(
+                            "«مهمة» بتاخد دالة تشغلها: "
+                            "مهمة(دالة() { ... })", line))
+                    if name in ("تدفق", "flow") and args \
+                            and literal_type(args[0]) in ("رقم", "نص", "منطقي"):
+                        errors.append(SahlError(
+                            "«تدفق» بياخد دالة منتجة أو قائمة: "
+                            "تدفق(دالة(باث) { باث.ابث(1) })", line))
+
+
 def _check_theme_animate(stmts, errors):
     for stmt in walk_stmts(stmts):
         if stmt[0] == "theme":
@@ -612,7 +869,8 @@ def _check_pages(stmts, errors):
     return pages
 
 
-def _check_control_flow(stmts, errors, in_function=False, in_loop=False):
+def _check_control_flow(stmts, errors, in_function=False, in_loop=False,
+                        in_scope=False):
     for stmt in stmts:
         kind = stmt[0]
         if kind == "return" and not in_function:
@@ -621,6 +879,11 @@ def _check_control_flow(stmts, errors, in_function=False, in_loop=False):
             errors.append(SahlError(
                 f"«{'اقطع' if kind == 'break' else 'كمل'}» لازم تكون جوه حلقة كرر/طالما",
                 stmt_line(stmt)))
+        if kind == "cancel" and stmt[1] is None \
+                and not in_scope and not in_function:
+            errors.append(SahlError(
+                "«الغاء» من غير هدف لازم تكون جوه نطاق_متزامن أو دالة "
+                "شغالة كمهمة", stmt_line(stmt)))
         if kind == "app" and in_function:
             errors.append(SahlError("كتلة «تطبيق» ماينفعش تكون جوه دالة", stmt_line(stmt)))
         for block in child_blocks(stmt):
@@ -628,11 +891,18 @@ def _check_control_flow(stmts, errors, in_function=False, in_loop=False):
                 block, errors,
                 in_function=in_function or kind in ("fun", "button", "chip", "listitem"),
                 in_loop=in_loop and kind not in ("fun", "button", "chip", "listitem")
-                or kind in ("while", "for_range", "for_in"))
+                or kind in ("while", "for_range", "for_in"),
+                in_scope=in_scope or kind == "scope")
 
 
-def analyze(stmts, project_mode=False, imported_stmts=None):
-    """يرجع قائمة أخطاء دلالية (فاضية = سليم). imported_stmts: ASTs الملفات المستوردة."""
+def analyze(stmts, project_mode=False, imported_stmts=None, strict=None):
+    """يرجع قائمة أخطاء دلالية (فاضية = سليم).
+
+    strict=None يعني خد الوضع الصارم من توجيه #صارم في المصدر؛
+    strict=True (من وضع_صارم في sahl.json) بيحول تحذيرات الأنواع لأخطاء.
+    """
+    if strict is None:
+        strict = bool(getattr(stmts, "strict", False))
     errors = []
     apps = app_blocks(stmts)
     if len(apps) > 1:
@@ -669,15 +939,20 @@ def analyze(stmts, project_mode=False, imported_stmts=None):
     _check_types_and_params(stmts, errors, decls)
     _check_classes(stmts, errors, decls)
     _check_v10(stmts, errors, decls)
+    _check_variance(stmts, errors, decls)
+    _check_concurrency(stmts, errors)
+    if strict:
+        _check_strict(stmts, errors, decls)
     _check_theme_animate(stmts, errors)
     _check_pages(stmts, errors)
     _check_control_flow(stmts, errors)
     return errors
 
 
-def check(stmts, project_mode=False, imported_stmts=None):
+def check(stmts, project_mode=False, imported_stmts=None, strict=None):
     """يفحص ويرمي أول خطأ دلالي كـ SahlError."""
-    errors = analyze(stmts, project_mode=project_mode, imported_stmts=imported_stmts)
+    errors = analyze(stmts, project_mode=project_mode,
+                     imported_stmts=imported_stmts, strict=strict)
     if errors:
         raise errors[0]
     return True

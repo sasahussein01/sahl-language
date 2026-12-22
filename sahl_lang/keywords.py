@@ -25,6 +25,11 @@ KEYWORDS = {
     "امتداد": "EXTENSION", "extension": "EXTENSION",
     "غير_متزامن": "ASYNC", "async": "ASYNC",
     "انتظر": "AWAIT", "await": "AWAIT",
+    # تزامن منظم (1.0 wave2): نطاق بيستنى أولاده، إطلاق، إلغاء تعاوني.
+    # مهمة/قناة/تدفق مش كلمات محجوزة (أسماء أصناف موجودة) — دوال مدمجة.
+    "نطاق_متزامن": "SCOPE", "scope": "SCOPE",
+    "اطلق": "LAUNCH", "أطلق": "LAUNCH", "launch": "LAUNCH",
+    "الغاء": "CANCEL", "إلغاء": "CANCEL", "cancel": "CANCEL",
     "طابق": "MATCH", "match": "MATCH",
     "حالة": "CASE", "case": "CASE",
     "اخيرا": "FINALLY", "أخيرا": "FINALLY", "ارمي": "THROW",

@@ -280,15 +280,16 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
                 "(platform 34 + build-tools 34) أو حطهم في .toolchain")
 
     program = load_program(target.entry, project_mode=target.is_project)
+    strict = program.strict or bool(cfg is not None and cfg.strict_mode)
     errors = analyze(program.stmts, project_mode=target.is_project,
-                     imported_stmts=program.imported_stmts)
+                     imported_stmts=program.imported_stmts, strict=strict)
     if errors:
         raise errors[0]
     java_code, app_name, permissions = transpile(
         program.sources[target.entry], package,
         base_dir=os.path.dirname(target.entry), filename=target.entry,
         project_mode=target.is_project, theme=cfg.theme if cfg else None,
-        _program=program)
+        _program=program, strict=strict)
     if cfg and not program.app_name:
         app_name = cfg.name
     for perm in normalize_permissions(cfg.permissions if cfg else []) + \

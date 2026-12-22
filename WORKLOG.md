@@ -38,3 +38,6 @@ Parity (interpreter UI + stdlib codegen), structured concurrency+strict+error qu
 
 ## 01:12 wave2 parity done
 Interpreter UI builtins (23), stdlib v10 Java runtime SahlStd in APK, module error listing. +13 tests. Remaining fail: الغاء keyword (concurrency agent).
+
+## 01:18 wave2 concurrency/strict done
+Structured concurrency, channels, flow, strict mode, error line/col+did-you-mean+stack, variance. +65 tests, total 787 all passing.
