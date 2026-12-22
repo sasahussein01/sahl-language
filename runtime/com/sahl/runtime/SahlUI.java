@@ -261,6 +261,56 @@ public final class SahlUI {
         return v;
     }
 
+    /** شريط_تقدم(نسبة): calm Material progress bar, value 0..100. */
+    public static android.widget.ProgressBar progress(ViewGroup parent, Object percent) {
+        Context c = parent.getContext();
+        android.widget.ProgressBar bar = new android.widget.ProgressBar(
+                c, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setProgress(clampPercent(percent));
+        bar.getProgressDrawable().setColorFilter(ACCENT,
+                android.graphics.PorterDuff.Mode.SRC_IN);
+        LinearLayout.LayoutParams p = lp(parent, 12);
+        p.height = dp(c, 10);
+        parent.addView(bar, p);
+        enter(bar, parent.getChildCount());
+        return bar;
+    }
+
+    public static Object setProgress(Object view, Object percent) {
+        if (view instanceof android.widget.ProgressBar) {
+            final android.widget.ProgressBar bar = (android.widget.ProgressBar) view;
+            final int target = clampPercent(percent);
+            bar.post(() -> android.animation.ObjectAnimator
+                    .ofInt(bar, "progress", bar.getProgress(), target)
+                    .setDuration(350).start());
+        }
+        return percent;
+    }
+
+    private static int clampPercent(Object percent) {
+        int v = percent instanceof Number ? (int) SahlRT.num(percent) : 0;
+        return Math.max(0, Math.min(100, v));
+    }
+
+    /** مفتاح("نص"): Material switch row. قيمة_المفتاح(م) reads it. */
+    public static android.widget.Switch toggle(ViewGroup parent, Object label) {
+        Context c = parent.getContext();
+        android.widget.Switch sw = new android.widget.Switch(c);
+        sw.setText(SahlRT.text(label));
+        sw.setTextSize(16);
+        sw.setTextColor(TEXT);
+        sw.setPadding(dp(c, 8), dp(c, 12), dp(c, 8), dp(c, 12));
+        parent.addView(sw, lp(parent, 10));
+        enter(sw, parent.getChildCount());
+        return sw;
+    }
+
+    public static Object toggleValue(Object view) {
+        return view instanceof android.widget.Switch
+                && ((android.widget.Switch) view).isChecked();
+    }
+
     /** Built-in Lottie-style animated component (subset player, calm loop). */
     public static View lottie(ViewGroup parent, Object name) {
         Context c = parent.getContext();
