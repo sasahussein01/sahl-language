@@ -308,4 +308,134 @@ public final class SahlRT {
         return null;
     }
     public static Object now() { return System.currentTimeMillis(); }
+    public static Object date() {
+        return new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",
+                java.util.Locale.US).format(new java.util.Date());
+    }
+    public static Object year() { return (long) java.util.Calendar.getInstance().get(java.util.Calendar.YEAR); }
+    public static Object month() { return (long) (java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1); }
+    public static Object day() { return (long) java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH); }
+
+    // ---------- standard library: math ----------
+    public static Object sqrt(Object v) { return norm(Math.sqrt(num(v))); }
+    public static Object pow(Object a, Object b) { return norm(Math.pow(num(a), num(b))); }
+    public static Object abs(Object v) { return norm(Math.abs(num(v))); }
+    public static Object floor(Object v) { return norm(Math.floor(num(v))); }
+    public static Object ceil(Object v) { return norm(Math.ceil(num(v))); }
+    public static Object round(Object v) { return Math.round(num(v)); }
+    public static Object max(Object... a) {
+        double m = num(a[0]); for (Object x : a) m = Math.max(m, num(x)); return norm(m);
+    }
+    public static Object min(Object... a) {
+        double m = num(a[0]); for (Object x : a) m = Math.min(m, num(x)); return norm(m);
+    }
+    public static Object random(Object... a) {
+        if (a.length > 1) {
+            long lo = (long) num(a[0]), hi = (long) num(a[1]);
+            return lo + (long) (Math.random() * (hi - lo + 1));
+        }
+        return Math.random();
+    }
+
+    // ---------- standard library: strings ----------
+    public static Object split(Object s, Object... sep) {
+        String[] parts = sep.length > 0
+                ? text(s).split(java.util.regex.Pattern.quote(text(sep[0])))
+                : text(s).trim().split("\\s+");
+        List<Object> r = new ArrayList<>();
+        for (String p : parts) r.add(p);
+        return r;
+    }
+    public static Object join(Object list, Object... sep) {
+        StringBuilder sb = new StringBuilder();
+        List<?> l = (List<?>) list;
+        for (int i = 0; i < l.size(); i++) {
+            if (i > 0 && sep.length > 0) sb.append(text(sep[0]));
+            sb.append(text(l.get(i)));
+        }
+        return sb.toString();
+    }
+    public static Object upper(Object s) { return text(s).toUpperCase(); }
+    public static Object lower(Object s) { return text(s).toLowerCase(); }
+    public static Object trim(Object s) { return text(s).trim(); }
+    public static Object containsText(Object s, Object part) { return text(s).contains(text(part)); }
+    public static Object replace(Object s, Object from, Object to) {
+        return text(s).replace(text(from), text(to));
+    }
+    public static Object startsWith(Object s, Object p) { return text(s).startsWith(text(p)); }
+    public static Object endsWith(Object s, Object p) { return text(s).endsWith(text(p)); }
+
+    // ---------- standard library: lists ----------
+    @SuppressWarnings("unchecked")
+    public static Object sort(Object list) {
+        List<Object> r = new ArrayList<>((List<Object>) list);
+        r.sort((a, b) -> cmp(a, b));
+        return r;
+    }
+    @SuppressWarnings("unchecked")
+    public static Object reverse(Object list) {
+        List<Object> r = new ArrayList<>((List<Object>) list);
+        java.util.Collections.reverse(r);
+        return r;
+    }
+    public static Object sum(Object list) {
+        double s = 0; for (Object x : (List<?>) list) s += num(x); return norm(s);
+    }
+    public static Object avg(Object list) {
+        List<?> l = (List<?>) list;
+        return l.isEmpty() ? 0L : norm(num(sum(list)) / l.size());
+    }
+    public static Object first(Object list) {
+        List<?> l = (List<?>) list; return l.isEmpty() ? null : l.get(0);
+    }
+    public static Object last(Object list) {
+        List<?> l = (List<?>) list; return l.isEmpty() ? null : l.get(l.size() - 1);
+    }
+    public static Object removeValue(Object list, Object val) {
+        List<Object> r = new ArrayList<>();
+        for (Object x : (List<?>) list) if (!eq(x, val)) r.add(x);
+        return r;
+    }
+    public static Object containsItem(Object list, Object val) {
+        for (Object x : (List<?>) list) if (eq(x, val)) return true;
+        return false;
+    }
+
+    // ---------- functions as values + async ----------
+    public interface SahlFn { Object call(Object... args); }
+
+    public static Object callFn(Object fn, Object... args) {
+        if (fn instanceof SahlFn) return ((SahlFn) fn).call(args);
+        throw new RuntimeException("ده مش دالة عشان تتنادى");
+    }
+    /** بعد(ثواني، دالة): run later on the UI thread without freezing the app. */
+    public static Object after(Object seconds, final Object fn) {
+        long ms = (long) (num(seconds) * 1000);
+        new android.os.Handler(android.os.Looper.getMainLooper())
+                .postDelayed(() -> {
+                    try { callFn(fn); }
+                    catch (Throwable e) { print("خطأ: " + e.getMessage()); }
+                }, ms);
+        return null;
+    }
+    /** خلفية(دالة): run on a background thread. */
+    public static Object background(final Object fn) {
+        new Thread(() -> {
+            try { callFn(fn); }
+            catch (Throwable e) { print("خطأ: " + e.getMessage()); }
+        }).start();
+        return null;
+    }
+    /** Optional type hint check: متغير س: رقم = 5 */
+    public static Object checkType(Object value, Object typeName) {
+        String want = text(typeName);
+        String got = text(typeOf(value));
+        boolean ok = want.equals(got)
+                || (want.equals("قائمة") && value instanceof List)
+                || (want.equals("قاموس") && value instanceof Map)
+                || want.equals("اي") || want.equals("أي");
+        if (!ok) throw new RuntimeException(
+                "النوع غلط: كنت مستني «" + want + "» بس جالي «" + got + "»");
+        return value;
+    }
 }
