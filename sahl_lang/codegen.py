@@ -67,6 +67,25 @@ BUILTINS = {
     "شغل_كود_سهل": "SahlDev.runSahlCode",
     "بدل_السمة": "SahlDev.switchTheme",
     "السمة_الحالية": "SahlDev.currentTheme",
+    # تصميم مخصص ومحادثة (0.5)
+    "توكن_تصميم": "SahlUI.setToken", "design_token": "SahlUI.setToken",
+    "وضع_غامر": "SahlUI.immersive", "حشوة_صفحة": "SahlUI.pagePadding",
+    "خط_مخصص": "SahlDesign.loadFont", "نوع_خط": "SahlDesign.fontStyle",
+    "صورة": None, "ايقونة_ملف": None, "شكل": None, "شعار_متدرج": None,
+    "شبكة": None, "مطلق": None,
+    "وضع_مطلق": "SahlDesign.placeAbsolute", "وزن": "SahlDesign.weight",
+    "خصص": "SahlDesign.style", "حرك_عنصر": "SahlDesign.animateView",
+    "صف_اعداد": "SahlDesign.settingRow",
+    "صف_مفتاح": "SahlDesign.settingToggle",
+    "منتقي_خيارات": "SahlDesign.optionPicker",
+    "شاشة_محادثة": None, "مجموعة_اعدادات": None,
+    "عند_ارسال": "SahlChat.onSend",
+    "عند_زر_محادثة": "SahlChat.onButton",
+    "اضف_رسالة": "SahlChat.addMessage",
+    "مؤشر_كتابة": "SahlChat.typing",
+    "اقتراحات_محادثة": "SahlChat.suggestions",
+    "عين_نموذج": "SahlChat.setModel",
+    "امسح_محادثة": "SahlChat.clearChat",
 }
 
 PERMISSION_MAP = {
@@ -206,15 +225,16 @@ class Codegen:
             body_lines = self.block(body, container, 3)
             self.promoted_stack.pop()
             self.locals_stack.pop()
+            args_name = self.fresh("__args")
             binds = []
             for i, p in enumerate(params):
                 if p in promoted:
-                    binds.append(f"                {self.ident(p)} = args[{i}]; // {p}")
+                    binds.append(f"                {self.ident(p)} = {args_name}[{i}]; // {p}")
                 else:
-                    binds.append(f"                Object {self.ident(p)} = args[{i}]; // {p}")
+                    binds.append(f"                Object {self.ident(p)} = {args_name}[{i}]; // {p}")
             inner = "\n".join(binds + body_lines)
             tail = "\n                return null;" if self._needs_return(body) else ""
-            return "(SahlRT.SahlFn) (args) -> {\n" + inner + tail + "\n            }"
+            return f"(SahlRT.SahlFn) ({args_name}) -> {{\n" + inner + tail + "\n            }"
         if kind == "list":
             inner = ", ".join(self.expr(x, container) for x in node[1])
             return f"SahlRT.list({inner})"
@@ -273,6 +293,22 @@ class Codegen:
                     return f"SahlDev.editor({container}, {arg_str or '\"\"'})"
                 if name == "ترمينال":
                     return f"SahlDev.terminal({container})"
+                if name in ("صورة", "image"):
+                    return f"SahlDesign.image({container}, {arg_str})"
+                if name in ("ايقونة_ملف", "icon_file"):
+                    return f"SahlDesign.iconFile({container}, {arg_str})"
+                if name in ("شكل", "shape"):
+                    return f"SahlDesign.shape({container}, {arg_str})"
+                if name in ("شعار_متدرج", "logo"):
+                    return f"SahlDesign.logoMark({container}, {arg_str})"
+                if name in ("شبكة", "grid"):
+                    return f"SahlDesign.grid({container}, {arg_str or '2L'})"
+                if name in ("مطلق", "absolute"):
+                    return f"SahlDesign.absolute({container}, {arg_str or '220L'})"
+                if name in ("مجموعة_اعدادات", "settings_group"):
+                    return f"SahlDesign.group({container}, {arg_str or chr(34)+chr(34)})"
+                if name in ("شاشة_محادثة", "chat_screen"):
+                    return f"SahlChat.chatScreen({container}, {arg_str})"
                 if name in self.classes:
                     return f"new {self.classes[name]['java']}({arg_str})"
                 if name in BUILTINS and BUILTINS[name]:
@@ -513,6 +549,16 @@ class Codegen:
                     f"new Object[]{{{icons}}});"]
         if kind == "navitem":
             return [f"{pad}// عنصر تنقل: {stmt[1][1] if stmt[1][0] == 'str' else ''}"]
+        if kind in ("glass", "gradientcard"):
+            var = self.fresh(kind)
+            fn = "glass" if kind == "glass" else "gradientCard"
+            return self._container_lines(
+                var, f"SahlDesign.{fn}({container})", stmt[1], pad, indent)
+        if kind == "group":
+            var = self.fresh("group")
+            title = self.expr(stmt[1], container) if stmt[1] is not None else '""'
+            return self._container_lines(
+                var, f"SahlDesign.group({container}, {title})", stmt[2], pad, indent)
         if kind in ("drawer", "listview"):
             var = self.fresh(kind)
             fn = "drawer" if kind == "drawer" else "listView"
@@ -686,6 +732,8 @@ class Codegen:
 import android.app.Activity;
 import android.os.Bundle;
 import android.widget.LinearLayout;
+import com.sahl.runtime.SahlChat;
+import com.sahl.runtime.SahlDesign;
 import com.sahl.runtime.SahlDev;
 import com.sahl.runtime.SahlRT;
 import com.sahl.runtime.SahlUI;

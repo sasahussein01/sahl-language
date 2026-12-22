@@ -260,8 +260,12 @@ class Interpreter:
                         raise SahlError(f"مش قادر أعين العنصر {key!r}", line)
         elif kind == "app":
             self.exec_block(stmt[2], env)
-        elif kind in ("card", "row", "column"):
+        elif kind in ("card", "row", "column", "glass", "gradientcard"):
             self.exec_block(stmt[1], Env(env))
+        elif kind == "group":
+            if stmt[1] is not None:
+                print(f"[مجموعة: {to_text(self.eval(stmt[1], env))}]", file=self.out)
+            self.exec_block(stmt[2], Env(env))
         elif kind in ("heading", "subtitle"):
             print(to_text(self.eval(stmt[1], env)), file=self.out)
         elif kind == "button":

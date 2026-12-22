@@ -112,6 +112,43 @@ def make_builtins(out, after, background):
         "بعد": lambda a, line: after(a, line),
         "خلفية": lambda a, line: background(a, line),
     })
+    # ---- تصميم مخصص ومحادثة (0.5) — المفسر: قيم رمزية ----
+    builtins.update({
+        "توكن_تصميم": lambda a, line: a[1] if len(a) > 1 else None,
+        "design_token": lambda a, line: a[1] if len(a) > 1 else None,
+        "وضع_غامر": lambda a, line: True,
+        "حشوة_صفحة": lambda a, line: a[0] if a else 20,
+        "خط_مخصص": lambda a, line: a[0] if a else "",
+        "نوع_خط": lambda a, line: a[0] if a else "",
+        "صورة": lambda a, line: {"__image": a[0] if a else ""},
+        "ايقونة_ملف": lambda a, line: {"__icon_file": a[0] if a else ""},
+        "شكل": lambda a, line: {"__shape": a[0] if a else ""},
+        "شعار_متدرج": lambda a, line: {"__logo": a[0] if a else ""},
+        "شبكة": lambda a, line: {"__grid": a[0] if a else 2},
+        "مطلق": lambda a, line: {"__absolute": a[0] if a else 220},
+        "وضع_مطلق": lambda a, line: a[0] if a else None,
+        "وزن": lambda a, line: a[0] if a else None,
+        "خصص": lambda a, line: a[0] if a else None,
+        "حرك_عنصر": lambda a, line: a[0] if a else None,
+        "صف_اعداد": lambda a, line: print(
+            f"[إعداد: {to_text(a[1]) if len(a) > 1 else ''}]", file=out),
+        "صف_مفتاح": lambda a, line: print(
+            f"[مفتاح: {to_text(a[1]) if len(a) > 1 else ''}]", file=out),
+        "منتقي_خيارات": lambda a, line: print(
+            f"[منتقي: {to_text(a[0]) if a else ''}]", file=out),
+        "مجموعة_اعدادات": lambda a, line: {"__group": a[0] if a else ""},
+        "شاشة_محادثة": lambda a, line: {"__chat": a[0] if a else "نور",
+                                        "__messages": []},
+        "عند_ارسال": lambda a, line: a[1] if len(a) > 1 else None,
+        "عند_زر_محادثة": lambda a, line: a[2] if len(a) > 2 else None,
+        "اضف_رسالة": lambda a, line: print(
+            f"[{to_text(a[1]) if len(a) > 1 else ''}] "
+            f"{to_text(a[2]) if len(a) > 2 else ''}", file=out),
+        "مؤشر_كتابة": lambda a, line: a[1] if len(a) > 1 else False,
+        "اقتراحات_محادثة": lambda a, line: a[1] if len(a) > 1 else [],
+        "عين_نموذج": lambda a, line: a[1] if len(a) > 1 else "",
+        "امسح_محادثة": lambda a, line: a[0] if a else None,
+    })
     # ---- تكاملات: شبكة/طقس/حساسات/قاعدة بيانات (المفسر) ----
     _db = {}
 

@@ -38,13 +38,16 @@ class ProjectConfig:
     hot_reload: dict = field(default_factory=lambda: {
         "enabled": True, "watch": ["src"], "debounce_ms": 300})
     integrations: list = field(default_factory=list)  # مثال: ["http", "weather"]
+    icon: object = None   # "assets/icons/app-icon.png" أو {letter, gradient:[أ,ب]}
+    assets: str = "assets"  # مجلد الأصول: images/icons/fonts/lottie
     raw: dict = field(default_factory=dict)
 
     def to_dict(self):
         return {"name": self.name, "package": self.package, "entry": self.entry,
                 "version": self.version, "permissions": list(self.permissions),
                 "theme": self.theme, "hot_reload": dict(self.hot_reload),
-                "integrations": list(self.integrations)}
+                "integrations": list(self.integrations),
+                "icon": self.icon, "assets": self.assets}
 
 
 def load_config(project_dir):
@@ -88,6 +91,14 @@ def load_config(project_dir):
                 not all(isinstance(i, str) for i in raw["integrations"]):
             raise SahlError("sahl.json: «integrations» لازم تكون قائمة نصوص")
         cfg.integrations = list(raw["integrations"])
+    if "icon" in raw:
+        if not isinstance(raw["icon"], (str, dict)):
+            raise SahlError("sahl.json: «icon» مسار صورة أو قاموس {letter, gradient}")
+        cfg.icon = raw["icon"]
+    if "assets" in raw:
+        if not isinstance(raw["assets"], str):
+            raise SahlError("sahl.json: «assets» لازم يكون اسم مجلد")
+        cfg.assets = raw["assets"]
     return cfg
 
 
@@ -382,7 +393,8 @@ def _run_tool(cmd):
     return r
 
 
-def manifest_xml(package, app_name, permissions, activity=".MainActivity"):
+def manifest_xml(package, app_name, permissions, activity=".MainActivity",
+                 icon="@drawable/ic_launcher"):
     perms = "\n".join(
         f'    <uses-permission android:name="{p}" />' for p in permissions)
     return f"""<?xml version="1.0" encoding="utf-8"?>
@@ -391,7 +403,7 @@ def manifest_xml(package, app_name, permissions, activity=".MainActivity"):
 {perms}
     <application
         android:label="{app_name}"
-        android:icon="@drawable/ic_launcher"
+        android:icon="{icon}"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name="{activity}" android:exported="true"
@@ -404,6 +416,104 @@ def manifest_xml(package, app_name, permissions, activity=".MainActivity"):
     </application>
 </manifest>
 """
+
+
+def _hex_rgb(value, fallback=(15, 118, 110)):
+    try:
+        v = str(value).lstrip("#")
+        return tuple(int(v[i:i + 2], 16) for i in (0, 2, 4))
+    except Exception:
+        return fallback
+
+
+def generate_app_icon(project_dir, cfg, res_dir):
+    """أيقونة تطبيق: صورة من assets/icons أو توليد تدرج+حرف من sahl.json.
+    يرجع مرجع الأيقونة للمانيفست أو None للافتراضية."""
+    icon_cfg = cfg.icon if cfg else None
+    if icon_cfg is None and project_dir:
+        for cand in ("assets/icons/app-icon.png", "assets/icon.png"):
+            if os.path.isfile(os.path.join(project_dir, cand)):
+                icon_cfg = cand
+                break
+    if icon_cfg is None:
+        return None
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except ImportError:
+        return None
+    size = 512
+    img = None
+    if isinstance(icon_cfg, str) and project_dir:
+        path = os.path.join(project_dir, icon_cfg)
+        if os.path.isfile(path):
+            img = Image.open(path).convert("RGBA").resize((size, size))
+    if img is None:
+        spec = icon_cfg if isinstance(icon_cfg, dict) else {}
+        grad = spec.get("gradient") or ["#0F766E", "#F59E0B"]
+        a = _hex_rgb(grad[0])
+        b = _hex_rgb(grad[1] if len(grad) > 1 else grad[0], (245, 158, 11))
+        img = Image.new("RGBA", (size, size))
+        px = img.load()
+        for y in range(size):
+            for x in range(size):
+                t = (x + y) / (2 * size)
+                px[x, y] = tuple(int(a[i] + (b[i] - a[i]) * t)
+                                 for i in range(3)) + (255,)
+        draw = ImageDraw.Draw(img)
+        letter = str(spec.get("letter") or (cfg.name[:1] if cfg else "س"))
+        font = None
+        for cand in ("/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf",
+                     "/usr/share/fonts/truetype/noto/NotoSansArabic-Bold.ttf",
+                     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
+            if os.path.isfile(cand):
+                try:
+                    font = ImageFont.truetype(cand, 300)
+                    break
+                except Exception:
+                    pass
+        draw.text((size // 2, size // 2), letter, font=font,
+                  fill=(255, 255, 255, 255), anchor="mm")
+    mip = os.path.join(os.path.dirname(res_dir), "mipmap-xxxhdpi")
+    os.makedirs(mip, exist_ok=True)
+    img.save(os.path.join(mip, "ic_launcher.png"))
+    img.save(os.path.join(mip, "ic_launcher_foreground.png"))
+    # أيقونة تكيفية (adaptive) لأندرويد 8+ — الخلفية لون والمقدمة صورة
+    # (ممنوع الإشارة لنفس الاسم وإلا يحصل تكرار لا نهائي)
+    anydpi = os.path.join(os.path.dirname(res_dir), "mipmap-anydpi-v26")
+    os.makedirs(anydpi, exist_ok=True)
+    with open(os.path.join(anydpi, "ic_launcher.xml"), "w", encoding="utf-8") as f:
+        f.write('<?xml version="1.0" encoding="utf-8"?>\n'
+                '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                '    <background android:drawable="@color/ic_launcher_background"/>\n'
+                '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n'
+                '</adaptive-icon>\n')
+    values = os.path.join(os.path.dirname(res_dir), "values")
+    os.makedirs(values, exist_ok=True)
+    with open(os.path.join(values, "ic_launcher_background.xml"),
+              "w", encoding="utf-8") as f:
+        f.write('<?xml version="1.0" encoding="utf-8"?>\n'
+                '<resources>\n'
+                '    <color name="ic_launcher_background">#0F766E</color>\n'
+                '</resources>\n')
+    return "@mipmap/ic_launcher"
+
+
+def _project_assets(project_dir, cfg):
+    """ملفات مجلد الأصول (images/icons/fonts/lottie) لدخول الـAPK."""
+    if not project_dir:
+        return []
+    base = os.path.join(project_dir, cfg.assets if cfg else "assets")
+    out = []
+    if os.path.isdir(base):
+        for root, _dirs, files in os.walk(base):
+            for fn in sorted(files):
+                if fn.lower().endswith((".md", ".svg")):
+                    continue
+                full = os.path.join(root, fn)
+                rel = os.path.relpath(full, base)
+                out.append((full, "assets/" + rel.replace(os.sep, "/")))
+    return out
+
 
 
 def build_apk(source_path, out_apk, package=None, extra_java_dirs=None,
@@ -469,9 +579,11 @@ def build_apk(source_path, out_apk, package=None, extra_java_dirs=None,
     os.makedirs(res_dir)
     with open(os.path.join(res_dir, "ic_launcher.xml"), "w", encoding="utf-8") as f:
         f.write(ICON_XML)
+    icon_ref = generate_app_icon(target.project_dir, cfg, res_dir) \
+        or "@drawable/ic_launcher"
     manifest = os.path.join(work, "AndroidManifest.xml")
     with open(manifest, "w", encoding="utf-8") as f:
-        f.write(manifest_xml(package, app_name, permissions))
+        f.write(manifest_xml(package, app_name, permissions, icon=icon_ref))
 
     classes = os.path.join(work, "classes")
     os.makedirs(classes)
@@ -498,6 +610,8 @@ def build_apk(source_path, out_apk, package=None, extra_java_dirs=None,
                "--min-sdk-version", "26", "--target-sdk-version", "34", compiled])
     with zipfile.ZipFile(unsigned, "a") as z:
         z.write(os.path.join(dex_dir, "classes.dex"), "classes.dex")
+        for full, arc in _project_assets(target.project_dir, cfg):
+            z.write(full, arc)
 
     aligned = os.path.join(work, "aligned.apk")
     _run_tool([os.path.join(build_tools, "zipalign"), "-f", "4", unsigned, aligned])

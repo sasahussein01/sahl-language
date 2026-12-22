@@ -135,9 +135,13 @@ class Parser:
         if t.type in ("HEADING", "SUBTITLE", "LOTTIE", "PERMISSION", "SPACER"):
             self.advance()
             return (t.type.lower(), self.expression(), t.line)
-        if t.type in ("CARD", "ROW", "COLUMN"):
+        if t.type in ("CARD", "ROW", "COLUMN", "GLASS", "GRADIENTCARD"):
             self.advance()
             return (t.type.lower(), self.block(), t.line)
+        if t.type == "GROUP":
+            self.advance()
+            title = self.expression() if self.peek().type in ("STRING", "IDENT") else None
+            return ("group", title, self.block(), t.line)
         if t.type == "BUTTON":
             self.advance()
             label = self.expression()

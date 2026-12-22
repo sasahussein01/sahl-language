@@ -88,6 +88,8 @@ def _files(name, package, template):
         "version": "1.0.0", "permissions": v["permissions"], "theme": v["theme"],
         "hot_reload": {"enabled": True, "watch": ["src"], "debounce_ms": 300},
         "integrations": [],
+        "assets": "assets",
+        "icon": {"letter": title[:1], "gradient": ["#0F766E", "#F59E0B"]},
     }
     return {
         "sahl.json": json.dumps(config, ensure_ascii=False, indent=2) + "\n",
@@ -192,7 +194,11 @@ def _files(name, package, template):
 متغير لون_خلفية = "#F5F8F4"
 متغير لون_نص = "#181D18"
 ''',
-        "assets/README.md": "# الأصول\n\nحط هنا الصور والأيقونات والخطوط. الأيقونة الحالية `icon.svg`.\n",
+        "assets/README.md": "# الأصول\n\n- `images/` صور التطبيق: `صورة(\"images/hero.png\", 180)`\n- `icons/` أيقونات PNG وأيقونة التطبيق `app-icon.png`\n- `fonts/` خطوط TTF/OTF: `خط_مخصص(\"fonts/kufi.ttf\")`\n- `lottie/` ملفات حركة JSON\nكلها بتدخل الـAPK تلقائياً وقت البناء. أيقونة التطبيق من `icon` في sahl.json (صورة أو حرف+تدرج).\n",
+        "assets/images/README.md": "# صور\nحط PNG/JPG هنا واستخدمها بـ `صورة(\"images/hero.png\", 180)`.\n",
+        "assets/icons/README.md": "# أيقونات\nحط PNG هنا، و`app-icon.png` هي أيقونة التطبيق. `ايقونة_ملف(\"icons/star.png\", 28)`.\n",
+        "assets/fonts/README.md": "# خطوط\nحط TTF/OTF هنا وحمّلها بـ `خط_مخصص(\"fonts/kufi.ttf\")`.\n",
+        "assets/lottie/README.md": "# Lottie\nملفات JSON للحركة.\n",
         "assets/icon.svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">'
                            '<rect width="108" height="108" rx="24" fill="#2F6B45"/>'
                            '<circle cx="54" cy="54" r="30" fill="#D5ECDC"/></svg>\n',
@@ -317,6 +323,18 @@ def gallery_source():
             }
             متغير مفتاح_تجربة = مفتاح("مفتاح إعدادات")
             متغير شريط = شريط_تقدم(70)
+            مجموعة "تصميم مخصص" {
+                وصف "مجموعة إعدادات مجمعة"
+            }
+            زجاجية { وصف "بطاقة زجاجية" }
+            متدرجة { عنوان "بطاقة متدرجة" }
+            شكل("تدرج", 56, "#0F766E")
+            شعار_متدرج("س", 64)
+            زر "منتقي خيارات" ايقونة "tune" {
+                منتقي_خيارات("اختر", ["سريع|فوري|مجاني"], "سريع", دالة(اسم) {
+                    تنبيه اسم
+                })
+            }
             زر "ارجع" ايقونة "arrow_back" { ارجع }
         }
     }

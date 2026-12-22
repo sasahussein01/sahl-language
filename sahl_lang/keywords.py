@@ -57,4 +57,8 @@ KEYWORDS = {
     "شريحة": "CHIP", "chip": "CHIP",
     "فاصل": "DIVIDER", "divider": "DIVIDER",
     "شارة": "BADGE", "badge": "BADGE",
+    # تصميم مخصص (0.5): مجموعات وزجاج وتدرج
+    "مجموعة": "GROUP", "group": "GROUP",
+    "زجاجية": "GLASS", "glass": "GLASS",
+    "متدرجة": "GRADIENTCARD", "gradientcard": "GRADIENTCARD",
 }

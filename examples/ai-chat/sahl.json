@@ -1,0 +1,12 @@
+{
+  "name": "نور",
+  "package": "com.mostafa.noor",
+  "entry": "src/main.sahl",
+  "version": "1.0.0",
+  "permissions": ["اهتزاز"],
+  "theme": "aurora-light",
+  "assets": "assets",
+  "icon": "assets/icons/app-icon.png",
+  "hot_reload": {"enabled": true, "watch": ["src"], "debounce_ms": 300},
+  "integrations": []
+}

@@ -11,8 +11,11 @@ KNOWN_TYPES = {"رقم", "نص", "منطقي", "قائمة", "قاموس", "فا
 _TYPE_ALIASES = {"number": "رقم", "string": "نص", "bool": "منطقي",
                  "list": "قائمة", "dict": "قاموس", "any": "اي"}
 THEME_NAMES = ("sage", "night", "sand", "ocean", "هادي", "ليلي", "رملي", "بحري",
-               "mono-light", "mono-dark", "ابيض", "أبيض", "اسود", "أسود")
-ANIMATION_KINDS = ("ظهور", "انزلاق", "نبض", "تكبير", "fade", "slide", "pulse", "zoom")
+               "mono-light", "mono-dark", "ابيض", "أبيض", "اسود", "أسود",
+               "aurora-light", "aurora-dark", "نور", "نور_داكن",
+               "فاتح_مخصص", "داكن_مخصص")
+ANIMATION_KINDS = ("ظهور", "انزلاق", "نبض", "تكبير", "دوران", "اهتزاز",
+                   "fade", "slide", "pulse", "zoom", "rotate", "shake")
 THEME_KEYS = {"accent", "background", "surface", "text", "لون_اساسي", "خلفية", "سطح", "نص"}
 _HEX = re.compile(r"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")
 
