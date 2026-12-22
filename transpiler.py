@@ -31,6 +31,24 @@ BUILTINS = {
     "شارك": "SahlRT.share",
     "افتح_رابط": "SahlRT.openUrl",
     "الان": "SahlRT.now",
+    "تاريخ": "SahlRT.date", "سنة": "SahlRT.year",
+    "شهر": "SahlRT.month", "يوم": "SahlRT.day",
+    # مكتبة قياسية (استورد رياضيات/نصوص/قوائم/وقت)
+    "جذر": "SahlRT.sqrt", "قوة": "SahlRT.pow", "مطلق": "SahlRT.abs",
+    "ارضية": "SahlRT.floor", "سقف": "SahlRT.ceil", "تقريب": "SahlRT.round",
+    "اكبر": "SahlRT.max", "اصغر": "SahlRT.min", "عشوائي": "SahlRT.random",
+    "قسم": "SahlRT.split", "وصل": "SahlRT.join",
+    "كبير": "SahlRT.upper", "صغير": "SahlRT.lower", "قص": "SahlRT.trim",
+    "يحتوي": "SahlRT.containsText", "استبدل": "SahlRT.replace",
+    "يبدأ_ب": "SahlRT.startsWith", "ينتهي_ب": "SahlRT.endsWith",
+    "رتب": "SahlRT.sort", "اعكس": "SahlRT.reverse",
+    "مجموع": "SahlRT.sum", "متوسط": "SahlRT.avg",
+    "اول": "SahlRT.first", "اخر": "SahlRT.last",
+    "شيل": "SahlRT.removeValue", "فيه": "SahlRT.containsItem",
+    "بعد": "SahlRT.after", "خلفية": "SahlRT.background",
+    "عين_تقدم": "SahlUI.setProgress", "قيمة_المفتاح": "SahlUI.toggleValue",
+    "شريط_تقدم": None,   # handled: needs container
+    "مفتاح": None,        # handled: needs container
 }
 
 PERMISSION_MAP = {
@@ -70,6 +88,10 @@ class Codegen:
         self.app_name = "تطبيق سهل"
         self.counter = 0
         self.locals_stack = []    # sets of local names (inside functions/loops)
+        self.classes = {}         # صنف name -> {fields, methods, java}
+        self.class_java = []      # generated inner class code
+        self.var_types = {}       # variable name -> class name (for obj.field)
+        self.fn_vars = set()      # variables holding a lambda value
 
     def ident(self, name):
         return java_ident(name, self.idents)
@@ -94,7 +116,22 @@ class Codegen:
         if kind == "null":
             return "null"
         if kind == "var":
+            if node[1] in ("نفسه", "this"):
+                return "this"
+            if node[1] == "باي":
+                return "Math.PI"
             return self.ident(node[1])
+        if kind == "lambda":
+            _, params, body, _ = node
+            self.locals_stack.append(set(params))
+            body_lines = self.block(body, container, 3)
+            self.locals_stack.pop()
+            binds = []
+            for i, p in enumerate(params):
+                binds.append(f"                Object {self.ident(p)} = args[{i}]; // {p}")
+            inner = "\n".join(binds + body_lines)
+            return ("(SahlRT.SahlFn) (args) -> {\n" + inner +
+                    "\n                return null;\n            }")
         if kind == "list":
             inner = ", ".join(self.expr(x, container) for x in node[1])
             return f"SahlRT.list({inner})"
@@ -103,7 +140,13 @@ class Codegen:
                 f"{self.expr(k, container)}, {self.expr(v, container)}" for k, v in node[1])
             return f"SahlRT.map({inner})"
         if kind == "index":
-            return f"SahlRT.get({self.expr(node[1], container)}, {self.expr(node[2], container)})"
+            obj, key = node[1], node[2]
+            if obj[0] == "var" and obj[1] in self.var_types and key[0] == "str":
+                cls = self.classes[self.var_types[obj[1]]]["java"]
+                return f"(({cls}) {self.ident(obj[1])}).{self.ident(key[1])}"
+            if obj[0] == "var" and obj[1] in ("نفسه", "this") and key[0] == "str":
+                return f"this.{self.ident(key[1])}"
+            return f"SahlRT.get({self.expr(obj, container)}, {self.expr(key, container)})"
         if kind == "unary":
             _, op, sub, _ = node
             if op == "-":
@@ -137,10 +180,27 @@ class Codegen:
                     return f"SahlUI.textView({container}, {arg_str or '\"\"'})"
                 if name == "حقل_ادخال":
                     return f"SahlUI.input({container}, {arg_str or '\"\"'})"
+                if name == "شريط_تقدم":
+                    return f"SahlUI.progress({container}, {arg_str or '0L'})"
+                if name == "مفتاح":
+                    return f"SahlUI.toggle({container}, {arg_str or '\"\"'})"
+                if name in self.classes:
+                    return f"new {self.classes[name]['java']}({arg_str})"
                 if name in BUILTINS and BUILTINS[name]:
                     return f"{BUILTINS[name]}({arg_str})"
+                if name in self.fn_vars:
+                    return f"SahlRT.callFn({self.ident(name)}, {arg_str})"
                 return f"{self.ident(name)}({arg_str})"
-            raise SahlError("نداء الدوال المتقدم مش مدعوم في محول أندرويد لسه", line)
+            if callee[0] == "index":
+                obj, key = callee[1], callee[2]
+                if key[0] == "str":
+                    if obj[0] == "var" and obj[1] in self.var_types:
+                        cls = self.classes[self.var_types[obj[1]]]["java"]
+                        return f"(({cls}) {self.ident(obj[1])}).{self.ident(key[1])}({arg_str})"
+                    if obj[0] == "var" and obj[1] in ("نفسه", "this"):
+                        return f"this.{self.ident(key[1])}({arg_str})"
+                return f"SahlRT.callFn({self.expr(callee, container)}, {arg_str})"
+            return f"SahlRT.callFn({self.expr(callee, container)}, {arg_str})"
         raise SahlError(f"تعبير مش مدعوم في المحول: {kind}")
 
     # ---------- statements ----------
@@ -154,9 +214,17 @@ class Codegen:
         pad = "    " * indent
         kind = stmt[0]
         if kind == "let":
-            _, name, value, _ = stmt
+            _, name, value, _ = stmt[:4]
+            type_hint = stmt[4] if len(stmt) > 4 else None
             jname = self.ident(name)
+            if value is not None and value[0] == "call" and value[1][0] == "var" \
+                    and value[1][1] in self.classes:
+                self.var_types[name] = value[1][1]
+            if value is not None and value[0] == "lambda":
+                self.fn_vars.add(name)
             val = self.expr(value, container) if value is not None else "null"
+            if type_hint and value is not None:
+                val = f"SahlRT.checkType({val}, {java_string(type_hint)})"
             if self.locals_stack:
                 self.locals_stack[-1].add(name)
                 return [f"{pad}Object {jname} = {val}; // {name}"]
@@ -174,9 +242,19 @@ class Codegen:
                 fn = {"+": "add", "-": "sub", "*": "mul", "/": "div"}[op[0]]
                 val = f"SahlRT.{fn}({cur}, {val})"
             if target[0] == "var":
+                if value[0] == "call" and value[1][0] == "var" and value[1][1] in self.classes:
+                    self.var_types[target[1]] = value[1][1]
+                if value[0] == "lambda":
+                    self.fn_vars.add(target[1])
                 return [f"{pad}{self.ident(target[1])} = {val};"]
-            obj = self.expr(target[1], container)
-            key = self.expr(target[2], container)
+            tobj, tkey = target[1], target[2]
+            if tkey[0] == "str" and tobj[0] == "var" and tobj[1] in self.var_types:
+                cls = self.classes[self.var_types[tobj[1]]]["java"]
+                return [f"{pad}(({cls}) {self.ident(tobj[1])}).{self.ident(tkey[1])} = {val};"]
+            if tkey[0] == "str" and tobj[0] == "var" and tobj[1] in ("نفسه", "this"):
+                return [f"{pad}this.{self.ident(tkey[1])} = {val};"]
+            obj = self.expr(tobj, container)
+            key = self.expr(tkey, container)
             return [f"{pad}SahlRT.set({obj}, {key}, {val});"]
         if kind == "if":
             _, cond, then, otherwise, _ = stmt
@@ -236,6 +314,30 @@ class Codegen:
             return [f"{pad}continue;"]
         if kind == "expr":
             return [f"{pad}{self.expr(stmt[1], container)};"]
+        if kind == "import":
+            return [f"{pad}// استورد {stmt[1]}"]
+        if kind == "throw":
+            return [f"{pad}throw new RuntimeException(SahlRT.text({self.expr(stmt[1], container)}));"]
+        if kind == "try":
+            _, body, catch_name, catch_body, finally_body, _ = stmt
+            lines = [f"{pad}try {{"]
+            lines += self.block(body, container, indent + 1)
+            if catch_body is not None:
+                lines.append(f"{pad}}} catch (RuntimeException __err) {{")
+                if catch_name:
+                    self.locals_stack.append({catch_name})
+                    lines.append(f"{pad}    Object {self.ident(catch_name)} = __err.getMessage(); // {catch_name}")
+                    lines += self.block(catch_body, container, indent + 1)
+                    self.locals_stack.pop()
+                else:
+                    lines += self.block(catch_body, container, indent + 1)
+            if finally_body:
+                lines.append(f"{pad}}} finally {{")
+                lines += self.block(finally_body, container, indent + 1)
+            lines.append(f"{pad}}}")
+            return lines
+        if kind == "class":
+            return []  # generated as inner class in generate()
         # ---- UI DSL ----
         if kind == "heading":
             return [f"{pad}SahlUI.title({container}, {self.expr(stmt[1], container)});"]
@@ -270,6 +372,51 @@ class Codegen:
             return self.block(stmt[2], container, indent)
         raise SahlError(f"جملة مش مدعومة في المحول: {kind}")
 
+    def _register_classes(self, stmts):
+        for stmt in stmts:
+            if not isinstance(stmt, tuple) or not stmt:
+                continue
+            if stmt[0] == "class":
+                _, name, body, _ = stmt
+                fields = [(m[1], m[2]) for m in body if m[0] == "let"]
+                methods = [m for m in body if m[0] == "fun"]
+                java = "Cls_" + self.ident(name)
+                self.classes[name] = {"fields": fields, "methods": methods, "java": java}
+            for part in stmt[1:]:
+                if isinstance(part, list):
+                    self._register_classes(part)
+
+    def _class_java(self):
+        chunks = []
+        for name, info in self.classes.items():
+            java = info["java"]
+            lines = [f"    static class {java} {{ // صنف {name}"]
+            for fname, _ in info["fields"]:
+                lines.append(f"        Object {self.ident(fname)}; // {fname}")
+            init = next((m for m in info["methods"] if m[1] in ("انشئ", "بناء")), None)
+            params = init[2] if init else []
+            params_java = ", ".join(f"Object {self.ident(p)}" for p in params)
+            lines.append(f"        {java}({params_java}) {{")
+            for fname, fvalue in info["fields"]:
+                val = self.expr(fvalue, "root") if fvalue is not None else "null"
+                lines.append(f"            this.{self.ident(fname)} = {val};")
+            if init:
+                args = ", ".join(self.ident(p) for p in params)
+                lines.append(f"            this.{self.ident(init[1])}({args});")
+            lines.append("        }")
+            for _, mname, mparams, mbody, _ in info["methods"]:
+                self.locals_stack.append(set(mparams))
+                body_lines = self.block(mbody, "root", 3)
+                self.locals_stack.pop()
+                mp = ", ".join(f"Object {self.ident(p)}" for p in mparams)
+                lines.append(f"        Object {self.ident(mname)}({mp}) {{ // {mname}")
+                lines += body_lines
+                lines.append("            return null;")
+                lines.append("        }")
+            lines.append("    }")
+            chunks.append("\n".join(lines))
+        return "\n\n".join(chunks)
+
     def generate(self, source):
         ast = Parser(tokenize(source)).parse()
         app_body = ast
@@ -279,7 +426,9 @@ class Codegen:
                     self.app_name = stmt[1][1]
                 app_body = stmt[2]
                 break
+        self._register_classes(ast)
         body_lines = self.block(app_body, "root", 2)
+        classes_java = self._class_java()
         fields_java = "\n".join(
             f"    private Object {self.ident(f)}; // {f}" for f in self.fields)
         methods_java = "\n\n".join(self.methods)
@@ -303,6 +452,8 @@ public class MainActivity extends Activity {{
     }}
 
 {methods_java}
+
+{classes_java}
 }}
 """
 
