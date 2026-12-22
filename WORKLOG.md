@@ -1,0 +1,16 @@
+# WORKLOG — Sahl 1.0 mission (2026-12-23, Cairo)
+Target: work until >=07:30, delivery 07:30-08:30. No final before 07:30.
+
+## 00:35 inspection: 10 beginner programs + 10 probes
+OK: hello, vars, if/else, for-range, functions, lists, dicts, classes, string concat/length, div-by-zero Arabic error with line.
+BREAKS recorded:
+- named args `تحية(عمر=20)` parse error; default params `دالة تحية(اسم="ضيف")` parse error
+- safe call `س?.طول` and elvis `س ?: "بديل"` parse error (null safety incomplete)
+- range `1..3` lexer error "رقم غلط"
+- string template `"أهلا $اسم"` silently NOT interpolated (wrong output, worst kind)
+- match as expression, extension functions, sealed classes, annotations: not supported
+Baseline: 538 tests passing (10 suites), 0.7 pushed/being pushed to main.
+Plan waves: (1) language correctness+features, Maven/AAR Lottie, tools LSP/REPL, UI state+release. (2) integration, GeckoView attempt, large app emulator, benchmarks. (3) docs/guide/comparison/CHANGELOG, final verification after 07:30.
+
+## 00:40
+0.7 pushed main 5daf734 (431 files). Branch sahl-1.0 created from it. Wave1 4 agents running: language / Maven-Lottie / tools-stdlib / UI-release.
