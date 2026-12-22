@@ -1,0 +1,17 @@
+{
+  "name": "expenses",
+  "nameAr": "مصروفاتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.masroufaty",
+  "theme": "src/themes/theme.sahl",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "description": "قالب متتبع مصروفات: فئات وميزانية شهرية وشريط تقدم وسجل محفوظ ومشاركة ملخص."
+}

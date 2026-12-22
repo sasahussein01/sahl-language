@@ -37,15 +37,91 @@ public final class SahlUI {
     private SahlUI() {}
 
     // ---- design tokens (Sage light) ----
-    public static final int BG = 0xFFF5F8F4;
-    public static final int SURFACE = 0xFFFFFFFF;
-    public static final int SURFACE_HIGH = 0xFFE9EFE7;
-    public static final int TEXT = 0xFF181D18;
-    public static final int TEXT_DIM = 0xFF586056;
-    public static final int OUTLINE = 0xFFDDE5DB;
-    public static final int ACCENT = 0xFF2F6B45;
-    public static final int ON_ACCENT = 0xFFFFFFFF;
-    public static final int ACCENT_SOFT = 0xFFD5ECDC;
+    public static int BG = 0xFFF5F8F4;
+    public static int SURFACE = 0xFFFFFFFF;
+    public static int SURFACE_HIGH = 0xFFE9EFE7;
+    public static int TEXT = 0xFF181D18;
+    public static int TEXT_DIM = 0xFF586056;
+    public static int OUTLINE = 0xFFDDE5DB;
+    public static int ACCENT = 0xFF2F6B45;
+    public static int ON_ACCENT = 0xFFFFFFFF;
+    public static int ACCENT_SOFT = 0xFFD5ECDC;
+
+    // ---- حالة الواجهة: الجذر الحالي والصفحات (تنقل) ----
+    private static LinearLayout rootView;
+    private static TextView titleView;
+    private static String appTitle = "";
+    private static final java.util.LinkedHashMap<String, LinearLayout> PAGES =
+            new java.util.LinkedHashMap<>();
+    private static final java.util.ArrayList<String> NAV_STACK =
+            new java.util.ArrayList<>();
+    private static String currentPage = null;
+    private static final java.util.ArrayList<Button> NAV_BUTTONS =
+            new java.util.ArrayList<>();
+
+    /** جذر الشاشة الحالي — دوال المكونات بتضيف واجهتها هنا. */
+    public static LinearLayout currentRoot() { return rootView; }
+
+    public static final class ThemeColors {
+        final Object accent, background, surface, text;
+        ThemeColors(Object a, Object b, Object s, Object t) {
+            accent = a; background = b; surface = s; text = t;
+        }
+    }
+
+    public static ThemeColors themeColors(Object accent, Object background,
+                                          Object surface, Object text) {
+        return new ThemeColors(accent, background, surface, text);
+    }
+
+    private static int parseColor(Object v, int fallback) {
+        if (v == null) return fallback;
+        try { return Color.parseColor(SahlRT.text(v)); }
+        catch (Exception e) { return fallback; }
+    }
+
+    /** سمة هادية بالاسم (sage/night/sand/ocean) أو لون أساسي #RRGGBB أو ThemeColors. */
+    public static void applyTheme(Object theme) {
+        if (theme == null) return;
+        if (theme instanceof ThemeColors) {
+            ThemeColors t = (ThemeColors) theme;
+            ACCENT = parseColor(t.accent, ACCENT);
+            BG = parseColor(t.background, BG);
+            SURFACE = parseColor(t.surface, SURFACE);
+            TEXT = parseColor(t.text, TEXT);
+        } else {
+            String name = SahlRT.text(theme);
+            if (name.startsWith("#")) {
+                ACCENT = parseColor(name, ACCENT);
+            } else if (name.equals("night") || name.equals("ليلي")) {
+                BG = 0xFF121613; SURFACE = 0xFF1C211D; SURFACE_HIGH = 0xFF262C27;
+                TEXT = 0xFFE7EDE7; TEXT_DIM = 0xFFA7B3A8; OUTLINE = 0xFF333B34;
+                ACCENT = 0xFF7FB894; ON_ACCENT = 0xFF0E2417; ACCENT_SOFT = 0xFF24382B;
+            } else if (name.equals("sand") || name.equals("رملي")) {
+                BG = 0xFFF8F4EC; SURFACE = 0xFFFFFFFF; SURFACE_HIGH = 0xFFF0E8D8;
+                TEXT = 0xFF211D16; TEXT_DIM = 0xFF6B6355; OUTLINE = 0xFFE7DCC8;
+                ACCENT = 0xFF8A6D3B; ON_ACCENT = 0xFFFFFFFF; ACCENT_SOFT = 0xFFF3E7CF;
+            } else if (name.equals("ocean") || name.equals("بحري")) {
+                BG = 0xFFF2F7F8; SURFACE = 0xFFFFFFFF; SURFACE_HIGH = 0xFFE2EEF0;
+                TEXT = 0xFF152226; TEXT_DIM = 0xFF52666C; OUTLINE = 0xFFD3E3E6;
+                ACCENT = 0xFF2C6E7F; ON_ACCENT = 0xFFFFFFFF; ACCENT_SOFT = 0xFFD7EBEF;
+            } else { // sage / هادي (الافتراضي)
+                BG = 0xFFF5F8F4; SURFACE = 0xFFFFFFFF; SURFACE_HIGH = 0xFFE9EFE7;
+                TEXT = 0xFF181D18; TEXT_DIM = 0xFF586056; OUTLINE = 0xFFDDE5DB;
+                ACCENT = 0xFF2F6B45; ON_ACCENT = 0xFFFFFFFF; ACCENT_SOFT = 0xFFD5ECDC;
+            }
+        }
+        if (rootView != null) {
+            View parent = (View) rootView.getParent();
+            if (parent != null) parent.setBackgroundColor(BG);
+            if (titleView != null) titleView.setTextColor(TEXT);
+            Activity a = SahlRT.activity;
+            if (a != null) {
+                a.getWindow().setStatusBarColor(BG);
+                a.getWindow().setNavigationBarColor(BG);
+            }
+        }
+    }
 
     private static int dp(Context c, float v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v,
@@ -69,7 +145,14 @@ public final class SahlUI {
     }
 
     public static LinearLayout setup(Activity activity, Object title) {
+        return setup(activity, title, null);
+    }
+
+    public static LinearLayout setup(Activity activity, Object title, Object theme) {
+        applyTheme(theme);
+        PAGES.clear(); NAV_STACK.clear(); NAV_BUTTONS.clear(); currentPage = null;
         SahlRT.activity = activity;
+        appTitle = title == null ? "" : SahlRT.text(title);
         if (Build.VERSION.SDK_INT >= 17)
             activity.getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         activity.getWindow().setStatusBarColor(BG);
@@ -87,8 +170,11 @@ public final class SahlUI {
         scroll.addView(root, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         activity.setContentView(scroll);
+        rootView = root;
+        titleView = null;
         if (title != null && !SahlRT.text(title).isEmpty()) {
             TextView t = new TextView(activity);
+            titleView = t;
             t.setText(SahlRT.text(title));
             t.setTextSize(24);
             t.setTypeface(Typeface.DEFAULT_BOLD);
@@ -321,6 +407,410 @@ public final class SahlUI {
         parent.addView(v, p);
         enter(v, parent.getChildCount());
         return v;
+    }
+
+    // ---------- حركة (حرك "ظهور" { ... }) ----------
+    public static LinearLayout animated(ViewGroup parent, Object kind) {
+        LinearLayout box = column(parent);
+        animate(box, kind);
+        return box;
+    }
+
+    public static void animate(final View v, Object kind) {
+        String k = kind == null ? "ظهور" : SahlRT.text(kind);
+        v.post(() -> {
+            if (k.equals("انزلاق") || k.equals("slide")) {
+                v.setAlpha(0f); v.setTranslationY(dp(v.getContext(), 36));
+                v.animate().alpha(1f).translationY(0f).setDuration(380).start();
+            } else if (k.equals("نبض") || k.equals("pulse")) {
+                v.animate().scaleX(1.04f).scaleY(1.04f).setDuration(220)
+                        .withEndAction(() -> v.animate().scaleX(1f).scaleY(1f)
+                                .setDuration(220).start()).start();
+            } else if (k.equals("تكبير") || k.equals("zoom")) {
+                v.setAlpha(0f); v.setScaleX(0.92f); v.setScaleY(0.92f);
+                v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(340).start();
+            } else { // ظهور / fade
+                v.setAlpha(0f); v.setTranslationY(dp(v.getContext(), 14));
+                v.animate().alpha(1f).translationY(0f).setDuration(320).start();
+            }
+        });
+    }
+
+    // ---------- صفحات وتنقل ----------
+    /** صفحة "الاسم" ايقونة "home" { ... }: حاوية شاشة مسجلة للتنقل. */
+    public static LinearLayout page(ViewGroup parent, Object name, Object icon) {
+        LinearLayout p = new LinearLayout(parent.getContext());
+        p.setOrientation(LinearLayout.VERTICAL);
+        parent.addView(p, lp(parent, 4));
+        String key = SahlRT.text(name);
+        PAGES.put(key, p);
+        if (currentPage == null) {
+            currentPage = key;
+            p.setVisibility(View.VISIBLE);
+        } else {
+            p.setVisibility(View.GONE);
+        }
+        return p;
+    }
+
+    /** تنقل "الاسم": إظهار صفحة وإخفاء الباقي + تحديث العنوان. */
+    public static void navigate(Object name) {
+        String key = SahlRT.text(name);
+        LinearLayout target = PAGES.get(key);
+        if (target == null) { toast("مفيش صفحة اسمها " + key); return; }
+        if (currentPage != null && !currentPage.equals(key)) NAV_STACK.add(currentPage);
+        showPage(key);
+    }
+
+    /** ارجع: الصفحة السابقة في مكدس التنقل. */
+    public static void back() {
+        if (NAV_STACK.isEmpty()) return;
+        showPage(NAV_STACK.remove(NAV_STACK.size() - 1));
+    }
+
+    private static void showPage(String key) {
+        for (java.util.Map.Entry<String, LinearLayout> e : PAGES.entrySet())
+            e.getValue().setVisibility(e.getKey().equals(key) ? View.VISIBLE : View.GONE);
+        LinearLayout target = PAGES.get(key);
+        if (target != null) animate(target, "ظهور");
+        currentPage = key;
+        if (titleView != null)
+            titleView.setText(appTitle.isEmpty() ? key : appTitle + " — " + key);
+        for (Button b : NAV_BUTTONS) {
+            boolean active = key.equals(b.getTag());
+            b.setTextColor(active ? ON_ACCENT : TEXT_DIM);
+            b.setBackground(rounded(active ? ACCENT : SURFACE_HIGH, 999, b.getContext()));
+        }
+    }
+
+    private static LinearLayout navBar(ViewGroup parent, Object[] labels,
+                                       Object[] icons, boolean bottom) {
+        Context c = parent.getContext();
+        LinearLayout bar = new LinearLayout(c);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER);
+        bar.setPadding(dp(c, 8), dp(c, 8), dp(c, 8), dp(c, 8));
+        GradientDrawable bg = rounded(SURFACE, 28, c);
+        bg.setStroke(dp(c, 1), OUTLINE);
+        bar.setBackground(bg);
+        bar.setElevation(dp(c, 3));
+        parent.addView(bar, lp(parent, bottom ? 20 : 12));
+        for (int i = 0; i < labels.length; i++) {
+            final String label = SahlRT.text(labels[i]);
+            Button b = new Button(c);
+            b.setText(label);
+            b.setTag(label);
+            b.setTextSize(13);
+            b.setAllCaps(false);
+            b.setMinHeight(dp(c, 48));
+            Object icon = icons != null && i < icons.length ? icons[i] : null;
+            if (icon != null && SahlIcons.PATHS.containsKey(SahlRT.text(icon))) {
+                IconDrawable d = new IconDrawable(SahlRT.text(icon), ACCENT);
+                int s = dp(c, 20);
+                d.setBounds(0, 0, s, s);
+                b.setCompoundDrawablesRelative(null, d, null, null);
+                b.setCompoundDrawablePadding(dp(c, 2));
+            }
+            boolean active = label.equals(currentPage);
+            b.setTextColor(active ? ON_ACCENT : TEXT_DIM);
+            b.setBackground(rounded(active ? ACCENT : SURFACE_HIGH, 999, c));
+            b.setOnClickListener(v -> navigate(label));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            p.setMarginStart(dp(c, 3)); p.setMarginEnd(dp(c, 3));
+            bar.addView(b, p);
+            NAV_BUTTONS.add(b);
+        }
+        return bar;
+    }
+
+    /** شريط_تنقل { عنصر_تنقل ... }: شريط تنقل سفلي. */
+    public static LinearLayout bottomNav(ViewGroup parent, Object[] labels, Object[] icons) {
+        return navBar(parent, labels, icons, true);
+    }
+
+    /** تبويبات { عنصر_تنقل ... }: تبويبات علوية. */
+    public static LinearLayout tabs(ViewGroup parent, Object[] labels, Object[] icons) {
+        return navBar(parent, labels, icons, false);
+    }
+
+    /** درج { ... }: زر قائمة يفتح لوحة جانبية منزلقة فوق المحتوى. */
+    public static LinearLayout drawer(ViewGroup parent) {
+        Context c = parent.getContext();
+        final LinearLayout panel = new LinearLayout(c);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(c, 18), dp(c, 16), dp(c, 18), dp(c, 18));
+        GradientDrawable bg = rounded(SURFACE, 26, c);
+        bg.setStroke(dp(c, 1), OUTLINE);
+        panel.setBackground(bg);
+        panel.setElevation(dp(c, 6));
+        panel.setVisibility(View.GONE);
+        Button menu = button(parent, "القائمة", "menu", () -> {
+            boolean show = panel.getVisibility() != View.VISIBLE;
+            panel.setVisibility(show ? View.VISIBLE : View.GONE);
+            if (show) animate(panel, "انزلاق");
+        });
+        menu.setTextColor(ON_ACCENT);
+        parent.addView(panel, lp(parent, 10));
+        return panel;
+    }
+
+    // ---------- حوارات ----------
+    /** حوار "عنوان" "نص" { زر ... }: حوار Material مستدير. */
+    public static void dialog(Object title, Object text, Object[] labels, Click[] actions) {
+        showDialog(title, text, labels, actions);
+    }
+
+    /** تأكيد "عنوان" "نص" { زر ... }: حوار تأكيد (أزرار افتراضية لو مفيش). */
+    public static void confirm(Object title, Object text, Object[] labels, Click[] actions) {
+        if (labels == null || labels.length == 0) {
+            labels = new Object[]{"تمام", "إلغاء"};
+            actions = new Click[]{null, null};
+        }
+        showDialog(title, text, labels, actions);
+    }
+
+    private static void showDialog(Object title, Object text, Object[] labels, Click[] actions) {
+        Activity a = SahlRT.activity;
+        if (a == null) return;
+        a.runOnUiThread(() -> {
+            android.app.Dialog d = new android.app.Dialog(a);
+            LinearLayout box = new LinearLayout(a);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setPadding(dp(a, 24), dp(a, 22), dp(a, 24), dp(a, 18));
+            box.setBackground(rounded(SURFACE, 28, a));
+            TextView t = new TextView(a);
+            t.setText(SahlRT.text(title));
+            t.setTextSize(19); t.setTypeface(Typeface.DEFAULT_BOLD); t.setTextColor(TEXT);
+            box.addView(t);
+            if (text != null && !SahlRT.text(text).isEmpty()) {
+                TextView body = new TextView(a);
+                body.setText(SahlRT.text(text));
+                body.setTextSize(15); body.setTextColor(TEXT_DIM);
+                body.setLineSpacing(0, 1.5f);
+                LinearLayout.LayoutParams p = lp(box, 8);
+                box.addView(body, p);
+            }
+            if (labels != null) {
+                for (int i = 0; i < labels.length; i++) {
+                    final Click action = actions != null && i < actions.length ? actions[i] : null;
+                    button(box, labels[i], null, () -> {
+                        d.dismiss();
+                        if (action != null) action.run();
+                    });
+                }
+            }
+            d.setContentView(box);
+            if (d.getWindow() != null) {
+                d.getWindow().setBackgroundDrawable(
+                        new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                d.getWindow().setLayout(
+                        (int) (a.getResources().getDisplayMetrics().widthPixels * 0.88),
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+            }
+            d.show();
+            animate(box, "تكبير");
+        });
+    }
+
+    /** شيت "عنوان" { ... }: زر يفتح ورقة سفلية فيها المحتوى. */
+    public static LinearLayout sheet(ViewGroup parent, Object title) {
+        Context c = parent.getContext();
+        final LinearLayout panel = new LinearLayout(c);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(c, 20), dp(c, 14), dp(c, 20), dp(c, 24));
+        GradientDrawable bg = rounded(SURFACE, 28, c);
+        bg.setStroke(dp(c, 1), OUTLINE);
+        panel.setBackground(bg);
+        panel.setElevation(dp(c, 6));
+        panel.setVisibility(View.GONE);
+        TextView handle = new TextView(c);
+        handle.setText(SahlRT.text(title));
+        handle.setTextSize(17); handle.setTypeface(Typeface.DEFAULT_BOLD);
+        handle.setTextColor(TEXT); handle.setGravity(Gravity.CENTER);
+        panel.addView(handle, lp(panel, 4));
+        button(parent, title, "expand_more", () -> {
+            boolean show = panel.getVisibility() != View.VISIBLE;
+            panel.setVisibility(show ? View.VISIBLE : View.GONE);
+            if (show) animate(panel, "انزلاق");
+        });
+        parent.addView(panel, lp(parent, 10));
+        return panel;
+    }
+
+    /** تنبيه "نص": رسالة سريعة (toast). */
+    public static void toast(Object text) {
+        Activity a = SahlRT.activity;
+        if (a == null) return;
+        String msg = SahlRT.text(text);
+        a.runOnUiThread(() -> android.widget.Toast.makeText(
+                a, msg, android.widget.Toast.LENGTH_SHORT).show());
+    }
+
+    // ---------- مكونات ----------
+    /** قائمة { عنصر_قائمة ... }: حاوية قائمة مستديرة. */
+    public static LinearLayout listView(ViewGroup parent) {
+        Context c = parent.getContext();
+        LinearLayout list = new LinearLayout(c);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(dp(c, 8), dp(c, 6), dp(c, 8), dp(c, 6));
+        GradientDrawable bg = rounded(SURFACE, 24, c);
+        bg.setStroke(dp(c, 1), OUTLINE);
+        list.setBackground(bg);
+        parent.addView(list, lp(parent, 12));
+        return list;
+    }
+
+    /** عنصر_قائمة "نص" ايقونة "x" { ... }: صف قابل للضغط بأيقونة. */
+    public static Button listItem(ViewGroup parent, Object label, Object icon, final Click click) {
+        Context c = parent.getContext();
+        Button b = new Button(c);
+        b.setText(SahlRT.text(label));
+        b.setTextSize(16);
+        b.setTextColor(TEXT);
+        b.setAllCaps(false);
+        b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        b.setMinHeight(dp(c, 56));
+        b.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(ACCENT_SOFT),
+                rounded(SURFACE, 18, c), null));
+        if (icon != null && SahlIcons.PATHS.containsKey(SahlRT.text(icon))) {
+            IconDrawable d = new IconDrawable(SahlRT.text(icon), ACCENT);
+            int s = dp(c, 22);
+            d.setBounds(0, 0, s, s);
+            b.setCompoundDrawablesRelative(d, null, null, null);
+            b.setCompoundDrawablePadding(dp(c, 12));
+        }
+        b.setOnClickListener(v -> {
+            if (click != null) {
+                try { click.run(); }
+                catch (Throwable e) { SahlRT.print("خطأ: " + e.getMessage()); }
+            }
+        });
+        parent.addView(b, lp(parent, 6));
+        enter(b, parent.getChildCount());
+        return b;
+    }
+
+    /** بحث "تلميح": حقل بحث بأيقونة (قيمته بـ قيمة_الحقل). */
+    public static EditText search(ViewGroup parent, Object hint) {
+        EditText e = input(parent, hint);
+        if (SahlIcons.PATHS.containsKey("search")) {
+            IconDrawable d = new IconDrawable("search", TEXT_DIM);
+            int s = dp(parent.getContext(), 20);
+            d.setBounds(0, 0, s, s);
+            e.setCompoundDrawablesRelative(d, null, null, null);
+            e.setCompoundDrawablePadding(dp(parent.getContext(), 10));
+        }
+        return e;
+    }
+
+    /** بروفايل "الاسم" "وصف": ترويسة صورة شخصية (حرف أول) + اسم. */
+    public static LinearLayout avatar(ViewGroup parent, Object name, Object subtitle) {
+        Context c = parent.getContext();
+        LinearLayout row = new LinearLayout(c);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        parent.addView(row, lp(parent, 14));
+        TextView circle = new TextView(c);
+        String n = SahlRT.text(name);
+        circle.setText(n.isEmpty() ? "س" : n.substring(0, 1));
+        circle.setTextSize(20);
+        circle.setTypeface(Typeface.DEFAULT_BOLD);
+        circle.setTextColor(ON_ACCENT);
+        circle.setGravity(Gravity.CENTER);
+        circle.setBackground(rounded(ACCENT, 999, c));
+        int s = dp(c, 56);
+        row.addView(circle, new LinearLayout.LayoutParams(s, s));
+        LinearLayout texts = new LinearLayout(c);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tp.setMarginStart(dp(c, 14));
+        row.addView(texts, tp);
+        TextView t = new TextView(c);
+        t.setText(n); t.setTextSize(18);
+        t.setTypeface(Typeface.DEFAULT_BOLD); t.setTextColor(TEXT);
+        texts.addView(t);
+        if (subtitle != null && !SahlRT.text(subtitle).isEmpty()) {
+            TextView sub = new TextView(c);
+            sub.setText(SahlRT.text(subtitle));
+            sub.setTextSize(14); sub.setTextColor(TEXT_DIM);
+            texts.addView(sub);
+        }
+        enter(row, parent.getChildCount());
+        return row;
+    }
+
+    /** شريحة "نص" ايقونة "x" { ... }: chip صغيرة مستديرة. */
+    public static Button chip(ViewGroup parent, Object label, Object icon, final Click click) {
+        Context c = parent.getContext();
+        Button b = new Button(c);
+        b.setText(SahlRT.text(label));
+        b.setTextSize(14);
+        b.setTextColor(ACCENT);
+        b.setAllCaps(false);
+        b.setMinHeight(dp(c, 42));
+        b.setPadding(dp(c, 16), dp(c, 8), dp(c, 16), dp(c, 8));
+        GradientDrawable bg = rounded(ACCENT_SOFT, 999, c);
+        bg.setStroke(dp(c, 1), OUTLINE);
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), bg, null));
+        if (icon != null && SahlIcons.PATHS.containsKey(SahlRT.text(icon))) {
+            IconDrawable d = new IconDrawable(SahlRT.text(icon), ACCENT);
+            int s = dp(c, 18);
+            d.setBounds(0, 0, s, s);
+            b.setCompoundDrawablesRelative(d, null, null, null);
+            b.setCompoundDrawablePadding(dp(c, 8));
+        }
+        b.setOnClickListener(v -> {
+            v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90)
+                    .withEndAction(() -> v.animate().scaleX(1f).scaleY(1f)
+                            .setDuration(140).start()).start();
+            if (click != null) {
+                try { click.run(); }
+                catch (Throwable e) { SahlRT.print("خطأ: " + e.getMessage()); }
+            }
+        });
+        boolean inRow = parent instanceof LinearLayout
+                && ((LinearLayout) parent).getOrientation() == LinearLayout.HORIZONTAL;
+        LinearLayout.LayoutParams p = inRow
+                ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.topMargin = dp(c, 8);
+        if (inRow) { p.setMarginStart(dp(c, 4)); p.setMarginEnd(dp(c, 4)); }
+        parent.addView(b, p);
+        enter(b, parent.getChildCount());
+        return b;
+    }
+
+    /** فاصل: خط فاصل هادي. */
+    public static View divider(ViewGroup parent) {
+        View v = new View(parent.getContext());
+        v.setBackgroundColor(OUTLINE);
+        LinearLayout.LayoutParams p = lp(parent, 14);
+        p.height = Math.max(1, dp(parent.getContext(), 1));
+        parent.addView(v, p);
+        return v;
+    }
+
+    /** شارة "نص": badge صغيرة بلون السمة الناعم. */
+    public static TextView badge(ViewGroup parent, Object text) {
+        Context c = parent.getContext();
+        TextView t = new TextView(c);
+        t.setText(SahlRT.text(text));
+        t.setTextSize(12);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTextColor(ACCENT);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(c, 12), dp(c, 5), dp(c, 12), dp(c, 5));
+        t.setBackground(rounded(ACCENT_SOFT, 999, c));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.topMargin = dp(c, 8);
+        parent.addView(t, p);
+        enter(t, parent.getChildCount());
+        return t;
     }
 
     // ---------- Material icon rendering (SVG path subset parser) ----------

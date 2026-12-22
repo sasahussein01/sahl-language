@@ -7,8 +7,8 @@
 **لغة برمجة عربية مصرية بتبني تطبيقات أندرويد حقيقية (APK)**
 واجهة Material 3 هادية تلقائياً · أيقونات Material رسمية · حركة وLottie · صلاحيات وAPIs الهاتف بعمق
 
-[![Tests](https://img.shields.io/badge/tests-40%20passing-2F6B45)](#)
-[![APK](https://img.shields.io/badge/sample%20APK-61KB-2F6B45)](#)
+[![Tests](https://img.shields.io/badge/tests-416%20passing-2F6B45)](#)
+[![APK](https://img.shields.io/badge/Yawmy%20APK-148KB-2F6B45)](#)
 [![Studio](https://img.shields.io/badge/Sahl%20Studio-85KB-2F6B45)](#)
 
 </div>
@@ -18,6 +18,42 @@
 > «سهل» بتديك أعمق وصول ممكن من الطريق الرسمي: بتتحول لـ Java/Android APIs مباشرة،
 > وكل صلاحيات وAPIs الهاتف متاحة من كود سهل، وطريق JNI/Native موجود في الخطة للأجزاء
 > اللي محتاجة سرعة قصوى. الفرق إنك بتكتب بالمصري وبتصميم جاهز هادي.
+
+
+## جديد في 0.4 — منظومة كاملة متعددة المجلدات
+
+سهل بقت منظومة: **209 ملف و17,748 سطر** (من غير أدوات البناء والمخرجات)،
+و**416 اختبار** ناجح في 5 مجموعات.
+
+- **مترجم مقسم لوحدات** `sahl_lang/` (14 وحدة، 3,315 سطر): lexer وparser
+  وفحص دلالي ومفسر ومولد كود ونظام مشاريع ومنشئ قوالب.
+- **مشاريع متعددة الملفات**: `استورد "screens/home.sahl"` بمسارات نسبية،
+  كشف دورات، وإعدادات `sahl.json` (اسم/حزمة/سمة/صلاحيات/تكاملات/إعادة تحميل).
+- **إنشاء مشروع**: `python3 sahlc.py new myapp --template app` بيولد شجرة كاملة
+  (شاشات/مكونات/خدمات/نماذج/ثيمات/تصميم/أصول/اختبارات/توثيق/إعدادات/build).
+- **تنقل وحوارات ومكونات**: `صفحة` و`شريط_تنقل` و`تبويبات` و`درج` و`تنقل/ارجع`
+  و`حوار/تأكيد/شيت/تنبيه` عصرية مدورة، و`قائمة/بحث/بروفايل/شريحة/فاصل/شارة`.
+- **تصميم فريد**: سمات `سمة "sage|night|sand|ocean"` أو ألوان مخصصة،
+  حركة `حرك "ظهور"`، معاينة حية `preview`، معرض مكونات `gallery`،
+  ونظام تصميم كامل في `design/` (توكنز وثيمات وأيقونات وحركة).
+- **مكتبة قياسية موسعة** `stdlib/`: 8 وحدات سهل بـ174 دالة (رياضيات متقدمة،
+  نصوص، قوائم، وقت، تحقق مصري، تنسيق، تخزين، إحصاء).
+- **تكاملات APIs** `integrations/`: شبكة/JSON وطقس Open-Meteo من غير مفتاح
+  وSQLite وحساسات وموقع وكاميرا ورسوم وصور — كتالوج متبحث بتراخيص وحالات صريحة،
+  و9 كلاسات Java مترجمة ومتجربة، ودوال `اجلب_رابط/طقس/حساسات/احفظ_في_قاعدة` في المترجم.
+- **تطبيق كبير حقيقي** `examples/large-app/` «يومي»: 41 ملف، 30 ملف سهل،
+  8 صفحات (ترحيب/رئيسية/مصروفات/مهام/ملاحظات/إحصائيات/بروفايل/إعدادات)،
+  شريط تنقل وحوارات وشيتات وبحث — بيتبني APK ‏148KB.
+- **قوالب** `templates/`: 4 قوالب مشاريع كاملة، و**توثيق** `docs/` بـ9 أدلة عربية.
+
+```bash
+python3 sahlc.py new myapp --template app   # مشروع جديد متعدد المجلدات
+python3 sahlc.py check examples/large-app   # فحص دلالي
+python3 sahlc.py tree examples/large-app    # شجرة المشروع والعدّ
+python3 sahlc.py preview examples/large-app # معاينة حية (بيانات)
+python3 sahlc.py build examples/large-app -o Yawmy.apk
+python3 sahlc.py gallery                    # معرض مكونات
+```
 
 ## إزاي تعمل برنامج بلغة سهل؟
 
@@ -137,7 +173,7 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
 
 ## حدود صريحة وخطوات جاية
 
-- دي نسخة 0.3: فيها أصناف (`صنف`) ومعالجة أخطاء (`حاول/امسك/اخيرا`) ومكتبات (`استورد رياضيات/نصوص/قوائم/وقت`) ودوال مجهولة وتلميحات أنواع وشغل غير متزامن (`بعد/خلفية`) وشريط تقدم ومفتاح. لسه مفيش وراثة ولا generics كاملة ولا مكتبات خارجية من الإنترنت. المواصفة الكاملة في `SPEC.md`.
+- دي نسخة 0.4 (اللي قبلها 0.3 كانت: فيها أصناف (`صنف`) ومعالجة أخطاء (`حاول/امسك/اخيرا`) ومكتبات (`استورد رياضيات/نصوص/قوائم/وقت`) ودوال مجهولة وتلميحات أنواع وشغل غير متزامن (`بعد/خلفية`) وشريط تقدم ومفتاح. لسه مفيش وراثة ولا generics كاملة ولا مكتبات خارجية من الإنترنت. المواصفة الكاملة في `SPEC.md`.
 - مكوّن `متحرك` مشغّل Lottie مبسط مدمج (حركة هادية جاهزة)،
   مش مكتبة Lottie الكاملة — دمجها خطوة جاية.
 - التوقيع بمفتاح تجريبي؛ للنشر على المتجر محتاج مفتاحك الخاص.
@@ -154,7 +190,7 @@ device info, storage, sharing, runtime permissions) — all through
 official Android APIs and permissions. Run instantly in **Sahl Studio**
 on your phone, export a project, and build a signed APK on GitHub
 Actions without a computer, or use the `sahlc.py` compiler CLI locally.
-Sample APKs are 61-68KB; Studio is 85KB. v0.3 adds classes, try/catch/finally, throw, imports (math/strings/lists/time stdlib), lambdas, type hints, async (after/background), progress bar and switch UI. Full spec in SPEC.md. Honest limits: no language can
+Sample APKs are 61-68KB; Studio is 85KB. v0.4 adds multi-file projects, navigation/dialogs/components DSL, themes, scaffolder, stdlib modules, integrations and a large multi-page sample app; v0.3 added classes, try/catch/finally, throw, imports (math/strings/lists/time stdlib), lambdas, type hints, async (after/background), progress bar and switch UI. Full spec in SPEC.md. Honest limits: no language can
 exceed Android OS limits or bypass user permission consent; JNI/native
 bridges, classes and full Lottie are on the roadmap.
 

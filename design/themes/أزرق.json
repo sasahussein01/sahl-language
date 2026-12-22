@@ -1,0 +1,131 @@
+{
+  "name": "أزرق (Steel Blue)",
+  "description": "أزرق هادي احترافي للتطبيقات الرسمية والمالية، بنفس المسافات والتدوير.",
+  "direction": "rtl",
+  "color": {
+    "background": "#F4F7FA",
+    "surface": "#FFFFFF",
+    "surfaceHigh": "#E6EDF4",
+    "text": "#161D24",
+    "textDim": "#55636F",
+    "outline": "#D8E1EA",
+    "accent": "#2B5F8A",
+    "onAccent": "#FFFFFF",
+    "accentSoft": "#D6E6F2",
+    "teal": "#1F6B5A",
+    "tealSoft": "#D3ECE6",
+    "gold": "#A97B24",
+    "goldSoft": "#F3E8CF",
+    "error": "#B3261E",
+    "errorSoft": "#F9DEDC"
+  },
+  "radius": {
+    "cardDp": 26,
+    "inputDp": 28,
+    "buttonDp": 999,
+    "chipDp": 999,
+    "sheetTopDp": 32,
+    "dialogDp": 28,
+    "badgeDp": 999,
+    "progressDp": 999,
+    "rule": "تدوير كبير وموحد: بطاقات 26، حقول 28، أزرار وشرائح دائرية بالكامل."
+  },
+  "spacing": {
+    "scaleDp": [
+      4,
+      8,
+      12,
+      16,
+      20,
+      24,
+      32,
+      40,
+      48
+    ],
+    "pagePaddingHorizontalDp": 20,
+    "pagePaddingTopDp": 28,
+    "pagePaddingBottomDp": 32,
+    "cardPaddingDp": {
+      "start": 18,
+      "top": 14,
+      "end": 18,
+      "bottom": 18
+    },
+    "cardGapTopDp": 16,
+    "rowGapTopDp": 10,
+    "buttonGapTopDp": 12,
+    "inputGapTopDp": 12,
+    "titleGapTopDp": 12,
+    "subtitleGapTopDp": 6,
+    "textGapTopDp": 10,
+    "rowButtonMarginDp": 4,
+    "rule": "مسافة واحدة بين كل عنصر والتاني من السلم، ومفيش عناصر لازقة في بعض."
+  },
+  "typography": {
+    "fontFamily": "خط النظام الافتراضي (يدعم العربي كاملاً)، عريض للعناوين والأزرار",
+    "appTitle": {
+      "sizeSp": 24,
+      "weight": "bold",
+      "lineHeight": 1.3
+    },
+    "title": {
+      "sizeSp": 20,
+      "weight": "bold",
+      "lineHeight": 1.4
+    },
+    "subtitle": {
+      "sizeSp": 15,
+      "weight": "regular",
+      "lineHeight": 1.55,
+      "colorRole": "textDim"
+    },
+    "body": {
+      "sizeSp": 17,
+      "weight": "regular",
+      "lineHeight": 1.55
+    },
+    "button": {
+      "sizeSp": 15,
+      "weight": "bold"
+    },
+    "input": {
+      "sizeSp": 16,
+      "weight": "regular"
+    },
+    "label": {
+      "sizeSp": 14,
+      "weight": "medium"
+    },
+    "caption": {
+      "sizeSp": 13,
+      "weight": "regular",
+      "lineHeight": 1.5,
+      "colorRole": "textDim"
+    }
+  },
+  "motion": {
+    "enter": {
+      "durationMs": 260,
+      "fromAlpha": 0,
+      "riseDp": 12,
+      "staggerMs": 40,
+      "staggerCapMs": 320,
+      "interpolator": "decelerate"
+    },
+    "press": {
+      "scale": 0.97,
+      "downMs": 90,
+      "upMs": 140
+    },
+    "textUpdate": {
+      "durationMs": 160,
+      "fromAlpha": 0.35
+    },
+    "progress": {
+      "durationMs": 350
+    },
+    "lottieLoopMs": 2400,
+    "ripple": "#33FFFFFF",
+    "rule": "حركة قصيرة ودقيقة بتخدم الفهم، مش استعراض. مفيش حركة أطول من 400ms في الواجهة اليومية."
+  }
+}

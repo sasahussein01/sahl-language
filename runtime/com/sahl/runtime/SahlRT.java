@@ -438,4 +438,107 @@ public final class SahlRT {
                 "النوع غلط: كنت مستني «" + want + "» بس جالي «" + got + "»");
         return value;
     }
+
+    // ---------- تكاملات: شبكة/طقس/حساسات/قاعدة بيانات ----------
+    private static void deliver(final Object fn, final Object value) {
+        if (fn == null) return;
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            try { callFn(fn, value); }
+            catch (Throwable e) { print("خطأ: " + e.getMessage()); }
+        });
+    }
+
+    private static String httpGet(String url) throws Exception {
+        java.net.HttpURLConnection conn =
+                (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        conn.setConnectTimeout(10000);
+        conn.setReadTimeout(15000);
+        conn.setRequestProperty("User-Agent", "Sahl/0.4");
+        java.io.InputStream in = conn.getInputStream();
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        in.close();
+        return out.toString("UTF-8");
+    }
+
+    /** اجلب_رابط(رابط، دالة): GET في الخلفية، الدالة تستلم النص. */
+    public static Object fetchUrl(final Object url, final Object fn) {
+        new Thread(() -> {
+            try { deliver(fn, httpGet(text(url))); }
+            catch (Throwable e) { deliver(fn, "خطأ: " + e.getMessage()); }
+        }).start();
+        return null;
+    }
+
+    /** طقس(مدينة، دالة): طقس حالي من wttr.in من غير مفتاح API. */
+    public static Object weather(final Object city, final Object fn) {
+        new Thread(() -> {
+            try {
+                String q = java.net.URLEncoder.encode(text(city), "UTF-8");
+                deliver(fn, httpGet("https://wttr.in/" + q + "?format=3").trim());
+            } catch (Throwable e) { deliver(fn, "خطأ: " + e.getMessage()); }
+        }).start();
+        return null;
+    }
+
+    /** حساسات("تسارع"/"جيروسكوب"/"ضوء"، دالة): قراءة واحدة من الحساس. */
+    public static Object sensor(final Object name, final Object fn) {
+        if (activity == null) return null;
+        String n = text(name);
+        int type = android.hardware.Sensor.TYPE_ACCELEROMETER;
+        if (n.equals("جيروسكوب") || n.equals("gyroscope"))
+            type = android.hardware.Sensor.TYPE_GYROSCOPE;
+        else if (n.equals("ضوء") || n.equals("light"))
+            type = android.hardware.Sensor.TYPE_LIGHT;
+        else if (n.equals("قرب") || n.equals("proximity"))
+            type = android.hardware.Sensor.TYPE_PROXIMITY;
+        final android.hardware.SensorManager sm = (android.hardware.SensorManager)
+                activity.getSystemService(android.content.Context.SENSOR_SERVICE);
+        android.hardware.Sensor s = sm == null ? null : sm.getDefaultSensor(type);
+        if (s == null) { deliver(fn, "الحساس مش موجود"); return null; }
+        final android.hardware.SensorEventListener[] holder =
+                new android.hardware.SensorEventListener[1];
+        holder[0] = new android.hardware.SensorEventListener() {
+            public void onSensorChanged(android.hardware.SensorEvent e) {
+                sm.unregisterListener(holder[0]);
+                List<Object> values = new java.util.ArrayList<>();
+                for (float v : e.values) values.add((double) v);
+                deliver(fn, values);
+            }
+            public void onAccuracyChanged(android.hardware.Sensor sensor, int acc) {}
+        };
+        sm.registerListener(holder[0], s, android.hardware.SensorManager.SENSOR_DELAY_NORMAL);
+        return null;
+    }
+
+    private static android.database.sqlite.SQLiteDatabase db() {
+        android.database.sqlite.SQLiteDatabase d = activity.openOrCreateDatabase(
+                "sahl.db", android.content.Context.MODE_PRIVATE, null);
+        d.execSQL("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)");
+        return d;
+    }
+
+    /** احفظ_في_قاعدة(مفتاح، قيمة): SQLite على الهاتف. */
+    public static Object dbSave(Object key, Object value) {
+        if (activity == null) return value;
+        android.content.ContentValues cv = new android.content.ContentValues();
+        cv.put("k", text(key));
+        cv.put("v", text(value));
+        db().insertWithOnConflict("kv", null, cv,
+                android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE);
+        return value;
+    }
+
+    /** اقرا_من_قاعدة(مفتاح، افتراضي). */
+    public static Object dbLoad(Object key, Object def) {
+        if (activity == null) return def;
+        android.database.Cursor c = db().rawQuery(
+                "SELECT v FROM kv WHERE k = ?", new String[]{text(key)});
+        Object result = def;
+        if (c.moveToFirst()) result = c.getString(0);
+        c.close();
+        return result;
+    }
 }

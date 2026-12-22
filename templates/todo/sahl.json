@@ -1,0 +1,17 @@
+{
+  "name": "todo",
+  "nameAr": "مهامي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.mahamy",
+  "theme": "src/themes/theme.sahl",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "description": "قالب قائمة مهام: إضافة مهام بأولويات، إنجاز، شريط تقدم، وسجل محفوظ."
+}

@@ -1,0 +1,16 @@
+{
+  "name": "calculator",
+  "nameAr": "حاسبتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.hasabty",
+  "theme": "src/themes/theme.sahl",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "direction": "rtl",
+  "description": "قالب آلة حاسبة: عمليتان واختيار عملية وسجل نتائج محفوظ وآخر نتيجة."
+}

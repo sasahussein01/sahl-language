@@ -1,0 +1,14 @@
+{
+  "appName": "حاسبتي",
+  "package": "com.mostafa.hasabty",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "أزرق هادي (Steel Blue)",
+  "accent": "#2B5F8A",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "entry": "src/main.sahl"
+}

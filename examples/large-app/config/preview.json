@@ -1,0 +1,10 @@
+{
+  "device": "Samsung Galaxy A72",
+  "screen": { "widthDp": 412, "heightDp": 915, "density": 2.625 },
+  "direction": "rtl",
+  "locale": "ar-EG",
+  "theme": "calm-sage-light",
+  "startPage": "الترحيب",
+  "showNavigationBar": true,
+  "note": "بيانات وصفية لمعاينة حية مطابقة لجهاز التطوير المستهدف: اتجاه عربي كامل وصفحة بداية الترحيب."
+}

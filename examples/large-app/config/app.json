@@ -1,0 +1,23 @@
+{
+  "currency": "جنيه",
+  "defaultBudget": 1500,
+  "expenseCategories": [
+    { "name": "أكل", "icon": "favorite" },
+    { "name": "مواصلات", "icon": "directions_car" },
+    { "name": "دروس", "icon": "code" },
+    { "name": "أخرى", "icon": "apps" }
+  ],
+  "taskPriorities": [
+    { "name": "عادية", "icon": "star" },
+    { "name": "مهمة", "icon": "schedule" },
+    { "name": "عاجلة", "icon": "bolt" }
+  ],
+  "pages": ["الترحيب", "الرئيسية", "المصروفات", "المهام", "الملاحظات", "الإحصائيات", "البروفايل", "الإعدادات"],
+  "features": {
+    "notifications": true,
+    "sharing": true,
+    "search": true,
+    "quickAddSheet": true,
+    "confirmDialogs": true
+  }
+}

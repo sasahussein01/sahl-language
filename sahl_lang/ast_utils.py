@@ -1,0 +1,153 @@
+"""أدوات التعامل مع شجرة AST (tuples) من غير ما نعرف تفاصيل المفسر/المولد."""
+UI_KINDS = ("heading", "subtitle", "card", "row", "column", "button",
+            "spacer", "lottie", "permission", "theme", "animate", "page",
+            "navigate", "back", "bottomnav", "tabs", "drawer", "dialog",
+            "sheet", "toast", "confirm", "listview", "listitem", "search",
+            "avatar", "chip", "divider", "badge")
+CONTAINER_KINDS = ("card", "row", "column", "animate")
+DECL_KINDS = ("let", "fun", "class")
+
+# أجزاء الجملة اللي فيها قوائم جمل فرعية، حسب النوع
+_CHILD_BLOCKS = {
+    "if": (2, 3), "while": (2,), "for_range": (5,), "for_in": (3,),
+    "fun": (3,), "class": (2,), "try": (1, 3, 4), "app": (2,),
+    "card": (1,), "row": (1,), "column": (1,), "button": (3,),
+    "animate": (2,), "page": (3,), "bottomnav": (1,), "tabs": (1,),
+    "drawer": (1,), "dialog": (3,), "sheet": (2,), "confirm": (3,),
+    "listview": (1,), "listitem": (3,), "chip": (3,),
+}
+
+
+def child_blocks(stmt):
+    """قوائم الجمل الفرعية المباشرة لجملة واحدة."""
+    out = []
+    for idx in _CHILD_BLOCKS.get(stmt[0], ()):
+        if idx < len(stmt) and isinstance(stmt[idx], list):
+            out.append(stmt[idx])
+    return out
+
+
+def walk_stmts(stmts):
+    """يمر على كل الجمل بعمق (الأب قبل الأولاد)."""
+    for stmt in stmts:
+        if not isinstance(stmt, tuple) or not stmt:
+            continue
+        yield stmt
+        for block in child_blocks(stmt):
+            yield from walk_stmts(block)
+        # دالة مجهولة جوه تعبير ممكن تحتوي جمل واجهة/رجع
+        for expr in stmt_exprs(stmt):
+            yield from _lambda_stmts(expr)
+
+
+def _lambda_stmts(expr):
+    if not isinstance(expr, tuple) or not expr:
+        return
+    if expr[0] == "lambda":
+        yield from walk_stmts(expr[2])
+        return
+    for part in expr[1:]:
+        if isinstance(part, tuple):
+            yield from _lambda_stmts(part)
+        elif isinstance(part, list):
+            for item in part:
+                if isinstance(item, tuple):
+                    # أزواج القاموس (مفتاح، قيمة)
+                    if len(item) == 2 and isinstance(item[0], tuple):
+                        yield from _lambda_stmts(item[0])
+                        yield from _lambda_stmts(item[1])
+                    else:
+                        yield from _lambda_stmts(item)
+
+
+def stmt_exprs(stmt):
+    """التعبيرات المباشرة في جملة (من غير نزول لجمل فرعية)."""
+    kind = stmt[0]
+    idx = {"let": (2,), "print": (), "if": (1,), "while": (1,),
+           "for_range": (2, 3, 4), "for_in": (2,), "throw": (1,),
+           "return": (1,), "assign": (1, 3), "expr": (1,), "app": (1,),
+           "heading": (1,), "subtitle": (1,), "spacer": (1,),
+           "lottie": (1,), "permission": (1,), "button": (1, 2),
+           "theme": (1,), "animate": (1,), "page": (1, 2), "navigate": (1,),
+           "navitem": (1, 2), "dialog": (1, 2), "sheet": (1,), "toast": (1,),
+           "confirm": (1, 2), "listitem": (1, 2), "search": (1,),
+           "avatar": (1, 2), "chip": (1, 2), "badge": (1,)}.get(kind, ())
+    exprs = [stmt[i] for i in idx if i < len(stmt) and isinstance(stmt[i], tuple)]
+    if kind == "print":
+        exprs += list(stmt[1])
+    return exprs
+
+
+def walk_exprs(node):
+    """يمر على تعبير وكل تعبيراته الفرعية."""
+    if not isinstance(node, tuple) or not node:
+        return
+    yield node
+    for part in node[1:]:
+        if isinstance(part, tuple):
+            yield from walk_exprs(part)
+        elif isinstance(part, list):
+            for item in part:
+                if isinstance(item, tuple) and len(item) == 2 \
+                        and isinstance(item[0], tuple):
+                    yield from walk_exprs(item[0])
+                    yield from walk_exprs(item[1])
+                elif isinstance(item, tuple):
+                    yield from walk_exprs(item)
+
+
+def stmt_line(stmt):
+    """رقم سطر الجملة (آخر عنصر int في أغلب الجمل)."""
+    for part in reversed(stmt):
+        if isinstance(part, int):
+            return part
+    return None
+
+
+def top_level_declarations(stmts):
+    """[(النوع، الاسم، السطر)] للتعريفات المباشرة في المستوى الأعلى."""
+    out = []
+    for stmt in stmts:
+        if stmt[0] in DECL_KINDS:
+            out.append((stmt[0], stmt[1], stmt_line(stmt)))
+    return out
+
+
+def app_blocks(stmts):
+    return [s for s in stmts if s[0] == "app"]
+
+
+def app_name_of(stmts, default=None):
+    for stmt in app_blocks(stmts):
+        if stmt[1][0] == "str":
+            return stmt[1][1]
+    return default
+
+
+def contains_ui(stmts):
+    """هل قائمة الجمل فيها عناصر واجهة (مكون بصري)؟"""
+    return any(s[0] in UI_KINDS for s in walk_stmts(stmts))
+
+
+def component_functions(stmts):
+    """أسماء الدوال اللي جسمها فيه واجهة (مكونات قابلة لإعادة الاستخدام)."""
+    return [s[1] for s in walk_stmts(stmts)
+            if s[0] == "fun" and contains_ui(s[3])]
+
+
+def icon_names(stmts):
+    """أسماء الأيقونات الحرفية المستخدمة في أزرار الواجهة."""
+    icons = []
+    for stmt in walk_stmts(stmts):
+        if stmt[0] == "button" and stmt[2] is not None and stmt[2][0] == "str":
+            if stmt[2][1] not in icons:
+                icons.append(stmt[2][1])
+    return icons
+
+
+def literal_type(expr):
+    """نوع سهل لقيمة حرفية، أو None لو مش حرفية."""
+    if not isinstance(expr, tuple) or not expr:
+        return None
+    return {"num": "رقم", "str": "نص", "bool": "منطقي", "list": "قائمة",
+            "dict": "قاموس", "null": "فاضي"}.get(expr[0])

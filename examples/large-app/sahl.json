@@ -1,0 +1,24 @@
+{
+  "name": "يومي",
+  "package": "com.mostafa.yawmy",
+  "entry": "src/main.sahl",
+  "version": "1.0.0",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "theme": "sage",
+  "integrations": [
+    "http",
+    "weather",
+    "db",
+    "sensors"
+  ],
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  }
+}

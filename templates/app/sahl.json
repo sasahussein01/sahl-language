@@ -1,0 +1,17 @@
+{
+  "name": "app",
+  "nameAr": "تطبيقي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.sahlapp",
+  "theme": "src/themes/theme.sahl",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "description": "قالب تطبيق عام متعدد الصفحات: رئيسية واستكشف وإعدادات، شريط تنقل سفلي، وحوار تأكيد — كلها بالمكونات الحالية."
+}

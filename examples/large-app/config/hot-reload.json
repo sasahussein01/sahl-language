@@ -1,0 +1,8 @@
+{
+  "enabled": true,
+  "watch": ["src/**/*.sahl", "design/tokens.json", "config/app.json"],
+  "debounceMs": 300,
+  "preserveState": true,
+  "onChange": "rebuild-preview",
+  "note": "إعادة تحميل فورية أثناء التطوير في استوديو سهل: أي تعديل في ملفات سهل أو رموز التصميم بيحدث المعاينة مع الحفاظ على حالة البيانات."
+}
