@@ -282,6 +282,16 @@ class Codegen:
             lines.extend(self.stmt(stmt, container, indent))
         return lines
 
+    def _container_lines(self, var, creation, body, pad, indent):
+        """كتلة حاوية مع دفعها على مكدس الحاويات عشان دوال المكونات تضيف جواها."""
+        lines = [f"{pad}{{", f"{pad}    android.widget.LinearLayout {var} = {creation};",
+                 f"{pad}    SahlUI.pushContainer({var});",
+                 f"{pad}    try {{"]
+        lines += self.block(body, var, indent + 2)
+        lines.append(f"{pad}    }} finally {{ SahlUI.popContainer(); }}")
+        lines.append(f"{pad}}}")
+        return lines
+
     def stmt(self, stmt, container, indent):
         pad = "    " * indent
         kind = stmt[0]
@@ -448,10 +458,8 @@ class Codegen:
         if kind in ("card", "row", "column"):
             var = self.fresh(kind)
             fn = {"card": "card", "row": "row", "column": "column"}[kind]
-            lines = [f"{pad}{{", f"{pad}    android.widget.LinearLayout {var} = SahlUI.{fn}({container});"]
-            lines += self.block(stmt[1], var, indent + 1)
-            lines.append(f"{pad}}}")
-            return lines
+            return self._container_lines(
+                var, f"SahlUI.{fn}({container})", stmt[1], pad, indent)
         if kind == "button":
             _, label, icon, body, _ = stmt
             icon_java = self.expr(icon, container) if icon is not None else "null"
@@ -463,22 +471,17 @@ class Codegen:
             return [f"{pad}SahlUI.applyTheme({self._theme_arg(stmt[1], container)});"]
         if kind == "animate":
             var = self.fresh("anim")
-            lines = [f"{pad}{{",
-                     f"{pad}    android.widget.LinearLayout {var} = "
-                     f"SahlUI.animated({container}, {self.expr(stmt[1], container)});"]
-            lines += self.block(stmt[2], var, indent + 1)
-            lines.append(f"{pad}}}")
-            return lines
+            return self._container_lines(
+                var, f"SahlUI.animated({container}, {self.expr(stmt[1], container)})",
+                stmt[2], pad, indent)
         if kind == "page":
             _, name, icon, body, _ = stmt
             var = self.fresh("page")
             icon_java = self.expr(icon, container) if icon is not None else "null"
-            lines = [f"{pad}{{",
-                     f"{pad}    android.widget.LinearLayout {var} = "
-                     f"SahlUI.page({container}, {self.expr(name, container)}, {icon_java});"]
-            lines += self.block(body, var, indent + 1)
-            lines.append(f"{pad}}}")
-            return lines
+            return self._container_lines(
+                var,
+                f"SahlUI.page({container}, {self.expr(name, container)}, {icon_java})",
+                body, pad, indent)
         if kind == "navigate":
             return [f"{pad}SahlUI.navigate({self.expr(stmt[1], container)});"]
         if kind == "back":
@@ -496,11 +499,8 @@ class Codegen:
         if kind in ("drawer", "listview"):
             var = self.fresh(kind)
             fn = "drawer" if kind == "drawer" else "listView"
-            lines = [f"{pad}{{",
-                     f"{pad}    android.widget.LinearLayout {var} = SahlUI.{fn}({container});"]
-            lines += self.block(stmt[1], var, indent + 1)
-            lines.append(f"{pad}}}")
-            return lines
+            return self._container_lines(
+                var, f"SahlUI.{fn}({container})", stmt[1], pad, indent)
         if kind in ("dialog", "confirm"):
             _, title, text, body, _ = stmt
             buttons = [s for s in body if s[0] == "button"]
@@ -518,12 +518,9 @@ class Codegen:
             return lines
         if kind == "sheet":
             var = self.fresh("sheet")
-            lines = [f"{pad}{{",
-                     f"{pad}    android.widget.LinearLayout {var} = "
-                     f"SahlUI.sheet({container}, {self.expr(stmt[1], container)});"]
-            lines += self.block(stmt[2], var, indent + 1)
-            lines.append(f"{pad}}}")
-            return lines
+            return self._container_lines(
+                var, f"SahlUI.sheet({container}, {self.expr(stmt[1], container)})",
+                stmt[2], pad, indent)
         if kind == "toast":
             return [f"{pad}SahlUI.toast({self.expr(stmt[1], container)});"]
         if kind in ("listitem", "chip"):

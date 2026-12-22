@@ -19,6 +19,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -49,6 +50,7 @@ public final class SahlUI {
 
     // ---- حالة الواجهة: الجذر الحالي والصفحات (تنقل) ----
     private static LinearLayout rootView;
+    private static LinearLayout bottomBarHost;
     private static TextView titleView;
     private static String appTitle = "";
     private static final java.util.LinkedHashMap<String, LinearLayout> PAGES =
@@ -59,8 +61,23 @@ public final class SahlUI {
     private static final java.util.ArrayList<Button> NAV_BUTTONS =
             new java.util.ArrayList<>();
 
+    /** مكدس الحاويات: دالة مكون بتتنادى جوه صفحة/بطاقة بتضيف واجهتها هناك. */
+    private static final java.util.ArrayDeque<LinearLayout> CONTAINER_STACK =
+            new java.util.ArrayDeque<>();
+
+    public static void pushContainer(LinearLayout container) {
+        if (container != null) CONTAINER_STACK.push(container);
+    }
+
+    public static void popContainer() {
+        if (!CONTAINER_STACK.isEmpty()) CONTAINER_STACK.pop();
+    }
+
     /** جذر الشاشة الحالي — دوال المكونات بتضيف واجهتها هنا. */
-    public static LinearLayout currentRoot() { return rootView; }
+    public static LinearLayout currentRoot() {
+        LinearLayout top = CONTAINER_STACK.peek();
+        return top != null ? top : rootView;
+    }
 
     public static final class ThemeColors {
         final Object accent, background, surface, text;
@@ -166,10 +183,20 @@ public final class SahlUI {
         scroll.setFillViewport(true);
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(activity, 20), dp(activity, 28), dp(activity, 20), dp(activity, 32));
+        root.setPadding(dp(activity, 20), dp(activity, 28), dp(activity, 20), dp(activity, 110));
         scroll.addView(root, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        activity.setContentView(scroll);
+        FrameLayout frame = new FrameLayout(activity);
+        frame.setBackgroundColor(BG);
+        frame.addView(scroll, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        bottomBarHost = new LinearLayout(activity);
+        bottomBarHost.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout.LayoutParams hostParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hostParams.gravity = Gravity.BOTTOM;
+        frame.addView(bottomBarHost, hostParams);
+        activity.setContentView(frame);
         rootView = root;
         titleView = null;
         if (title != null && !SahlRT.text(title).isEmpty()) {
@@ -526,7 +553,9 @@ public final class SahlUI {
 
     /** شريط_تنقل { عنصر_تنقل ... }: شريط تنقل سفلي. */
     public static LinearLayout bottomNav(ViewGroup parent, Object[] labels, Object[] icons) {
-        return navBar(parent, labels, icons, true);
+        // شريط سفلي ثابت تحت الشاشة، مش جزء من المحتوى القابل للتمرير
+        ViewGroup host = bottomBarHost != null ? bottomBarHost : parent;
+        return navBar(host, labels, icons, true);
     }
 
     /** تبويبات { عنصر_تنقل ... }: تبويبات علوية. */
