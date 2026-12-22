@@ -209,13 +209,13 @@ print("== نظام التصميم (design) ==")
 # ============================================================
 
 tokens = json.loads(read("design", "tokens.json"))
-check_true("tokens.json: لون أساسي sage",
-           tokens["color"]["sage"]["accent"] == "#2F6B45")
-check_true("tokens.json: teal وذهبي موجودين",
-           tokens["color"]["sage"]["teal"] == "#1F6B5A"
-           and tokens["color"]["sage"]["gold"] == "#A97B24")
-check_true("tokens.json: تدوير بطاقة 26 وزر دائري",
-           tokens["radius"]["cardDp"] == 26
+check_true("tokens.json: لون أساسي calm",
+           tokens["color"]["calm-light"]["accent"] == "#256B57")
+check_true("tokens.json: فاتح وداكن هادئين",
+           tokens["color"]["calm-dark"]["background"] == "#101010"
+           and tokens["color"]["calm-light"]["background"] == "#FBFBF9")
+check_true("tokens.json: تدوير بطاقة 20 وزر دائري",
+           tokens["radius"]["cardDp"] == 20
            and tokens["radius"]["buttonDp"] == 999)
 check_true("tokens.json: حركة دخول 260ms",
            tokens["motion"]["enter"]["durationMs"] == 260)
@@ -228,9 +228,9 @@ for const, key in [("BG", "background"), ("SURFACE", "surface"),
     m = re.search(rf"{const} = 0xFF([0-9A-F]{{6}})", runtime_ui)
     check_true(f"توكن {key} مطابق للـruntime ({const})",
                m is not None
-               and tokens["color"]["sage"][key] == "#" + m.group(1),
+               and tokens["color"]["calm-light"][key] == "#" + m.group(1),
                f"runtime={m.group(1) if m else None} "
-               f"token={tokens['color']['sage'][key]}")
+               f"token={tokens['color']['calm-light'][key]}")
 
 for theme in ["هادي", "داكن", "أزرق"]:
     data = json.loads(read("design", "themes", theme + ".json"))

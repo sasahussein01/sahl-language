@@ -6,8 +6,9 @@ import random
 from .builtins import to_text
 
 MODULE_ALIASES = {"math": "رياضيات", "strings": "نصوص",
-                  "lists": "قوائم", "time": "وقت"}
-STDLIB_MODULES = ("رياضيات", "نصوص", "قوائم", "وقت")
+                  "lists": "قوائم", "time": "وقت",
+                  "design": "تصميم", "chat": "محادثة"}
+STDLIB_MODULES = ("رياضيات", "نصوص", "قوائم", "وقت", "تصميم", "محادثة")
 
 
 def canonical_module(name):
@@ -16,6 +17,11 @@ def canonical_module(name):
 
 def is_stdlib_module(name):
     return canonical_module(name) in STDLIB_MODULES
+
+
+def _chat_title(value):
+    s = " ".join(to_text(value).split())
+    return s[:42].rstrip() + "…" if len(s) > 42 else s
 
 
 def make_modules():
@@ -51,6 +57,28 @@ def make_modules():
             "اخر": lambda a, line: a[0][-1] if a[0] else None,
             "شيل": lambda a, line: [x for x in a[0] if x != a[1]],
             "فيه": lambda a, line: a[1] in a[0],
+        },
+
+        "تصميم": {
+            "مسافة_تصميم": lambda a, line: [4, 8, 12, 16, 24, 32][max(1, min(6, int(a[0]))) - 1],
+            "حجم_خط": lambda a, line: {"صغير": 12, "caption": 12, "عنوان": 18,
+                "title": 18, "كبير": 23, "display": 23}.get(to_text(a[0]), 15),
+            "لون_هادي": lambda a, line: {
+                ("خلفية", False): "#FBFBF9", ("خلفية", True): "#101010",
+                ("سطح", False): "#FFFFFF", ("سطح", True): "#1A1A19",
+                ("نص", False): "#1B1B19", ("نص", True): "#F2F2EF",
+                ("خافت", False): "#6F6F6A", ("خافت", True): "#A6A6A0",
+            }.get((to_text(a[0]), bool(a[1]) if len(a) > 1 else False),
+                  "#8FC7B0" if len(a) > 1 and a[1] else "#256B57"),
+        },
+        "محادثة": {
+            "عنوان_محادثة": lambda a, line: _chat_title(a[0]),
+            "كلمات_مفتاحية": lambda a, line: list(dict.fromkeys(
+                w for w in "".join(c if c.isalnum() or c.isspace() else " "
+                                   for c in to_text(a[0])).split()
+                if len(w) > 2 and w not in
+                {"في", "من", "إلى", "على", "أن", "ما", "هو", "هي", "أنا",
+                 "انت", "عايز", "عاوز", "لو", "مع", "ده", "دي"}))[:6],
         },
         "وقت": {
             "الان": lambda a, line: int(datetime.datetime.now().timestamp() * 1000),

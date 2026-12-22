@@ -57,11 +57,11 @@ public final class SahlChat {
             LinearLayout top = new LinearLayout(c);
             top.setOrientation(HORIZONTAL);
             top.setGravity(Gravity.CENTER_VERTICAL);
-            top.setPadding(dp(c, 14), dp(c, 14), dp(c, 14), dp(c, 8));
+            top.setPadding(dp(c, 12), dp(c, 12), dp(c, 12), dp(c, 6));
             top.addView(iconButton(c, "menu", v -> fire(onMenu)));
             TextView brand = new TextView(c);
             brand.setText(appName);
-            brand.setTextSize(19);
+            brand.setTextSize(17);
             brand.setTypeface(SahlUI.font(true));
             brand.setTextColor(SahlUI.TEXT);
             LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
@@ -69,11 +69,11 @@ public final class SahlChat {
             bp.setMarginStart(dp(c, 8));
             top.addView(brand, bp);
             modelPill = new TextView(c);
-            modelPill.setText(model + "  ▾");
-            modelPill.setTextSize(13);
+            modelPill.setText(model + "  ⌄");
+            modelPill.setTextSize(12);
             modelPill.setTypeface(SahlUI.font(true));
             modelPill.setTextColor(SahlUI.TEXT);
-            modelPill.setPadding(dp(c, 14), dp(c, 8), dp(c, 14), dp(c, 8));
+            modelPill.setPadding(dp(c, 12), dp(c, 7), dp(c, 12), dp(c, 7));
             GradientDrawable pillBg = SahlUI.rounded(SahlUI.SURFACE_HIGH, 999, c);
             pillBg.setStroke(dp(c, 1), SahlUI.OUTLINE);
             modelPill.setBackground(pillBg);
@@ -91,7 +91,7 @@ public final class SahlChat {
             scroll.setFillViewport(true);
             messages = new LinearLayout(c);
             messages.setOrientation(VERTICAL);
-            messages.setPadding(dp(c, 18), dp(c, 10), dp(c, 18), dp(c, 16));
+            messages.setPadding(dp(c, 20), dp(c, 8), dp(c, 20), dp(c, 14));
             scroll.addView(messages, new ScrollView.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -99,11 +99,11 @@ public final class SahlChat {
             greeting = new LinearLayout(c);
             greeting.setOrientation(VERTICAL);
             greeting.setGravity(Gravity.CENTER_HORIZONTAL);
-            greeting.setPadding(dp(c, 10), dp(c, 70), dp(c, 10), dp(c, 10));
-            SahlDesign.logoMark(greeting, "ن", 72L);
+            greeting.setPadding(dp(c, 12), dp(c, 64), dp(c, 12), dp(c, 8));
+            SahlDesign.logoMark(greeting, "ن", 52L);
             TextView hello = new TextView(c);
             hello.setText("أهلاً بيك، نبدأ بإيه؟");
-            hello.setTextSize(27);
+            hello.setTextSize(23);
             hello.setTypeface(SahlUI.font(true));
             hello.setTextColor(SahlUI.TEXT);
             hello.setGravity(Gravity.CENTER);
@@ -111,7 +111,8 @@ public final class SahlChat {
             greeting.addView(hello, hp);
             TextView sub = new TextView(c);
             sub.setText("اسأل، اكتب، خطط، أو جرّب اقتراح من تحت");
-            sub.setTextSize(15);
+            sub.setTextSize(14);
+            sub.setTypeface(SahlUI.font(false));
             sub.setTextColor(SahlUI.TEXT_DIM);
             sub.setGravity(Gravity.CENTER);
             greeting.addView(sub, SahlUI.lp(greeting, 8));
@@ -134,7 +135,8 @@ public final class SahlChat {
             }
             TextView typingText = new TextView(c);
             typingText.setText("بيفكر…");
-            typingText.setTextSize(14);
+            typingText.setTextSize(13);
+            typingText.setTypeface(SahlUI.font(false));
             typingText.setTextColor(SahlUI.TEXT_DIM);
             typingRow.addView(typingText);
             messages.addView(typingRow);
@@ -154,7 +156,7 @@ public final class SahlChat {
             // ---- كبسولة الكتابة ----
             LinearLayout composerWrap = new LinearLayout(c);
             composerWrap.setOrientation(VERTICAL);
-            composerWrap.setPadding(dp(c, 14), dp(c, 4), dp(c, 14), dp(c, 14));
+            composerWrap.setPadding(dp(c, 16), dp(c, 4), dp(c, 16), dp(c, 12));
             LinearLayout pill = new LinearLayout(c);
             pill.setOrientation(HORIZONTAL);
             pill.setGravity(Gravity.CENTER_VERTICAL);
@@ -162,12 +164,12 @@ public final class SahlChat {
             GradientDrawable pillBg2 = SahlUI.rounded(SahlUI.SURFACE, 999, c);
             pillBg2.setStroke(dp(c, 1), SahlUI.OUTLINE);
             pill.setBackground(pillBg2);
-            pill.setElevation(dp(c, 5));
+            pill.setElevation(dp(c, 3));
             pill.addView(iconButton(c, "add", v ->
                     SahlUI.toast("إرفاق ملف أو صورة — قريباً في سهل")));
             composer = new EditText(c);
             composer.setHint("اسأل أي حاجة…");
-            composer.setTextSize(16);
+            composer.setTextSize(15);
             composer.setTextColor(SahlUI.TEXT);
             composer.setHintTextColor(SahlUI.TEXT_DIM);
             composer.setBackgroundColor(Color.TRANSPARENT);
@@ -204,6 +206,7 @@ public final class SahlChat {
             TextView note = new TextView(c);
             note.setText("ردود تجريبية محلية على جهازك — راجع المعلومات المهمة");
             note.setTextSize(11);
+            note.setTypeface(SahlUI.font(false));
             note.setTextColor(SahlUI.TEXT_DIM);
             note.setGravity(Gravity.CENTER);
             composerWrap.addView(note, SahlUI.lp(composerWrap, 8));
@@ -272,12 +275,12 @@ public final class SahlChat {
                 wrap.setGravity(Gravity.END);
                 TextView bubble = new TextView(c);
                 bubble.setText(markdown(text));
-                bubble.setTextSize(16);
+                bubble.setTextSize(15);
                 bubble.setLineSpacing(0, 1.5f);
                 bubble.setTextColor(SahlUI.TEXT);
                 bubble.setTypeface(SahlUI.font(false));
-                bubble.setPadding(dp(c, 18), dp(c, 12), dp(c, 18), dp(c, 12));
-                GradientDrawable bg = SahlUI.rounded(SahlUI.SURFACE_HIGH, 26, c);
+                bubble.setPadding(dp(c, 16), dp(c, 11), dp(c, 16), dp(c, 11));
+                GradientDrawable bg = SahlUI.rounded(SahlUI.SURFACE_HIGH, 20, c);
                 bubble.setBackground(bg);
                 LinearLayout.LayoutParams bp2 = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -288,10 +291,10 @@ public final class SahlChat {
                 LinearLayout head = new LinearLayout(c);
                 head.setOrientation(HORIZONTAL);
                 head.setGravity(Gravity.CENTER_VERTICAL);
-                SahlDesign.logoMark(head, "ن", 30L);
+                SahlDesign.logoMark(head, "ن", 26L);
                 TextView who = new TextView(c);
                 who.setText("نور");
-                who.setTextSize(14);
+                who.setTextSize(13);
                 who.setTypeface(SahlUI.font(true));
                 who.setTextColor(SahlUI.TEXT);
                 LinearLayout.LayoutParams whp = new LinearLayout.LayoutParams(
@@ -302,19 +305,19 @@ public final class SahlChat {
                 wrap.addView(head);
                 TextView body = new TextView(c);
                 body.setText(markdown(text));
-                body.setTextSize(16);
+                body.setTextSize(15);
                 body.setLineSpacing(0, 1.6f);
                 body.setTextColor(SahlUI.TEXT);
                 body.setTypeface(SahlUI.font(false));
                 body.setTextIsSelectable(true);
                 LinearLayout.LayoutParams bodyp = SahlUI.lp(wrap, 8);
-                bodyp.setMarginStart(dp(c, 40));
+                bodyp.setMarginStart(dp(c, 36));
                 wrap.addView(body, bodyp);
                 // إجراءات: نسخ / إعجاب / عدم إعجاب / إعادة توليد
                 LinearLayout actions = new LinearLayout(c);
                 actions.setOrientation(HORIZONTAL);
                 LinearLayout.LayoutParams ap = SahlUI.lp(wrap, 6);
-                ap.setMarginStart(dp(c, 34));
+                ap.setMarginStart(dp(c, 30));
                 actions.addView(actionButton(c, "content_copy", v -> {
                     ClipboardManager cm = (ClipboardManager)
                             c.getSystemService(Context.CLIPBOARD_SERVICE);
@@ -359,18 +362,34 @@ public final class SahlChat {
             return wrap;
         }
 
-        /** ماركداون مبسط: **عريض** وأسطر نقاط. */
+        /** ماركداون هادي: **عريض** و`كود` وعناوين # وقوائم. */
         static CharSequence markdown(String text) {
             SpannableStringBuilder out = new SpannableStringBuilder();
-            String[] parts = text.split("\\*\\*", -1);
-            for (int i = 0; i < parts.length; i++) {
-                int start = out.length();
-                out.append(parts[i]);
-                if (i % 2 == 1) {
-                    out.setSpan(new StyleSpan(Typeface.BOLD), start, out.length(),
-                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            for (String line : text.split("\n", -1)) {
+                boolean heading = line.startsWith("# ");
+                String clean = heading ? line.substring(2)
+                        : line.startsWith("- ") ? "•  " + line.substring(2) : line;
+                int lineStart = out.length();
+                String[] parts = clean.split("\\*\\*", -1);
+                for (int i = 0; i < parts.length; i++) {
+                    String[] codeParts = parts[i].split("`", -1);
+                    for (int j = 0; j < codeParts.length; j++) {
+                        int start = out.length();
+                        out.append(codeParts[j]);
+                        if (i % 2 == 1 || heading)
+                            out.setSpan(new StyleSpan(Typeface.BOLD), start, out.length(),
+                                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        if (j % 2 == 1)
+                            out.setSpan(new android.text.style.TypefaceSpan("monospace"),
+                                    start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    }
                 }
+                if (heading)
+                    out.setSpan(new android.text.style.RelativeSizeSpan(1.12f),
+                            lineStart, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                out.append("\n");
             }
+            if (out.length() > 0) out.delete(out.length() - 1, out.length());
             return out;
         }
     }
@@ -437,10 +456,10 @@ public final class SahlChat {
             final String label = SahlRT.text(item);
             TextView chip = new TextView(c);
             chip.setText(label);
-            chip.setTextSize(14);
+            chip.setTextSize(13);
             chip.setTextColor(SahlUI.TEXT);
             chip.setTypeface(SahlUI.font(false));
-            chip.setPadding(dp(c, 16), dp(c, 10), dp(c, 16), dp(c, 10));
+            chip.setPadding(dp(c, 14), dp(c, 9), dp(c, 14), dp(c, 9));
             GradientDrawable bg = SahlUI.rounded(SahlUI.SURFACE, 999, c);
             bg.setStroke(dp(c, 1), SahlUI.OUTLINE);
             chip.setBackground(bg);
@@ -460,7 +479,7 @@ public final class SahlChat {
     public static Object setModel(Object chat, Object model) {
         if (chat instanceof Chat) {
             Chat ch = (Chat) chat;
-            ch.post(() -> ch.modelPill.setText(SahlRT.text(model) + "  ▾"));
+            ch.post(() -> ch.modelPill.setText(SahlRT.text(model) + "  ⌄"));
         }
         return model;
     }

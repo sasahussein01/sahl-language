@@ -401,6 +401,50 @@ public final class SahlRT {
         return false;
     }
 
+
+    // ---------- مكتبة تصميم هادئة (0.6) ----------
+    /** مسافة_تصميم(1..6): سلم مسافات 4/8/12/16/24/32. */
+    public static Object designSpace(Object step) {
+        int[] scale = {4, 8, 12, 16, 24, 32};
+        int i = Math.max(1, Math.min(6, (int) num(step)));
+        return (long) scale[i - 1];
+    }
+    /** حجم_خط("صغير"|"عادي"|"عنوان"|"كبير"): سلم خط صغير أنيق. */
+    public static Object designFontSize(Object kind) {
+        String k = text(kind);
+        if (k.equals("صغير") || k.equals("caption")) return 12L;
+        if (k.equals("عنوان") || k.equals("title")) return 18L;
+        if (k.equals("كبير") || k.equals("display")) return 23L;
+        return 15L;
+    }
+    /** لون_هادي("خلفية"|"سطح"|"نص"|"أساسي", داكن؟) */
+    public static Object calmColor(Object... a) {
+        String k = a.length > 0 ? text(a[0]) : "أساسي";
+        boolean dark = a.length > 1 && truthy(a[1]);
+        if (k.equals("خلفية") || k.equals("background")) return dark ? "#101010" : "#FBFBF9";
+        if (k.equals("سطح") || k.equals("surface")) return dark ? "#1A1A19" : "#FFFFFF";
+        if (k.equals("نص") || k.equals("text")) return dark ? "#F2F2EF" : "#1B1B19";
+        if (k.equals("خافت") || k.equals("dim")) return dark ? "#A6A6A0" : "#6F6F6A";
+        return dark ? "#8FC7B0" : "#256B57";
+    }
+    // ---------- مكتبة محادثة (0.6) ----------
+    /** عنوان_محادثة(نص): عنوان قصير من أول رسالة. */
+    public static Object chatTitle(Object textValue) {
+        String s = text(textValue).trim().replaceAll("\\s+", " ");
+        return s.length() <= 42 ? s : s.substring(0, 42).trim() + "…";
+    }
+    /** كلمات_مفتاحية(نص): أهم كلمات الرسالة من غير كلمات الوقف. */
+    public static Object keywords(Object textValue) {
+        java.util.LinkedHashSet<Object> out = new java.util.LinkedHashSet<>();
+        java.util.Set<String> stop = new java.util.HashSet<>(java.util.Arrays.asList(
+            "في","من","إلى","على","أن","ما","هو","هي","أنا","انت","عايز","عاوز","لو","مع","ده","دي"));
+        for (String w : text(textValue).replaceAll("[^\\p{L}\\p{N} ]", " ").split("\\s+")) {
+            if (w.length() > 2 && !stop.contains(w)) out.add(w);
+            if (out.size() >= 6) break;
+        }
+        return new ArrayList<>(out);
+    }
+
     // ---------- functions as values + async ----------
     public interface SahlFn { Object call(Object... args); }
 

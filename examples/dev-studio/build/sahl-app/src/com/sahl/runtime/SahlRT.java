@@ -1,0 +1,544 @@
+package com.sahl.runtime;
+
+import android.app.Activity;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.util.Log;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Sahl runtime: dynamic values + deep Android APIs exposed to Sahl programs.
+ * Everything here goes through normal Android APIs and the Android
+ * permission system — a language cannot exceed OS limits.
+ */
+public final class SahlRT {
+    public static Activity activity;
+    private SahlRT() {}
+
+    // ---------- dynamic values ----------
+    public static String text(Object v) {
+        if (v == null) return "فاضي";
+        if (v instanceof Boolean) return (Boolean) v ? "صح" : "غلط";
+        if (v instanceof Double) {
+            double d = (Double) v;
+            if (d == Math.floor(d) && !Double.isInfinite(d)) return String.valueOf((long) d);
+            return String.valueOf(d);
+        }
+        if (v instanceof List) {
+            StringBuilder sb = new StringBuilder("[");
+            List<?> l = (List<?>) v;
+            for (int i = 0; i < l.size(); i++) {
+                if (i > 0) sb.append("، ");
+                sb.append(text(l.get(i)));
+            }
+            return sb.append("]").toString();
+        }
+        if (v instanceof Map) {
+            StringBuilder sb = new StringBuilder("{");
+            boolean first = true;
+            for (Map.Entry<?, ?> e : ((Map<?, ?>) v).entrySet()) {
+                if (!first) sb.append("، ");
+                first = false;
+                sb.append(text(e.getKey())).append(": ").append(text(e.getValue()));
+            }
+            return sb.append("}").toString();
+        }
+        return String.valueOf(v);
+    }
+
+    public static double num(Object v) {
+        if (v instanceof Number) return ((Number) v).doubleValue();
+        if (v instanceof Boolean) return (Boolean) v ? 1 : 0;
+        try { return Double.parseDouble(String.valueOf(v).trim()); }
+        catch (Exception e) { throw new RuntimeException("مش قادر أحول «" + v + "» لرقم"); }
+    }
+
+    public static boolean truthy(Object v) {
+        if (v == null) return false;
+        if (v instanceof Boolean) return (Boolean) v;
+        if (v instanceof Number) return ((Number) v).doubleValue() != 0;
+        if (v instanceof String) return !((String) v).isEmpty();
+        if (v instanceof List) return !((List<?>) v).isEmpty();
+        return true;
+    }
+
+    private static Object norm(double d) {
+        if (d == Math.floor(d) && Math.abs(d) < 9e15) return (long) d;
+        return d;
+    }
+
+    public static Object add(Object a, Object b) {
+        if (a instanceof String || b instanceof String) return text(a) + text(b);
+        if (a instanceof List && b instanceof List) {
+            List<Object> r = new ArrayList<>((List<?>) a); r.addAll((List<?>) b); return r;
+        }
+        return norm(num(a) + num(b));
+    }
+    public static Object sub(Object a, Object b) { return norm(num(a) - num(b)); }
+    public static Object mul(Object a, Object b) {
+        if (a instanceof String && b instanceof Number) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < (int) num(b); i++) sb.append(a);
+            return sb.toString();
+        }
+        return norm(num(a) * num(b));
+    }
+    public static Object div(Object a, Object b) {
+        if (num(b) == 0) throw new RuntimeException("قسمة على صفر!");
+        return norm(num(a) / num(b));
+    }
+    public static Object idiv(Object a, Object b) {
+        if (num(b) == 0) throw new RuntimeException("قسمة على صفر!");
+        return (long) Math.floor(num(a) / num(b));
+    }
+    public static Object mod(Object a, Object b) {
+        if (num(b) == 0) throw new RuntimeException("قسمة على صفر!");
+        return norm(num(a) % num(b));
+    }
+    public static Object neg(Object a) { return norm(-num(a)); }
+
+    public static boolean eq(Object a, Object b) {
+        if (a instanceof Number && b instanceof Number) return num(a) == num(b);
+        if (a == null || b == null) return a == b;
+        return a.equals(b);
+    }
+    public static int cmp(Object a, Object b) {
+        if (a instanceof Number && b instanceof Number) return Double.compare(num(a), num(b));
+        return text(a).compareTo(text(b));
+    }
+
+    public static List<Object> list(Object... items) {
+        List<Object> l = new ArrayList<>();
+        for (Object i : items) l.add(i);
+        return l;
+    }
+    public static Map<Object, Object> map(Object... kv) {
+        Map<Object, Object> m = new LinkedHashMap<>();
+        for (int i = 0; i + 1 < kv.length; i += 2) m.put(kv[i], kv[i + 1]);
+        return m;
+    }
+    @SuppressWarnings("unchecked")
+    public static Object get(Object obj, Object key) {
+        if (obj instanceof List) {
+            List<Object> l = (List<Object>) obj;
+            int i = (int) num(key);
+            if (i < 0) i += l.size();
+            return l.get(i);
+        }
+        if (obj instanceof Map) return ((Map<Object, Object>) obj).get(key);
+        if (obj instanceof String) {
+            String s = (String) obj;
+            int i = (int) num(key);
+            if (i < 0) i += s.length();
+            return String.valueOf(s.charAt(i));
+        }
+        throw new RuntimeException("مفيش عنصر «" + text(key) + "» هنا");
+    }
+    @SuppressWarnings("unchecked")
+    public static void set(Object obj, Object key, Object val) {
+        if (obj instanceof List) {
+            List<Object> l = (List<Object>) obj;
+            int i = (int) num(key);
+            if (i < 0) i += l.size();
+            l.set(i, val);
+        } else if (obj instanceof Map) {
+            ((Map<Object, Object>) obj).put(key, val);
+        } else throw new RuntimeException("مش قادر أعين العنصر ده");
+    }
+    public static Object len(Object v) {
+        if (v instanceof List) return (long) ((List<?>) v).size();
+        if (v instanceof Map) return (long) ((Map<?, ?>) v).size();
+        return (long) text(v).length();
+    }
+    @SuppressWarnings("unchecked")
+    public static Object append(Object list, Object val) {
+        ((List<Object>) list).add(val);
+        return list;
+    }
+    public static Object typeOf(Object v) {
+        if (v == null) return "فاضي";
+        if (v instanceof Number) return "رقم";
+        if (v instanceof String) return "نص";
+        if (v instanceof Boolean) return "منطقي";
+        if (v instanceof List) return "قائمة";
+        if (v instanceof Map) return "قاموس";
+        return "عنصر واجهة";
+    }
+    public static List<Object> range(Object... a) {
+        long from = a.length > 1 ? (long) num(a[0]) : 0;
+        long to = (long) num(a[a.length > 1 ? 1 : 0]);
+        List<Object> l = new ArrayList<>();
+        for (long i = from; i < to; i++) l.add(i);
+        return l;
+    }
+    public static Object print(Object... args) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < args.length; i++) {
+            if (i > 0) sb.append(" ");
+            sb.append(text(args[i]));
+        }
+        Log.i("Sahl", sb.toString());
+        if (activity != null) {
+            String msg = sb.toString();
+            activity.runOnUiThread(() -> Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show());
+        }
+        return null;
+    }
+
+    // ---------- deep Android APIs (normal permissions apply) ----------
+    public static Object vibrate(Object ms) {
+        if (activity == null) return null;
+        Vibrator v = (Vibrator) activity.getSystemService(Context.VIBRATOR_SERVICE);
+        if (v != null) {
+            long t = (long) num(ms);
+            if (Build.VERSION.SDK_INT >= 26)
+                v.vibrate(VibrationEffect.createOneShot(t, VibrationEffect.DEFAULT_AMPLITUDE));
+            else v.vibrate(t);
+        }
+        return null;
+    }
+
+    public static Object notify(Object title, Object body) {
+        if (activity == null) return null;
+        NotificationManager nm = (NotificationManager) activity.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return null;
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(new NotificationChannel(
+                    "sahl", "إشعارات سهل", NotificationManager.IMPORTANCE_DEFAULT));
+        }
+        android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                ? new android.app.Notification.Builder(activity, "sahl")
+                : new android.app.Notification.Builder(activity);
+        b.setSmallIcon(android.R.drawable.ic_dialog_info)
+         .setContentTitle(text(title)).setContentText(text(body)).setAutoCancel(true);
+        nm.notify((int) (System.currentTimeMillis() % 100000), b.build());
+        return null;
+    }
+
+    public static Object deviceInfo() {
+        StringBuilder sb = new StringBuilder();
+        sb.append(Build.MANUFACTURER).append(" ").append(Build.MODEL);
+        sb.append("\nأندرويد ").append(Build.VERSION.RELEASE)
+          .append(" (API ").append(Build.VERSION.SDK_INT).append(")");
+        sb.append("\nالمعالج: ").append(Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "?");
+        if (activity != null) {
+            BatteryManager bm = (BatteryManager) activity.getSystemService(Context.BATTERY_SERVICE);
+            if (bm != null)
+                sb.append("\nالبطارية: ")
+                  .append(bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)).append("%");
+            android.app.ActivityManager am =
+                    (android.app.ActivityManager) activity.getSystemService(Context.ACTIVITY_SERVICE);
+            if (am != null) {
+                android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+                am.getMemoryInfo(mi);
+                sb.append("\nالرام الكلية: ").append(mi.totalMem / (1024 * 1024)).append(" ميجا");
+            }
+        }
+        return sb.toString();
+    }
+
+    /** Ask for a runtime permission by Sahl name, e.g. اطلب_اذن("اشعارات"). */
+    public static Object requestPermission(Object name) {
+        if (activity == null) return false;
+        String p = permissionFor(text(name));
+        if (p == null) return false;
+        if (Build.VERSION.SDK_INT >= 23 &&
+                activity.checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) {
+            activity.requestPermissions(new String[]{p}, 1001);
+            return false;
+        }
+        return true;
+    }
+
+    public static String permissionFor(String name) {
+        switch (name) {
+            case "اشعارات": case "إشعارات": case "notifications":
+                return Build.VERSION.SDK_INT >= 33 ? "android.permission.POST_NOTIFICATIONS" : null;
+            case "كاميرا": case "camera": return "android.permission.CAMERA";
+            case "موقع": case "location": return "android.permission.ACCESS_FINE_LOCATION";
+            case "ميكروفون": case "microphone": return "android.permission.RECORD_AUDIO";
+            case "جهات": case "contacts": return "android.permission.READ_CONTACTS";
+            case "صور": case "photos":
+                return Build.VERSION.SDK_INT >= 33
+                        ? "android.permission.READ_MEDIA_IMAGES"
+                        : "android.permission.READ_EXTERNAL_STORAGE";
+            case "اهتزاز": case "vibration": return "android.permission.VIBRATE";
+            case "انترنت": case "internet": return "android.permission.INTERNET";
+            default:
+                return name.startsWith("android.permission.") ? name : null;
+        }
+    }
+
+    private static SharedPreferences prefs() {
+        return activity.getSharedPreferences("sahl_storage", Context.MODE_PRIVATE);
+    }
+    public static Object save(Object key, Object val) {
+        if (activity != null) prefs().edit().putString(text(key), text(val)).apply();
+        return val;
+    }
+    public static Object load(Object key, Object def) {
+        if (activity == null) return def;
+        return prefs().getString(text(key), text(def));
+    }
+    public static Object share(Object text) {
+        if (activity == null) return null;
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_TEXT, text(text));
+        activity.startActivity(Intent.createChooser(i, "مشاركة"));
+        return null;
+    }
+    public static Object openUrl(Object url) {
+        if (activity == null) return null;
+        activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(text(url))));
+        return null;
+    }
+    public static Object now() { return System.currentTimeMillis(); }
+    public static Object date() {
+        return new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",
+                java.util.Locale.US).format(new java.util.Date());
+    }
+    public static Object year() { return (long) java.util.Calendar.getInstance().get(java.util.Calendar.YEAR); }
+    public static Object month() { return (long) (java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1); }
+    public static Object day() { return (long) java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH); }
+
+    // ---------- standard library: math ----------
+    public static Object sqrt(Object v) { return norm(Math.sqrt(num(v))); }
+    public static Object pow(Object a, Object b) { return norm(Math.pow(num(a), num(b))); }
+    public static Object abs(Object v) { return norm(Math.abs(num(v))); }
+    public static Object floor(Object v) { return norm(Math.floor(num(v))); }
+    public static Object ceil(Object v) { return norm(Math.ceil(num(v))); }
+    public static Object round(Object v) { return Math.round(num(v)); }
+    public static Object max(Object... a) {
+        double m = num(a[0]); for (Object x : a) m = Math.max(m, num(x)); return norm(m);
+    }
+    public static Object min(Object... a) {
+        double m = num(a[0]); for (Object x : a) m = Math.min(m, num(x)); return norm(m);
+    }
+    public static Object random(Object... a) {
+        if (a.length > 1) {
+            long lo = (long) num(a[0]), hi = (long) num(a[1]);
+            return lo + (long) (Math.random() * (hi - lo + 1));
+        }
+        return Math.random();
+    }
+
+    // ---------- standard library: strings ----------
+    public static Object split(Object s, Object... sep) {
+        String[] parts = sep.length > 0
+                ? text(s).split(java.util.regex.Pattern.quote(text(sep[0])))
+                : text(s).trim().split("\\s+");
+        List<Object> r = new ArrayList<>();
+        for (String p : parts) r.add(p);
+        return r;
+    }
+    public static Object join(Object list, Object... sep) {
+        StringBuilder sb = new StringBuilder();
+        List<?> l = (List<?>) list;
+        for (int i = 0; i < l.size(); i++) {
+            if (i > 0 && sep.length > 0) sb.append(text(sep[0]));
+            sb.append(text(l.get(i)));
+        }
+        return sb.toString();
+    }
+    public static Object upper(Object s) { return text(s).toUpperCase(); }
+    public static Object lower(Object s) { return text(s).toLowerCase(); }
+    public static Object trim(Object s) { return text(s).trim(); }
+    public static Object containsText(Object s, Object part) { return text(s).contains(text(part)); }
+    public static Object replace(Object s, Object from, Object to) {
+        return text(s).replace(text(from), text(to));
+    }
+    public static Object startsWith(Object s, Object p) { return text(s).startsWith(text(p)); }
+    public static Object endsWith(Object s, Object p) { return text(s).endsWith(text(p)); }
+
+    // ---------- standard library: lists ----------
+    @SuppressWarnings("unchecked")
+    public static Object sort(Object list) {
+        List<Object> r = new ArrayList<>((List<Object>) list);
+        r.sort((a, b) -> cmp(a, b));
+        return r;
+    }
+    @SuppressWarnings("unchecked")
+    public static Object reverse(Object list) {
+        List<Object> r = new ArrayList<>((List<Object>) list);
+        java.util.Collections.reverse(r);
+        return r;
+    }
+    public static Object sum(Object list) {
+        double s = 0; for (Object x : (List<?>) list) s += num(x); return norm(s);
+    }
+    public static Object avg(Object list) {
+        List<?> l = (List<?>) list;
+        return l.isEmpty() ? 0L : norm(num(sum(list)) / l.size());
+    }
+    public static Object first(Object list) {
+        List<?> l = (List<?>) list; return l.isEmpty() ? null : l.get(0);
+    }
+    public static Object last(Object list) {
+        List<?> l = (List<?>) list; return l.isEmpty() ? null : l.get(l.size() - 1);
+    }
+    public static Object removeValue(Object list, Object val) {
+        List<Object> r = new ArrayList<>();
+        for (Object x : (List<?>) list) if (!eq(x, val)) r.add(x);
+        return r;
+    }
+    public static Object containsItem(Object list, Object val) {
+        for (Object x : (List<?>) list) if (eq(x, val)) return true;
+        return false;
+    }
+
+    // ---------- functions as values + async ----------
+    public interface SahlFn { Object call(Object... args); }
+
+    public static Object callFn(Object fn, Object... args) {
+        if (fn instanceof SahlFn) return ((SahlFn) fn).call(args);
+        throw new RuntimeException("ده مش دالة عشان تتنادى");
+    }
+    /** بعد(ثواني، دالة): run later on the UI thread without freezing the app. */
+    public static Object after(Object seconds, final Object fn) {
+        long ms = (long) (num(seconds) * 1000);
+        new android.os.Handler(android.os.Looper.getMainLooper())
+                .postDelayed(() -> {
+                    try { callFn(fn); }
+                    catch (Throwable e) { print("خطأ: " + e.getMessage()); }
+                }, ms);
+        return null;
+    }
+    /** خلفية(دالة): run on a background thread. */
+    public static Object background(final Object fn) {
+        new Thread(() -> {
+            try { callFn(fn); }
+            catch (Throwable e) { print("خطأ: " + e.getMessage()); }
+        }).start();
+        return null;
+    }
+    /** Optional type hint check: متغير س: رقم = 5 */
+    public static Object checkType(Object value, Object typeName) {
+        String want = text(typeName);
+        String got = text(typeOf(value));
+        boolean ok = want.equals(got)
+                || (want.equals("قائمة") && value instanceof List)
+                || (want.equals("قاموس") && value instanceof Map)
+                || want.equals("اي") || want.equals("أي");
+        if (!ok) throw new RuntimeException(
+                "النوع غلط: كنت مستني «" + want + "» بس جالي «" + got + "»");
+        return value;
+    }
+
+    // ---------- تكاملات: شبكة/طقس/حساسات/قاعدة بيانات ----------
+    private static void deliver(final Object fn, final Object value) {
+        if (fn == null) return;
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            try { callFn(fn, value); }
+            catch (Throwable e) { print("خطأ: " + e.getMessage()); }
+        });
+    }
+
+    private static String httpGet(String url) throws Exception {
+        java.net.HttpURLConnection conn =
+                (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        conn.setConnectTimeout(10000);
+        conn.setReadTimeout(15000);
+        conn.setRequestProperty("User-Agent", "Sahl/0.4");
+        java.io.InputStream in = conn.getInputStream();
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        in.close();
+        return out.toString("UTF-8");
+    }
+
+    /** اجلب_رابط(رابط، دالة): GET في الخلفية، الدالة تستلم النص. */
+    public static Object fetchUrl(final Object url, final Object fn) {
+        new Thread(() -> {
+            try { deliver(fn, httpGet(text(url))); }
+            catch (Throwable e) { deliver(fn, "خطأ: " + e.getMessage()); }
+        }).start();
+        return null;
+    }
+
+    /** طقس(مدينة، دالة): طقس حالي من wttr.in من غير مفتاح API. */
+    public static Object weather(final Object city, final Object fn) {
+        new Thread(() -> {
+            try {
+                String q = java.net.URLEncoder.encode(text(city), "UTF-8");
+                deliver(fn, httpGet("https://wttr.in/" + q + "?format=3").trim());
+            } catch (Throwable e) { deliver(fn, "خطأ: " + e.getMessage()); }
+        }).start();
+        return null;
+    }
+
+    /** حساسات("تسارع"/"جيروسكوب"/"ضوء"، دالة): قراءة واحدة من الحساس. */
+    public static Object sensor(final Object name, final Object fn) {
+        if (activity == null) return null;
+        String n = text(name);
+        int type = android.hardware.Sensor.TYPE_ACCELEROMETER;
+        if (n.equals("جيروسكوب") || n.equals("gyroscope"))
+            type = android.hardware.Sensor.TYPE_GYROSCOPE;
+        else if (n.equals("ضوء") || n.equals("light"))
+            type = android.hardware.Sensor.TYPE_LIGHT;
+        else if (n.equals("قرب") || n.equals("proximity"))
+            type = android.hardware.Sensor.TYPE_PROXIMITY;
+        final android.hardware.SensorManager sm = (android.hardware.SensorManager)
+                activity.getSystemService(android.content.Context.SENSOR_SERVICE);
+        android.hardware.Sensor s = sm == null ? null : sm.getDefaultSensor(type);
+        if (s == null) { deliver(fn, "الحساس مش موجود"); return null; }
+        final android.hardware.SensorEventListener[] holder =
+                new android.hardware.SensorEventListener[1];
+        holder[0] = new android.hardware.SensorEventListener() {
+            public void onSensorChanged(android.hardware.SensorEvent e) {
+                sm.unregisterListener(holder[0]);
+                List<Object> values = new java.util.ArrayList<>();
+                for (float v : e.values) values.add((double) v);
+                deliver(fn, values);
+            }
+            public void onAccuracyChanged(android.hardware.Sensor sensor, int acc) {}
+        };
+        sm.registerListener(holder[0], s, android.hardware.SensorManager.SENSOR_DELAY_NORMAL);
+        return null;
+    }
+
+    private static android.database.sqlite.SQLiteDatabase db() {
+        android.database.sqlite.SQLiteDatabase d = activity.openOrCreateDatabase(
+                "sahl.db", android.content.Context.MODE_PRIVATE, null);
+        d.execSQL("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)");
+        return d;
+    }
+
+    /** احفظ_في_قاعدة(مفتاح، قيمة): SQLite على الهاتف. */
+    public static Object dbSave(Object key, Object value) {
+        if (activity == null) return value;
+        android.content.ContentValues cv = new android.content.ContentValues();
+        cv.put("k", text(key));
+        cv.put("v", text(value));
+        db().insertWithOnConflict("kv", null, cv,
+                android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE);
+        return value;
+    }
+
+    /** اقرا_من_قاعدة(مفتاح، افتراضي). */
+    public static Object dbLoad(Object key, Object def) {
+        if (activity == null) return def;
+        android.database.Cursor c = db().rawQuery(
+                "SELECT v FROM kv WHERE k = ?", new String[]{text(key)});
+        Object result = def;
+        if (c.moveToFirst()) result = c.getString(0);
+        c.close();
+        return result;
+    }
+}

@@ -114,7 +114,7 @@ def _ai_chat_example():
     root = os.path.join(os.path.dirname(__file__), "..", "examples", "ai-chat")
     for rel in ("sahl.json", "src/main.sahl", "src/screens/chat.sahl",
                 "src/screens/history.sahl", "src/screens/settings.sahl",
-                "src/services/brain.sahl", "assets/fonts/kufi.ttf",
+                "src/services/brain.sahl", "assets/fonts/plex.ttf",
                 "assets/images/hero.jpg", "assets/icons/app-icon.png"):
         assert os.path.isfile(os.path.join(root, rel)), rel
     out = run(open(os.path.join(root, "tests", "test_brain.sahl"),
@@ -124,6 +124,18 @@ def _ai_chat_example():
                            root, "src", "services", "brain.sahl") + '"'))
     assert "425" in out, out
 check("مثال نور متعدد الملفات وعقله المحلي", _ai_chat_example)
+
+def _calm_libs():
+    out = run('استورد تصميم\nاستورد محادثة\nاطبع مسافة_تصميم(4)\n'
+              'اطبع حجم_خط("عنوان")\nاطبع لون_هادي("خلفية", صح)\n'
+              'اطبع عنوان_محادثة("خطة مذاكرة")\n'
+              'اطبع كلمات_مفتاحية("عايز خطة مذاكرة للرياضيات")')
+    for needle in ("16", "18", "#101010", "خطة مذاكرة", "للرياضيات"):
+        assert needle in out, out
+    java, _, _ = transpile('استورد تصميم\nمتغير س = مسافة_تصميم(4)\n'
+                           'متغير ل = لون_هادي("نص")')
+    assert "SahlRT.designSpace" in java and "SahlRT.calmColor" in java
+check("مكتبات تصميم ومحادثة هادئة 0.6", _calm_libs)
 
 print(f"\nالنتيجة: {passed} نجح، {failed} فشل")
 sys.exit(1 if failed else 0)

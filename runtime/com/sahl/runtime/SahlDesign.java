@@ -50,6 +50,10 @@ public final class SahlDesign {
         for (String t : tries) {
             try {
                 SahlUI.FONT = Typeface.createFromAsset(a.getAssets(), t);
+                String boldPath = t.replace(".ttf", "-semibold.ttf")
+                        .replace(".otf", "-semibold.otf");
+                try { SahlUI.FONT_BOLD = Typeface.createFromAsset(a.getAssets(), boldPath); }
+                catch (Exception ignored) { SahlUI.FONT_BOLD = null; }
                 return t;
             } catch (Exception ignored) { }
         }
@@ -59,7 +63,7 @@ public final class SahlDesign {
     /** نوع_خط("عريض"|"عادي"|"افتراضي") */
     public static Object fontStyle(Object style) {
         String s = SahlRT.text(style);
-        if (s.equals("افتراضي") || s.equals("default")) SahlUI.FONT = null;
+        if (s.equals("افتراضي") || s.equals("default")) { SahlUI.FONT = null; SahlUI.FONT_BOLD = null; }
         return s;
     }
 
@@ -115,7 +119,7 @@ public final class SahlDesign {
         if (title != null && !SahlRT.text(title).isEmpty()) {
             TextView t = new TextView(c);
             t.setText(SahlRT.text(title));
-            t.setTextSize(13);
+            t.setTextSize(12);
             t.setTypeface(SahlUI.font(true));
             t.setTextColor(SahlUI.TEXT_DIM);
             LinearLayout.LayoutParams tp = SahlUI.lp(parent, 22);
@@ -124,7 +128,7 @@ public final class SahlDesign {
         }
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(c, 6), dp(c, 6), dp(c, 6), dp(c, 6));
+        box.setPadding(dp(c, 4), dp(c, 4), dp(c, 4), dp(c, 4));
         GradientDrawable bg = SahlUI.rounded(SahlUI.SURFACE, SahlUI.RADIUS, c);
         bg.setStroke(dp(c, 1), SahlUI.OUTLINE);
         box.setBackground(bg);
@@ -263,13 +267,13 @@ public final class SahlDesign {
         t.setTypeface(SahlUI.font(true));
         t.setGravity(Gravity.CENTER);
         float size = num(sizeDp, 64);
-        t.setTextSize(size * 0.45f);
+        t.setTextSize(size * 0.42f);
         GradientDrawable bg = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 new int[]{SahlUI.GRAD_A, SahlUI.GRAD_B});
-        bg.setCornerRadius(dp(c, size * 0.32f));
+        bg.setCornerRadius(dp(c, size * 0.30f));
         t.setBackground(bg);
-        t.setElevation(dp(c, 6));
+        t.setElevation(dp(c, 2));
         int s = dp(c, size);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(s, s);
         p.topMargin = dp(c, 14);
@@ -352,18 +356,18 @@ public final class SahlDesign {
         LinearLayout row = new LinearLayout(c);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(c, 14), dp(c, 14), dp(c, 14), dp(c, 14));
-        row.setBackground(SahlUI.rounded(SahlUI.SURFACE, 18, c));
+        row.setPadding(dp(c, 14), dp(c, 13), dp(c, 14), dp(c, 13));
+        row.setBackground(SahlUI.rounded(SahlUI.SURFACE, 16, c));
         if (icon != null && SahlIcons.PATHS.containsKey(SahlRT.text(icon))) {
             SahlUI.IconView iv = new SahlUI.IconView(c, SahlRT.text(icon), SahlUI.TEXT);
-            int s = dp(c, 24);
+            int s = dp(c, 22);
             LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(s, s);
             ip.setMarginEnd(dp(c, 14));
             row.addView(iv, ip);
         }
         TextView t = new TextView(c);
         t.setText(SahlRT.text(label));
-        t.setTextSize(16);
+        t.setTextSize(15);
         t.setTextColor(SahlUI.TEXT);
         t.setTypeface(SahlUI.font(false));
         row.addView(t, new LinearLayout.LayoutParams(
@@ -371,7 +375,8 @@ public final class SahlDesign {
         if (value != null && !SahlRT.text(value).isEmpty()) {
             TextView v = new TextView(c);
             v.setText(SahlRT.text(value));
-            v.setTextSize(14);
+            v.setTextSize(13);
+            v.setTypeface(SahlUI.font(false));
             v.setTextColor(SahlUI.TEXT_DIM);
             row.addView(v);
         }
@@ -401,14 +406,15 @@ public final class SahlDesign {
         row.setPadding(dp(c, 14), dp(c, 10), dp(c, 14), dp(c, 10));
         if (icon != null && SahlIcons.PATHS.containsKey(SahlRT.text(icon))) {
             SahlUI.IconView iv = new SahlUI.IconView(c, SahlRT.text(icon), SahlUI.TEXT);
-            int s = dp(c, 24);
+            int s = dp(c, 22);
             LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(s, s);
             ip.setMarginEnd(dp(c, 14));
             row.addView(iv, ip);
         }
         TextView t = new TextView(c);
         t.setText(SahlRT.text(label));
-        t.setTextSize(16);
+        t.setTextSize(15);
+        t.setTypeface(SahlUI.font(false));
         t.setTextColor(SahlUI.TEXT);
         row.addView(t, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -450,7 +456,7 @@ public final class SahlDesign {
             box.addView(handle, hp);
             TextView t = new TextView(a);
             t.setText(SahlRT.text(title));
-            t.setTextSize(19);
+            t.setTextSize(17);
             t.setTypeface(SahlUI.font(true));
             t.setTextColor(SahlUI.TEXT);
             box.addView(t, SahlUI.lp(box, 16));
@@ -464,14 +470,14 @@ public final class SahlDesign {
                 row.setPadding(dp(a, 16), dp(a, 14), dp(a, 16), dp(a, 14));
                 boolean active = name.equals(current);
                 GradientDrawable rbg = SahlUI.rounded(
-                        active ? SahlUI.ACCENT_SOFT : SahlUI.SURFACE_HIGH, 22, a);
+                        active ? SahlUI.ACCENT_SOFT : SahlUI.SURFACE_HIGH, 18, a);
                 if (active) rbg.setStroke(dp(a, 1), SahlUI.ACCENT);
                 row.setBackground(rbg);
                 LinearLayout texts = new LinearLayout(a);
                 texts.setOrientation(LinearLayout.VERTICAL);
                 TextView n = new TextView(a);
                 n.setText(name);
-                n.setTextSize(16);
+                n.setTextSize(15);
                 n.setTypeface(SahlUI.font(true));
                 n.setTextColor(SahlUI.TEXT);
                 texts.addView(n);
@@ -479,6 +485,7 @@ public final class SahlDesign {
                     TextView desc = new TextView(a);
                     desc.setText(parts[1].trim());
                     desc.setTextSize(13);
+                    desc.setTypeface(SahlUI.font(false));
                     desc.setTextColor(SahlUI.TEXT_DIM);
                     texts.addView(desc);
                 }

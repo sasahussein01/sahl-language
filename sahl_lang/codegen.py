@@ -86,6 +86,10 @@ BUILTINS = {
     "اقتراحات_محادثة": "SahlChat.suggestions",
     "عين_نموذج": "SahlChat.setModel",
     "امسح_محادثة": "SahlChat.clearChat",
+    # مكتبات تصميم ومحادثة (0.6)
+    "مسافة_تصميم": "SahlRT.designSpace", "حجم_خط": "SahlRT.designFontSize",
+    "لون_هادي": "SahlRT.calmColor", "عنوان_محادثة": "SahlRT.chatTitle",
+    "كلمات_مفتاحية": "SahlRT.keywords",
 }
 
 PERMISSION_MAP = {

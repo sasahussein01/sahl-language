@@ -13,6 +13,7 @@ _TYPE_ALIASES = {"number": "رقم", "string": "نص", "bool": "منطقي",
 THEME_NAMES = ("sage", "night", "sand", "ocean", "هادي", "ليلي", "رملي", "بحري",
                "mono-light", "mono-dark", "ابيض", "أبيض", "اسود", "أسود",
                "aurora-light", "aurora-dark", "نور", "نور_داكن",
+               "calm-light", "calm-dark", "هادي_فاتح", "هادي_داكن",
                "فاتح_مخصص", "داكن_مخصص")
 ANIMATION_KINDS = ("ظهور", "انزلاق", "نبض", "تكبير", "دوران", "اهتزاز",
                    "fade", "slide", "pulse", "zoom", "rotate", "shake")
