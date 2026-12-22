@@ -23,3 +23,9 @@ Real Maven/AAR linking + Lottie 6.5.2 proof APK 7.62MB (44 artifacts), dex verif
 
 ## 00:52 wave1-D done
 Reactive state, recycling list, nav back-stack, dynamic color, a11y, release signing+R8 (Showcase 177KB->73KB signed). AAB: bundletool absent, honest. Interpreter parity for UI builtins pending integration.
+
+## 00:54 instruction
+Mostafa: no trick, no pre-made/finished-now version delivered at time. Real continuous work until 07:30; if list done early keep improving/testing/new programs/bug hunting. WORKLOG timestamps = proof of stages.
+
+## 00:54 wave1-A done
+Default+named params, null safety ?./?:, ranges, interpolation, collections, sealed, extensions, annotations, generic bounds, match expression. +62 tests, total 653 all passing.

@@ -20,6 +20,9 @@ KEYWORDS = {
     "مجرد": "ABSTRACT", "abstract": "ABSTRACT",
     "اسم_نوع": "TYPEALIAS", "typealias": "TYPEALIAS",
     # غير متزامن + مطابقة أنماط
+    # 1.0: مختوم وامتدادات
+    "مختوم": "SEALED", "sealed": "SEALED",
+    "امتداد": "EXTENSION", "extension": "EXTENSION",
     "غير_متزامن": "ASYNC", "async": "ASYNC",
     "انتظر": "AWAIT", "await": "AWAIT",
     "طابق": "MATCH", "match": "MATCH",

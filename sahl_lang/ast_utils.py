@@ -6,6 +6,42 @@ UI_KINDS = ("heading", "subtitle", "card", "row", "column", "button",
             "avatar", "chip", "divider", "badge", "group", "glass",
             "gradientcard")
 CONTAINER_KINDS = ("card", "row", "column", "animate", "glass", "gradientcard")
+
+# عمليات المجموعات/النصوص كدوال عضو ومدمجة (1.0): اسم -> عملية قياسية
+COLLECTION_METHODS = {
+    "حول": "map", "map": "map",
+    "صفي": "filter", "filter": "filter",
+    "اختزل": "reduce", "reduce": "reduce",
+    "اطوي": "fold", "fold": "fold",
+    "يوجد": "any", "any": "any",
+    "الكل": "all", "all": "all",
+    "مرتبة": "sorted", "sorted": "sorted",
+    "معكوسة": "reversed", "reversed": "reversed",
+    "لكل": "forEach", "forEach": "forEach", "foreach": "forEach",
+    "عدد": "count", "count": "count",
+    "فريدة": "distinct", "distinct": "distinct",
+    "مجموع": "sum", "sum": "sum",
+    "متوسط": "avg", "avg": "avg",
+    "اول": "first", "أول": "first", "first": "first",
+    "اخر": "last", "آخر": "last", "last": "last",
+    "فيه": "contains", "يحتوي": "contains", "contains": "contains",
+    "وصل": "join", "join": "join",
+    "طول": "length", "length": "length",
+    "مفاتيح": "keys", "keys": "keys",
+    "قيم": "values", "values": "values",
+    "كبير": "upper", "upper": "upper",
+    "صغير": "lower", "lower": "lower",
+    "قص": "trim", "trim": "trim",
+    "قسم": "split", "split": "split",
+    "يبدأ_ب": "startsWith", "startsWith": "startsWith",
+    "ينتهي_ب": "endsWith", "endsWith": "endsWith",
+    "استبدل": "replace", "replace": "replace",
+}
+# الدوال المدمجة العالمية للمجموعات (المستقبل أول معامل)
+COLLECTION_BUILTINS = {name: op for name, op in COLLECTION_METHODS.items()
+                       if op in ("map", "filter", "reduce", "fold", "any",
+                                 "all", "sorted", "reversed", "forEach",
+                                 "count", "distinct")}
 DECL_KINDS = ("let", "fun", "class", "type_alias")
 
 
@@ -93,7 +129,11 @@ def _lambda_stmts(expr):
         yield from walk_stmts(expr[2])
         return
     for part in expr[1:]:
-        if isinstance(part, tuple):
+        if isinstance(part, dict):
+            for value in part.values():
+                if isinstance(value, tuple):
+                    yield from _lambda_stmts(value)
+        elif isinstance(part, tuple):
             yield from _lambda_stmts(part)
         elif isinstance(part, list):
             for item in part:
@@ -130,6 +170,10 @@ def stmt_exprs(stmt):
         for _mname, mvalue in stmt_extras(stmt).get("enum_members", []):
             if mvalue is not None:
                 exprs.append(mvalue)
+    extras = stmt_extras(stmt)
+    exprs += list(extras.get("param_defaults", {}).values())
+    for _aname, aargs, akwargs, _aline in extras.get("annotations", []):
+        exprs += list(aargs) + list(akwargs.values())
     return exprs
 
 
@@ -138,7 +182,42 @@ def walk_exprs(node):
     if not isinstance(node, tuple) or not node:
         return
     yield node
+    if node[0] in ("call", "safe_call"):
+        yield from walk_exprs(node[1])
+        for arg in node[2]:
+            yield from walk_exprs(arg)
+        if len(node) > 5 and isinstance(node[5], dict):
+            for arg in node[5].values():
+                yield from walk_exprs(arg)
+        return
+    if node[0] == "interp":
+        for part in node[1]:
+            if isinstance(part, tuple):
+                yield from walk_exprs(part)
+        return
+    if node[0] == "match_expr":
+        yield from walk_exprs(node[1])
+        for patterns, guard, result in node[2]:
+            for pattern in patterns:
+                if pattern[0] == "lit":
+                    yield from walk_exprs(pattern[1])
+            if guard is not None:
+                yield from walk_exprs(guard)
+            yield from walk_exprs(result)
+        return
+    if node[0] == "lambda":
+        for default in stmt_extras(node).get("param_defaults", {}).values():
+            yield from walk_exprs(default)
+        for inner in walk_stmts(node[2]):
+            for expr in stmt_exprs(inner):
+                yield from walk_exprs(expr)
+        return
     for part in node[1:]:
+        if isinstance(part, dict):
+            for value in part.values():
+                if isinstance(value, tuple):
+                    yield from walk_exprs(value)
+            continue
         if isinstance(part, tuple):
             yield from walk_exprs(part)
         elif isinstance(part, list):
@@ -204,5 +283,6 @@ def literal_type(expr):
     """نوع سهل لقيمة حرفية، أو None لو مش حرفية."""
     if not isinstance(expr, tuple) or not expr:
         return None
-    return {"num": "رقم", "str": "نص", "bool": "منطقي", "list": "قائمة",
-            "dict": "قاموس", "null": "فاضي"}.get(expr[0])
+    return {"num": "رقم", "str": "نص", "interp": "نص", "bool": "منطقي",
+            "list": "قائمة", "dict": "قاموس", "null": "فاضي",
+            "range": "مدى"}.get(expr[0])
