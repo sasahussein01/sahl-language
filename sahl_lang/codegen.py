@@ -3,12 +3,12 @@ import hashlib
 import json
 import re
 
-from .errors import SahlError
+from .errors import SahlError, did_you_mean, suggest_name
 from .lexer import tokenize
 from .parser import Parser
 from .ast_utils import (COLLECTION_BUILTINS, COLLECTION_METHODS, child_blocks,
-                        split_type, stmt_exprs, stmt_extras, walk_exprs,
-                        walk_stmts)
+                        split_type, stmt_exprs, stmt_extras, stmt_line,
+                        walk_exprs, walk_stmts)
 from .semantic import check as semantic_check
 
 
@@ -143,6 +143,50 @@ BUILTINS = {
     "يدعم_الوان_النظام": "SahlUI.supportsDynamicColor",
     "بدل_الوضع_الليلي": "SahlUI.toggleDarkMode",
     "الوضع_الداكن": "SahlUI.isDarkMode",
+    # تزامن منظم (1.0 wave2) — مساعدات مولدة جوه MainActivity
+    "قناة": "__sahlChannel", "channel": "__sahlChannel",
+    "تدفق": "__sahlFlow", "flow": "__sahlFlow",
+    "تدفق_من": "__sahlFlowOf", "flow_of": "__sahlFlowOf",
+    "مهمة": "__sahlTaskOf", "task": "__sahlTaskOf",
+    "ابث": "__sahlEmit", "emit": "__sahlEmit",
+    "نام": "__sahlSleep", "sleep": "__sahlSleep",
+    "نقطة_الغاء": "__sahlCheckpoint", "checkpoint": "__sahlCheckpoint",
+    "الغاء_مهمة": "__sahlCancel", "انتظر_مهمة": "__sahlAwait",
+    # مكتبة قياسية 1.0 (استورد جيسون/تعبيرات/تشفير/وقت/شبكة) — SahlStd
+    "حلل_جيسون": "SahlStd.jsonParse", "json_parse": "SahlStd.jsonParse", "من_جيسون": "SahlStd.jsonParse",
+    "الى_جيسون": "SahlStd.jsonStringify", "json_stringify": "SahlStd.jsonStringify",
+    "هل_جيسون": "SahlStd.jsonIs", "is_json": "SahlStd.jsonIs",
+    "قيمة_جيسون": "SahlStd.jsonGet", "json_get": "SahlStd.jsonGet",
+    "ابحث_بنمط": "SahlStd.regexSearch", "regex_search": "SahlStd.regexSearch",
+    "طابق_نمط": "SahlStd.regexMatch", "regex_match": "SahlStd.regexMatch",
+    "كل_المطابقات": "SahlStd.regexFindall", "regex_findall": "SahlStd.regexFindall",
+    "استبدل_بنمط": "SahlStd.regexReplace", "regex_replace": "SahlStd.regexReplace",
+    "قسم_بنمط": "SahlStd.regexSplit", "regex_split": "SahlStd.regexSplit",
+    "بصمة": "SahlStd.hashText", "hash_text": "SahlStd.hashText",
+    "توقيع": "SahlStd.hmacSign", "hmac_sign": "SahlStd.hmacSign",
+    "قارن_بصمة": "SahlStd.hashEquals", "hash_equals": "SahlStd.hashEquals",
+    "الى_اساس64": "SahlStd.base64Encode", "base64_encode": "SahlStd.base64Encode",
+    "من_اساس64": "SahlStd.base64Decode", "base64_decode": "SahlStd.base64Decode",
+    "رمز_عشوائي": "SahlStd.randomToken", "random_token": "SahlStd.randomToken",
+    "معرف_فريد": "SahlStd.uuid", "uuid": "SahlStd.uuid",
+    "ساعة": "SahlStd.hour", "hour": "SahlStd.hour",
+    "دقيقة": "SahlStd.minute", "minute": "SahlStd.minute",
+    "ثانية": "SahlStd.second", "second": "SahlStd.second",
+    "طابع_زمني": "SahlStd.timestamp", "timestamp": "SahlStd.timestamp",
+    "تاريخ_من_طابع": "SahlStd.fromTimestamp", "from_timestamp": "SahlStd.fromTimestamp",
+    "نسق_طابع": "SahlStd.formatTimestamp", "format_timestamp": "SahlStd.formatTimestamp",
+    "حلل_تاريخ": "SahlStd.parseDate", "parse_date": "SahlStd.parseDate",
+    "اضف_ثواني": "SahlStd.addSeconds", "add_seconds": "SahlStd.addSeconds",
+    "اضف_ايام_لطابع": "SahlStd.addDays", "add_days": "SahlStd.addDays",
+    "فرق_طابعين": "SahlStd.timestampDiff", "timestamp_diff": "SahlStd.timestampDiff",
+    "طلب_ويب": "SahlStd.httpRequest", "http_request": "SahlStd.httpRequest",
+    "اجلب_جيسون": "SahlStd.httpGetJson", "http_get_json": "SahlStd.httpGetJson",
+    "ارسل_جيسون": "SahlStd.httpPostJson", "http_post_json": "SahlStd.httpPostJson",
+    "حلل_رابط": "SahlStd.parseUrl", "parse_url": "SahlStd.parseUrl",
+    "ابن_رابط": "SahlStd.buildUrl", "build_url": "SahlStd.buildUrl",
+    "سلسلة_استعلام": "SahlStd.queryString", "query_string": "SahlStd.queryString",
+    "شفر_رابط": "SahlStd.urlEncode", "url_encode": "SahlStd.urlEncode",
+    "فك_رابط": "SahlStd.urlDecode", "url_decode": "SahlStd.urlDecode",
 }
 
 # دوال واجهة 1.0 بعدد قيم مضبوط: الاسم -> (أقل، أكثر، Java)
@@ -170,6 +214,44 @@ UI_ARITY = {
     "يدعم_الوان_النظام": (0, 0, "SahlUI.supportsDynamicColor"),
     "بدل_الوضع_الليلي": (0, 0, "SahlUI.toggleDarkMode"),
     "الوضع_الداكن": (0, 0, "SahlUI.isDarkMode"),
+}
+
+# دوال مكتبة 1.0 بعدد قيم مضبوط (نفس حدود المفسر في stdlib_registry)
+STD_ARITY = {
+    "حلل_جيسون": (1, 1, "SahlStd.jsonParse"), "json_parse": (1, 1, "SahlStd.jsonParse"), "من_جيسون": (1, 1, "SahlStd.jsonParse"),
+    "الى_جيسون": (1, 2, "SahlStd.jsonStringify"), "json_stringify": (1, 2, "SahlStd.jsonStringify"),
+    "هل_جيسون": (1, 1, "SahlStd.jsonIs"), "is_json": (1, 1, "SahlStd.jsonIs"),
+    "قيمة_جيسون": (2, 3, "SahlStd.jsonGet"), "json_get": (2, 3, "SahlStd.jsonGet"),
+    "ابحث_بنمط": (2, 2, "SahlStd.regexSearch"), "regex_search": (2, 2, "SahlStd.regexSearch"),
+    "طابق_نمط": (2, 2, "SahlStd.regexMatch"), "regex_match": (2, 2, "SahlStd.regexMatch"),
+    "كل_المطابقات": (2, 2, "SahlStd.regexFindall"), "regex_findall": (2, 2, "SahlStd.regexFindall"),
+    "استبدل_بنمط": (3, 4, "SahlStd.regexReplace"), "regex_replace": (3, 4, "SahlStd.regexReplace"),
+    "قسم_بنمط": (2, 2, "SahlStd.regexSplit"), "regex_split": (2, 2, "SahlStd.regexSplit"),
+    "بصمة": (1, 2, "SahlStd.hashText"), "hash_text": (1, 2, "SahlStd.hashText"),
+    "توقيع": (2, 2, "SahlStd.hmacSign"), "hmac_sign": (2, 2, "SahlStd.hmacSign"),
+    "قارن_بصمة": (2, 2, "SahlStd.hashEquals"), "hash_equals": (2, 2, "SahlStd.hashEquals"),
+    "الى_اساس64": (1, 1, "SahlStd.base64Encode"), "base64_encode": (1, 1, "SahlStd.base64Encode"),
+    "من_اساس64": (1, 1, "SahlStd.base64Decode"), "base64_decode": (1, 1, "SahlStd.base64Decode"),
+    "رمز_عشوائي": (0, 1, "SahlStd.randomToken"), "random_token": (0, 1, "SahlStd.randomToken"),
+    "معرف_فريد": (0, 0, "SahlStd.uuid"), "uuid": (0, 0, "SahlStd.uuid"),
+    "ساعة": (0, 0, "SahlStd.hour"), "hour": (0, 0, "SahlStd.hour"),
+    "دقيقة": (0, 0, "SahlStd.minute"), "minute": (0, 0, "SahlStd.minute"),
+    "ثانية": (0, 0, "SahlStd.second"), "second": (0, 0, "SahlStd.second"),
+    "طابع_زمني": (0, 0, "SahlStd.timestamp"), "timestamp": (0, 0, "SahlStd.timestamp"),
+    "تاريخ_من_طابع": (1, 1, "SahlStd.fromTimestamp"), "from_timestamp": (1, 1, "SahlStd.fromTimestamp"),
+    "نسق_طابع": (1, 2, "SahlStd.formatTimestamp"), "format_timestamp": (1, 2, "SahlStd.formatTimestamp"),
+    "حلل_تاريخ": (1, 2, "SahlStd.parseDate"), "parse_date": (1, 2, "SahlStd.parseDate"),
+    "اضف_ثواني": (2, 2, "SahlStd.addSeconds"), "add_seconds": (2, 2, "SahlStd.addSeconds"),
+    "اضف_ايام_لطابع": (2, 2, "SahlStd.addDays"), "add_days": (2, 2, "SahlStd.addDays"),
+    "فرق_طابعين": (2, 2, "SahlStd.timestampDiff"), "timestamp_diff": (2, 2, "SahlStd.timestampDiff"),
+    "طلب_ويب": (2, 4, "SahlStd.httpRequest"), "http_request": (2, 4, "SahlStd.httpRequest"),
+    "اجلب_جيسون": (1, 2, "SahlStd.httpGetJson"), "http_get_json": (1, 2, "SahlStd.httpGetJson"),
+    "ارسل_جيسون": (2, 3, "SahlStd.httpPostJson"), "http_post_json": (2, 3, "SahlStd.httpPostJson"),
+    "حلل_رابط": (1, 1, "SahlStd.parseUrl"), "parse_url": (1, 1, "SahlStd.parseUrl"),
+    "ابن_رابط": (1, 2, "SahlStd.buildUrl"), "build_url": (1, 2, "SahlStd.buildUrl"),
+    "سلسلة_استعلام": (1, 1, "SahlStd.queryString"), "query_string": (1, 1, "SahlStd.queryString"),
+    "شفر_رابط": (1, 1, "SahlStd.urlEncode"), "url_encode": (1, 1, "SahlStd.urlEncode"),
+    "فك_رابط": (1, 1, "SahlStd.urlDecode"), "url_decode": (1, 1, "SahlStd.urlDecode"),
 }
 
 PERMISSION_MAP = {
@@ -227,6 +309,7 @@ class Codegen:
         self.annotations_registry = {}  # اسم تعريف -> [(تعليق، قيم، مسماة)]
         self.fn_var_params = {}      # متغير لامبدا -> عقدة اللامبدا
         self.extension_receiver = None  # نوع مستقبل الامتداد الحالي
+        self.scope_stack = []  # أسماء متغيرات Java لنطاقات متزامنة مفتوحة
 
     def ident(self, name):
         return java_ident(name, self.idents)
@@ -271,7 +354,14 @@ class Codegen:
             return value_java  # معامل نوع مش مربوط: محو
         if not args and not nullable and base in ("رقم", "نص", "منطقي", "قائمة", "قاموس"):
             return f"SahlRT.checkType({value_java}, {java_string(base)})"
-        return f"__sahlCheckType({value_java}, {java_string(resolved)})"
+        checked = f"__sahlCheckType({value_java}, {java_string(resolved)})"
+        info = self.classes.get(base)
+        if info is not None and args and info.get("type_variance"):
+            spec = ",".join(info["type_variance"].get(p, "")
+                            for p in info["type_params"])
+            return (f"__sahlCheckVariance({checked}, "
+                    f"{java_string(resolved)}, {java_string(spec)})")
+        return checked
 
     def _infer_bindings(self, type_params, param_types, params, arg_nodes):
         bindings = {p: None for p in type_params}
@@ -403,6 +493,11 @@ class Codegen:
             for node in walk_exprs(expr):
                 if node[0] == "var" and in_callback:
                     referenced.add(node[1])
+                if node[0] == "launch":
+                    # اطلق بيشتغل في خيط تاني: أي متغير محلي جواه ملتقط
+                    for sub in walk_exprs(node[1]):
+                        if sub[0] == "var":
+                            referenced.add(sub[1])
                 if node[0] == "lambda":
                     declared.update(node[1])
                     visit_block(node[2], True)
@@ -516,10 +611,13 @@ class Codegen:
                     self.fields.append(name)
             self.locals_stack.append(set(params))
             self.promoted_stack.append(promoted)
+            saved_scopes = self.scope_stack
+            self.scope_stack = []
             self.return_type_stack.append((extras.get("return_type"),
                                           extras.get("type_params", []),
                                           extras.get("type_bounds", {})))
             body_lines = self.block(body, container, 3)
+            self.scope_stack = saved_scopes
             self.return_type_stack.pop()
             self.promoted_stack.pop()
             self.locals_stack.pop()
@@ -547,6 +645,27 @@ class Codegen:
             return fn_java
         if kind == "await":
             return f"__sahlAwait({self.expr(node[1], container)})"
+        if kind == "launch":
+            operand = node[1]
+            if operand[0] == "lambda":
+                return f"__sahlLaunch({self.expr(operand, container)})"
+            if operand[0] == "var" and operand[1] in self.functions:
+                call = self._function_call_java(
+                    operand[1], [], None, container, {}, node[2])
+                return (f"__sahlLaunch((SahlRT.SahlFn) (__launchArgs) -> "
+                        f"{{ return {call}; }})")
+            inner = self.expr(operand, container)
+            if operand[0] == "call":
+                return (f"__sahlLaunch((SahlRT.SahlFn) (__launchArgs) -> "
+                        f"{{ return {inner}; }})")
+            return (f"__sahlLaunch((SahlRT.SahlFn) (__launchArgs) -> "
+                    f"{{ return __sahlCallValue({inner}); }})")
+        if kind == "cancel_expr":
+            if node[1] is None:
+                return "__sahlCancelCurrent()"
+            return f"__sahlCancel({self.expr(node[1], container)})"
+        if kind == "scope_expr":
+            return self._scope_expr_java(node, container)
         if kind == "list":
             inner = ", ".join(self.expr(x, container) for x in node[1])
             return f"SahlRT.list({inner})"
@@ -556,6 +675,12 @@ class Codegen:
             return f"SahlRT.map({inner})"
         if kind == "index":
             obj, key = node[1], node[2]
+            if key[0] == "str" and key[1] in (
+                    "منتهية", "انتهت", "ملغاة", "مقفولة", "سعة",
+                    "done", "isDone", "isCancelled", "closed", "capacity") \
+                    and self._receiver_hint(obj) not in self.classes:
+                return (f"__sahlMemberGet({self.expr(obj, container)}, "
+                        f"{java_string(key[1])})")
             if key[0] == "str":
                 # صنف متداخل: نتيجة.نجاح (كقيمة صنف)
                 if obj[0] == "var" and obj[1] in self.classes and \
@@ -736,7 +861,12 @@ class Codegen:
                             f"{', ' + ', '.join(self.expr(a, container) for a in nodes[1:]) if len(nodes) > 1 else ''})")
                 if kwargs and name not in self.classes \
                         and name not in self.functions \
-                        and name not in self.fn_vars:
+                        and name not in self.fn_vars \
+                        and name not in ("قناة", "channel", "تدفق", "flow",
+                                         "نام", "sleep", "ابث", "emit",
+                                         "من_نوع", "is_type", "تعليقات",
+                                         "annotations", "عنده_تعليق",
+                                         "has_annotation"):
                     raise SahlError(
                         f"الدالة «{name}» مابتاخدش معاملات مسماة", line)
                 if name == "نص_عرض":
@@ -803,6 +933,15 @@ class Codegen:
                     height = self.expr(args[2], container) if len(args) == 3 else "null"
                     return (f"SahlUI.recyclingList({container}, {items}, "
                             f"{builder}, {height})")
+                if name in STD_ARITY and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    lo, hi, java_fn = STD_ARITY[name]
+                    if not lo <= len(args) <= hi:
+                        want = str(lo) if lo == hi else f"{lo}..{hi}"
+                        raise SahlError(
+                            f"الدالة «{name}» بتاخد {want} قيمة، جالها {len(args)}")
+                    return f"{java_fn}({arg_str})"
                 if name in UI_ARITY:
                     lo, hi, java_fn = UI_ARITY[name]
                     if not lo <= len(args) <= hi:
@@ -821,11 +960,22 @@ class Codegen:
                 if name in self.functions:
                     return self._function_call_java(name, args, type_args,
                                                    container, kwargs, line)
-                if name in BUILTINS and BUILTINS[name]:
+                if name in BUILTINS and BUILTINS[name] \
+                        and name not in self.fn_vars:
                     if kwargs:
-                        raise SahlError(
-                            f"الدالة المدمجة «{name}» مابتاخدش معاملات مسماة",
-                            line)
+                        conc_params = {"قناة": ["سعة"], "channel": ["capacity"],
+                                       "تدفق": ["منتج"], "flow": ["producer"],
+                                       "نام": ["ملي_ثانية"], "sleep": ["ms"],
+                                       "ابث": ["قيمة"], "emit": ["value"]}
+                        if name not in conc_params:
+                            raise SahlError(
+                                f"الدالة المدمجة «{name}» مابتاخدش معاملات مسماة",
+                                line)
+                        nodes = self._bind_call_nodes(
+                            name, conc_params[name], {}, args, kwargs, line)
+                        bound = ", ".join(self.expr(a, container)
+                                          for a in nodes)
+                        return f"{BUILTINS[name]}({bound})"
                     return f"{BUILTINS[name]}({arg_str})"
                 if name in self.fn_vars:
                     if name in self.fn_var_params:
@@ -848,6 +998,22 @@ class Codegen:
                     raise SahlError(
                         f"مش عارف تعريف «{name}» عشان أربط معاملاته المسماة",
                         line)
+                if not self.is_local(name) and name not in self.fn_vars:
+                    known = (set(self.functions) | set(self.classes)
+                             | set(BUILTINS) | set(COLLECTION_BUILTINS)
+                             | set(UI_ARITY) | self.fn_vars)
+                    try:
+                        from .stdlib_registry import make_modules
+                        for module in make_modules().values():
+                            known.update(module)
+                    except Exception:
+                        pass
+                    if name not in known:
+                        suggestion = suggest_name(name, known)
+                        if suggestion:
+                            raise SahlError(
+                                f"الدالة «{name}» مش معرفة — "
+                                f"قصدك «{suggestion}»؟", line)
                 return f"{self.ident(name)}({arg_str})"
             if callee[0] in ("index", "safe_index"):
                 obj, key = callee[1], callee[2]
@@ -891,8 +1057,25 @@ class Codegen:
         extra = "".join(f", {b}" for b in bound)
         return f"{dispatcher}({recv}{extra})"
 
+    _CONCURRENCY_METHODS = {
+        "ابعت", "ارسال", "استقبل", "حاول_ابعت", "حاول_استقبل", "اقفل",
+        "اغلق", "اجمع", "اجمع_قائمة", "انتظر", "الغ", "الغاء", "ابث",
+        "send", "receive", "trySend", "tryReceive", "close", "collect",
+        "toList", "wait", "cancel", "emit", "حول", "صفي", "map", "filter",
+    }
+
     def _method_call_java(self, obj, key, args, kwargs, line, container):
         """نداء عضو: طريقة صنف/امتداد/مجموعة/متداخل، بمسماة وافتراضية."""
+        if key in self._CONCURRENCY_METHODS and not kwargs:
+            hint = self._receiver_hint(obj)
+            # حول/صفي على تدفق بيعدوا من طريق المجموعات تحت لو مش تدفق
+            if hint not in self.classes or hint in (
+                    "قناة", "تدفق", "مهمة", "مستقبل",
+                    "channel", "flow", "task", "future"):
+                recv = self.expr(obj, container)
+                extra = "".join(f", {self.expr(a, container)}" for a in args)
+                return (f"__sahlMemberCall({recv}, {java_string(key)}"
+                        f"{extra})")
         # بناء صنف متداخل: نتيجة.نجاح(...)
         if obj[0] == "var" and obj[1] in self.classes and key in self.classes:
             return self._construct_java(key, args, None, container, kwargs,
@@ -974,6 +1157,44 @@ class Codegen:
         extra = f", {arg_str}" if arg_str else ""
         return (f"__sahlCallMethod({self.expr(obj, container)}, "
                 f"{java_string(self.ident(key))}{extra})")
+
+    def _scope_expr_java(self, node, container):
+        """نطاق_متزامن كتعبير -> دالة Java مساعدة (رجع جواه = قيمة النطاق)."""
+        _, body, line = node
+        declared, captured = set(), []
+        for stmt in walk_stmts(body):
+            if stmt[0] == "let":
+                declared.add(stmt[1])
+            if stmt[0] in ("for_range", "for_in"):
+                declared.add(stmt[1])
+            for expr in stmt_exprs(stmt):
+                for sub in walk_exprs(expr):
+                    if sub[0] == "var" and sub[1] not in declared \
+                            and sub[1] not in captured \
+                            and sub[1] not in self.classes \
+                            and sub[1] not in self.functions \
+                            and sub[1] not in BUILTINS \
+                            and sub[1] not in COLLECTION_BUILTINS \
+                            and sub[1] not in ("نفسه", "this", "الأب", "فوق",
+                                               "super", "باي"):
+                        captured.append(sub[1])
+        method_name = self.fresh("__sahlScopeExpr")
+        call_args = ", ".join(self.ident(c) for c in captured)
+        saved_locals, saved_promoted = self.locals_stack, self.promoted_stack
+        saved_scopes = self.scope_stack
+        self.locals_stack = [set(captured)]
+        self.promoted_stack = []
+        self.scope_stack = []
+        lines = [f"    private Object {method_name}("
+                 + ", ".join(f"Object {self.ident(c)}" for c in captured)
+                 + f") {{ // نطاق_متزامن كتعبير (سطر {line})"]
+        lines += self.stmt(("scope", body, line), "SahlUI.currentRoot()", 2)
+        lines.append("        return null;")
+        lines.append("    }")
+        self.locals_stack, self.promoted_stack = saved_locals, saved_promoted
+        self.scope_stack = saved_scopes
+        self.methods.append("\n".join(lines))
+        return f"{method_name}({call_args})"
 
     def _match_expr_java(self, node, container):
         """طابق كتعبير -> دالة Java مساعدة مولدة (ربطات وحالات كاملة)."""
@@ -1182,7 +1403,11 @@ class Codegen:
     # ---------- statements ----------
     def block(self, stmts, container, indent):
         lines = []
+        pad = "    " * indent
         for stmt in stmts:
+            line = stmt_line(stmt)
+            if line:
+                lines.append(f"{pad}// سطر {line}")
             lines.extend(self.stmt(stmt, container, indent))
         return lines
 
@@ -1199,6 +1424,31 @@ class Codegen:
     def stmt(self, stmt, container, indent):
         pad = "    " * indent
         kind = stmt[0]
+        if kind == "scope":
+            var = self.fresh("__scope")
+            err = self.fresh("__scopeErr")
+            self.scope_stack.append(var)
+            body = self.block(stmt[1], container, indent + 2)
+            self.scope_stack.pop()
+            # رجع/اقطع/كمل في آخر الجسم بيستنوا/يلغوا الأولاد قبلهم،
+            # فانتظار إضافي بعدهم يبقى كود مش هيتوصل (javac بيرفضه)
+            tail = [] if stmt[1] and stmt[1][-1][0] in (
+                "return", "break", "continue") else [
+                f"{pad}        __sahlScopeAwait({var});"]
+            # if (true) عشان كود بعد نطاق آخره رجع يفضل قابل للوصول عند javac
+            return [f"{pad}if (true) {{ // نطاق_متزامن (سطر {stmt[2]})",
+                    f"{pad}    __SahlScope {var} = __sahlPushScope();",
+                    f"{pad}    try {{"] + body + tail + [
+                    f"{pad}    }} catch (RuntimeException {err}) {{",
+                    f"{pad}        __sahlScopeCancelAwait({var});",
+                    f"{pad}        throw {err};",
+                    f"{pad}    }} finally {{ __sahlPopScope({var}); }}",
+                    f"{pad}}}"]
+        if kind == "cancel":
+            if stmt[1] is None:
+                return [f"{pad}__sahlCancelCurrent(); // الغاء"]
+            return [f"{pad}__sahlCancel({self.expr(stmt[1], container)});"
+                    f" // الغاء"]
         if kind == "let":
             _, name, value, _ = stmt[:4]
             type_hint = stmt[4] if len(stmt) > 4 else None
@@ -1309,7 +1559,8 @@ class Codegen:
             return lines
         if kind == "while":
             _, cond, body, _ = stmt
-            lines = [f"{pad}while (SahlRT.truthy({self.expr(cond, container)})) {{"]
+            lines = [f"{pad}while (SahlRT.truthy({self.expr(cond, container)})) {{",
+                     f"{pad}    __sahlCheckpoint();"]
             lines += self.block(body, container, indent + 1)
             lines.append(f"{pad}}}")
             return lines
@@ -1330,12 +1581,35 @@ class Codegen:
         if kind == "for_in":
             _, name, iterable, body, _ = stmt
             jname = self.ident(name)
+            hint = self._receiver_hint(iterable)
+            is_channel = hint in ("قناة", "channel") or (
+                iterable[0] == "call" and iterable[1][0] == "var"
+                and iterable[1][1] in ("قناة", "channel"))
+            if is_channel:
+                chan = self.fresh("__chan")
+                item = self.fresh("__chanItem")
+                self.locals_stack.append({name})
+                lines = [f"{pad}{{",
+                         f"{pad}    Object {chan} = {self.expr(iterable, container)};",
+                         f"{pad}    while (true) {{",
+                         f"{pad}        Object {item} = __sahlChannelNext({chan});",
+                         f"{pad}        if ({item} == __SAHL_CLOSED) break;",
+                         f"{pad}        Object {jname} = {item}; // {name}"]
+                lines += self.block(body, container, indent + 2)
+                lines += [f"{pad}    }}", f"{pad}}}"]
+                self.locals_stack.pop()
+                return lines
             self.locals_stack.append({name})
+            iter_java = self.expr(iterable, container)
+            if hint in ("تدفق", "flow") or (
+                    iterable[0] == "call" and iterable[1][0] == "var"
+                    and iterable[1][1] in ("تدفق", "flow", "تدفق_من", "flow_of")):
+                iter_java = f"__sahlFlowList({iter_java})"
             if self._is_promoted(name):
-                lines = [f"{pad}for (Object __item_{jname} : (java.util.List<Object>) {self.expr(iterable, container)}) {{",
+                lines = [f"{pad}for (Object __item_{jname} : (java.util.List<Object>) {iter_java}) {{",
                          f"{pad}    {jname} = __item_{jname};"]
             else:
-                lines = [f"{pad}for (Object {jname} : (java.util.List<Object>) {self.expr(iterable, container)}) {{"]
+                lines = [f"{pad}for (Object {jname} : (java.util.List<Object>) {iter_java}) {{"]
             lines += self.block(body, container, indent + 1)
             lines.append(f"{pad}}}")
             self.locals_stack.pop()
@@ -1363,10 +1637,19 @@ class Codegen:
                     if len(self.return_type_stack[-1]) > 2 else {}
                 bindings = {p: bounds.get(p) for p in type_params}
                 val = self.check_expr(val, hint, bindings)
+            if self.scope_stack:
+                return [f"{pad}__sahlScopeAwait({self.scope_stack[-1]});",
+                        f"{pad}return {val};"]
             return [f"{pad}return {val};"]
         if kind == "break":
+            if self.scope_stack:
+                return [f"{pad}__sahlScopeCancelAwait({self.scope_stack[-1]});",
+                        f"{pad}break;"]
             return [f"{pad}break;"]
         if kind == "continue":
+            if self.scope_stack:
+                return [f"{pad}__sahlScopeCancelAwait({self.scope_stack[-1]});",
+                        f"{pad}continue;"]
             return [f"{pad}continue;"]
         if kind == "expr":
             return [f"{pad}{self.expr(stmt[1], container)};"]
@@ -1525,6 +1808,8 @@ class Codegen:
                 promoted_sink.append(pname)
         self.locals_stack.append(set(params))
         self.promoted_stack.append(promoted)
+        saved_scopes = self.scope_stack
+        self.scope_stack = []
         self.return_type_stack.append((extras.get("return_type"),
                                        extras.get("type_params", []),
                                        extras.get("type_bounds", {})))
@@ -1535,6 +1820,7 @@ class Codegen:
             self.extension_receiver = extras["receiver_type"]
         body_lines = self.block(body, "SahlUI.currentRoot()", indent + 2
                                 if extras.get("is_async") else indent + 1)
+        self.scope_stack = saved_scopes
         self.extension_receiver = saved_receiver
         self.return_type_stack.pop()
         self.promoted_stack.pop()
@@ -1551,7 +1837,7 @@ class Codegen:
             method_name = self.ident(name)
             label = name
         method = [f"{pad}{prefix}Object {method_name}({params_java}) "
-                  f"{{ // {label}"]
+                  f"{{ // {label} (سطر {stmt[4]})"]
         if extras.get("receiver_type"):
             receiver = self.resolve_hint(extras["receiver_type"])
             base, _a, _n = split_type(receiver)
@@ -1744,6 +2030,7 @@ class Codegen:
                     "interfaces": extras.get("interfaces", []),
                     "type_params": extras.get("type_params", []),
                     "type_bounds": extras.get("type_bounds", {}),
+                    "type_variance": extras.get("type_variance", {}),
                     "is_sealed": bool(extras.get("is_sealed")),
                     "permitted": extras.get("permitted", []),
                     "is_abstract": bool(extras.get("is_abstract")),
@@ -2174,6 +2461,11 @@ class Codegen:
                 }
                 return true;
             }
+            case "مهمة": case "task": case "مستقبل": case "future":
+                return value instanceof __SahlTask
+                        || value instanceof java.util.concurrent.CompletableFuture;
+            case "قناة": case "channel": return value instanceof __SahlChannel;
+            case "تدفق": case "flow": return value instanceof __SahlFlow;
 __CASES__
             default: return true; // معامل نوع ممحو (erasure)
         }
@@ -2270,6 +2562,9 @@ __CASES__
     }
 
     private static Object __sahlAwait(Object value) {
+        if (value instanceof __SahlTask) {
+            return ((__SahlTask) value).awaitValue();
+        }
         if (value instanceof java.util.concurrent.CompletableFuture) {
             try {
                 return ((java.util.concurrent.CompletableFuture<?>) value).join();
@@ -2695,6 +2990,572 @@ __SUBTYPE_CASES__
           .replace("__CLASS_CASES__", class_name_java))
 
 
+    def _helpers_concurrency_java(self):
+        """مساعدات التزامن المنظم: مهمة/نطاق/قناة/تدفق/إلغاء تعاوني."""
+        return r"""
+    // ---------- مساعدات سهل 1.0: تزامن منظم ----------
+    static class __SahlCancelled extends RuntimeException {
+        __SahlCancelled() { super("المهمة اتلغت"); }
+    }
+
+    private static final Object __SAHL_CLOSED = new Object();
+    private static final ThreadLocal<__SahlTask> __sahlCurrentTask =
+            new ThreadLocal<>();
+    private static final ThreadLocal<java.util.ArrayDeque<__SahlScope>>
+            __sahlScopeStack = new ThreadLocal<>();
+    private static final ThreadLocal<java.util.ArrayDeque<Object>>
+            __sahlEmitterStack = new ThreadLocal<>();
+
+    static class __SahlTask {
+        final java.util.concurrent.CompletableFuture<Object> future =
+                new java.util.concurrent.CompletableFuture<>();
+        volatile boolean cancelled;
+        volatile Thread thread;
+        final java.util.Set<__SahlScope> activeScopes =
+                java.util.Collections.synchronizedSet(
+                        new java.util.HashSet<__SahlScope>());
+
+        boolean cancel() {
+            cancelled = true;
+            for (__SahlScope scope :
+                    new java.util.ArrayList<>(activeScopes)) {
+                scope.cancelChildren();
+            }
+            Thread t = thread;
+            if (t != null) t.interrupt();
+            return true;
+        }
+
+        Object awaitValue() {
+            while (!future.isDone()) {
+                __SahlTask waiter = __sahlCurrentTask.get();
+                if (waiter != null && waiter.cancelled) {
+                    cancel();
+                    throw new __SahlCancelled();
+                }
+                try { Thread.sleep(2); }
+                catch (InterruptedException e) {
+                    if (waiter != null && waiter.cancelled) {
+                        cancel();
+                        throw new __SahlCancelled();
+                    }
+                }
+            }
+            try {
+                return future.join();
+            } catch (java.util.concurrent.CompletionException e) {
+                Throwable cause = e.getCause() != null ? e.getCause() : e;
+                if (cause instanceof __SahlCancelled) {
+                    __sahlCheckpoint();
+                    throw new RuntimeException("المهمة اتلغت قبل ما تخلص");
+                }
+                if (cause instanceof RuntimeException) {
+                    throw (RuntimeException) cause;
+                }
+                throw new RuntimeException(String.valueOf(cause.getMessage()));
+            }
+        }
+    }
+
+    static class __SahlScope {
+        final java.util.List<__SahlTask> tasks =
+                java.util.Collections.synchronizedList(
+                        new java.util.ArrayList<__SahlTask>());
+        volatile boolean cancelled;
+
+        void register(__SahlTask task) {
+            tasks.add(task);
+            if (cancelled) task.cancel();
+        }
+
+        void cancelChildren() {
+            cancelled = true;
+            for (__SahlTask task : new java.util.ArrayList<>(tasks)) {
+                task.cancel();
+            }
+        }
+    }
+
+    private static java.util.ArrayDeque<__SahlScope> __sahlScopes() {
+        java.util.ArrayDeque<__SahlScope> stack = __sahlScopeStack.get();
+        if (stack == null) {
+            stack = new java.util.ArrayDeque<>();
+            __sahlScopeStack.set(stack);
+        }
+        return stack;
+    }
+
+    private static __SahlScope __sahlPushScope() {
+        __SahlScope scope = new __SahlScope();
+        __sahlScopes().push(scope);
+        __SahlTask task = __sahlCurrentTask.get();
+        if (task != null) task.activeScopes.add(scope);
+        return scope;
+    }
+
+    private static void __sahlPopScope(__SahlScope scope) {
+        __sahlScopes().remove(scope);
+        __SahlTask task = __sahlCurrentTask.get();
+        if (task != null) task.activeScopes.remove(scope);
+    }
+
+    private static Object __sahlCheckpoint() {
+        __SahlTask task = __sahlCurrentTask.get();
+        if (task != null && task.cancelled) throw new __SahlCancelled();
+        return Boolean.TRUE;
+    }
+
+    private static Object __sahlLaunch(Object fn) {
+        __sahlCheckpoint();
+        final __SahlTask task = new __SahlTask();
+        __SahlScope scope = __sahlScopes().peek();
+        if (scope != null) scope.register(task);
+        Thread thread = new Thread(() -> {
+            __sahlCurrentTask.set(task);
+            __sahlScopeStack.set(new java.util.ArrayDeque<__SahlScope>());
+            __sahlEmitterStack.set(new java.util.ArrayDeque<Object>());
+            try {
+                if (task.cancelled) throw new __SahlCancelled();
+                Object result = SahlRT.callFn(fn);
+                result = __sahlAwait(result);
+                if (task.cancelled) throw new __SahlCancelled();
+                task.future.complete(result);
+            } catch (Throwable e) {
+                task.future.completeExceptionally(e);
+            } finally {
+                __sahlCurrentTask.remove();
+            }
+        });
+        thread.setDaemon(true);
+        task.thread = thread;
+        thread.start();
+        return task;
+    }
+
+    private static Object __sahlTaskOf(Object fn, Object... args) {
+        if (fn instanceof __SahlTask
+                || fn instanceof java.util.concurrent.CompletableFuture) {
+            return fn;
+        }
+        return __sahlLaunch((SahlRT.SahlFn) (__taskArgs) ->
+                SahlRT.callFn(fn, args));
+    }
+
+    private static Object __sahlCallValue(Object value) {
+        if (value instanceof SahlRT.SahlFn) return SahlRT.callFn(value);
+        return __sahlAwait(value);
+    }
+
+    private static Object __sahlCancel(Object value) {
+        if (value instanceof __SahlTask) return ((__SahlTask) value).cancel();
+        if (value instanceof java.util.concurrent.CompletableFuture) {
+            return ((java.util.concurrent.CompletableFuture<?>) value)
+                    .cancel(true);
+        }
+        if (value instanceof __SahlChannel) {
+            return ((__SahlChannel) value).close();
+        }
+        throw new RuntimeException("«الغاء» بياخد مهمة (أو قناة يقفلها)");
+    }
+
+    private static Object __sahlCancelCurrent() {
+        __SahlScope scope = __sahlScopes().peek();
+        if (scope != null) {
+            scope.cancelChildren();
+            throw new __SahlCancelled();
+        }
+        __SahlTask task = __sahlCurrentTask.get();
+        if (task != null) {
+            task.cancel();
+            throw new __SahlCancelled();
+        }
+        throw new RuntimeException(
+                "«الغاء» من غير هدف لازم تكون جوه نطاق_متزامن أو مهمة شغالة");
+    }
+
+    private static Throwable __sahlTaskError(__SahlTask task) {
+        if (!task.future.isDone()) return null;
+        try {
+            task.future.join();
+            return null;
+        } catch (java.util.concurrent.CompletionException e) {
+            return e.getCause() != null ? e.getCause() : e;
+        }
+    }
+
+    private static void __sahlScopeAwait(__SahlScope scope) {
+        while (true) {
+            java.util.List<__SahlTask> tasks =
+                    new java.util.ArrayList<>(scope.tasks);
+            boolean allDone = true;
+            for (__SahlTask task : tasks) {
+                if (!task.future.isDone()) allDone = false;
+            }
+            if (allDone) break;
+            __SahlTask current = __sahlCurrentTask.get();
+            if (current != null && current.cancelled) {
+                scope.cancelChildren();
+                for (__SahlTask task : tasks) {
+                    try { task.future.join(); } catch (Throwable ignored) { }
+                }
+                throw new __SahlCancelled();
+            }
+            if (!scope.cancelled) {
+                for (__SahlTask task : tasks) {
+                    Throwable error = __sahlTaskError(task);
+                    if (error != null
+                            && !(error instanceof __SahlCancelled)) {
+                        scope.cancelChildren();
+                        break;
+                    }
+                }
+            }
+            try { Thread.sleep(2); }
+            catch (InterruptedException e) { __sahlCheckpoint(); }
+        }
+        for (__SahlTask task : new java.util.ArrayList<>(scope.tasks)) {
+            Throwable error = __sahlTaskError(task);
+            if (error != null && !(error instanceof __SahlCancelled)) {
+                if (error instanceof RuntimeException) {
+                    throw (RuntimeException) error;
+                }
+                throw new RuntimeException(String.valueOf(error.getMessage()));
+            }
+        }
+    }
+
+    private static void __sahlScopeCancelAwait(__SahlScope scope) {
+        scope.cancelChildren();
+        for (__SahlTask task : new java.util.ArrayList<>(scope.tasks)) {
+            try { task.future.join(); } catch (Throwable ignored) { }
+        }
+    }
+
+    private static Object __sahlSleep(Object ms) {
+        double value = SahlRT.num(ms);
+        if (value < 0) {
+            throw new RuntimeException("«نام» بتاخد ملي ثانية (رقم صفر أو أكتر)");
+        }
+        long deadline = System.currentTimeMillis() + (long) value;
+        while (System.currentTimeMillis() < deadline) {
+            __sahlCheckpoint();
+            try {
+                Thread.sleep(Math.min(5,
+                        Math.max(0, deadline - System.currentTimeMillis())));
+            } catch (InterruptedException e) {
+                __sahlCheckpoint();
+            }
+        }
+        __sahlCheckpoint();
+        return null;
+    }
+
+    static class __SahlChannel {
+        final java.util.concurrent.LinkedBlockingQueue<Object> queue;
+        final long capacity;
+        volatile boolean closed;
+
+        __SahlChannel(long capacity) {
+            this.capacity = capacity;
+            this.queue = capacity > 0
+                    ? new java.util.concurrent.LinkedBlockingQueue<>(
+                            (int) capacity)
+                    : new java.util.concurrent.LinkedBlockingQueue<>();
+        }
+
+        Object send(Object value) {
+            while (true) {
+                if (closed) {
+                    throw new RuntimeException(
+                            "القناة مقفولة — ماينفعش تبعت عليها");
+                }
+                __sahlCheckpoint();
+                try {
+                    if (queue.offer(value, 5,
+                            java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                        return value;
+                    }
+                } catch (InterruptedException e) {
+                    __sahlCheckpoint();
+                }
+            }
+        }
+
+        boolean trySend(Object value) {
+            if (closed) {
+                throw new RuntimeException("القناة مقفولة — ماينفعش تبعت عليها");
+            }
+            return queue.offer(value);
+        }
+
+        Object receive() {
+            Object value = next();
+            return value == __SAHL_CLOSED ? null : value;
+        }
+
+        Object next() {
+            while (true) {
+                __sahlCheckpoint();
+                try {
+                    Object value = queue.poll(5,
+                            java.util.concurrent.TimeUnit.MILLISECONDS);
+                    if (value != null) return value;
+                    if (closed && queue.isEmpty()) return __SAHL_CLOSED;
+                } catch (InterruptedException e) {
+                    __sahlCheckpoint();
+                }
+            }
+        }
+
+        Object tryReceive() { return queue.poll(); }
+
+        boolean close() { closed = true; return true; }
+    }
+
+    private static Object __sahlChannel(Object... args) {
+        long capacity = args.length > 0 && args[0] != null
+                ? (long) SahlRT.num(args[0]) : 0;
+        if (capacity < 0) {
+            throw new RuntimeException("سعة القناة لازم تكون رقم صفر أو أكتر");
+        }
+        return new __SahlChannel(capacity);
+    }
+
+    private static Object __sahlChannelNext(Object channel) {
+        return ((__SahlChannel) channel).next();
+    }
+
+    static class __SahlFlow {
+        Object producer;
+        java.util.List<Object> items;
+        final java.util.List<Object[]> transforms =
+                new java.util.ArrayList<>();
+
+        __SahlFlow copy() {
+            __SahlFlow flow = new __SahlFlow();
+            flow.producer = producer;
+            flow.items = items;
+            flow.transforms.addAll(transforms);
+            return flow;
+        }
+
+        Object deliver(Object value, Object collector) {
+            for (Object[] transform : transforms) {
+                __sahlCheckpoint();
+                if ("map".equals(transform[0])) {
+                    value = SahlRT.callFn(transform[1], value);
+                } else if (!SahlRT.truthy(
+                        SahlRT.callFn(transform[1], value))) {
+                    return null;
+                }
+            }
+            __sahlCheckpoint();
+            if (collector != null) return SahlRT.callFn(collector, value);
+            return null;
+        }
+
+        long collect(Object collector) {
+            final long[] count = {0};
+            Object counting = (SahlRT.SahlFn) (__collectArgs) -> {
+                count[0]++;
+                if (collector != null) {
+                    return SahlRT.callFn(collector, __collectArgs[0]);
+                }
+                return null;
+            };
+            if (items != null) {
+                for (Object item : new java.util.ArrayList<>(items)) {
+                    __sahlCheckpoint();
+                    deliver(item, counting);
+                }
+                return count[0];
+            }
+            if (producer == null) return 0;
+            Object emitter = (SahlRT.SahlFn) (__emitArgs) ->
+                    deliver(__emitArgs[0], counting);
+            java.util.ArrayDeque<Object> stack = __sahlEmitterStack.get();
+            if (stack == null) {
+                stack = new java.util.ArrayDeque<>();
+                __sahlEmitterStack.set(stack);
+            }
+            stack.push(emitter);
+            try {
+                Object result = SahlRT.callFn(producer, emitter);
+                __sahlAwait(result);
+            } finally {
+                stack.pop();
+            }
+            return count[0];
+        }
+    }
+
+    private static Object __sahlFlow(Object... args) {
+        __SahlFlow flow = new __SahlFlow();
+        if (args.length == 0 || args[0] == null) {
+            flow.items = new java.util.ArrayList<>();
+        } else if (args[0] instanceof java.util.List) {
+            flow.items = new java.util.ArrayList<>(
+                    (java.util.List<Object>) args[0]);
+        } else if (args[0] instanceof SahlRT.SahlFn) {
+            flow.producer = args[0];
+        } else {
+            throw new RuntimeException(
+                    "«تدفق» بياخد دالة منتجة أو قائمة");
+        }
+        return flow;
+    }
+
+    private static Object __sahlFlowOf(Object... args) {
+        __SahlFlow flow = new __SahlFlow();
+        if (args.length == 1 && args[0] instanceof java.util.List) {
+            flow.items = new java.util.ArrayList<>(
+                    (java.util.List<Object>) args[0]);
+        } else {
+            flow.items = new java.util.ArrayList<>(
+                    java.util.Arrays.asList(args));
+        }
+        return flow;
+    }
+
+    private static Object __sahlFlowList(Object value) {
+        if (value instanceof java.util.List) return value;
+        final java.util.List<Object> out = new java.util.ArrayList<>();
+        ((__SahlFlow) value).collect((SahlRT.SahlFn) (__listArgs) -> {
+            out.add(__listArgs[0]);
+            return null;
+        });
+        return out;
+    }
+
+    private static Object __sahlEmit(Object value) {
+        java.util.ArrayDeque<Object> stack = __sahlEmitterStack.get();
+        if (stack == null || stack.isEmpty()) {
+            throw new RuntimeException(
+                    "«ابث» بتشتغل جوه منتج تدفق بس");
+        }
+        return SahlRT.callFn(stack.peek(), value);
+    }
+
+    private static Object __sahlMemberGet(Object target, String name) {
+        if (target instanceof __SahlTask) {
+            __SahlTask task = (__SahlTask) target;
+            if (name.equals("منتهية") || name.equals("انتهت")
+                    || name.equals("done") || name.equals("isDone")) {
+                return task.future.isDone();
+            }
+            if (name.equals("ملغاة") || name.equals("isCancelled")) {
+                return task.cancelled;
+            }
+        }
+        if (target instanceof __SahlChannel) {
+            __SahlChannel channel = (__SahlChannel) target;
+            if (name.equals("مقفولة") || name.equals("closed")
+                    || name.equals("isClosed")) return channel.closed;
+            if (name.equals("سعة") || name.equals("capacity")) {
+                return channel.capacity;
+            }
+            if (name.equals("طول") || name.equals("length")) {
+                return (long) channel.queue.size();
+            }
+        }
+        throw new RuntimeException("مفيش عضو «" + name + "» هنا");
+    }
+
+    private static Object __sahlMemberCall(Object target, String name,
+                                           Object... args) {
+        if (target instanceof __SahlTask) {
+            if (name.equals("انتظر") || name.equals("wait")
+                    || name.equals("await")) return __sahlAwait(target);
+            if (name.equals("الغ") || name.equals("الغاء")
+                    || name.equals("cancel")) return __sahlCancel(target);
+        }
+        if (target instanceof java.util.concurrent.CompletableFuture) {
+            if (name.equals("انتظر") || name.equals("wait")) {
+                return __sahlAwait(target);
+            }
+            if (name.equals("الغ") || name.equals("الغاء")
+                    || name.equals("cancel")) return __sahlCancel(target);
+        }
+        if (target instanceof __SahlChannel) {
+            __SahlChannel channel = (__SahlChannel) target;
+            if (name.equals("ابعت") || name.equals("ارسال")
+                    || name.equals("send")) return channel.send(args[0]);
+            if (name.equals("استقبل") || name.equals("receive")) {
+                return channel.receive();
+            }
+            if (name.equals("حاول_ابعت") || name.equals("trySend")) {
+                return channel.trySend(args[0]);
+            }
+            if (name.equals("حاول_استقبل") || name.equals("tryReceive")) {
+                return channel.tryReceive();
+            }
+            if (name.equals("اقفل") || name.equals("اغلق")
+                    || name.equals("close")) return channel.close();
+        }
+        if (target instanceof __SahlFlow) {
+            __SahlFlow flow = (__SahlFlow) target;
+            if (name.equals("اجمع") || name.equals("collect")) {
+                return flow.collect(args[0]);
+            }
+            if (name.equals("اجمع_قائمة") || name.equals("toList")) {
+                return __sahlFlowList(flow);
+            }
+            if (name.equals("حول") || name.equals("map")) {
+                __SahlFlow copy = flow.copy();
+                copy.transforms.add(new Object[]{"map", args[0]});
+                return copy;
+            }
+            if (name.equals("صفي") || name.equals("filter")) {
+                __SahlFlow copy = flow.copy();
+                copy.transforms.add(new Object[]{"filter", args[0]});
+                return copy;
+            }
+        }
+        if (target instanceof SahlRT.SahlFn
+                && (name.equals("ابث") || name.equals("emit")
+                    || name.equals("ابعت") || name.equals("ارسال"))) {
+            return SahlRT.callFn(target, args);
+        }
+        if (name.equals("حول") || name.equals("map")) {
+            return __sahlColl(target, "map", args);
+        }
+        if (name.equals("صفي") || name.equals("filter")) {
+            return __sahlColl(target, "filter", args);
+        }
+        return __sahlCallMethod(target, name, args);
+    }
+
+    private static Object __sahlCheckVariance(Object value, String hint,
+                                              String spec) {
+        if (value == null || spec == null || spec.isEmpty()) return value;
+        try {
+            java.lang.reflect.Field field =
+                    value.getClass().getField("__sahlTypeArgs");
+            Object bound = field.get(value);
+            if (!(bound instanceof java.util.List)) return value;
+            java.util.List<?> typeArgs = (java.util.List<?>) bound;
+            String[] kinds = spec.split(",", -1);
+            for (int i = 0; i < kinds.length && i < typeArgs.size(); i++) {
+                if (kinds[i].isEmpty() || typeArgs.get(i) == null) continue;
+                String want = __sahlTypeArg(hint, i);
+                if (want == null) continue;
+                String got = String.valueOf(typeArgs.get(i));
+                boolean ok = kinds[i].equals("out")
+                        ? __sahlIsSubtypeName(got, want)
+                        : __sahlIsSubtypeName(want, got);
+                if (!ok) {
+                    throw new RuntimeException(
+                            "تباين غلط: «" + got + "» ماينفعش مكان «"
+                            + want + "» في «" + hint + "»");
+                }
+            }
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception ignored) { }
+        return value;
+    }
+"""
+
     def generate(self, source=None, stmts=None):
         """يولد MainActivity.java من مصدر أو AST مدمج (ملفات متعددة)."""
         ast = stmts if stmts is not None else Parser(tokenize(source)).parse()
@@ -2705,7 +3566,10 @@ __SUBTYPE_CASES__
         self._register_classes(ast)
         _web_names = {"متصفح", "عارض_ويب", "webview", "browser", "خريطة", "map",
                       "اجلب_رابط", "fetch", "طقس", "weather", "فيديو", "video",
-                      "شغل_صوت", "نزل_رابط"}
+                      "شغل_صوت", "نزل_رابط",
+                      # مكتبة شبكة 1.0
+                      "طلب_ويب", "http_request", "اجلب_جيسون", "http_get_json",
+                      "ارسل_جيسون", "http_post_json"}
         for _st in walk_stmts(ast):
             for _x in stmt_exprs(_st):
                 for _e in walk_exprs(_x):
@@ -2721,7 +3585,8 @@ __SUBTYPE_CASES__
             else:
                 body_lines += self.stmt(stmt, "root", 2)
         classes_java = self._class_java()
-        helpers_java = self._helpers_java() + self._helpers_v10_java()
+        helpers_java = (self._helpers_java() + self._helpers_v10_java()
+                        + self._helpers_concurrency_java())
         dispatchers = self._extension_dispatchers_java()
         if dispatchers:
             self.methods.append(dispatchers)
@@ -2751,6 +3616,7 @@ import com.sahl.runtime.SahlDesign;
 import com.sahl.runtime.SahlDev;
 import com.sahl.runtime.SahlMedia;
 import com.sahl.runtime.SahlRT;
+import com.sahl.runtime.SahlStd;
 import com.sahl.runtime.SahlWeb;
 import com.sahl.runtime.SahlUI;
 
@@ -2780,14 +3646,15 @@ public class MainActivity extends Activity {{
 
 
 def transpile(source, package="com.mostafa.sahlapp", base_dir=None, filename=None,
-              project_mode=False, theme=None, _program=None):
+              project_mode=False, theme=None, _program=None, strict=None):
     """سهل -> (Java, اسم التطبيق, صلاحيات). يدعم استورد ملفات نسبية لـ base_dir."""
     from .project import load_source_program  # تجنب دورة استيراد
     program = _program or load_source_program(
         source, base_dir=base_dir, name=filename or "<source>",
         project_mode=project_mode)
     semantic_check(program.stmts, project_mode=project_mode,
-                   imported_stmts=program.imported_stmts)
+                   imported_stmts=program.imported_stmts,
+                   strict=program.strict if strict is None else strict)
     gen = Codegen(package, theme=theme)
     java = gen.generate(stmts=program.stmts)
     return java, gen.app_name, gen.permissions

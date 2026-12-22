@@ -35,3 +35,6 @@ Parity (interpreter UI + stdlib codegen), structured concurrency+strict+error qu
 
 ## 01:09 wave2 bug-hunt done
 15 programs, fuzz 600 property +1500 parser +800 mutation, 14 crash/wrong bugs fixed. 708 pass, 1 fail (الغاء keyword vs ui_release test, concurrency agent fixing).
+
+## 01:12 wave2 parity done
+Interpreter UI builtins (23), stdlib v10 Java runtime SahlStd in APK, module error listing. +13 tests. Remaining fail: الغاء keyword (concurrency agent).

@@ -3,15 +3,18 @@ import math
 import os
 import sys
 import threading
+import time
 from concurrent.futures import Future
 
 from .ast_utils import (COLLECTION_BUILTINS, COLLECTION_METHODS,
                         split_type, stmt_extras)
-from .builtins import check_arity, make_builtins, to_text, truthy
-from .errors import SahlError
+from .builtins import (SahlCancelled, SahlChannel, SahlEmitter, SahlFlow,
+                       check_arity, make_builtins, to_text, truthy)
+from .errors import SahlError, did_you_mean
 from .lexer import tokenize
 from .parser import Parser
-from .stdlib_registry import canonical_module, make_modules
+from .stdlib_registry import (STDLIB_MODULES, canonical_module,
+                              make_modules)
 
 SUPER_NAMES = ("الأب", "فوق", "super")
 INIT_NAMES = ("انشئ", "بناء")
@@ -45,12 +48,20 @@ class Env:
             return self.types[name]
         return self.parent.lookup_type(name) if self.parent else None
 
+    def names(self):
+        out = list(self.vars)
+        if self.parent:
+            out += [n for n in self.parent.names() if n not in self.vars]
+        return out
+
     def get(self, name, line):
         if name in self.vars:
             return self.vars[name]
         if self.parent:
             return self.parent.get(name, line)
-        raise SahlError(f"المتغير «{name}» مش معرف", line)
+        raise SahlError(
+            f"المتغير «{name}» مش معرف{did_you_mean(name, self.names())}",
+            line)
 
     def set(self, name, value):
         self.vars[name] = value
@@ -66,7 +77,9 @@ class Env:
         elif self.parent:
             self.parent.assign(name, value, line)
         else:
-            raise SahlError(f"المتغير «{name}» مش معرف، عرفه بـ «متغير {name} = ...» الأول", line)
+            raise SahlError(
+                f"المتغير «{name}» مش معرف{did_you_mean(name, self.names())}، "
+                f"عرفه بـ «متغير {name} = ...» الأول", line)
 
 
 class SahlFunction:
@@ -81,6 +94,7 @@ class SahlFunction:
         self.owner = owner  # SahlClass لو دي دالة عضو
         self.param_defaults = extras.get("param_defaults", {})
         self.type_bounds = extras.get("type_bounds", {})
+        self.type_variance = extras.get("type_variance", {})
         self.annotations = extras.get("annotations", [])  # [(اسم، [قيم]، {مسماة})]
         self.receiver_type = extras.get("receiver_type")
         self.extension_property = bool(extras.get("extension_property"))
@@ -108,6 +122,7 @@ class SahlClass:
         self.is_abstract = bool(extras.get("is_abstract")) or self.kind == "interface"
         self.data_fields = extras.get("data_fields", [])
         self.type_bounds = extras.get("type_bounds", {})
+        self.type_variance = extras.get("type_variance", {})
         self.is_sealed = bool(extras.get("is_sealed"))
         self.permitted = list(extras.get("permitted", []))
         self.annotations = extras.get("annotations", [])
@@ -214,10 +229,91 @@ class SuperProxy:
 
 
 class SahlFuture:
-    """نتيجة دالة غير_متزامن — انتظر بيستناها."""
+    """نتيجة دالة غير_متزامن — انتظر بيستناها، والغ بيلغيها."""
 
-    def __init__(self, future):
+    def __init__(self, future, task=None):
         self.future = future
+        self.task = task
+
+
+class SahlScope:
+    """نطاق_متزامن: بيجمع المهام اللي اتطلقت جواه ويستناها كلها."""
+
+    def __init__(self, parent_task=None):
+        self.tasks = []
+        self.lock = threading.Lock()
+        self.cancelled = threading.Event()
+        self.parent_task = parent_task
+
+    def register(self, task):
+        with self.lock:
+            self.tasks.append(task)
+        if self.cancelled.is_set():
+            task.cancel()
+
+    def cancel_children(self):
+        self.cancelled.set()
+        with self.lock:
+            tasks = list(self.tasks)
+        for task in tasks:
+            task.cancel()
+
+
+class SahlTask:
+    """مهمة: مقبض لشغل شغال في خيط — انتظر/الغ/منتهية/ملغاة."""
+
+    def __init__(self, interp, thunk, name="مهمة", scope=None):
+        self.interp = interp
+        self.thunk = thunk
+        self.name = name
+        self.scope = scope
+        self.future = Future()
+        self.cancel_event = threading.Event()
+        self.thread = None
+        self.active_scopes = set()
+        self._lock = threading.Lock()
+
+    @property
+    def done(self):
+        return self.future.done()
+
+    @property
+    def cancelled(self):
+        return self.cancel_event.is_set()
+
+    def cancel(self):
+        self.cancel_event.set()
+        with self._lock:
+            scopes = list(self.active_scopes)
+        for scope in scopes:
+            scope.cancel_children()
+        return True
+
+    def start(self):
+        def run_task():
+            local = self.interp._local
+            local.current_task = self
+            local.scope_stack = []
+            local.call_stack = []
+            local.emitter_stack = []
+            local.finally_depth = 0
+            try:
+                if self.cancel_event.is_set():
+                    raise SahlCancelled()
+                result = self.thunk()
+                result = self.interp._await_value(result, None)
+                if self.cancel_event.is_set():
+                    raise SahlCancelled()
+                self.future.set_result(result)
+            except BaseException as exc:  # noqa: BLE001 — بتتسلم لـ انتظر
+                if not self.future.done():
+                    self.future.set_exception(exc)
+            finally:
+                local.current_task = None
+        self.thread = threading.Thread(
+            target=run_task, daemon=True, name=f"sahl-task-{self.name}")
+        self.thread.start()
+        return self
 
 
 class SahlRange:
@@ -290,6 +386,12 @@ class Interpreter:
         self.globals = Env()
         self.theme = None
         self.current_page = None
+        # واجهة تفاعلية (1.0): نفس دلالات SahlUI على أندرويد، بس بطباعة
+        self._nav_pages = []      # صفحات مسجلة بترتيب تعريفها
+        self._nav_stack = []      # مكدس الرجوع (أسماء صفحات)
+        self._ui_regions = []     # مناطق تفاعلية حية
+        self._ui_tracking = []    # مناطق بتتبني دلوقتي (اعتماديات)
+        self._dark_mode = False
         for name, fn in make_builtins(self.out, self._after, self._background).items():
             self.globals.set(name, ("builtin", fn))
         self.modules = make_modules()
@@ -297,6 +399,13 @@ class Interpreter:
         self.classes = {}       # اسم -> SahlClass (لفحص الأنواع)
         self.extensions = []    # دوال امتداد SahlFunction (receiver_type)
         self.builtin_params = {}  # اسم مدمجة -> أسماء معاملاتها (للمسماة)
+        # حالة لكل خيط: مهمة حالية/نطاقات/مكدس نداء/باث تدفق
+        self._local = threading.local()
+        self._local.current_task = None
+        self._local.scope_stack = []
+        self._local.call_stack = []
+        self._local.emitter_stack = []
+        self._local.finally_depth = 0
         # نوع() يعرف الأصناف والتعداد والمستقبل، مش بس القيم الأساسية
         def b_type(args, line):
             check_arity(args, 1, "نوع", line)
@@ -345,6 +454,441 @@ class Interpreter:
                 return self.collection_op(op, args[0], args[1:], line, name)
             self.globals.set(_name, ("builtin", _coll))
             self.builtin_params[_name] = ["مجموعة", "دالة", "ابتدائية"]
+        # ---- تزامن منظم (1.0 wave2): مهمة/قناة/تدفق/ابث/نام ----
+        def b_task(args, line):
+            if not args:
+                raise SahlError(
+                    "«مهمة» بتاخد دالة تشغلها: مهمة(دالة() { ... })", line)
+            fn, rest = args[0], list(args[1:])
+            if isinstance(fn, (SahlTask, SahlFuture)):
+                return fn
+            return self._launch_callable(
+                lambda: self._call_value(fn, rest, line), "مهمة", line)
+        def b_flow(args, line):
+            if not args or args[0] is None:
+                flow = SahlFlow(items=[])
+            elif isinstance(args[0], list):
+                flow = SahlFlow(items=args[0])
+            elif self._is_callable(args[0]):
+                flow = SahlFlow(producer=args[0])
+            else:
+                raise SahlError(
+                    "«تدفق» بياخد دالة منتجة أو قائمة: "
+                    "تدفق(دالة(باث) { باث.ابث(1) })", line)
+            flow.call_value = self._call_value
+            flow.wait_future = lambda result, ln: self._await_value(result, ln)
+            return flow
+        def b_flow_of(args, line):
+            items = args[0] if len(args) == 1 and isinstance(args[0], list) \
+                else list(args)
+            flow = SahlFlow(items=items)
+            flow.call_value = self._call_value
+            flow.wait_future = lambda result, ln: self._await_value(result, ln)
+            return flow
+        def b_emit(args, line):
+            check_arity(args, 1, "ابث", line)
+            stack = getattr(self._local, "emitter_stack", [])
+            if not stack:
+                raise SahlError(
+                    "«ابث» بتشتغل جوه منتج تدفق بس: "
+                    "تدفق(دالة(باث) { ابث(1) }).اجمع(...)", line)
+            return stack[-1].emit(args[0], line)
+        def b_sleep(args, line):
+            check_arity(args, 1, "نام", line)
+            ms = args[0]
+            if not isinstance(ms, (int, float)) or isinstance(ms, bool) or ms < 0:
+                raise SahlError("«نام» بتاخد ملي ثانية (رقم صفر أو أكتر)", line)
+            deadline = time.monotonic() + ms / 1000.0
+            while time.monotonic() < deadline:
+                self._check_cancelled(line)
+                time.sleep(min(0.005, max(0, deadline - time.monotonic())))
+            self._check_cancelled(line)
+            return None
+        def b_checkpoint(args, line):
+            self._check_cancelled(line)
+            return True
+        def b_cancel_task(args, line):
+            check_arity(args, 1, "الغاء_مهمة", line)
+            return self._cancel_value(args[0], line)
+        def b_wait_task(args, line):
+            check_arity(args, 1, "انتظر_مهمة", line)
+            return self._await_value(args[0], line)
+        def b_is_cancelled(args, line):
+            task = getattr(self._local, "current_task", None)
+            return bool(task and task.cancelled)
+        for _name, _fn in (("مهمة", b_task), ("task", b_task),
+                           ("تدفق", b_flow), ("flow", b_flow),
+                           ("تدفق_من", b_flow_of), ("flow_of", b_flow_of),
+                           ("ابث", b_emit), ("emit", b_emit),
+                           ("نام", b_sleep), ("sleep", b_sleep),
+                           ("نقطة_الغاء", b_checkpoint),
+                           ("checkpoint", b_checkpoint),
+                           ("الغاء_مهمة", b_cancel_task),
+                           ("انتظر_مهمة", b_wait_task),
+                           ("هل_ملغاة", b_is_cancelled)):
+            self.globals.set(_name, ("builtin", _fn))
+        self.builtin_params.update({
+            "قناة": ["سعة"], "channel": ["capacity"],
+            "تدفق": ["منتج"], "flow": ["producer"],
+            "نام": ["ملي_ثانية"], "sleep": ["ms"],
+            "ابث": ["قيمة"], "emit": ["value"]})
+        self._install_ui_builtins()
+
+    # ---------- واجهة تفاعلية 1.0 (تكافؤ مع SahlUI على أندرويد) ----------
+    # الحالة/المنطقة/القائمة قواميس حاملة بعلامات __state/__region/
+    # __recycling. قيمة_الحالة جوه منطقة_تفاعلية بتسجل اعتماد المنطقة،
+    # وعين_الحالة/زود_الحالة بيعيدوا بناء المعتمدين بس وينادوا المشتركين.
+    # التنقل مكدس رجوع حقيقي (pop-to، سقف 50) زي SahlUI.navigate.
+    def _theme_is_dark(self, theme):
+        name = to_text(theme) if theme is not None else ""
+        return any(k in name for k in
+                   ("dark", "داكن", "ليلي", "night", "أسود", "اسود"))
+
+    def _as_state(self, value, name, line):
+        if isinstance(value, dict) and value.get("__state"):
+            return value
+        raise SahlError(
+            f"الدالة «{name}» محتاجة حالة من تفاعلي(...) أو عداد_حالة(...)، "
+            f"جالها «{self.fmt(value)}»", line)
+
+    def _rebuild_region(self, region, line):
+        """إعادة بناء منطقة واحدة (سقف 10 مرات ضد حلقة حالة، زي أندرويد)."""
+        guard = 0
+        while True:
+            region["__dirty_again"] = False
+            region["__rebuilding"] = True
+            for state in list(region["__deps"]):
+                state["__dependents"] = [
+                    r for r in state["__dependents"] if r is not region]
+            region["__deps"] = []
+            print("[منطقة تفاعلية]", file=self.out)
+            self._ui_tracking.append(region)
+            try:
+                self._call_value(region["__builder"], [], line)
+            finally:
+                self._ui_tracking.pop()
+                region["__rebuilding"] = False
+            if not region["__dirty_again"]:
+                return
+            guard += 1
+            if guard >= 10:
+                print("[منطقة تفاعلية: وقفنا إعادة البناء بعد 10 مرات "
+                      "(حلقة حالة؟)]", file=self.out)
+                return
+
+    def _set_state(self, state, value, line):
+        if self._values_equal(state["__value"], value):
+            return value  # نفس القيمة: مفيش إعادة بناء على الفاضي
+        state["__value"] = value
+        for region in list(state["__dependents"]):
+            if region["__rebuilding"]:
+                region["__dirty_again"] = True
+            else:
+                self._rebuild_region(region, line)
+        for fn in list(state["__listeners"].values()):
+            self._call_value(fn, [value], line)
+        return value
+
+    def _render_recycling(self, holder, line):
+        items = holder["__items"]
+        print(f"[قائمة معاد تدويرها: {len(items)} عنصر]", file=self.out)
+        # معاينة أول 5 صفوف بس — الباقي بيتبني عند التمرير على أندرويد
+        for pos, item in enumerate(items[:5]):
+            self._call_value(holder["__builder"], [item, pos], line)
+        if len(items) > 5:
+            print(f"[… و{len(items) - 5} عنصر كمان]", file=self.out)
+
+    def _nav_known(self, name):
+        return not self._nav_pages or name in self._nav_pages
+
+    def _nav_go(self, name, replace=False):
+        """تنقل: دفع الحالية في المكدس (أو pop-to لو الهدف فيه أصلاً)."""
+        if not self._nav_known(name):
+            print(f"[مفيش صفحة اسمها {name}]", file=self.out)
+            return False
+        if replace:
+            self._nav_stack = [p for p in self._nav_stack if p != name]
+            self.current_page = name
+            print(f"[تنقل بدون رجوع: {name}]", file=self.out)
+            return True
+        if name == self.current_page:
+            print(f"[تنقل: {name}]", file=self.out)
+            return True
+        if name in self._nav_stack:
+            idx = len(self._nav_stack) - 1 - self._nav_stack[::-1].index(name)
+            del self._nav_stack[idx:]
+        elif self.current_page is not None:
+            self._nav_stack.append(self.current_page)
+            del self._nav_stack[:-50]  # سقف 50 خطوة زي أندرويد
+        self.current_page = name
+        print(f"[تنقل: {name}]", file=self.out)
+        return True
+
+    def _nav_back(self):
+        if not self._nav_stack:
+            print("[رجوع]", file=self.out)
+            return False
+        self.current_page = self._nav_stack.pop()
+        print(f"[رجوع: {self.current_page}]", file=self.out)
+        return True
+
+    def _install_ui_builtins(self):
+        def need_range(args, lo, hi, name, line):
+            if not lo <= len(args) <= hi:
+                want = str(lo) if lo == hi else f"{lo}..{hi}"
+                raise SahlError(
+                    f"الدالة «{name}» بتاخد {want} قيمة، جالها {len(args)}",
+                    line)
+
+        def b_state(args, line):
+            need_range(args, 0, 1, "تفاعلي", line)
+            return {"__state": True,
+                    "__value": args[0] if args else None,
+                    "__listeners": {}, "__next_listener": 1,
+                    "__dependents": []}
+
+        def b_state_value(args, line):
+            check_arity(args, 1, "قيمة_الحالة", line)
+            state = self._as_state(args[0], "قيمة_الحالة", line)
+            if self._ui_tracking:
+                region = self._ui_tracking[-1]
+                if not any(r is region for r in state["__dependents"]):
+                    state["__dependents"].append(region)
+                if not any(s is state for s in region["__deps"]):
+                    region["__deps"].append(state)
+            return state["__value"]
+
+        def b_set_state(args, line):
+            check_arity(args, 2, "عين_الحالة", line)
+            return self._set_state(
+                self._as_state(args[0], "عين_الحالة", line), args[1], line)
+
+        def b_inc_state(args, line):
+            need_range(args, 1, 2, "زود_الحالة", line)
+            state = self._as_state(args[0], "زود_الحالة", line)
+            amount = args[1] if len(args) > 1 else 1
+            current = state["__value"]
+            for value, what in ((current, "قيمة الحالة"),
+                                (amount, "مقدار الزيادة")):
+                if not isinstance(value, (int, float)) \
+                        or isinstance(value, bool):
+                    raise SahlError(
+                        f"الدالة «زود_الحالة» {what} لازم يكون رقم، "
+                        f"جاله «{self.fmt(value)}»", line)
+            nxt = current + amount
+            if isinstance(nxt, float) and nxt.is_integer():
+                nxt = int(nxt)
+            return self._set_state(state, nxt, line)
+
+        def b_on_change(args, line):
+            check_arity(args, 2, "عند_تغير_الحالة", line)
+            state = self._as_state(args[0], "عند_تغير_الحالة", line)
+            if not self._is_callable(args[1]):
+                raise SahlError(
+                    "الدالة «عند_تغير_الحالة» محتاجة دالة اشتراك: "
+                    "عند_تغير_الحالة(حالة، دالة(قيمة) { ... })", line)
+            sub_id = state["__next_listener"]
+            state["__next_listener"] += 1
+            state["__listeners"][sub_id] = args[1]
+            return sub_id
+
+        def b_off_change(args, line):
+            check_arity(args, 2, "الغ_اشتراك_الحالة", line)
+            state = self._as_state(args[0], "الغ_اشتراك_الحالة", line)
+            state["__listeners"].pop(args[1], None)
+            return True
+
+        def b_region(args, line):
+            check_arity(args, 1, "منطقة_تفاعلية", line)
+            if not self._is_callable(args[0]):
+                raise SahlError(
+                    "منطقة_تفاعلية محتاجة دالة بناء، مش قيمة ثابتة: "
+                    "منطقة_تفاعلية(دالة() { ... })", line)
+            region = {"__region": True, "__builder": args[0],
+                      "__deps": [], "__rebuilding": False,
+                      "__dirty_again": False}
+            self._ui_regions.append(region)
+            self._rebuild_region(region, line)
+            return region
+
+        def b_rebuild_all(args, line):
+            check_arity(args, 0, "إعادة_بناء", line)
+            for region in list(self._ui_regions):
+                if region["__rebuilding"]:
+                    region["__dirty_again"] = True
+                else:
+                    self._rebuild_region(region, line)
+            return True
+
+        def b_rebuild_region(args, line):
+            check_arity(args, 1, "حدث_منطقة", line)
+            region = args[0]
+            if not (isinstance(region, dict) and region.get("__region")):
+                raise SahlError(
+                    "الدالة «حدث_منطقة» محتاجة منطقة من منطقة_تفاعلية(...)، "
+                    f"جالها «{self.fmt(region)}»", line)
+            if region["__rebuilding"]:
+                region["__dirty_again"] = True
+            else:
+                self._rebuild_region(region, line)
+            return region
+
+        def _as_items(value, name, line):
+            if value is None:
+                return []
+            if isinstance(value, SahlRange):
+                return value.to_list(line)
+            if isinstance(value, list):
+                return list(value)
+            raise SahlError(
+                f"الدالة «{name}» محتاجة قائمة عناصر، "
+                f"جالها «{self.fmt(value)}»", line)
+
+        def _as_recycling(value, name, line):
+            if isinstance(value, dict) and value.get("__recycling"):
+                return value
+            raise SahlError(
+                f"الدالة «{name}» محتاجة قائمة من قائمة_معاد_تدويرها(...)، "
+                f"جالها «{self.fmt(value)}»", line)
+
+        def b_recycling(args, line):
+            need_range(args, 2, 3, "قائمة_معاد_تدويرها", line)
+            if not self._is_callable(args[1]):
+                raise SahlError(
+                    "قائمة_معاد_تدويرها محتاجة دالة صف: "
+                    "دالة(عنصر, موضع) { ... }", line)
+            holder = {"__recycling": True,
+                      "__items": _as_items(args[0], "قائمة_معاد_تدويرها",
+                                           line),
+                      "__builder": args[1],
+                      "__height": args[2] if len(args) > 2 else 420,
+                      "__on_click": None}
+            self._render_recycling(holder, line)
+            return holder
+
+        def b_update_recycling(args, line):
+            check_arity(args, 2, "حدث_قائمة_معاد_تدويرها", line)
+            holder = _as_recycling(args[0], "حدث_قائمة_معاد_تدويرها", line)
+            holder["__items"] = _as_items(
+                args[1], "حدث_قائمة_معاد_تدويرها", line)
+            self._render_recycling(holder, line)
+            return holder
+
+        def b_on_item_click(args, line):
+            check_arity(args, 2, "عند_ضغط_عنصر", line)
+            holder = _as_recycling(args[0], "عند_ضغط_عنصر", line)
+            if not self._is_callable(args[1]):
+                raise SahlError(
+                    "الدالة «عند_ضغط_عنصر» محتاجة دالة: "
+                    "عند_ضغط_عنصر(قائمة، دالة(عنصر, موضع) { ... })", line)
+            holder["__on_click"] = args[1]
+            return holder
+
+        def b_nav_replace(args, line):
+            check_arity(args, 1, "تنقل_بدون_رجوع", line)
+            return self._nav_go(to_text(args[0]), replace=True)
+
+        def b_back_to(args, line):
+            check_arity(args, 1, "ارجع_لـ", line)
+            name = to_text(args[0])
+            if not self._nav_known(name):
+                print(f"[مفيش صفحة اسمها {name}]", file=self.out)
+                return False
+            if name in self._nav_stack:
+                idx = len(self._nav_stack) - 1 \
+                    - self._nav_stack[::-1].index(name)
+                del self._nav_stack[idx:]
+            else:
+                self._nav_stack = []
+            self.current_page = name
+            print(f"[رجوع لـ: {name}]", file=self.out)
+            return True
+
+        def b_current_page(args, line):
+            check_arity(args, 0, "الصفحة_الحالية", line)
+            return self.current_page or ""
+
+        def b_nav_depth(args, line):
+            check_arity(args, 0, "عمق_التنقل", line)
+            return len(self._nav_stack)
+
+        def b_clear_nav(args, line):
+            check_arity(args, 0, "امسح_مكدس_التنقل", line)
+            self._nav_stack = []
+            return True
+
+        def b_describe(args, line):
+            check_arity(args, 2, "وصف_وصول", line)
+            if isinstance(args[0], dict):
+                args[0]["__description"] = to_text(args[1])
+            print(f"[وصف وصول: {to_text(args[1])}]", file=self.out)
+            return args[0]
+
+        def b_heading(args, line):
+            check_arity(args, 1, "عنوان_وصول", line)
+            if isinstance(args[0], dict):
+                args[0]["__heading"] = True
+            print("[عنوان وصول]", file=self.out)
+            return args[0]
+
+        def b_dynamic(args, line):
+            check_arity(args, 0, "يدعم_ألوان_النظام", line)
+            return False  # المفسر مش أندرويد — مفيش ألوان نظام هنا
+
+        def b_dark(args, line):
+            check_arity(args, 0, "الوضع_الداكن", line)
+            return bool(self._dark_mode or self._theme_is_dark(self.theme))
+
+        def b_toggle_dark(args, line):
+            check_arity(args, 0, "بدل_الوضع_الليلي", line)
+            self._dark_mode = not b_dark([], line)
+            self.theme = "calm-dark" if self._dark_mode else "calm-light"
+            print(f"[سمة: {self.theme}]", file=self.out)
+            return self.theme
+
+        def b_switch_theme(args, line):
+            self.theme = args[0] if args else ""
+            self._dark_mode = self._theme_is_dark(self.theme)
+            return self.theme
+
+        def b_current_theme(args, line):
+            return to_text(self.theme) if self.theme else "mono-light"
+
+        ui = {
+            "تفاعلي": b_state, "عداد_حالة": b_state, "state": b_state,
+            "قيمة_الحالة": b_state_value,
+            "عين_الحالة": b_set_state,
+            "زود_الحالة": b_inc_state,
+            "عند_تغير_الحالة": b_on_change,
+            "الغ_اشتراك_الحالة": b_off_change,
+            "منطقة_تفاعلية": b_region, "reactive_region": b_region,
+            "إعادة_بناء": b_rebuild_all, "اعادة_بناء": b_rebuild_all,
+            "حدث_منطقة": b_rebuild_region,
+            "قائمة_معاد_تدويرها": b_recycling,
+            "recycling_list": b_recycling,
+            "حدث_قائمة_معاد_تدويرها": b_update_recycling,
+            "عند_ضغط_عنصر": b_on_item_click,
+            "تنقل_بدون_رجوع": b_nav_replace,
+            "ارجع_لـ": b_back_to,
+            "الصفحة_الحالية": b_current_page,
+            "عمق_التنقل": b_nav_depth,
+            "امسح_مكدس_التنقل": b_clear_nav,
+            "وصف_وصول": b_describe,
+            "عنوان_وصول": b_heading,
+            "يدعم_ألوان_النظام": b_dynamic,
+            "يدعم_الوان_النظام": b_dynamic,
+            "بدل_الوضع_الليلي": b_toggle_dark,
+            "الوضع_الداكن": b_dark,
+            "بدل_السمة": b_switch_theme,
+            "السمة_الحالية": b_current_theme,
+        }
+        for name, fn in ui.items():
+            self.globals.set(name, ("builtin", fn))
+
+    def _is_callable(self, value):
+        return isinstance(value, (SahlFunction, BoundMethod, SahlClass)) \
+            or (isinstance(value, tuple) and bool(value)
+                and value[0] == "builtin")
 
     # ---------- أنواع وقت التشغيل ----------
     def value_type_name(self, v):
@@ -359,6 +903,12 @@ class Interpreter:
         if isinstance(v, list):
             return "قائمة"
         if isinstance(v, dict):
+            if v.get("__state"):
+                return "حالة"
+            if v.get("__region"):
+                return "منطقة"
+            if v.get("__recycling"):
+                return "قائمة_معاد_تدويرها"
             return "قاموس"
         if isinstance(v, SahlRange):
             return "مدى"
@@ -368,6 +918,12 @@ class Interpreter:
             return v.cls.name
         if isinstance(v, SahlClass):
             return "صنف"
+        if isinstance(v, SahlTask):
+            return "مهمة"
+        if isinstance(v, SahlChannel):
+            return "قناة"
+        if isinstance(v, SahlFlow):
+            return "تدفق"
         if isinstance(v, SahlFuture):
             return "مستقبل"
         return "دالة"
@@ -415,7 +971,11 @@ class Interpreter:
                       "قائمة": list, "list": list, "قاموس": dict, "dict": dict,
                       "مدى": SahlRange, "range": SahlRange,
                       "دالة": (SahlFunction, BoundMethod),
-                      "function": (SahlFunction, BoundMethod)}
+                      "function": (SahlFunction, BoundMethod),
+                      "مهمة": (SahlTask, SahlFuture), "task": (SahlTask, SahlFuture),
+                      "قناة": SahlChannel, "channel": SahlChannel,
+                      "تدفق": SahlFlow, "flow": SahlFlow,
+                      "مستقبل": (SahlTask, SahlFuture)}
         ok = None
         if base in primitives:
             ok = isinstance(value, primitives[base]) and not (
@@ -429,9 +989,24 @@ class Interpreter:
         elif base in self.classes:
             target = self.classes[base]
             ok = isinstance(value, SahlInstance) and value.cls.is_subtype_of(target)
-            if ok and args and value.type_args and \
-                    [self.resolve_type(a) for a in value.type_args] != args:
-                ok = False
+            if ok and args and value.type_args:
+                # تباين: منتج (out) يقبل ابن، مستهلك (in) يقبل أب،
+                # والثابت لازم نفس النوع بالظبط
+                for i, want in enumerate(args):
+                    if i >= len(value.type_args) or not value.type_args[i]:
+                        continue
+                    got = self.resolve_type(value.type_args[i])
+                    param = target.type_params[i] \
+                        if i < len(target.type_params) else None
+                    variance = target.type_variance.get(param)
+                    if variance == "out":
+                        if not self._type_name_is_subtype(got, want):
+                            ok = False
+                    elif variance == "in":
+                        if not self._type_name_is_subtype(want, got):
+                            ok = False
+                    elif got != self.resolve_type(want):
+                        ok = False
         elif bindings and base in bindings:
             ok = True  # معامل نوع مش مربوط — محو (erasure)
         if ok is None:
@@ -461,8 +1036,8 @@ class Interpreter:
             inner = "، ".join(f"{k}: {self.fmt(val)}"
                                for k, val in v.fields.items())
             return f"{v.cls.name}({inner})"
-        if isinstance(v, SahlFuture):
-            return "<مستقبل>"
+        if isinstance(v, (SahlFuture, SahlTask, SahlChannel, SahlFlow)):
+            return to_text(v)
         if isinstance(v, SahlRange):
             return repr(v)
         if isinstance(v, SahlClass):
@@ -472,6 +1047,12 @@ class Interpreter:
             return f"<دالة {fn.name}>"
         if isinstance(v, list):
             return "[" + "، ".join(self.fmt(x) for x in v) + "]"
+        if isinstance(v, dict) and v.get("__state"):
+            return f"<حالة: {self.fmt(v.get('__value'))}>"
+        if isinstance(v, dict) and v.get("__region"):
+            return "<منطقة تفاعلية>"
+        if isinstance(v, dict) and v.get("__recycling"):
+            return f"<قائمة معاد تدويرها: {len(v.get('__items') or [])} عنصر>"
         return to_text(v)
 
 
@@ -576,12 +1157,23 @@ class Interpreter:
                         f"(ابعتها موضعية أو مسماة: {pname} = ...)", line)
         return bound
 
+    def _call_builtin(self, fn, args, line):
+        """نداء مدمجة/مكتبة: أي خطأ بايثون يتحول لخطأ سهل عربي، مش كراش."""
+        try:
+            return fn(args, line)
+        except (SahlError, SahlThrow, ReturnSignal, BreakSignal,
+                ContinueSignal, RecursionError, KeyboardInterrupt):
+            raise
+        except (TypeError, ValueError, IndexError, KeyError,
+                AttributeError, ZeroDivisionError, OverflowError) as exc:
+            raise SahlError(f"قيمة مش مناسبة للدالة دي: {exc}", line)
+
     def _call_value(self, fn, args, line, kwargs=None):
         """ينادي أي قيمة قابلة للنداء (دالة/طريقة/مدمجة/صنف)."""
         if isinstance(fn, tuple) and fn and fn[0] == "builtin":
             if kwargs:
                 raise SahlError("الدالة المدمجة دي مابتاخدش معاملات مسماة", line)
-            result = fn[1](args, line)
+            result = self._call_builtin(fn[1], args, line)
             if isinstance(result, tuple) and result and \
                     result[0] == "__sahl_call__":
                 return self._call_value(result[1], result[2], result[3])
@@ -593,6 +1185,9 @@ class Interpreter:
             return self._call_function(fn, args, line, kwargs=kwargs)
         if isinstance(fn, SahlClass):
             return self._instantiate(fn, args, None, line, kwargs)
+        if isinstance(fn, SahlEmitter):
+            check_arity(args, 1, "ابث", line)
+            return fn.emit(args[0], line)
         raise SahlError("ده مش دالة عشان تتنادى", line)
 
     # ---------- عمليات المجموعات (1.0) ----------
@@ -818,27 +1413,203 @@ class Interpreter:
         thread.start()
         return None
 
+    # ---------- تزامن منظم: نطاق/اطلق/الغاء/مهمة ----------
+    def _current_task(self):
+        return getattr(self._local, "current_task", None)
+
+    def _check_cancelled(self, line=None):
+        task = self._current_task()
+        if task is not None and task.cancelled and \
+                not getattr(self._local, "finally_depth", 0):
+            raise SahlCancelled()
+
+    def _launch_callable(self, thunk, name, line):
+        self._check_cancelled(line)
+        stack = getattr(self._local, "scope_stack", [])
+        scope = stack[-1] if stack else None
+        task = SahlTask(self, thunk, name or "مهمة", scope)
+        if scope is not None:
+            scope.register(task)
+        return task.start()
+
+    def _cancel_value(self, value, line):
+        if isinstance(value, SahlTask):
+            return value.cancel()
+        if isinstance(value, SahlFuture):
+            if value.task is not None:
+                return value.task.cancel()
+            return value.future.cancel()
+        if isinstance(value, SahlChannel):
+            return value.close()
+        raise SahlError(
+            "«الغاء» بياخد مهمة (أو قناة يقفلها)، مش «"
+            + self.value_type_name(value) + "»", line)
+
+    def _await_value(self, value, line):
+        """انتظر: مهمة/مستقبل يستنى نتيجته؛ أي قيمة تانية ترجع زي ما هي."""
+        if isinstance(value, SahlFuture) and value.task is not None:
+            value = value.task
+        if isinstance(value, SahlTask):
+            waiter = self._current_task()
+            while not value.done:
+                if waiter is not None and waiter.cancelled and \
+                        not getattr(self._local, "finally_depth", 0):
+                    value.cancel()
+                    raise SahlCancelled()
+                time.sleep(0.002)
+            exc = value.future.exception()
+            if exc is None:
+                return value.future.result()
+            if isinstance(exc, SahlCancelled):
+                self._check_cancelled(line)
+                raise SahlError("المهمة اتلغت قبل ما تخلص", line)
+            raise exc
+        if isinstance(value, SahlFuture):
+            try:
+                return value.future.result()
+            except (SahlError, SahlThrow, SahlCancelled):
+                raise
+            except Exception as exc:
+                raise SahlError(f"خطأ في الدالة غير المتزامنة: {exc}", line)
+        return value
+
+    def _wait_scope_children(self, scope, line):
+        """يستنى كل أولاد النطاق؛ يرجع أول خطأ غير إلغاء (أو None)."""
+        while True:
+            with scope.lock:
+                tasks = list(scope.tasks)
+            if all(t.done for t in tasks):
+                break
+            # ولد فشل؟ الغي إخواته فوراً (تزامن منظم) وكمل انتظار
+            if not scope.cancelled.is_set() and any(
+                    t.done and t.future.exception() is not None
+                    and not isinstance(t.future.exception(), SahlCancelled)
+                    for t in tasks):
+                scope.cancel_children()
+            task = self._current_task()
+            if task is not None and task.cancelled and \
+                    not getattr(self._local, "finally_depth", 0):
+                scope.cancel_children()
+                # نستنى الأولاد يخلصوا فعلاً قبل ما نرمي الإلغاء
+                for child in tasks:
+                    if child.thread is not None:
+                        child.thread.join()
+                raise SahlCancelled()
+            time.sleep(0.002)
+        for child in tasks:
+            exc = child.future.exception()
+            if exc is not None and not isinstance(exc, SahlCancelled):
+                return exc
+        return None
+
+    def _push_emitter(self, emitter):
+        stack = getattr(self._local, "emitter_stack", None)
+        if stack is None:
+            stack = self._local.emitter_stack = []
+        if emitter is None:
+            if stack:
+                stack.pop()
+        else:
+            stack.append(emitter)
+
+    def _exec_scope(self, body, env, line, as_expr=False):
+        """نطاق_متزامن: الجسم + كل اطلق جواه يخلصوا قبل ما نكمل.
+
+        خطأ في ولد يلغي إخواته ويطلع بعد ما الكل يقف؛ رجع جوه
+        النطاق (كجملة) بيستنى الأولاد وبعدين يرجع من الدالة.
+        """
+        scope = SahlScope(self._current_task())
+        task = self._current_task()
+        if task is not None:
+            with task._lock:
+                task.active_scopes.add(scope)
+        stack = getattr(self._local, "scope_stack", None)
+        if stack is None:
+            stack = self._local.scope_stack = []
+        stack.append(scope)
+        result, pending = None, None
+        try:
+            try:
+                self.exec_block(body, Env(env))
+            except ReturnSignal as ret:
+                if as_expr:
+                    result = ret.value
+                else:
+                    pending = ret
+            except BaseException as exc:  # خطأ/إلغاء/اقطع: الغي الأولاد
+                scope.cancel_children()
+                pending = exc
+            child_error = self._wait_scope_children(scope, line)
+            if child_error is not None and \
+                    (pending is None or isinstance(pending, ReturnSignal)):
+                pending = child_error
+            if pending is not None:
+                raise pending
+            return result
+        finally:
+            stack.pop()
+            if task is not None:
+                with task._lock:
+                    task.active_scopes.discard(scope)
+
     _arity = staticmethod(check_arity)
+
+    def _guarded(self, thunk):
+        """اقطع/كمل/رجع بره مكانهم أو تداخل عميق قوي = خطأ عربي، مش كراش."""
+        try:
+            return thunk()
+        except BreakSignal:
+            raise SahlError("«اقطع» بتتستخدم جوه حلقة بس (كرر/طالما)")
+        except ContinueSignal:
+            raise SahlError("«كمل» بتتستخدم جوه حلقة بس (كرر/طالما)")
+        except ReturnSignal:
+            raise SahlError("«رجع» بتتستخدم جوه دالة بس")
+        except SahlThrow as thrown:
+            raise SahlError(
+                f"خطأ اترمى ومحدش مسكه بـ «حاول/امسك»: "
+                f"{self.fmt(thrown.value)}")
+        except RecursionError:
+            raise SahlError(
+                "التداخل عميق قوي (دوال بتنادي نفسها أو أقواس كتير) — "
+                "قلل العمق أو ضيف حالة توقف")
+        except SahlCancelled:
+            raise SahlError("التنفيذ اتلغى (الغاء) قبل ما يخلص")
 
     def run(self, source, base_dir=None, filename=None):
         """ينفذ مصدر؛ استورد "ملف.sahl" بيتحل نسبي لـ base_dir (أو مجلد العمل)."""
         from .project import load_source_program
-        program = load_source_program(source, base_dir=base_dir,
-                                      name=filename or "<source>")
-        self.exec_block(program.stmts, self.globals)
+
+        def go():
+            program = load_source_program(source, base_dir=base_dir,
+                                          name=filename or "<source>")
+            if getattr(program, "strict", False):
+                from .semantic import check as semantic_check
+                semantic_check(program.stmts, strict=True,
+                               imported_stmts=program.imported_stmts)
+            self.exec_block(program.stmts, self.globals)
+        return self._guarded(go)
 
     def run_file(self, path):
         """ينفذ ملف .sahl أو مجلد مشروع (sahl.json) مع كل مستورداته."""
         from .project import load_program, resolve_target
         from .semantic import check as semantic_check
-        target = resolve_target(path)
-        program = load_program(target.entry, project_mode=target.is_project)
-        if target.is_project:
-            semantic_check(program.stmts, project_mode=True,
-                           imported_stmts=program.imported_stmts)
+
+        def go():
+            target = resolve_target(path)
+            program = load_program(target.entry,
+                                   project_mode=target.is_project)
+            strict = bool(getattr(program, "strict", False)) or bool(
+                target.config is not None
+                and getattr(target.config, "strict_mode", False))
+            if target.is_project or strict:
+                semantic_check(program.stmts,
+                               project_mode=target.is_project,
+                               imported_stmts=program.imported_stmts,
+                               strict=strict)
             if target.config is not None:
                 self.theme = target.config.theme
-        self.exec_block(program.stmts, self.globals)
+            self.exec_block(program.stmts, self.globals)
+        return self._guarded(go)
 
     def exec_block(self, stmts, env):
         for stmt in stmts:
@@ -987,6 +1758,26 @@ class Interpreter:
 
     def exec_stmt(self, stmt, env):
         kind = stmt[0]
+        # نقطة إلغاء تعاونية عند حدود كل جملة (اخيرا مستثناة)
+        self._check_cancelled(stmt[-1] if isinstance(stmt[-1], int) else None)
+        if kind == "scope":
+            self._exec_scope(stmt[1], env, stmt[2])
+            return
+        if kind == "cancel":
+            if stmt[1] is not None:
+                self._cancel_value(self.eval(stmt[1], env), stmt[2])
+                return
+            stack = getattr(self._local, "scope_stack", [])
+            if stack:
+                stack[-1].cancel_children()
+                raise SahlCancelled()
+            task = self._current_task()
+            if task is not None:
+                task.cancel()
+                raise SahlCancelled()
+            raise SahlError(
+                "«الغاء» من غير هدف لازم تكون جوه نطاق_متزامن أو مهمة شغالة",
+                stmt[2])
         if kind == "let":
             _, name, value, line = stmt[:4]
             type_hint = stmt[4] if len(stmt) > 4 else None
@@ -1022,7 +1813,14 @@ class Interpreter:
         elif kind == "for_range":
             _, name, start, end, step, body, line = stmt
             s, e = self.eval(start, env), self.eval(end, env)
+            if not all(isinstance(v, (int, float)) and
+                       not isinstance(v, bool) for v in (s, e)):
+                raise SahlError(
+                    "«كرر من ... الى ...» بتاخد أرقام بس، مش "
+                    f"{self.fmt(s)} و {self.fmt(e)}", line)
             st = self.eval(step, env) if step is not None else (1 if e >= s else -1)
+            if not isinstance(st, (int, float)) or isinstance(st, bool):
+                raise SahlError("خطوة الحلقة لازم تكون رقم", line)
             if st == 0:
                 raise SahlError("خطوة الحلقة ماينفعش تكون صفر", line)
             i = s
@@ -1040,9 +1838,29 @@ class Interpreter:
             items = self.eval(iterable, env)
             if isinstance(items, SahlRange):
                 items = items.to_list(line)
+            if isinstance(items, SahlFlow):
+                items = items.to_list(
+                    line, cancel_check=self._check_cancelled,
+                    on_emit=self._push_emitter)
+            if isinstance(items, SahlChannel):
+                while True:
+                    value = items._receive(
+                        line, cancel_check=self._check_cancelled)
+                    from .builtins import _CLOSED
+                    if value is _CLOSED:
+                        break
+                    scope = Env(env); scope.set(name, value)
+                    try:
+                        self.exec_block(body, scope)
+                    except ContinueSignal:
+                        continue
+                    except BreakSignal:
+                        break
+                return
             if not isinstance(items, (list, str, dict)):
                 raise SahlError(
-                    "«كرر في» بتشتغل على قائمة أو مدى أو نص أو قاموس", line)
+                    "«كرر في» بتشتغل على قائمة أو مدى أو نص أو قاموس "
+                    "أو قناة أو تدفق", line)
             for item in items:
                 scope = Env(env); scope.set(name, item)
                 try:
@@ -1111,14 +1929,20 @@ class Interpreter:
                     self.exec_block(catch_body, scope)
             finally:
                 if finally_body:
-                    self.exec_block(finally_body, Env(env))
+                    self._local.finally_depth = \
+                        getattr(self._local, "finally_depth", 0) + 1
+                    try:
+                        self.exec_block(finally_body, Env(env))
+                    finally:
+                        self._local.finally_depth -= 1
         elif kind == "throw":
             raise SahlThrow(self.eval(stmt[1], env))
         elif kind == "import":
             mod = canonical_module(stmt[1])
             if mod not in self.modules:
                 raise SahlError(
-                    f"مفيش مكتبة اسمها «{stmt[1]}»، المتاح: رياضيات، نصوص، قوائم، وقت، "
+                    f"مفيش مكتبة اسمها «{stmt[1]}» — المكتبات المتاحة: "
+                    f"{'، '.join(STDLIB_MODULES)}، "
                     f"أو ملف: استورد \"screens/home.sahl\"", stmt[2])
             for fname, fn in self.modules[mod].items():
                 self.globals.set(fname, ("builtin", fn))
@@ -1189,17 +2013,21 @@ class Interpreter:
         elif kind == "theme":
             self.theme = self.eval(stmt[1], env) if stmt[1][0] != "dict" else {
                 self.eval(k, env): self.eval(v, env) for k, v in stmt[1][1]}
+            self._dark_mode = self._theme_is_dark(self.theme)
         elif kind == "animate":
             self.exec_block(stmt[2], Env(env))
         elif kind == "page":
-            self.current_page = to_text(self.eval(stmt[1], env))
-            print(f"[صفحة: {self.current_page}]", file=self.out)
+            name = to_text(self.eval(stmt[1], env))
+            if name not in self._nav_pages:
+                self._nav_pages.append(name)
+            if self.current_page is None:
+                self.current_page = name  # أول صفحة هي الحالية (زي أندرويد)
+            print(f"[صفحة: {name}]", file=self.out)
             self.exec_block(stmt[3], Env(env))
         elif kind == "navigate":
-            self.current_page = to_text(self.eval(stmt[1], env))
-            print(f"[تنقل: {self.current_page}]", file=self.out)
+            self._nav_go(to_text(self.eval(stmt[1], env)))
         elif kind == "back":
-            print("[رجوع]", file=self.out)
+            self._nav_back()
         elif kind in ("bottomnav", "tabs"):
             labels = [to_text(self.eval(s[1], env)) for s in stmt[1]
                       if s[0] == "navitem"]
@@ -1262,6 +2090,72 @@ class Interpreter:
             if key in obj.instance.fields:
                 return obj.instance.fields[key]
             raise SahlError(f"الأب مفيهوش «{key}»", line)
+        if isinstance(obj, (SahlTask, SahlFuture)) and isinstance(key, str):
+            task = obj if isinstance(obj, SahlTask) else obj.task
+            if key in ("انتظر", "wait", "await", "نتيجة"):
+                return ("builtin", lambda a, line, o=obj:
+                        self._await_value(o, line))
+            if key in ("الغ", "الغاء", "إلغاء", "cancel"):
+                return ("builtin", lambda a, line, o=obj:
+                        self._cancel_value(o, line))
+            if key in ("منتهية", "انتهت", "done", "isDone"):
+                return task.done if task else obj.future.done()
+            if key in ("ملغاة", "isCancelled"):
+                return bool(task and task.cancelled)
+            raise SahlError(
+                f"المهمة مفيهاش «{key}»"
+                + did_you_mean(key, ["انتظر", "الغ", "منتهية", "ملغاة"]), line)
+        if isinstance(obj, SahlChannel) and isinstance(key, str):
+            if key in ("ابعت", "ارسال", "أرسل", "send"):
+                def _send(a, line, ch=obj):
+                    check_arity(a, 1, "ابعت", line)
+                    return ch.send(a[0], line,
+                                   cancel_check=self._check_cancelled)
+                return ("builtin", _send)
+            if key in ("استقبل", "receive"):
+                return ("builtin", lambda a, line, ch=obj: ch.receive(
+                    line, cancel_check=self._check_cancelled))
+            if key in ("حاول_ابعت", "trySend"):
+                return ("builtin", lambda a, line, ch=obj:
+                        ch.try_send(a[0], line))
+            if key in ("حاول_استقبل", "tryReceive"):
+                return ("builtin", lambda a, line, ch=obj:
+                        ch.try_receive(line))
+            if key in ("اقفل", "اغلق", "أغلق", "close"):
+                return ("builtin", lambda a, line, ch=obj: ch.close())
+            if key in ("مقفولة", "closed", "isClosed"):
+                return obj.closed
+            if key in ("طول", "حجم", "length", "size"):
+                return len(obj)
+            if key in ("سعة", "capacity"):
+                return obj.capacity
+            raise SahlError(
+                f"القناة مفيهاش «{key}»" + did_you_mean(
+                    key, ["ابعت", "استقبل", "اقفل", "مقفولة", "طول"]), line)
+        if isinstance(obj, SahlFlow) and isinstance(key, str):
+            if key in ("اجمع", "collect"):
+                def _collect(a, line, fl=obj):
+                    check_arity(a, 1, "اجمع", line)
+                    return fl.collect(
+                        a[0], line, cancel_check=self._check_cancelled,
+                        on_emit=self._push_emitter)
+                return ("builtin", _collect)
+            if key in ("اجمع_قائمة", "toList", "قائمة"):
+                return ("builtin", lambda a, line, fl=obj: fl.to_list(
+                    line, cancel_check=self._check_cancelled,
+                    on_emit=self._push_emitter))
+            if key in ("حول", "map"):
+                return ("builtin", lambda a, line, fl=obj: fl.map(a[0]))
+            if key in ("صفي", "filter"):
+                return ("builtin", lambda a, line, fl=obj: fl.filter(a[0]))
+            raise SahlError(
+                f"التدفق مفيهوش «{key}»" + did_you_mean(
+                    key, ["اجمع", "اجمع_قائمة", "حول", "صفي"]), line)
+        if isinstance(obj, SahlEmitter) and isinstance(key, str):
+            if key in ("ابث", "emit", "ابعت", "ارسال"):
+                return ("builtin", lambda a, line, em=obj:
+                        em.emit(a[0], line))
+            raise SahlError(f"الباث مفيهوش «{key}» — استخدم ابث(قيمة)", line)
         if isinstance(obj, SahlClass):
             if key in obj.nested:
                 return obj.nested[key]
@@ -1281,7 +2175,10 @@ class Interpreter:
                     return ("builtin", _from_name)
             if key in obj.constants:
                 return obj.constants[key]
-            raise SahlError(f"الصنف «{obj.name}» مفيهوش «{key}»", line)
+            raise SahlError(
+                f"الصنف «{obj.name}» مفيهوش «{key}»" + did_you_mean(
+                    key, list(obj.nested) + list(obj.enum_members)
+                    + list(obj.constants)), line)
         if isinstance(obj, SahlInstance):
             if key in obj.fields:
                 return obj.fields[key]
@@ -1309,7 +2206,11 @@ class Interpreter:
                 if ext.extension_property:
                     return self._call_function(ext, [], line, obj)
                 return BoundMethod(obj, ext)
-            raise SahlError(f"الصنف «{obj.cls.name}» مفيهوش «{key}»", line)
+            raise SahlError(
+                f"الصنف «{obj.cls.name}» مفيهوش «{key}»" + did_you_mean(
+                    key, list(obj.fields)
+                    + [m for cls in [obj.cls] + obj.cls.ancestors()
+                       for m in cls.methods]), line)
         if isinstance(key, str):
             if isinstance(obj, dict) and key in obj:
                 return obj[key]
@@ -1353,19 +2254,49 @@ class Interpreter:
         if kind == "lambda":
             return SahlFunction("مجهولة", node[1], node[2], env, stmt_extras(node))
         if kind == "await":
-            value = self.eval(node[1], env)
-            if isinstance(value, SahlFuture):
-                try:
-                    return value.future.result()
-                except (SahlError, SahlThrow):
-                    raise
-                except Exception as exc:
-                    raise SahlError(f"خطأ في الدالة غير المتزامنة: {exc}", node[2])
-            return value
+            return self._await_value(self.eval(node[1], env), node[2])
+        if kind == "launch":
+            operand, line = node[1], node[2]
+            name = operand[1] if operand[0] == "var" else \
+                (operand[1][1] if operand[0] == "call"
+                 and operand[1][0] == "var" else "مهمة")
+            def thunk(operand=operand, env=env, line=line):
+                if operand[0] == "lambda":
+                    fn = self.eval(operand, env)
+                    return self._call_value(fn, [], line)
+                if operand[0] == "call":
+                    return self.eval(operand, env)
+                value = self.eval(operand, env)
+                if self._is_callable(value) or isinstance(value, SahlEmitter):
+                    return self._call_value(value, [], line)
+                return value
+            return self._launch_callable(thunk, name, line)
+        if kind == "cancel_expr":
+            if node[1] is None:
+                stack = getattr(self._local, "scope_stack", [])
+                if stack:
+                    stack[-1].cancel_children()
+                    raise SahlCancelled()
+                task = self._current_task()
+                if task is not None:
+                    task.cancel()
+                    raise SahlCancelled()
+                raise SahlError(
+                    "«الغاء» من غير هدف لازم تكون جوه نطاق_متزامن أو مهمة",
+                    node[2])
+            return self._cancel_value(self.eval(node[1], env), node[2])
+        if kind == "scope_expr":
+            return self._exec_scope(node[1], env, node[2], as_expr=True)
         if kind == "list":
             return [self.eval(x, env) for x in node[1]]
         if kind == "dict":
-            return {self.eval(k, env): self.eval(v, env) for k, v in node[1]}
+            try:
+                return {self.eval(k, env): self.eval(v, env)
+                        for k, v in node[1]}
+            except TypeError:
+                raise SahlError(
+                    "مفتاح القاموس لازم يكون قيمة ثابتة (نص أو رقم)، "
+                    "مش قائمة أو قاموس", node[2] if len(node) > 2 else None)
         if kind == "range":
             _, start, end, inclusive, step, line = node
             return SahlRange(self.eval(start, env), self.eval(end, env),
@@ -1436,7 +2367,7 @@ class Interpreter:
                 if kwargs:
                     args = self._bind_builtin_kwargs(
                         callee_node, args, kwargs, line)
-                result = callee[1](args, line)
+                result = self._call_builtin(callee[1], args, line)
                 if isinstance(result, tuple) and result and result[0] == "__sahl_call__":
                     # تكامل غير متزامن (اجلب_رابط/طقس) بينادي دالة سهل بالنتيجة
                     return self._call_function(result[1], result[2], result[3])
@@ -1628,18 +2559,11 @@ class Interpreter:
                                       f"معامل «{pname}» في «{fn.name}»",
                                       check_bindings)
         if fn.is_async:
-            future = Future()
-
-            def run_async():
-                try:
-                    future.set_result(self._exec_function_body(
-                        fn, ordered, line, instance, check_bindings))
-                except BaseException as exc:  # noqa: BLE001 — بتتسلم لـ انتظر
-                    future.set_exception(exc)
-
-            threading.Thread(target=run_async, daemon=True,
-                             name=f"sahl-async-{fn.name}").start()
-            return SahlFuture(future)
+            task = self._launch_callable(
+                lambda: self._exec_function_body(
+                    fn, ordered, line, instance, check_bindings),
+                fn.name, line)
+            return SahlFuture(task.future, task)
         return self._exec_function_body(fn, ordered, line, instance,
                                         check_bindings)
 
@@ -1657,11 +2581,29 @@ class Interpreter:
             scope.set(p, a)
             if p in fn.param_types:
                 scope.set_type(p, self.resolve_type(fn.param_types[p], bindings))
+        stack = getattr(self._local, "call_stack", None)
+        if stack is None:
+            stack = self._local.call_stack = []
+        stack.append((fn.name, line))
         try:
-            self.exec_block(fn.body, scope)
-            result = None
-        except ReturnSignal as r:
-            result = r.value
+            try:
+                self.exec_block(fn.body, scope)
+                result = None
+            except ReturnSignal as r:
+                result = r.value
+            except BreakSignal:
+                raise SahlError(
+                    f"«اقطع» جوه الدالة «{fn.name}» مالهاش حلقة تكسرها — "
+                    f"اقطع بتكسر حلقة في نفس الدالة بس", line)
+            except ContinueSignal:
+                raise SahlError(
+                    f"«كمل» جوه الدالة «{fn.name}» مالهاش حلقة تكملها — "
+                    f"كمل بتكمل حلقة في نفس الدالة بس", line)
+            except SahlError as err:
+                err.with_stack(list(stack))
+                raise
+        finally:
+            stack.pop()
         if fn.return_type:
             self.check_value_type(result, fn.return_type, line,
                                   f"رجوع «{fn.name}»", bindings)
@@ -1683,6 +2625,9 @@ class Interpreter:
                 if b == 0: raise SahlError("قسمة على صفر!", line)
                 return a // b
             if op == "%":
+                if isinstance(a, str) or isinstance(b, str):
+                    raise SahlError(
+                        "«%» باقي قسمة للأرقام بس، مش للنصوص", line)
                 if b == 0: raise SahlError("قسمة على صفر!", line)
                 return a % b
             if op == "==": return self._values_equal(a, b)
@@ -1693,6 +2638,6 @@ class Interpreter:
             if op == ">=": return a >= b
         except SahlError:
             raise
-        except TypeError:
+        except (TypeError, ValueError, OverflowError, ZeroDivisionError):
             raise SahlError(f"مش قادر أعمل «{op}» بين {to_text(a)} و {to_text(b)}", line)
         raise SahlError(f"عملية مش معروفة: {op}", line)
