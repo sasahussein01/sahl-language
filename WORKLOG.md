@@ -44,3 +44,6 @@ Structured concurrency, channels, flow, strict mode, error line/col+did-you-mean
 
 ## 01:53 wave2 emulator/benchmarks done
 Emulator rebooted TCG 14.4min boot; Browser/Showcase/Yawmy installed+launched+screenshotted, no FATAL. Benchmarks: generated Java fib 5.9ms vs interpreter 3877ms; string concat weak spot. Yawmy 9 pages analytics, APK 267KB emulator-verified.
+
+## 01:55 wave3 started
+Perf/string-builder+const/slicing/ternary/power, GeckoView+AAB attempt, native/JNI+security, docs/guide/comparison/CHANGELOG.
