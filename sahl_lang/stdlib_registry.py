@@ -1,14 +1,36 @@
-"""سجل المكتبة القياسية: رياضيات/نصوص/قوائم/وقت (بتتفعل بـ «استورد»)."""
+"""سجل المكتبة القياسية: رياضيات/نصوص/قوائم/وقت/تصميم/محادثة
++ (1.0) جيسون/تعبيرات/تشفير/شبكة ووقت أغنى. بتتفعل بـ «استورد».
+
+كل دالة بتاخد (args, line) وبترمي SahlError برسالة عربية واضحة
+عند غلط في عدد القيم أو نوعها أو قيمتها — مفيش استثناءات بايثون
+بتتسرب للمستخدم في الوحدات الجديدة.
+"""
+import base64
+import binascii
 import datetime
+import hashlib
+import hmac
+import json as _json
 import math
 import random
+import re
+import secrets
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
 
 from .builtins import to_text
+from .errors import SahlError
 
 MODULE_ALIASES = {"math": "رياضيات", "strings": "نصوص",
                   "lists": "قوائم", "time": "وقت",
-                  "design": "تصميم", "chat": "محادثة"}
-STDLIB_MODULES = ("رياضيات", "نصوص", "قوائم", "وقت", "تصميم", "محادثة")
+                  "design": "تصميم", "chat": "محادثة",
+                  "json": "جيسون", "regex": "تعبيرات",
+                  "crypto": "تشفير", "http": "شبكة",
+                  "network": "شبكة", "datetime": "وقت", "date": "وقت"}
+STDLIB_MODULES = ("رياضيات", "نصوص", "قوائم", "وقت", "تصميم", "محادثة",
+                  "جيسون", "تعبيرات", "تشفير", "شبكة")
 
 
 def canonical_module(name):
@@ -24,11 +46,438 @@ def _chat_title(value):
     return s[:42].rstrip() + "…" if len(s) > 42 else s
 
 
+# ---------------- مساعدات تحقق (الوحدات الجديدة) ----------------
+
+def _need(args, lo, hi, name, line):
+    if not lo <= len(args) <= hi:
+        want = str(lo) if lo == hi else f"من {lo} لـ {hi}"
+        raise SahlError(f"الدالة «{name}» بتاخد {want} قيمة، جالها {len(args)}",
+                        line)
+
+
+def _text(args, i, name, line):
+    if not isinstance(args[i], str):
+        raise SahlError(f"الدالة «{name}» مستنية نص في القيمة رقم {i + 1}، "
+                        f"جالها {type(args[i]).__name__}", line)
+    return args[i]
+
+
+def _num(args, i, name, line):
+    v = args[i]
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise SahlError(f"الدالة «{name}» مستنية رقم في القيمة رقم {i + 1}",
+                        line)
+    return v
+
+
+def _both(fn, *names):
+    """نفس الدالة بأسماء عربي وإنجليزي."""
+    return {name: fn for name in names}
+
+
+# ---------------- جيسون (JSON) ----------------
+
+def _json_parse(a, line):
+    _need(a, 1, 1, "حلل_جيسون", line)
+    text = _text(a, 0, "حلل_جيسون", line)
+    try:
+        return _json.loads(text)
+    except ValueError as e:
+        raise SahlError(f"نص جيسون غلط: {e}", line)
+
+
+def _jsonable(value, line, name):
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if isinstance(value, list):
+        return [_jsonable(v, line, name) for v in value]
+    if isinstance(value, dict):
+        return {to_text(k): _jsonable(v, line, name)
+                for k, v in value.items()}
+    raise SahlError(f"الدالة «{name}» مش قادرة تحول القيمة دي لجيسون "
+                    f"({type(value).__name__})", line)
+
+
+def _json_stringify(a, line):
+    _need(a, 1, 2, "الى_جيسون", line)
+    pretty = bool(a[1]) if len(a) > 1 else False
+    return _json.dumps(_jsonable(a[0], line, "الى_جيسون"),
+                       ensure_ascii=False,
+                       indent=2 if pretty else None,
+                       separators=None if pretty else (", ", ": "))
+
+
+def _json_is(a, line):
+    _need(a, 1, 1, "هل_جيسون", line)
+    if not isinstance(a[0], str):
+        return False
+    try:
+        _json.loads(a[0])
+        return True
+    except ValueError:
+        return False
+
+
+def _json_get(a, line):
+    _need(a, 2, 3, "قيمة_جيسون", line)
+    path = _text(a, 1, "قيمة_جيسون", line)
+    default = a[2] if len(a) > 2 else None
+    cur = a[0]
+    for part in path.split("."):
+        if part == "":
+            continue
+        if isinstance(cur, dict) and part in cur:
+            cur = cur[part]
+        elif isinstance(cur, list) and part.lstrip("-").isdigit() \
+                and -len(cur) <= int(part) < len(cur):
+            cur = cur[int(part)]
+        else:
+            return default
+    return cur
+
+
+# ---------------- تعبيرات نمطية (regex) ----------------
+
+def _compile(a, i, name, line):
+    pattern = _text(a, i, name, line)
+    try:
+        return re.compile(pattern)
+    except re.error as e:
+        raise SahlError(f"نمط تعبيري غلط «{pattern}»: {e}", line)
+
+
+def _match_dict(m):
+    if m is None:
+        return None
+    return {"النص": m.group(0), "text": m.group(0),
+            "البداية": m.start(), "start": m.start(),
+            "النهاية": m.end(), "end": m.end(),
+            "المجموعات": list(m.groups()), "groups": list(m.groups())}
+
+
+def _re_search(a, line):
+    _need(a, 2, 2, "ابحث_بنمط", line)
+    return _match_dict(_compile(a, 0, "ابحث_بنمط", line)
+                       .search(_text(a, 1, "ابحث_بنمط", line)))
+
+
+def _re_match(a, line):
+    _need(a, 2, 2, "طابق_نمط", line)
+    return _compile(a, 0, "طابق_نمط", line).fullmatch(
+        _text(a, 1, "طابق_نمط", line)) is not None
+
+
+def _re_findall(a, line):
+    _need(a, 2, 2, "كل_المطابقات", line)
+    found = _compile(a, 0, "كل_المطابقات", line).findall(
+        _text(a, 1, "كل_المطابقات", line))
+    return [list(x) if isinstance(x, tuple) else x for x in found]
+
+
+def _re_replace(a, line):
+    _need(a, 3, 4, "استبدل_بنمط", line)
+    count = int(_num(a, 3, "استبدل_بنمط", line)) if len(a) > 3 else 0
+    if count < 0:
+        raise SahlError("الدالة «استبدل_بنمط» عدد الاستبدالات مايكونش سالب",
+                        line)
+    return _compile(a, 0, "استبدل_بنمط", line).sub(
+        _text(a, 2, "استبدل_بنمط", line),
+        _text(a, 1, "استبدل_بنمط", line), count=count)
+
+
+def _re_split(a, line):
+    _need(a, 2, 2, "قسم_بنمط", line)
+    return _compile(a, 0, "قسم_بنمط", line).split(
+        _text(a, 1, "قسم_بنمط", line))
+
+
+# ---------------- تشفير وبصمات (crypto) ----------------
+
+_HASH_ALGOS = ("sha256", "sha512", "sha1", "md5")
+
+
+def _hash(a, line):
+    _need(a, 1, 2, "بصمة", line)
+    text = _text(a, 0, "بصمة", line)
+    algo = _text(a, 1, "بصمة", line).lower() if len(a) > 1 else "sha256"
+    if algo not in _HASH_ALGOS:
+        raise SahlError(f"خوارزمية بصمة مش مدعومة «{algo}» — "
+                        f"المتاح: {'، '.join(_HASH_ALGOS)}", line)
+    return hashlib.new(algo, text.encode("utf-8")).hexdigest()
+
+
+def _hmac(a, line):
+    _need(a, 2, 2, "توقيع", line)
+    key = _text(a, 0, "توقيع", line).encode("utf-8")
+    msg = _text(a, 1, "توقيع", line).encode("utf-8")
+    return hmac.new(key, msg, hashlib.sha256).hexdigest()
+
+
+def _hash_equals(a, line):
+    _need(a, 2, 2, "قارن_بصمة", line)
+    return hmac.compare_digest(_text(a, 0, "قارن_بصمة", line),
+                               _text(a, 1, "قارن_بصمة", line))
+
+
+def _b64_encode(a, line):
+    _need(a, 1, 1, "الى_اساس64", line)
+    return base64.b64encode(
+        _text(a, 0, "الى_اساس64", line).encode("utf-8")).decode("ascii")
+
+
+def _b64_decode(a, line):
+    _need(a, 1, 1, "من_اساس64", line)
+    text = _text(a, 0, "من_اساس64", line)
+    try:
+        return base64.b64decode(text, validate=True).decode("utf-8")
+    except (binascii.Error, ValueError, UnicodeDecodeError):
+        raise SahlError("نص أساس64 (base64) غلط ومش قابل للفك", line)
+
+
+def _random_token(a, line):
+    _need(a, 0, 1, "رمز_عشوائي", line)
+    n = int(_num(a, 0, "رمز_عشوائي", line)) if a else 16
+    if not 1 <= n <= 512:
+        raise SahlError("الدالة «رمز_عشوائي» الطول لازم يكون من 1 لـ 512",
+                        line)
+    return secrets.token_hex(n)
+
+
+def _uuid(a, line):
+    _need(a, 0, 0, "معرف_فريد", line)
+    return str(uuid.uuid4())
+
+
+# ---------------- وقت أغنى ----------------
+
+def _now():
+    return datetime.datetime.now()
+
+
+def _timestamp(a, line):
+    _need(a, 0, 0, "طابع_زمني", line)
+    return int(_now().timestamp())
+
+
+def _from_timestamp(a, line):
+    _need(a, 1, 1, "تاريخ_من_طابع", line)
+    ts = _num(a, 0, "تاريخ_من_طابع", line)
+    try:
+        dt = datetime.datetime.fromtimestamp(ts)
+    except (OverflowError, OSError, ValueError):
+        raise SahlError(f"طابع زمني بره النطاق المعقول: {ts}", line)
+    return {"سنة": dt.year, "شهر": dt.month, "يوم": dt.day,
+            "ساعة": dt.hour, "دقيقة": dt.minute, "ثانية": dt.second,
+            "يوم_الاسبوع": dt.weekday(),  # 0 = الاثنين (اتفاق بايثون)
+            "year": dt.year, "month": dt.month, "day": dt.day,
+            "hour": dt.hour, "minute": dt.minute, "second": dt.second}
+
+
+def _format_timestamp(a, line):
+    _need(a, 1, 2, "نسق_طابع", line)
+    ts = _num(a, 0, "نسق_طابع", line)
+    fmt = _text(a, 1, "نسق_طابع", line) if len(a) > 1 else "%Y-%m-%d %H:%M:%S"
+    try:
+        return datetime.datetime.fromtimestamp(ts).strftime(fmt)
+    except (OverflowError, OSError, ValueError):
+        raise SahlError(f"طابع زمني بره النطاق المعقول: {ts}", line)
+
+
+def _parse_date(a, line):
+    _need(a, 1, 2, "حلل_تاريخ", line)
+    text = _text(a, 0, "حلل_تاريخ", line).strip()
+    fmts = [_text(a, 1, "حلل_تاريخ", line)] if len(a) > 1 else [
+        "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d",
+        "%d/%m/%Y", "%d-%m-%Y"]
+    for fmt in fmts:
+        try:
+            dt = datetime.datetime.strptime(text, fmt)
+            return int(dt.timestamp())
+        except ValueError:
+            continue
+    raise SahlError(f"مش قادر أحلل التاريخ «{text}» — جرب صيغة "
+                    f"2026-12-23 أو 2026-12-23 10:30", line)
+
+
+def _add_to_timestamp(a, line, seconds_per, name):
+    _need(a, 2, 2, name, line)
+    return int(_num(a, 0, name, line)
+               + _num(a, 1, name, line) * seconds_per)
+
+
+def _timestamp_diff(a, line):
+    _need(a, 2, 2, "فرق_طابعين", line)
+    return int(_num(a, 0, "فرق_طابعين", line)
+               - _num(a, 1, "فرق_طابعين", line))
+
+
+# ---------------- شبكة (HTTP helpers) ----------------
+
+def _url_encode(a, line):
+    _need(a, 1, 1, "شفر_رابط", line)
+    return urllib.parse.quote(_text(a, 0, "شفر_رابط", line), safe="")
+
+
+def _url_decode(a, line):
+    _need(a, 1, 1, "فك_رابط", line)
+    return urllib.parse.unquote(_text(a, 0, "فك_رابط", line))
+
+
+def _parse_url(a, line):
+    _need(a, 1, 1, "حلل_رابط", line)
+    url = _text(a, 0, "حلل_رابط", line)
+    parts = urllib.parse.urlparse(url)
+    if not parts.scheme or not parts.netloc:
+        raise SahlError(f"رابط غلط «{url}» — لازم يبدأ بـ https:// أو http://",
+                        line)
+    query = {k: v[0] if len(v) == 1 else v
+             for k, v in urllib.parse.parse_qs(parts.query).items()}
+    return {"المخطط": parts.scheme, "scheme": parts.scheme,
+            "المضيف": parts.hostname or "", "host": parts.hostname or "",
+            "المنفذ": parts.port, "port": parts.port,
+            "المسار": parts.path, "path": parts.path,
+            "الاستعلام": query, "query": query,
+            "الجزء": parts.fragment, "fragment": parts.fragment}
+
+
+def _query_string(a, line):
+    _need(a, 1, 1, "سلسلة_استعلام", line)
+    if not isinstance(a[0], dict):
+        raise SahlError("الدالة «سلسلة_استعلام» مستنية قاموس معاملات", line)
+    return urllib.parse.urlencode(
+        {to_text(k): to_text(v) for k, v in a[0].items()})
+
+
+def _build_url(a, line):
+    _need(a, 1, 2, "ابن_رابط", line)
+    base = _text(a, 0, "ابن_رابط", line)
+    if not urllib.parse.urlparse(base).scheme:
+        raise SahlError(f"رابط أساسي غلط «{base}» — لازم يبدأ بـ https://",
+                        line)
+    if len(a) > 1 and a[1]:
+        qs = _query_string([a[1]], line)
+        base += ("&" if "?" in base else "?") + qs
+    return base
+
+
+def _http_request(a, line):
+    """طلب_ويب(طريقة، رابط، جسم؟، ترويسات؟) -> قاموس حالة/نص/ترويسات.
+
+    أخطاء HTTP (404/500...) بترجع في القاموس مش بترمي؛ اللي بيرمي
+    هو فشل الاتصال نفسه أو رابط/طريقة غلط.
+    """
+    _need(a, 2, 4, "طلب_ويب", line)
+    method = _text(a, 0, "طلب_ويب", line).upper()
+    if method not in ("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"):
+        raise SahlError(f"طريقة HTTP مش مدعومة «{method}»", line)
+    url = _text(a, 1, "طلب_ويب", line)
+    if urllib.parse.urlparse(url).scheme not in ("http", "https"):
+        raise SahlError(f"رابط غلط «{url}» — لازم http:// أو https://", line)
+    body = a[2] if len(a) > 2 else None
+    headers = {"User-Agent": "Sahl/1.0"}
+    if len(a) > 3 and a[3] is not None:
+        if not isinstance(a[3], dict):
+            raise SahlError("الدالة «طلب_ويب» الترويسات لازم تكون قاموس",
+                            line)
+        headers.update({to_text(k): to_text(v) for k, v in a[3].items()})
+    data = None
+    if body is not None:
+        if isinstance(body, (dict, list)):
+            data = _json.dumps(_jsonable(body, line, "طلب_ويب"),
+                               ensure_ascii=False).encode("utf-8")
+            headers.setdefault("Content-Type", "application/json")
+        else:
+            data = to_text(body).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers=headers,
+                                 method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            status, raw, resp_headers = resp.status, resp.read(), resp.headers
+    except urllib.error.HTTPError as e:
+        status, raw, resp_headers = e.code, e.read(), e.headers
+    except (urllib.error.URLError, OSError) as e:
+        raise SahlError(f"مش قادر أوصل للرابط «{url}»: {e}", line)
+    text = raw.decode("utf-8", "replace")
+    return {"الحالة": status, "status": status,
+            "النص": text, "body": text,
+            "ناجح": 200 <= status < 300, "ok": 200 <= status < 300,
+            "الترويسات": dict(resp_headers.items()) if resp_headers else {},
+            "headers": dict(resp_headers.items()) if resp_headers else {}}
+
+
+def _http_get_json(a, line):
+    _need(a, 1, 2, "اجلب_جيسون", line)
+    resp = _http_request(["GET", a[0], None] + ([a[1]] if len(a) > 1 else []),
+                         line)
+    if not resp["ok"]:
+        raise SahlError(f"طلب الجيسون فشل بحالة {resp['status']}", line)
+    return _json_parse([resp["body"]], line)
+
+
+def _http_post_json(a, line):
+    _need(a, 2, 3, "ارسل_جيسون", line)
+    resp = _http_request(["POST", a[0], a[1]]
+                         + ([a[2]] if len(a) > 2 else []), line)
+    if not resp["ok"]:
+        raise SahlError(f"إرسال الجيسون فشل بحالة {resp['status']}", line)
+    return _json_parse([resp["body"]], line) if resp["body"].strip() else None
+
+
+# ---------------- توثيق مختصر (LSP hover/completion) ----------------
+
+MODULE_DOCS = {
+    "رياضيات": "مكتبة الرياضيات: جذر، مطلق، قوة، عشوائي…",
+    "نصوص": "مكتبة النصوص: قسم، وصل، كبير، صغير، استبدل…",
+    "قوائم": "مكتبة القوائم: رتب، اعكس، مجموع، متوسط…",
+    "وقت": "مكتبة الوقت والتاريخ: الان، تاريخ، طابع_زمني، حلل_تاريخ…",
+    "تصميم": "توكنات التصميم الهادي: مسافة_تصميم، حجم_خط، لون_هادي",
+    "محادثة": "أدوات المحادثة: عنوان_محادثة، كلمات_مفتاحية",
+    "جيسون": "JSON: حلل_جيسون، الى_جيسون، هل_جيسون، قيمة_جيسون",
+    "تعبيرات": "تعبيرات نمطية (regex): ابحث_بنمط، طابق_نمط، كل_المطابقات…",
+    "تشفير": "بصمات وتوقيع: بصمة، توقيع، الى_اساس64، رمز_عشوائي، معرف_فريد",
+    "شبكة": "HTTP: طلب_ويب، اجلب_جيسون، ارسل_جيسون، حلل_رابط، ابن_رابط…",
+}
+
+FUNCTION_DOCS = {
+    "حلل_جيسون": "حلل_جيسون(نص) — يحول نص JSON لقيمة سهل (قاموس/قائمة/…)",
+    "json_parse": "json_parse(text) — parse JSON text into a Sahl value",
+    "الى_جيسون": "الى_جيسون(قيمة، جميل؟) — يحول قيمة سهل لنص JSON",
+    "json_stringify": "json_stringify(value, pretty?) — value to JSON text",
+    "هل_جيسون": "هل_جيسون(نص) — صح لو النص JSON سليم",
+    "قيمة_جيسون": "قيمة_جيسون(قيمة، \"أ.ب.0\"، افتراضي؟) — قيمة بمسار نقطي",
+    "ابحث_بنمط": "ابحث_بنمط(نمط، نص) — أول مطابقة كقاموس أو فاضي",
+    "طابق_نمط": "طابق_نمط(نمط، نص) — صح لو النص كله بيطابق النمط",
+    "كل_المطابقات": "كل_المطابقات(نمط، نص) — قائمة كل المطابقات",
+    "استبدل_بنمط": "استبدل_بنمط(نمط، نص، بديل، عدد؟) — استبدال بالنمط",
+    "قسم_بنمط": "قسم_بنمط(نمط، نص) — تقسيم النص بالنمط",
+    "بصمة": "بصمة(نص، خوارزمية؟) — بصمة sha256 (أو sha512/sha1/md5) كنص سداسي",
+    "hash_text": "hash_text(text, algo?) — hex digest, sha256 by default",
+    "توقيع": "توقيع(مفتاح، نص) — توقيع HMAC-SHA256 سداسي",
+    "قارن_بصمة": "قارن_بصمة(أ، ب) — مقارنة آمنة زمنياً لبصمتين",
+    "الى_اساس64": "الى_اساس64(نص) — ترميز base64",
+    "من_اساس64": "من_اساس64(نص) — فك base64",
+    "رمز_عشوائي": "رمز_عشوائي(بايتات؟) — رمز عشوائي آمن سداسي",
+    "معرف_فريد": "معرف_فريد() — UUID4 كنص",
+    "طابع_زمني": "طابع_زمني() — ثواني من 1970 لدلوقتي",
+    "تاريخ_من_طابع": "تاريخ_من_طابع(طابع) — قاموس سنة/شهر/يوم/ساعة/دقيقة/ثانية",
+    "نسق_طابع": "نسق_طابع(طابع، صيغة؟) — تنسيق طابع زمني كنص",
+    "حلل_تاريخ": "حلل_تاريخ(نص، صيغة؟) — نص تاريخ (2026-12-23) لطابع زمني",
+    "طلب_ويب": "طلب_ويب(طريقة، رابط، جسم؟، ترويسات؟) — قاموس حالة/نص/ناجح/ترويسات",
+    "http_request": "http_request(method, url, body?, headers?) — status/body/ok/headers",
+    "اجلب_جيسون": "اجلب_جيسون(رابط) — GET ويحلل الرد كـ JSON",
+    "ارسل_جيسون": "ارسل_جيسون(رابط، قيمة) — POST JSON ويحلل الرد",
+    "حلل_رابط": "حلل_رابط(رابط) — قاموس مخطط/مضيف/مسار/استعلام",
+    "ابن_رابط": "ابن_رابط(أساس، معاملات؟) — رابط كامل بسلسلة استعلام",
+    "شفر_رابط": "شفر_رابط(نص) — ترميز URL",
+    "فك_رابط": "فك_رابط(نص) — فك ترميز URL",
+}
+
+
 def make_modules():
     """قاموس {اسم المكتبة: {اسم الدالة: callable(args, line)}}."""
     def num1(f):
         return lambda a, line: f(float(a[0]))
-    return {
+    modules = {
         "رياضيات": {
             "جذر": num1(math.sqrt), "مطلق": num1(abs),
             "ارضية": num1(math.floor), "سقف": num1(math.ceil),
@@ -86,5 +535,51 @@ def make_modules():
             "سنة": lambda a, line: datetime.datetime.now().year,
             "شهر": lambda a, line: datetime.datetime.now().month,
             "يوم": lambda a, line: datetime.datetime.now().day,
+            # ---- 1.0: وقت أغنى ----
+            **_both(lambda a, line: _now().hour, "ساعة", "hour"),
+            **_both(lambda a, line: _now().minute, "دقيقة", "minute"),
+            **_both(lambda a, line: _now().second, "ثانية", "second"),
+            **_both(_timestamp, "طابع_زمني", "timestamp"),
+            **_both(_from_timestamp, "تاريخ_من_طابع", "from_timestamp"),
+            **_both(_format_timestamp, "نسق_طابع", "format_timestamp"),
+            **_both(_parse_date, "حلل_تاريخ", "parse_date"),
+            **_both(lambda a, line: _add_to_timestamp(a, line, 1, "اضف_ثواني"),
+                    "اضف_ثواني", "add_seconds"),
+            **_both(lambda a, line: _add_to_timestamp(a, line, 86400, "اضف_ايام_لطابع"),
+                    "اضف_ايام_لطابع", "add_days"),
+            **_both(_timestamp_diff, "فرق_طابعين", "timestamp_diff"),
+        },
+        "جيسون": {
+            **_both(_json_parse, "حلل_جيسون", "json_parse", "من_جيسون"),
+            **_both(_json_stringify, "الى_جيسون", "json_stringify"),
+            **_both(_json_is, "هل_جيسون", "is_json"),
+            **_both(_json_get, "قيمة_جيسون", "json_get"),
+        },
+        "تعبيرات": {
+            **_both(_re_search, "ابحث_بنمط", "regex_search"),
+            **_both(_re_match, "طابق_نمط", "regex_match"),
+            **_both(_re_findall, "كل_المطابقات", "regex_findall"),
+            **_both(_re_replace, "استبدل_بنمط", "regex_replace"),
+            **_both(_re_split, "قسم_بنمط", "regex_split"),
+        },
+        "تشفير": {
+            **_both(_hash, "بصمة", "hash_text"),
+            **_both(_hmac, "توقيع", "hmac_sign"),
+            **_both(_hash_equals, "قارن_بصمة", "hash_equals"),
+            **_both(_b64_encode, "الى_اساس64", "base64_encode"),
+            **_both(_b64_decode, "من_اساس64", "base64_decode"),
+            **_both(_random_token, "رمز_عشوائي", "random_token"),
+            **_both(_uuid, "معرف_فريد", "uuid"),
+        },
+        "شبكة": {
+            **_both(_http_request, "طلب_ويب", "http_request"),
+            **_both(_http_get_json, "اجلب_جيسون", "http_get_json"),
+            **_both(_http_post_json, "ارسل_جيسون", "http_post_json"),
+            **_both(_parse_url, "حلل_رابط", "parse_url"),
+            **_both(_build_url, "ابن_رابط", "build_url"),
+            **_both(_query_string, "سلسلة_استعلام", "query_string"),
+            **_both(_url_encode, "شفر_رابط", "url_encode"),
+            **_both(_url_decode, "فك_رابط", "url_decode"),
         },
     }
+    return modules

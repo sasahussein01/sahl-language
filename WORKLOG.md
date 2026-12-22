@@ -14,3 +14,6 @@ Plan waves: (1) language correctness+features, Maven/AAR Lottie, tools LSP/REPL,
 
 ## 00:40
 0.7 pushed main 5daf734 (431 files). Branch sahl-1.0 created from it. Wave1 4 agents running: language / Maven-Lottie / tools-stdlib / UI-release.
+
+## 00:41 wave1-C done
+REPL, LSP, VSCode ext, incremental cache, stdlib json/regex/crypto/time/http. Tests +27. Note: stdlib new fns interpreter-only until codegen wiring; test_compiler transient fail from parallel project.py edit.

@@ -1,0 +1,341 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Sahl",
+  "scopeName": "source.sahl",
+  "patterns": [
+    {
+      "name": "comment.line.number-sign.sahl",
+      "match": "#.*$"
+    },
+    {
+      "name": "string.quoted.double.sahl",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.sahl",
+          "match": "\\\\."
+        }
+      ]
+    },
+    {
+      "name": "string.quoted.single.sahl",
+      "begin": "'",
+      "end": "'",
+      "patterns": [
+        {
+          "name": "constant.character.escape.sahl",
+          "match": "\\\\."
+        }
+      ]
+    },
+    {
+      "name": "constant.numeric.sahl",
+      "match": "\\b\\d+(?:\\.\\d+)?\\b"
+    },
+    {
+      "name": "keyword.control.sahl",
+      "match": "(?<!\\w)(?:abstract|مجرد)(?!\\w)"
+    },
+    {
+      "name": "keyword.operator.logical.sahl",
+      "match": "(?<!\\w)(?:and|و)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:انيميشن|animate|حرك)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:تطبيق|app)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.sahl",
+      "match": "(?<!\\w)(?:غير_متزامن|async)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:صورة_شخصية|بروفايل|profile|avatar)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.sahl",
+      "match": "(?<!\\w)(?:انتظر|await)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:ارجع|back)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:badge|شارة)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:شريط_تنقل|bottomnav)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.break.sahl",
+      "match": "(?<!\\w)(?:break|اقطع)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:button|زر)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:بطاقة|card)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.sahl",
+      "match": "(?<!\\w)(?:حالة|case)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.catch.sahl",
+      "match": "(?<!\\w)(?:catch|امسك)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:شريحة|chip)(?!\\w)"
+    },
+    {
+      "name": "storage.type.class.sahl",
+      "match": "(?<!\\w)(?:class|صنف)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:column|عمود)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:confirm|تأكيد)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.continue.sahl",
+      "match": "(?<!\\w)(?:continue|كمل)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.sahl",
+      "match": "(?<!\\w)(?:صنف_بيانات|dataclass)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:dialog|حوار)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:divider|فاصل)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:drawer|درج)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.conditional.sahl",
+      "match": "(?<!\\w)(?:else|ولا|غير)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.sahl",
+      "match": "(?<!\\w)(?:تعداد|enum)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.sahl",
+      "match": "(?<!\\w)(?:extends|يرث)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.sahl",
+      "match": "(?<!\\w)(?:extension|امتداد)(?!\\w)"
+    },
+    {
+      "name": "constant.language.boolean.sahl",
+      "match": "(?<!\\w)(?:false|غلط)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.finally.sahl",
+      "match": "(?<!\\w)(?:finally|اخيرا|أخيرا)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.loop.sahl",
+      "match": "(?<!\\w)(?:كرر|for)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.sahl",
+      "match": "(?<!\\w)(?:from|من)(?!\\w)"
+    },
+    {
+      "name": "storage.type.function.sahl",
+      "match": "(?<!\\w)(?:function|دالة|fun)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:زجاجية|glass)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:gradientcard|متدرجة)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:مجموعة|group)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:heading|عنوان)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:ايقونة|أيقونة|icon)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.conditional.sahl",
+      "match": "(?<!\\w)(?:لو|if)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.sahl",
+      "match": "(?<!\\w)(?:implements|ينفذ)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.import.sahl",
+      "match": "(?<!\\w)(?:استورد|import)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.sahl",
+      "match": "(?<!\\w)(?:في|in)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.sahl",
+      "match": "(?<!\\w)(?:interface|واجهة)(?!\\w)"
+    },
+    {
+      "name": "storage.type.sahl",
+      "match": "(?<!\\w)(?:متغير|const|ثابت|let|var)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:عنصر_قائمة|listitem)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:lottie|متحرك)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.sahl",
+      "match": "(?<!\\w)(?:match|طابق)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:navigate|تنقل)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:عنصر_تنقل|navitem)(?!\\w)"
+    },
+    {
+      "name": "keyword.operator.logical.sahl",
+      "match": "(?<!\\w)(?:not|مش)(?!\\w)"
+    },
+    {
+      "name": "constant.language.null.sahl",
+      "match": "(?<!\\w)(?:فاضي|null)(?!\\w)"
+    },
+    {
+      "name": "keyword.operator.logical.sahl",
+      "match": "(?<!\\w)(?:او|أو|or)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:صفحة|page)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:permission|صلاحية)(?!\\w)"
+    },
+    {
+      "name": "support.function.builtin.sahl",
+      "match": "(?<!\\w)(?:print|اطبع)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.return.sahl",
+      "match": "(?<!\\w)(?:return|رجع)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:row|صف)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.sahl",
+      "match": "(?<!\\w)(?:sealed|مختوم)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:search|بحث)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:sheet|شيت)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:spacer|مسافة)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.sahl",
+      "match": "(?<!\\w)(?:خطوة|step)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:subtitle|وصف)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:تبويبات|tabs)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:theme|سمة)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.throw.sahl",
+      "match": "(?<!\\w)(?:throw|ارمي)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.sahl",
+      "match": "(?<!\\w)(?:الى|إلى|to)(?!\\w)"
+    },
+    {
+      "name": "support.class.ui.sahl",
+      "match": "(?<!\\w)(?:تنبيه|toast)(?!\\w)"
+    },
+    {
+      "name": "constant.language.boolean.sahl",
+      "match": "(?<!\\w)(?:true|صح)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.try.sahl",
+      "match": "(?<!\\w)(?:حاول|try)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.sahl",
+      "match": "(?<!\\w)(?:typealias|اسم_نوع)(?!\\w)"
+    },
+    {
+      "name": "keyword.control.loop.sahl",
+      "match": "(?<!\\w)(?:طالما|while)(?!\\w)"
+    },
+    {
+      "name": "entity.name.function.sahl",
+      "match": "(?<=دالة\\s)[^\\s({]+"
+    },
+    {
+      "name": "entity.name.type.class.sahl",
+      "match": "(?<=صنف\\s)[^\\s({]+"
+    },
+    {
+      "name": "support.function.call.sahl",
+      "match": "[^\\W\\d]\\w*(?=\\s*\\()"
+    },
+    {
+      "name": "keyword.operator.sahl",
+      "match": "==|!=|<=|>=|\\+=|-=|\\*=|/=|//|[+\\-*/%=<>]"
+    }
+  ]
+}

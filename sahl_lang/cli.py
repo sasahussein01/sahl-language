@@ -6,7 +6,8 @@ import time
 
 from . import __version__
 from .deps import (CATALOG, cache_status, doctor_report as deps_doctor,
-                   load_project_deps, offline_cache_dir, write_lock)
+                   load_project_deps, offline_cache_dir,
+                   resolve_dependencies, write_lock)
 from .errors import SahlError
 from .interpreter import Interpreter
 from .project import (build_apk, check_target, doctor, export_project, load_program,
@@ -25,13 +26,21 @@ _EPILOG = """أمثلة:
   python3 sahlc.py doctor myapp         # فحص شجرة المشروع الكاملة
   python3 sahlc.py all myapp            # doctor + check + build بأمر واحد
   python3 sahlc.py build myapp -o app.apk
+  python3 sahlc.py release myapp -o app-release.apk --aab  # موقّع + R8 (كلمة السر SAHL_KEYSTORE_PASSWORD)
   python3 sahlc.py export myapp -o myapp.zip
   python3 sahlc.py deps myapp           # التبعيات: ترخيص/حجم/كاش أوفلاين
+  python3 sahlc.py deps myapp --fetch   # تنزيل صريح من Maven + قفل sha256
+  python3 sahlc.py build myapp --fetch-deps  # بناء مع تنزيل الناقص
+  python3 sahlc.py build myapp --offline     # بناء من الكاش بس (افتراضي)
   python3 sahlc.py deps --catalog       # كتالوج المكتبات المعروفة
   python3 sahlc.py lock myapp           # كتابة sahl.lock.json
   python3 sahlc.py fmt myapp            # تنسيق ملفات .sahl (--check للفحص بس)
   python3 sahlc.py lint myapp           # تدقيق أسلوبي (--strict: التحذير يفشل)
   python3 sahlc.py test myapp           # تشغيل tests/*.sahl
+  python3 sahlc.py repl                 # REPL تفاعلي (:help / :exit)
+  python3 sahlc.py lsp                  # خادم لغة LSP على stdio للمحررات
+  python3 sahlc.py check myapp --incremental   # تخطي الفحص لو المصادر ثابتة
+  python3 sahlc.py build myapp --incremental   # تخطي البناء لو المصادر ثابتة
 إعدادات المشروع في sahl.json: name/package/entry/version/permissions/theme
 (theme: sage|night|sand|ocean أو قاموس ألوان) و hot_reload
 ({"enabled": true, "watch": ["src"], "debounce_ms": 300}) و dependencies
@@ -110,7 +119,7 @@ def _doctor_all(path):
     return problems, warnings, stats
 
 
-def _deps(path, catalog=False):
+def _deps(path, catalog=False, fetch=False):
     if catalog:
         print("كتالوج مكتبات سهل المعروفة (الحجم تقريبي):")
         for name in sorted(CATALOG):
@@ -123,6 +132,25 @@ def _deps(path, catalog=False):
         print("deps محتاجة مجلد مشروع فيه sahl.json", file=sys.stderr)
         return 1
     report = load_project_deps(path)
+    if fetch:
+        if report.errors:
+            for e in report.errors:
+                print("مشكلة:", e, file=sys.stderr)
+            return 1
+        resolved = resolve_dependencies(path, report=report, fetch=True)
+        out, _lock = write_lock(path, report=report, resolved=resolved)
+        print(f"اتنزلت واتربطت {len(resolved.artifacts)} مكتبة "
+              f"({resolved.total_bytes / 1048576:.2f}MB) في الكاش، "
+              f"والبصمات اتقفلت في {out}")
+        for art in resolved.artifacts:
+            print(f"  {'مباشرة' if art.direct else 'متعدية'} "
+                  f"{art.coordinate} [{art.packaging}] "
+                  f"{(art.size_bytes or 0) / 1024:.0f}KB "
+                  f"sha256:{(art.sha256 or '')[:12]}…")
+        for w in resolved.warnings:
+            if w not in report.warnings:
+                print("تحذير:", w)
+        return 0
     if not report.dependencies and not report.errors:
         print("مفيش تبعيات معلنة في sahl.json — المشروع بيشتغل بمكتبة سهل بس")
     cached = {c["coordinate"]: c for c in cache_status(report, path)}
@@ -195,6 +223,8 @@ def main(argv=None):
     p.add_argument("--watch", action="store_true", help="hot reload عند الحفظ")
     p = sub.add_parser("check", help="فحص دلالي لملف أو مشروع")
     p.add_argument("file")
+    p.add_argument("--incremental", action="store_true",
+                   help="تخطي الفحص لو بصمات المصادر ثابتة (كاش تزايدي)")
     p = sub.add_parser("preview", help="كتابة build/preview.json للمعاينة الحية")
     p.add_argument("file")
     p.add_argument("-o", "--out", default=None)
@@ -207,6 +237,23 @@ def main(argv=None):
     p.add_argument("file")
     p.add_argument("-o", "--out", default="app.apk")
     p.add_argument("--package", default=None)
+    p.add_argument("--fetch-deps", action="store_true",
+                   help="تنزيل التبعيات الناقصة من Maven (شبكة صريحة)")
+    p.add_argument("--offline", action="store_true",
+                   help="كاش أوفلاين بس، من غير شبكة")
+    p.add_argument("--incremental", action="store_true",
+                   help="تخطي البناء لو المصادر ثابتة والمخرج موجود")
+    p = sub.add_parser("release", help="إصدار إنتاجي موقّع بمفتاحك + R8 + محاولة AAB")
+    p.add_argument("file")
+    p.add_argument("-o", "--out", default="app-release.apk")
+    p.add_argument("--keystore", default=None,
+                   help="مسار keystore (بيتولد لو مش موجود؛ كلمة السر من SAHL_KEYSTORE_PASSWORD)")
+    p.add_argument("--alias", default="sahl-release")
+    p.add_argument("--dname", default="CN=Sahl, O=Mostafa, C=EG")
+    p.add_argument("--version-code", type=int, default=None)
+    p.add_argument("--no-minify", action="store_true", help="من غير R8")
+    p.add_argument("--aab", action="store_true", help="محاولة AAB بـbundletool لو موجود")
+    p.add_argument("--aab-out", default=None)
     p = sub.add_parser("doctor", help="فحص شجرة المشروع الكاملة (مش ملف واحد)")
     p.add_argument("file")
     p = sub.add_parser("all", help="doctor + check + build بأمر واحد")
@@ -215,6 +262,10 @@ def main(argv=None):
     p.add_argument("--no-build", action="store_true", help="فحص بس من غير بناء")
     p.add_argument("--full", action="store_true",
                    help="زود lint + test قبل البناء")
+    p.add_argument("--fetch-deps", action="store_true",
+                   help="تنزيل التبعيات الناقصة من Maven (شبكة صريحة)")
+    p.add_argument("--offline", action="store_true",
+                   help="كاش أوفلاين بس، من غير شبكة")
     p = sub.add_parser("export", help="تصدير مشروع + GitHub Actions")
     p.add_argument("file")
     p.add_argument("-o", "--out", default="sahl-project.zip")
@@ -222,6 +273,9 @@ def main(argv=None):
     p.add_argument("file", nargs="?", default=None)
     p.add_argument("--catalog", action="store_true",
                    help="عرض كتالوج المكتبات المعروفة")
+    p.add_argument("--fetch", action="store_true",
+                   help="تنزيل التبعيات (+المتعدية) من google()/mavenCentral() "
+                        "للكاش وكتابة بصماتها في sahl.lock.json")
     p = sub.add_parser("lock", help="كتابة sahl.lock.json من التبعيات")
     p.add_argument("file")
     p = sub.add_parser("fmt", help="تنسيق ملفات .sahl")
@@ -234,6 +288,8 @@ def main(argv=None):
                    help="التحذيرات تفشل الأمر كمان")
     p = sub.add_parser("test", help="تشغيل tests/*.sahl بالمفسر")
     p.add_argument("file", nargs="?", default=".")
+    sub.add_parser("repl", help="REPL تفاعلي ببيئة ثابتة (:help / :exit)")
+    sub.add_parser("lsp", help="خادم لغة LSP على stdio للمحررات")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "new":
@@ -244,12 +300,29 @@ def main(argv=None):
             if args.watch:
                 return _run_watch(args.file)
             Interpreter().run_file(args.file)
+        elif args.cmd == "repl":
+            from .repl import run_repl
+            return run_repl()
+        elif args.cmd == "lsp":
+            from .lsp import serve
+            return serve()
         elif args.cmd == "check":
+            cache = None
+            if args.incremental:
+                from .cache import BuildCache, format_plan
+                cache = BuildCache(args.file)
+                plan = cache.plan("check")
+                print(format_plan("check", plan))
+                if plan["fresh"]:
+                    print("سليم (من الكاش): المصادر ثابتة من آخر فحص ناجح")
+                    return 0
             _target, program, errors = check_target(args.file)
             if errors:
                 for e in errors:
                     print("خطأ دلالي:", e, file=sys.stderr)
                 return 1
+            if cache is not None:
+                cache.record("check")
             print(f"سليم: {len(program.files)} ملف، مفيش أخطاء دلالية")
         elif args.cmd == "preview":
             out, meta = write_preview(args.file, args.out)
@@ -306,18 +379,38 @@ def main(argv=None):
                 return 1
             print(f"check: سليم ({len(program.files)} ملف محمل)")
             if not args.no_build:
-                build_apk(args.file, args.out)
+                build_apk(args.file, args.out, fetch_deps=args.fetch_deps,
+                          offline=args.offline)
         elif args.cmd == "build":
-            build_apk(args.file, args.out, args.package)
+            cache = None
+            key = f"out={os.path.abspath(args.out)}|package={args.package or ''}"
+            if args.incremental:
+                from .cache import BuildCache, format_plan
+                cache = BuildCache(args.file)
+                plan = cache.plan("build", key=key, outputs=[args.out])
+                print(format_plan("build", plan))
+                if plan["fresh"]:
+                    print(f"البناء ثابت: {args.out} موجود والمصادر ماتغيرتش")
+                    return 0
+            build_apk(args.file, args.out, args.package,
+                      fetch_deps=args.fetch_deps, offline=args.offline)
+            if cache is not None:
+                cache.record("build", key=key, outputs=[args.out])
+        elif args.cmd == "release":
+            from .release import main_release
+            return main_release(args)
         elif args.cmd == "export":
             export_project(args.file, args.out)
         elif args.cmd == "deps":
-            return _deps(args.file, catalog=args.catalog)
+            return _deps(args.file, catalog=args.catalog, fetch=args.fetch)
         elif args.cmd == "lock":
             if not os.path.isdir(args.file):
                 print("lock محتاجة مجلد مشروع فيه sahl.json", file=sys.stderr)
                 return 1
-            out, lock = write_lock(args.file)
+            # قفل من الكاش الحالي (من غير شبكة): البصمات الموجودة تتسجل
+            resolved = resolve_dependencies(args.file, fetch=False,
+                                            missing_ok=True)
+            out, lock = write_lock(args.file, resolved=resolved)
             print(f"اتقفلت {len(lock['dependencies'])} تبعية في {out} "
                   f"(حجم تقريبي {lock['approx_total_mb']}MB)")
         elif args.cmd == "fmt":
@@ -355,19 +448,8 @@ def interpreter_main(argv):
         elif len(argv) >= 2:
             interp.run_file(argv[1])
         else:
-            print(f"لغة سهل {__version__} — اكتب كود واضغط Enter، واكتب «خروج» للخروج")
-            while True:
-                try:
-                    line = input("سهل> ")
-                except EOFError:
-                    break
-                if line.strip() in ("خروج", "exit", "quit"):
-                    break
-                if line.strip():
-                    try:
-                        interp.run(line)
-                    except SahlError as e:
-                        print("خطأ:", e)
+            from .repl import run_repl
+            return run_repl()
     except SahlError as e:
         print("خطأ في سهل:", e, file=sys.stderr)
         return 1

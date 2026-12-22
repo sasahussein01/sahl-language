@@ -323,3 +323,240 @@ def run_project_tests(target):
                             "output": out.getvalue(),
                             "error": f"{type(e).__name__}: {e}"})
     return results
+
+
+# ---------------- أدوات المحرر (LSP/REPL) ----------------
+
+KEYWORD_DOCS = {
+    "متغير": "متغير اسم = قيمة — تعريف متغير",
+    "ثابت": "ثابت اسم = قيمة — تعريف ثابت",
+    "اطبع": "اطبع قيمة — طباعة في المخرجات",
+    "لو": "لو شرط { ... } ولا { ... } — شرط",
+    "ولا": "ولا { ... } — فرع الشرط البديل (else)",
+    "طالما": "طالما شرط { ... } — حلقة بشرط",
+    "كرر": "كرر س من 1 الى 10 { ... } / كرر عنصر في قائمة { ... } — حلقة",
+    "دالة": "دالة اسم(معاملات) { رجع قيمة } — تعريف دالة",
+    "رجع": "رجع قيمة — إرجاع من الدالة",
+    "صنف": "صنف اسم { متغيرات ودوال } — تعريف صنف",
+    "حاول": "حاول { ... } امسك خطأ { ... } — معالجة أخطاء",
+    "امسك": "امسك خطأ { ... } — التقاط خطأ من حاول",
+    "ارمي": "ارمي قيمة — رمي خطأ يمسكه امسك",
+    "استورد": "استورد مكتبة / استورد \"ملف.sahl\" — استيراد مكتبة أو ملف",
+    "صح": "صح — القيمة المنطقية true",
+    "غلط": "غلط — القيمة المنطقية false",
+    "فاضي": "فاضي — لا قيمة (null)",
+    "تطبيق": "تطبيق \"الاسم\" { ... } — كتلة التطبيق الرئيسية",
+    "صفحة": "صفحة \"الاسم\" { ... } — صفحة في التطبيق",
+    "زر": "زر \"النص\" { ... } — زر ينفذ الكتلة عند الضغط",
+    "عنوان": "عنوان \"النص\" — عنوان كبير في الواجهة",
+    "بطاقة": "بطاقة { ... } — حاوية بشكل بطاقة",
+    "صف": "صف { ... } — ترتيب أفقي",
+    "عمود": "عمود { ... } — ترتيب عمودي",
+    "طابق": "طابق قيمة { حالة نمط { ... } } — مطابقة أنماط",
+    "غير_متزامن": "غير_متزامن دالة اسم() { ... } — دالة غير متزامنة",
+    "انتظر": "انتظر مستقبل — انتظار نتيجة غير متزامنة",
+    "let": "let name = value — declare a variable",
+    "fun": "fun name(params) { return value } — define a function",
+    "if": "if cond { ... } else { ... }",
+    "print": "print value",
+    "return": "return value — return from a function",
+    "import": "import module / import \"file.sahl\"",
+    "class": "class Name { fields and methods }",
+}
+
+BUILTIN_DOCS = {
+    "طول": "طول(قيمة) — طول نص أو قائمة أو قاموس",
+    "len": "len(value) — length of text/list/dict",
+    "ضيف": "ضيف(قائمة، عنصر) — إضافة عنصر لآخر القائمة",
+    "نص": "نص(قيمة) — تحويل القيمة لنص",
+    "رقم": "رقم(قيمة) — تحويل القيمة لرقم",
+    "نوع": "نوع(قيمة) — اسم نوع القيمة (رقم/نص/قائمة…)",
+    "ادخال": "ادخال(رسالة؟) — قراءة سطر من المستخدم",
+    "مدى": "مدى(نهاية) / مدى(بداية، نهاية) — قائمة أرقام",
+    "اجلب_رابط": "اجلب_رابط(رابط) — جلب محتوى رابط كنص",
+    "احفظ": "احفظ(مفتاح، قيمة) — حفظ دائم على الجهاز",
+    "اقرا": "اقرا(مفتاح، افتراضي؟) — قراءة قيمة محفوظة",
+    "الان": "الان() — الوقت الحالي بالملي ثانية",
+    "تاريخ": "تاريخ() — التاريخ والوقت الحالي كنص",
+}
+
+
+def diagnose_source(source, filename=None):
+    """تشخيص مصدر سهل للمحررات: [{line, severity, message, code}].
+
+    line يبدأ من 1. أخطاء التحليل/الدلالة severity=error،
+    وملاحظات lint severity=warning/info. الرسائل عربية كما هي
+    من المحلل والفحص الدلالي.
+    """
+    from .errors import SahlError
+    from .lexer import tokenize
+    from .parser import Parser
+    diags = []
+    try:
+        stmts = Parser(tokenize(source)).parse()
+    except SahlError as e:
+        return [{"line": e.line or 1, "severity": "error",
+                 "message": e.msg, "code": "parse"}]
+    try:
+        from .semantic import analyze
+        for err in analyze(stmts):
+            diags.append({"line": err.line or 1, "severity": "error",
+                          "message": err.msg, "code": "semantic"})
+    except Exception:
+        pass  # التشخيص مايقعش أبداً بسبب فحص إضافي
+    for issue in lint_source(source, filename=filename):
+        if issue.severity == "error" and diags:
+            continue  # قوس ناقص اتقال خلاص من المحلل/الدلالة
+        diags.append({"line": issue.line, "severity": issue.severity,
+                      "message": issue.message, "code": issue.code})
+    return sorted(diags, key=lambda d: (d["line"], d["severity"] != "error"))
+
+
+_SYMBOL_KINDS = {"fun": "function", "class": "class", "let": "variable",
+                 "app": "app", "page": "page"}
+
+
+def document_symbols(source):
+    """رموز المستند: [{name, kind, line, detail}] (line من 1).
+
+    من AST لو المصدر سليم؛ ولو فيه خطأ تحليل بيرجع لبحث نصي
+    بسيط عشان المحرر يفضل عارض الرموز أثناء الكتابة.
+    """
+    from .errors import SahlError
+    from .lexer import tokenize
+    from .parser import Parser
+    try:
+        stmts = Parser(tokenize(source)).parse()
+    except SahlError:
+        return _symbols_fallback(source)
+    out = []
+
+    def name_of(stmt):
+        if stmt[0] in ("app", "page"):
+            node = stmt[1]
+            return node[1] if isinstance(node, tuple) and len(node) > 1 \
+                else str(node)
+        return stmt[1] if len(stmt) > 1 else ""
+
+    def detail_of(stmt):
+        if stmt[0] == "fun":
+            return f"دالة {stmt[1]}({', '.join(stmt[2])})"
+        if stmt[0] == "class":
+            try:
+                from .ast_utils import stmt_extras
+                kind = stmt_extras(stmt).get("kind", "class")
+            except Exception:
+                kind = "class"
+            return {"class": "صنف", "interface": "واجهة", "enum": "تعداد",
+                    "data": "صنف_بيانات"}.get(kind, "صنف") + f" {stmt[1]}"
+        return {"let": "متغير", "app": "تطبيق", "page": "صفحة"}.get(
+            stmt[0], stmt[0]) + f" {name_of(stmt)}"
+
+    def visit(block, depth=0):
+        for stmt in block or []:
+            if not isinstance(stmt, tuple) or not stmt:
+                continue
+            kind = stmt[0]
+            if kind in _SYMBOL_KINDS and depth <= 2:
+                from .ast_utils import stmt_line
+                out.append({"name": str(name_of(stmt)),
+                            "kind": _SYMBOL_KINDS[kind],
+                            "line": stmt_line(stmt) or 1,
+                            "detail": detail_of(stmt)})
+            # النزول جوه التطبيق/الصفحة/الصنف بس (مش كل كتلة)
+            if kind in ("app", "page", "class") and depth < 2:
+                for part in stmt[1:]:
+                    if isinstance(part, list) and part and \
+                            isinstance(part[0], tuple):
+                        visit(part, depth + 1)
+
+    visit(stmts)
+    return out
+
+
+_SYMBOL_FALLBACK_RE = re.compile(
+    r"^\s*(دالة|fun|function|صنف|class|واجهة|تعداد|متغير|ثابت|let|var|const"
+    r"|صفحة|page)\s+([^\s({:،,]+)")
+
+
+def _symbols_fallback(source):
+    kinds = {"دالة": "function", "fun": "function", "function": "function",
+             "صنف": "class", "class": "class", "واجهة": "class",
+             "تعداد": "class", "صفحة": "page", "page": "page"}
+    out = []
+    for lineno, raw in enumerate(source.split("\n"), 1):
+        m = _SYMBOL_FALLBACK_RE.match(raw)
+        if m:
+            out.append({"name": m.group(2).strip("\"'"),
+                        "kind": kinds.get(m.group(1), "variable"),
+                        "line": lineno,
+                        "detail": f"{m.group(1)} {m.group(2)}"})
+    return out
+
+
+def builtin_names():
+    """أسماء الدوال المدمجة (عربي وإنجليزي)."""
+    import io as _io
+    from .builtins import make_builtins
+    return sorted(make_builtins(_io.StringIO(),
+                                lambda a, line: None,
+                                lambda a, line: None))
+
+
+def completion_items(source=""):
+    """عناصر إكمال للمحرر: كلمات محجوزة + مدمجات + مكتبات + رموز الملف.
+
+    [{label, kind, detail, documentation}] — kind بصيغة LSP-ish
+    (keyword/function/module/variable/class).
+    """
+    from .keywords import KEYWORDS
+    from .stdlib_registry import (FUNCTION_DOCS, MODULE_DOCS,
+                                  STDLIB_MODULES, make_modules)
+    items, seen = [], set()
+
+    def add(label, kind, detail="", documentation=""):
+        if label and label not in seen:
+            seen.add(label)
+            items.append({"label": label, "kind": kind, "detail": detail,
+                          "documentation": documentation})
+
+    for word in sorted(KEYWORDS):
+        add(word, "keyword", "كلمة محجوزة", KEYWORD_DOCS.get(word, ""))
+    for name in builtin_names():
+        add(name, "function", "دالة مدمجة", BUILTIN_DOCS.get(name, ""))
+    for mod in STDLIB_MODULES:
+        add(mod, "module", "مكتبة قياسية (استورد " + mod + ")",
+            MODULE_DOCS.get(mod, ""))
+    for mod, fns in make_modules().items():
+        for name in sorted(fns):
+            add(name, "function", f"مكتبة {mod}",
+                FUNCTION_DOCS.get(name, ""))
+    for sym in document_symbols(source) if source else []:
+        add(sym["name"], sym["kind"] if sym["kind"] in
+            ("function", "class", "variable") else "variable",
+            sym["detail"], f"معرف في سطر {sym['line']}")
+    return items
+
+
+def hover_doc(word, source=""):
+    """توثيق مختصر لكلمة (كلمة محجوزة/مدمجة/مكتبة/رمز في الملف) أو None."""
+    if not word:
+        return None
+    from .stdlib_registry import FUNCTION_DOCS, MODULE_DOCS, make_modules
+    if word in KEYWORD_DOCS:
+        return KEYWORD_DOCS[word]
+    if word in BUILTIN_DOCS:
+        return BUILTIN_DOCS[word]
+    if word in FUNCTION_DOCS:
+        return FUNCTION_DOCS[word]
+    if word in MODULE_DOCS:
+        return f"مكتبة «{word}» — {MODULE_DOCS[word]}\nاستخدمها: استورد {word}"
+    for mod, fns in make_modules().items():
+        if word in fns:
+            return f"دالة من مكتبة «{mod}» (استورد {mod} الأول)"
+    if word in builtin_names():
+        return "دالة مدمجة في سهل"
+    for sym in document_symbols(source) if source else []:
+        if sym["name"] == word:
+            return f"{sym['detail']} — معرف في سطر {sym['line']}"
+    return None
