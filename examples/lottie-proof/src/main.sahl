@@ -1,0 +1,15 @@
+# برهان ربط Maven/AAR الحقيقي: مكتبة Lottie الرسمية مربوطة في الـAPK
+# (com.airbnb.android:lottie:6.5.2 من Maven Central + تبعياتها المتعدية
+# من Google Maven)، ومكوّن «متحرك» هنا بيشتغل بيها هي، مش بالمشغل
+# المبسط المدمج. الحركة من assets/lottie/success.json.
+تطبيق "برهان لوتي" {
+    بطاقة {
+        متحرك "success"
+        عنوان "حركة Lottie حقيقية"
+        وصف "المكتبة دي جاية من Maven واتربطت في الـdex والموارد وقت البناء، والبصمات مقفولة في sahl.lock.json."
+    }
+    بطاقة {
+        عنوان "إزاي اتبنى؟"
+        وصف "python3 sahlc.py deps examples/lottie-proof --fetch وبعدين python3 sahlc.py build examples/lottie-proof -o LottieProof.apk"
+    }
+}

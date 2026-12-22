@@ -3,12 +3,17 @@
 المشروع من غير `dependencies` بيشتغل زي ما هو بالظبط — التبعيات
 اختيارية بالكامل. لما تحتاج مكتبة أندرويد جاهزة، بتعلنها في
 `sahl.json`، وسهل بيتحقق منها (إصدار مثبّت، ترخيص، حجم، أمان)،
-وبيقفلها في `sahl.lock.json`، وبيبلغ عنها في `doctor`.
+وبيقفلها في `sahl.lock.json`، وبيبلغ عنها في `doctor`، و**بيربطها
+فعلاً في الـAPK** وقت البناء: `classes.jar` من الـAAR (أو الـJAR)
+في الـdex، وموارد الـAAR بتتدمج بـaapt2 مع توليد `R.java` لكل
+مكتبة، ومانيفست المكتبات بيندمج (صلاحيات/مكونات/meta-data)،
+وأصولها وملفاتها الـnative (`.so`) بتدخل الـAPK.
 
-> مهم: سهل مبينزلش حاجة من الشبكة لوحده أبداً. الإعلان والقفل
-> والفحص محليين، والكاش الأوفلاين بيقرأ اللي موجود عندك بس.
-> ربط التبعية ببناء الـAPK نفسه خطوة بناء لاحقة — لحد ما تتوصل،
-> التبعية إعلان موثّق ومتحقق منه، مش كود بيتحزم تلقائياً.
+> مهم: سهل مبينزلش حاجة من الشبكة لوحده أبداً (حصة النت غالية).
+> التنزيل لازم يكون صريح: `sahlc deps <project> --fetch` أو
+> `sahlc build <project> --fetch-deps`. البناء العادي بيستخدم
+> الكاش الأوفلاين بس، ولو تبعية ناقصة هيفشل برسالة واضحة بأمر
+> التنزيل بدل ما ينزل لوحده. `--offline` بيأكد المنع صراحة.
 
 ## الإعلان في sahl.json
 
@@ -26,7 +31,7 @@
     {"name": "shared", "path": "../shared-lib"},
     {"git": "https://github.com/example/lib.git", "ref": "v1.2.0"}
   ],
-  "repositories": ["https://dl.google.com/dl/android/maven2"]
+  "repositories": ["google()", "mavenCentral()"]
 }
 ```
 
@@ -94,24 +99,80 @@
 (`com.google.android.exoplayer`) متوقفة، استخدم media3.
 
 قبل ما تثبّت أي إصدار، اتأكد إنه موجود فعلاً في مستودعه
-(Google Maven لـ AndroidX/Material، وMaven Central لـ Lottie) —
-سهل بيتحقق من الصيغة والتثبيت، مش من وجود الإصدار على الشبكة.
+(Google Maven لـ AndroidX/Material، وMaven Central لـ Lottie).
+وقت `--fetch` سهل بيتحقق من وجوده فعلاً وبيفشل برسالة واضحة لو
+مش موجود في أي مستودع.
+
+## التنزيل والربط (fetch + link)
+
+```bash
+python3 sahlc.py deps myapp --fetch    # تنزيل صريح + قفل البصمات
+python3 sahlc.py build myapp -o app.apk            # من الكاش (أوفلاين)
+python3 sahlc.py build myapp -o app.apk --fetch-deps  # ينزل الناقص الأول
+python3 sahlc.py deps myapp            # عرض/فحص من غير شبكة
+python3 sahlc.py lock myapp            # قفل من الكاش الحالي، من غير شبكة
+python3 sahlc.py doctor myapp          # بيشمل فحص التبعيات والقفل والكاش
+```
+
+المستودعات: اللي في `repositories` الأول (تقدر تكتب `google()` و
+`mavenCentral()` أو روابط https كاملة زي
+`https://maven.mozilla.org/maven2`)، وبعدين الافتراضي
+google() ثم mavenCentral().
+
+الحل المتعدي (transitive) من ملفات POM: سهل بيقرأ POM كل مكتبة
+(مع parent POM و`dependencyManagement` وBOM `import` وخصائص
+`${...}` و`exclusions`) وبيجيب تبعياتها `compile`/`runtime`،
+وبيتخطى `optional` و`test`/`provided`/`system`. تعارض الإصدارات:
+المباشر المثبّت منك بيكسب دايماً، وبين المتعديات الأعلى بيكسب
+(زي Gradle) مع تحذير. إصدار نطاقي (`[1.0,2.0)`) في متعدية بيتحذر
+ويتخطى — ثبته صراحة في `sahl.json` لو محتاجه.
+
+الـscopes وقت الربط: `implementation`/`api` compile+runtime،
+`compileOnly` على compile classpath بس (مش في الـdex)،
+`runtimeOnly` في الـdex بس، `testImplementation` بره الـAPK خالص،
+و`debug`/`releaseImplementation` الاتنين بيدخلوا (مفيش build types
+منفصلة لسه).
+
+الربط في الـAPK لكل مكتبة runtime:
+
+- AAR: بيتفك (بحماية zip-slip) و`classes.jar` + `libs/*.jar`
+  بيروحوا d8 مع كلاسات التطبيق (multidex تلقائي لو لزم)، و`res/`
+  بيتحول aapt2 compile وبعدين link واحد مع موارد التطبيق
+  (`--auto-add-overlay` + `--extra-packages` لتوليد `R.java` لكل
+  باكدج مكتبة)، و`assets/` و`jni/<abi>/*.so` (لـ`lib/<abi>/`)
+  بيدخلوا الـAPK. تقدر تقيد الـABI بـ`"abiFilters": ["arm64-v8a"]`
+  في `sahl.json` عشان متشيلش كل المعماريات.
+- JAR: بيروح d8 مباشرة.
+- دمج المانيفست: `uses-permission` و`permission` و`uses-feature`
+  و`queries` وعناصر `application` (activity/service/receiver/
+  provider/meta-data) من المكتبات بتندمج، مع تبديل
+  `${applicationId}` باسم باكدج تطبيقك وتأهيل أسماء المكونات
+  النسبية. خصائص `application` نفسها (theme/label) من المكتبة
+  بتتجاهل، و`tools:node` مش مدعومة.
+
+مثال شغال: `examples/lottie-proof` — مكتبة Lottie الرسمية
+`com.airbnb.android:lottie:6.5.2` من Maven Central وتبعياتها
+المتعدية (AppCompat وKotlin stdlib وغيرهم، 44 مكتبة) من Google
+Maven، ومكوّن `متحرك "success"` بيشتغل بيها هي (جسر مولّد بيحمل
+`assets/lottie/success.json` بـ`LottieAnimationView`) بدل المشغل
+المبسط المدمج اللي بيشتغل لما مفيش تبعية Lottie معلنة. من غير
+تبعية معلنة، `متحرك` زي ما هو بالظبط.
 
 ## القفل sahl.lock.json
 
-```bash
-python3 sahlc.py lock myapp    # يكتب sahl.lock.json
-python3 sahlc.py deps myapp    # يعرض التبعيات والترخيص والحجم والكاش
-python3 sahlc.py doctor myapp  # بيشمل فحص التبعيات والقفل والكاش
-```
+القفل بيسجل لكل تبعية مباشرة: النوع، الإحداثيات/المسار/الرابط،
+الإصدار أو `ref`/`rev`، الترخيص، الحجم التقريبي، وللملفات
+المنزلة فعلاً (Maven أو محلي) بصمة `sha256` وحجمها الفعلي
+والمستودع والرابط اللي جت منه، زائد قائمة `resolved` بكل
+المكتبات المتعدية المحلولة وبصماتها. القفل حتمي (مرتب ومن غير
+طابع زمني): نفس المدخلات = نفس الملف.
 
-القفل بيسجل لكل تبعية: النوع، الإحداثيات/المسار/الرابط، الإصدار
-أو `ref`/`rev`، الترخيص، الحجم التقريبي، وللملفات المحلية بصمة
-`sha256` وحجمها الفعلي. القفل حتمي (مرتب ومن غير طابع زمني):
-نفس المدخلات = نفس الملف. `doctor` بيقارن `sahl.json` بالقفل
-وبيبلغ لو إصدار اتغير، أو تبعية اتضافت/اتشالت، أو ملف محلي
-اتعدل بعد القفل. بعد أي تعديل مقصود: `sahlc.py lock` من جديد،
-واحفظ القفل مع المشروع في git.
+التحقق: البناء الأوفلاين و`doctor` بيقارنوا بصمة ملف الكاش
+بالقفل وبالـ`sha256` المعلن اختيارياً في `sahl.json` — أي اختلاف
+بيوقف الربط (ملف متبدل أو مصدر متغير). `--fetch` الصريح هو اللي
+بيحدث البصمات في القفل، مع تحذير لو بصمة اتغيرت عن قفل قديم.
+بعد أي تعديل مقصود في التبعيات: `deps --fetch` من جديد، واحفظ
+القفل مع المشروع في git.
 
 ## الكاش الأوفلاين
 
@@ -123,19 +184,43 @@ python3 sahlc.py doctor myapp  # بيشمل فحص التبعيات والقفل
 
 الترتيب جوه الكاش:
 `<group>/<artifact>/<version>/<artifact>-<version>.aar|.jar`
+(وجنبه `.pom` و`.json` فيه المصدر والبصمة). `deps` و`doctor`
+بيبلغوا لكل تبعية Maven هي موجودة في الكاش ولا ناقصة. حد حجم
+الملف الواحد وقت التنزيل `SAHL_MAX_DEP_MB` (افتراضي 200MB) —
+بيحميك من تنزيل مكتبة عملاقة بالغلط.
 
-`deps` و`doctor` بيبلغوا لكل تبعية Maven هي موجودة في الكاش ولا
-ناقصة. سهل مبينزلش الناقص لوحده — لو البناء هيتم أوفلاين، حط
-الملفات في الكاش بنفسك (أو من بناء سابق) قبلها.
+## GeckoView: تقييم حجم/جدوى (من غير تنزيل)
+
+اتقاس بـHEAD بس على `maven.mozilla.org` (من غير تنزيل الـAAR):
+أحدث إصدار وقت القياس `162.0.20261218144139`، والـAAR الكامل
+`org.mozilla.geckoview:geckoview` حجمه 251MB (كل الـABIs)،
+ونسخة معمارية واحدة `geckoview-arm64-v8a` حجمها 94MB
+(و`armeabi-v7a` 91MB و`x86_64` 99MB). يعني حتى بأنحف نسخة،
+الـAPK هيكبر حوالي 90MB فوق حجمه، غير تبعيات متعدية
+(Kotlin stdlib وAndroidX وplay-services-fido وغيرهم من POM).
+الربط نفسه ممكن نظرياً بالأدوات الحالية: مستودع
+`https://maven.mozilla.org/maven2` في `repositories`، وإحداثيات
+الـvariant الصريحة (`geckoview-arm64-v8a`)، و
+`"abiFilters": ["arm64-v8a"]`، والـ`.so` والموارد والمانيفست
+هيندمجوا زي أي AAR. اللي ناقص فعلاً: جسر تشغيل (GeckoRuntime/
+GeckoSession) زي جسر Lottie، واختبار حقيقي على جهاز، ومراجعة
+ترخيص MPL-2.0. وعملياً حجم 90MB+ على حصة نت محدودة قرار تقيل —
+WebView المدمج في سهل بيكفي أغلب الحالات من غير أي زيادة.
 
 ## حدود صريحة
 
-- مفيش تنزيل شبكة، ومفيش حل تبعيات متعدية (transitive) هنا:
-  اللي بتعلنه هو اللي بيتقفل. التبعيات المتعدية مسؤولية أداة
-  البناء لما تتوصل.
-- التبعية المعلنة مش بتتحزم في الـAPK تلقائياً لسه؛
-  `sahl_lang.deps.gradle_lines()` بيجهز سطور Gradle
-  (`implementation("g:a:v")`) لخطوة الربط.
+- الحل من POM بس، مش Gradle module metadata (`.module`):
+  مكتبات الـvariants بتاعتها في `.module` بس (KMP، GeckoView)
+  ممكن تحتاج إحداثيات الـvariant الصريحة بدل الاسم العام.
+- مفيش shrinking/obfuscation (R8/ProGuard) لسه: كل كلاسات
+  المكتبات بتدخل الـdex زي ما هي، فمكتبة بتبعيات متعدية كبيرة
+  (زي Lottie+AppCompat+Kotlin) بتكبر الـAPK بجد — شوف تقرير
+  الحجم اللي البناء بيطبعه و`build-report.json`.
+- مفيش annotation processing: مكتبات محتاجة codegen وقت البناء
+  (Room compiler، Hilt) مش هتشتغل بمجرد الربط.
 - أحجام الكتالوج تقديرات تنبيه، والتراخيص للمعروف بس — أي مكتبة
   بره الكتالوج راجع ترخيصها وحجمها من مصدرها وضيف `license`.
-- git إعلان وتثبيت بس: الجلب الفعلي يدوي أو في CI.
+- git إعلان وتثبيت بس: الجلب الفعلي يدوي أو في CI، وبعدين اربط
+  الـAAR/JAR كتبعية محلية (`path`).
+- الربط اتثبت ببناء APK وفحص dex/موارد/مانيفست، مش بتشغيل على
+  جهاز حقيقي — جرب على موبايلك قبل ما تعتمد على مكتبة جديدة.

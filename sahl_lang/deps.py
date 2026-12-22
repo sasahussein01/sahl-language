@@ -19,15 +19,26 @@
 git من غير ref/rev تحذير (مش مثبّت)، http ممنوع، والتراخيص والأحجام
 المعروفة في CATALOG بتطلع تحذيرات قبل ما تكبّر الـAPK على الفاضي.
 
-الوحدة دي إعلان/تحقق/قفل بس: مفيش تنزيل شبكة هنا أبداً (حصة النت
-غالية)، والكاش الأوفلاين بيقرأ اللي موجود محلياً وبيبلغ عنه.
-ربط التبعيات ببناء الـAPK نفسه (codegen/project) خطوة لاحقة؛
-`gradle_lines()` بيجهز سطور Gradle للي هيربطها.
+الربط الحقيقي (1.0): `resolve_dependencies()` بيحل Maven من
+google()/mavenCentral() (+ مستودعات sahl.json)، بيقرأ الـPOM وبيجيب
+التبعيات المتعدية (compile/runtime، مع exclusions وdependencyManagement
+وBOM import وparent POM)، وبينزل AAR/JAR للكاش وبيتحقق من sha256
+ضد القفل. التنزيل مش بيحصل لوحده أبداً (حصة النت غالية): لازم
+`fetch=True` صراحة (`sahlc deps --fetch` أو `build --fetch-deps`)،
+والبناء العادي بيستخدم الكاش بس وبيفشل برسالة واضحة لو ناقص.
+`project.build_apk` بيستخرج classes.jar وres وassets وjni من الـAAR
+وبيدمج المانيفست وبيحط الكل في الـdex/APK.
+حدود: POM بس (مش Gradle .module variants)، فمكتبات KMP/GeckoView
+اللي variants بتاعتها في .module ممكن تحتاج إحداثيات الـvariant
+الصريحة (مثال geckoview-arm64-v8a). مفيش shrinking/obfuscation.
 """
 import hashlib
 import json
 import os
 import re
+import urllib.error
+import urllib.request
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 
 from . import __version__
@@ -37,6 +48,22 @@ LOCKFILE = "sahl.lock.json"
 LOCKFILE_VERSION = 1
 SCOPES = ("implementation", "api", "compileOnly", "runtimeOnly",
           "testImplementation", "debugImplementation", "releaseImplementation")
+# مستودعات افتراضية زي Gradle: google() ثم mavenCentral().
+# مستودعات sahl.json بتتفحص قبلهم (تقدر تضيف maven.mozilla.org مثلاً).
+GOOGLE_MAVEN = "https://dl.google.com/dl/android/maven2"
+MAVEN_CENTRAL = "https://repo1.maven.org/maven2"
+DEFAULT_REPOSITORIES = [GOOGLE_MAVEN, MAVEN_CENTRAL]
+REPOSITORY_ALIASES = {
+    "google()": GOOGLE_MAVEN, "google": GOOGLE_MAVEN,
+    "mavenCentral()": MAVEN_CENTRAL, "mavenCentral": MAVEN_CENTRAL,
+    "maven-central": MAVEN_CENTRAL,
+}
+# scopes اللي تدخل APK فعلاً (مفيش build types منفصلة لسه: debug/release
+# الاتنين بيدخلوا، وtestImplementation بره الـAPK خالص)
+COMPILE_SCOPES = ("implementation", "api", "compileOnly",
+                  "debugImplementation", "releaseImplementation")
+RUNTIME_SCOPES = ("implementation", "api", "runtimeOnly",
+                  "debugImplementation", "releaseImplementation")
 
 # كتالوج مكتبات أندرويد الشائعة: ترخيص + حجم تقريبي (تقدير لحجم الـAAR
 # وتبعياته المباشرة، مش قياس رسمي — بيختلف بالإصدار والـABI) + ملاحظات.
@@ -99,10 +126,12 @@ CATALOG = {
     "geckoview": {
         "coordinate": "org.mozilla.geckoview:geckoview",
         "prefixes": ("org.mozilla.geckoview:",),
-        "license": "MPL-2.0", "approx_mb": 90.0,
-        "notes": "محرك فايرفوكس كامل جوه التطبيق: حجم ضخم لكل ABI "
-                 "(عشرات الميجا) وترخيص MPL-2.0. متضيفوش إلا لو "
-                 "WebView مش مكفي فعلاً، وفكر في نسخة ABI واحدة.",
+        "license": "MPL-2.0", "approx_mb": 94.0,
+        "notes": "محرك فايرفوكس كامل جوه التطبيق وترخيص MPL-2.0. "
+                 "اتقاس HEAD على maven.mozilla.org: الكامل 251MB و"
+                 "geckoview-arm64-v8a لوحده 94MB. محتاج مستودع "
+                 "https://maven.mozilla.org/maven2 وإحداثيات variant "
+                 "صريحة وabiFilters. متضيفوش إلا لو WebView مش مكفي.",
     },
 }
 # أسماء بديلة شائعة (وغلطة إملائية واردة) -> مفتاح الكتالوج
@@ -418,6 +447,7 @@ def parse_dependencies(config, project_dir=None):
         report.errors.append("«repositories» لازم تكون قائمة روابط نصية.")
         raw_repos = []
     for repo in raw_repos:
+        repo = REPOSITORY_ALIASES.get(repo.strip(), repo.strip())
         if repo.startswith("http://"):
             report.errors.append(
                 f"مستودع بـ http مش آمن: {repo} — https بس.")
@@ -494,9 +524,12 @@ def _path_size(path):
     return total
 
 
-def build_lock(report, project_dir):
+def build_lock(report, project_dir, resolved=None):
     """يبني قاموس القفل من تقرير تبعيات. حتمي: مرتب ومن غير طابع زمني،
-    عشان نفس المدخلات تطلع نفس الملف بايت ببايت."""
+    عشان نفس المدخلات تطلع نفس الملف بايت ببايت.
+    لو resolved (نتيجة resolve_dependencies) موجودة، بصمات sha256
+    والأحجام والمستودع للملفات المنزلة فعلاً بتتسجل في القفل،
+    ومعاها قائمة "resolved" بالتبعيات المتعدية كلها."""
     entries = []
     for dep in sorted(report.dependencies, key=lambda d: d.identity()):
         entry = {"name": dep.name, "kind": dep.kind, "scope": dep.scope,
@@ -506,6 +539,24 @@ def build_lock(report, project_dir):
                           "artifact": dep.artifact, "version": dep.version,
                           "catalog": dep.catalog,
                           "approx_mb": dep.approx_mb})
+            art = _resolved_by_coordinate(resolved).get(dep.coordinate)
+            if art is None:
+                # من غير resolved: لو الملف في الكاش أصلاً سجل بصمته
+                for c in cache_status(report, project_dir):
+                    if c["coordinate"] == dep.coordinate and c["cached"]:
+                        entry["sha256"] = c["sha256"]
+                        entry["size_bytes"] = c["size_bytes"]
+                        break
+            else:
+                entry.update({"packaging": art.packaging,
+                              "repository": art.repository, "url": art.url,
+                              "sha256": art.sha256,
+                              "size_bytes": art.size_bytes})
+            if dep.sha256:
+                entry["declared_sha256"] = dep.sha256.lower()
+                if entry.get("sha256") and \
+                        dep.sha256.lower() != entry["sha256"]:
+                    entry["declared_sha256_mismatch"] = dep.sha256.lower()
         elif dep.kind == "local":
             full = os.path.normpath(os.path.join(project_dir, dep.path))
             entry.update({"path": dep.path, "version": dep.version})
@@ -519,21 +570,27 @@ def build_lock(report, project_dir):
             entry.update({"url": dep.url, "ref": dep.ref, "rev": dep.rev,
                           "version": dep.version})
         entries.append(entry)
-    return {"lockfile_version": LOCKFILE_VERSION,
+    lock = {"lockfile_version": LOCKFILE_VERSION,
             "generated_by": f"sahl {__version__}",
             "repositories": list(report.repositories),
             "approx_total_mb": report.approx_mb,
             "dependencies": entries}
+    arts = _resolved_artifacts(resolved)
+    if arts:
+        lock["resolved"] = [a.to_lock_entry() for a in
+                            sorted(arts, key=lambda a: a.coordinate)]
+        lock["resolved_total_bytes"] = sum(a.size_bytes or 0 for a in arts)
+    return lock
 
 
-def write_lock(project_dir, report=None):
+def write_lock(project_dir, report=None, resolved=None):
     """يكتب sahl.lock.json ويرجع (مسار, قاموس القفل). بيرفض لو فيه أخطاء."""
     if report is None:
         report = load_project_deps(project_dir)
     if report.errors:
         raise SahlError("مش هقفل تبعيات فيها أخطاء:\n- "
                         + "\n- ".join(report.errors))
-    lock = build_lock(report, project_dir)
+    lock = build_lock(report, project_dir, resolved=resolved)
     out = os.path.join(project_dir, LOCKFILE)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(lock, f, ensure_ascii=False, indent=2, sort_keys=False)
@@ -585,6 +642,23 @@ def verify_lock(project_dir, report=None):
             problems.append(
                 f"«{dep.name}»: الإصدار اتغير {entry.get('version')} -> "
                 f"{dep.version} والقفل قديم — شغل sahlc lock.")
+        if dep.kind == "maven":
+            if entry.get("declared_sha256_mismatch"):
+                problems.append(
+                    f"«{dep.name}»: sha256 المعلن في sahl.json مش مطابق "
+                    "للملف المنزل.")
+            if entry.get("sha256"):
+                for c in cache_status(report, project_dir):
+                    if c["coordinate"] == dep.coordinate and c["cached"] \
+                            and c["sha256"] != entry["sha256"]:
+                        problems.append(
+                            f"«{dep.name}»: بصمة ملف الكاش مختلفة عن "
+                            "القفل (اتبدل أو اتعدل) — امسحه ونزله من "
+                            "جديد بـ sahlc deps --fetch.")
+            if dep.sha256 and entry.get("sha256") \
+                    and dep.sha256.lower() != entry["sha256"]:
+                problems.append(
+                    f"«{dep.name}»: sha256 المعلن مش مطابق للقفل.")
         if dep.kind == "git" and (entry.get("rev") != dep.rev
                                   or entry.get("ref") != dep.ref):
             problems.append(f"«{dep.name}»: ref/rev اتغير والقفل قديم.")
@@ -656,6 +730,603 @@ def cache_status(report, project_dir=None):
                     "sha256": sha256_file(found) if found else None,
                     "size_bytes": os.path.getsize(found) if found else None})
     return out
+
+
+# ---------------- حل وتنزيل Maven (ربط حقيقي) ----------------
+
+class _NotFound(Exception):
+    pass
+
+
+@dataclass
+class ResolvedArtifact:
+    group: str
+    artifact: str
+    version: str
+    packaging: str = "jar"          # aar | jar
+    path: str = None                # ملف الكاش/المحلي الفعلي
+    sha256: str = None
+    size_bytes: int = None
+    repository: str = None
+    url: str = None
+    direct: bool = False
+    scope: str = "implementation"
+    compile: bool = True            # على compile classpath
+    runtime: bool = True            # يدخل dex/res في الـAPK
+    classifier: str = None
+    local: bool = False
+    via: str = None                 # الإحداثيات اللي جابته (متعدي)
+
+    @property
+    def coordinate(self):
+        base = f"{self.group}:{self.artifact}:{self.version}"
+        return base + (f":{self.classifier}" if self.classifier else "")
+
+    def to_lock_entry(self):
+        return {"coordinate": self.coordinate, "group": self.group,
+                "artifact": self.artifact, "version": self.version,
+                "classifier": self.classifier, "packaging": self.packaging,
+                "direct": self.direct, "scope": self.scope,
+                "compile": self.compile, "runtime": self.runtime,
+                "repository": self.repository, "url": self.url,
+                "sha256": self.sha256, "size_bytes": self.size_bytes,
+                "via": self.via}
+
+
+@dataclass
+class ResolvedReport:
+    artifacts: list = field(default_factory=list)
+    warnings: list = field(default_factory=list)
+    missing: list = field(default_factory=list)
+
+    @property
+    def total_bytes(self):
+        return sum(a.size_bytes or 0 for a in self.artifacts)
+
+
+def _resolved_artifacts(resolved):
+    if resolved is None:
+        return []
+    return list(getattr(resolved, "artifacts", resolved) or [])
+
+
+def _resolved_by_coordinate(resolved):
+    return {a.coordinate: a for a in _resolved_artifacts(resolved)}
+
+
+def maven_url(repository, group, artifact, version, ext, classifier=None):
+    name = f"{artifact}-{version}"
+    if classifier:
+        name += f"-{classifier}"
+    return (f"{repository.rstrip('/')}/{group.replace('.', '/')}/"
+            f"{artifact}/{version}/{name}.{ext}")
+
+
+def repositories_for(report):
+    """مستودعات sahl.json الأول، بعدين google()/mavenCentral()."""
+    out = []
+    for repo in list(report.repositories) + DEFAULT_REPOSITORIES:
+        if repo not in out:
+            out.append(repo)
+    return out
+
+
+def _cache_folder(cache, group, artifact, version):
+    return os.path.join(cache, group, artifact, version)
+
+
+def _cache_file(cache, group, artifact, version, ext, classifier=None):
+    name = f"{artifact}-{version}"
+    if classifier:
+        name += f"-{classifier}"
+    return os.path.join(_cache_folder(cache, group, artifact, version),
+                        f"{name}.{ext}")
+
+
+def _find_cached(cache, group, artifact, version, classifier=None):
+    for ext in ("aar", "jar"):
+        path = _cache_file(cache, group, artifact, version, ext, classifier)
+        if os.path.isfile(path):
+            return path, ext
+    return None, None
+
+
+def _max_dep_bytes():
+    try:
+        return int(float(os.environ.get("SAHL_MAX_DEP_MB", "200"))
+                   * 1024 * 1024)
+    except ValueError:
+        return 200 * 1024 * 1024
+
+
+def _download(url, dest, fetcher=None):
+    """ينزل url لـ dest (ذري: ملف مؤقت ثم rename). _NotFound لو 404."""
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    tmp = dest + ".part"
+    limit = _max_dep_bytes()
+    try:
+        if fetcher is not None:
+            try:
+                data = fetcher(url)
+            except (KeyError, FileNotFoundError) as e:
+                raise _NotFound(url) from e
+            if data is None:
+                raise _NotFound(url)
+            if len(data) > limit:
+                raise SahlError(
+                    f"الملف أكبر من حد SAHL_MAX_DEP_MB: {url} "
+                    f"({len(data) // (1024 * 1024)}MB)")
+            with open(tmp, "wb") as f:
+                f.write(data)
+        else:
+            req = urllib.request.Request(
+                url, headers={"User-Agent": f"Sahl/{__version__} (deps)"})
+            try:
+                with urllib.request.urlopen(req, timeout=60) as resp, \
+                        open(tmp, "wb") as f:
+                    total = 0
+                    for chunk in iter(lambda: resp.read(65536), b""):
+                        total += len(chunk)
+                        if total > limit:
+                            raise SahlError(
+                                f"التنزيل عدى حد SAHL_MAX_DEP_MB: {url}")
+                        f.write(chunk)
+            except urllib.error.HTTPError as e:
+                if e.code in (404, 410):
+                    raise _NotFound(url) from e
+                raise SahlError(f"فشل تنزيل {url}: HTTP {e.code}") from e
+            except urllib.error.URLError as e:
+                raise SahlError(f"فشل تنزيل {url}: {e.reason}") from e
+        os.replace(tmp, dest)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    return dest
+
+
+def _fetch_first(repos, group, artifact, version, ext, dest,
+                 fetcher=None, classifier=None):
+    """يجرب المستودعات بالترتيب؛ يرجع (repo, url) أو يرمي _NotFound."""
+    for repo in repos:
+        url = maven_url(repo, group, artifact, version, ext, classifier)
+        try:
+            _download(url, dest, fetcher)
+            return repo, url
+        except _NotFound:
+            continue
+    raise _NotFound(f"{group}:{artifact}:{version}.{ext}")
+
+
+# ---- قراءة POM ----
+def _pom_text(elem, tag):
+    child = elem.find(f"{{*}}{tag}")
+    return child.text.strip() if child is not None and child.text else None
+
+
+def _subst(value, props):
+    if not value:
+        return value
+    for _ in range(5):
+        new = re.sub(r"\$\{([^}]+)\}",
+                     lambda m: props.get(m.group(1), m.group(0)), value)
+        if new == value:
+            break
+        value = new
+    return value
+
+
+class _PomResolver:
+    """بيجيب POMs (كاش أو شبكة لو fetch) وبيبني نموذج: properties +
+    dependencyManagement + dependencies، مع parent وBOM import."""
+
+    def __init__(self, cache, repos, fetch, fetcher, warnings):
+        self.cache, self.repos = cache, repos
+        self.fetch, self.fetcher = fetch, fetcher
+        self.warnings = warnings
+        self._models = {}
+
+    def pom_path(self, group, artifact, version):
+        path = _cache_file(self.cache, group, artifact, version, "pom")
+        if os.path.isfile(path):
+            return path, None, None
+        if not self.fetch:
+            return None, None, None
+        try:
+            repo, url = _fetch_first(self.repos, group, artifact, version,
+                                     "pom", path, self.fetcher)
+            return path, repo, url
+        except _NotFound:
+            return None, None, None
+
+    def model(self, group, artifact, version, depth=0):
+        key = (group, artifact, version)
+        if key in self._models:
+            return self._models[key]
+        model = {"packaging": None, "properties": {},
+                 "managed": {}, "dependencies": [], "repo": None}
+        self._models[key] = model
+        if depth > 6:
+            return model
+        path, repo, _url = self.pom_path(group, artifact, version)
+        if not path:
+            return model
+        model["repo"] = repo
+        try:
+            root = ET.parse(path).getroot()
+        except ET.ParseError as e:
+            self.warnings.append(
+                f"POM تالف {group}:{artifact}:{version}: {e}")
+            return model
+        props = {"project.groupId": group, "pom.groupId": group,
+                 "project.artifactId": artifact,
+                 "project.version": version, "pom.version": version}
+        parent = root.find("{*}parent")
+        parent_managed = {}
+        if parent is not None:
+            pg = _pom_text(parent, "groupId")
+            pa = _pom_text(parent, "artifactId")
+            pv = _subst(_pom_text(parent, "version"), props)
+            if pg and pa and pv and "${" not in pv:
+                pm = self.model(pg, pa, pv, depth + 1)
+                props.update(pm["properties"])
+                parent_managed = dict(pm["managed"])
+        props_elem = root.find("{*}properties")
+        if props_elem is not None:
+            for child in props_elem:
+                tag = child.tag.rsplit("}", 1)[-1]
+                if child.text:
+                    props[tag] = child.text.strip()
+        # خصائص بتشير لخصائص تانية
+        for k in list(props):
+            props[k] = _subst(props[k], props)
+        model["properties"] = props
+        model["packaging"] = _pom_text(root, "packaging") or "jar"
+
+        def read_deps(container):
+            out = []
+            if container is None:
+                return out
+            for dep in container.findall("{*}dependency"):
+                exclusions = set()
+                excl = dep.find("{*}exclusions")
+                if excl is not None:
+                    for ex in excl.findall("{*}exclusion"):
+                        exclusions.add((_pom_text(ex, "groupId"),
+                                        _pom_text(ex, "artifactId")))
+                out.append({
+                    "group": _subst(_pom_text(dep, "groupId"), props),
+                    "artifact": _subst(_pom_text(dep, "artifactId"), props),
+                    "version": _subst(_pom_text(dep, "version"), props),
+                    "scope": _pom_text(dep, "scope") or "compile",
+                    "type": _pom_text(dep, "type") or "jar",
+                    "classifier": _subst(_pom_text(dep, "classifier"), props),
+                    "optional": (_pom_text(dep, "optional") or "")
+                    .lower() == "true",
+                    "exclusions": exclusions,
+                })
+            return out
+
+        managed = dict(parent_managed)
+        dm = root.find("{*}dependencyManagement")
+        if dm is not None:
+            for dep in read_deps(dm.find("{*}dependencies")):
+                if dep["scope"] == "import" and dep["type"] == "pom" \
+                        and dep["version"] and "${" not in dep["version"]:
+                    bom = self.model(dep["group"], dep["artifact"],
+                                     dep["version"], depth + 1)
+                    for k, v in bom["managed"].items():
+                        managed.setdefault(k, v)
+                elif dep["version"]:
+                    managed[(dep["group"], dep["artifact"])] = dep["version"]
+        model["managed"] = managed
+        model["dependencies"] = read_deps(root.find("{*}dependencies"))
+        return model
+
+
+def _lock_sha_map(project_dir):
+    try:
+        lock = read_lock(project_dir)
+    except SahlError:
+        return {}
+    out = {}
+    if not lock:
+        return out
+    for entry in lock.get("dependencies", []) + lock.get("resolved", []):
+        if entry.get("coordinate") and entry.get("sha256"):
+            out[entry["coordinate"]] = entry["sha256"]
+    return out
+
+
+def _version_key(version):
+    """مفتاح مقارنة إصدارات تقريبي (زي Gradle: الأعلى بيكسب المتعدي)."""
+    base, _, qual = str(version).partition("-")
+    nums = []
+    for part in base.split("."):
+        m = re.match(r"(\d+)", part)
+        nums.append(int(m.group(1)) if m else 0)
+    while len(nums) < 4:
+        nums.append(0)
+    q = qual.lower()
+    rank = 4
+    for i, tag in enumerate(("alpha", "beta", "milestone", "rc",
+                             "snapshot")):
+        if q.startswith(tag):
+            rank = i if tag != "snapshot" else 3
+            break
+    return (tuple(nums), rank, q)
+
+
+def resolve_dependencies(project_dir, report=None, fetch=False,
+                         fetcher=None, missing_ok=False):
+    """يحل التبعيات المعلنة (+ المتعدية) لملفات AAR/JAR فعلية في الكاش.
+
+    fetch=False (افتراضي): كاش أوفلاين بس، مفيش شبكة أبداً، والناقص
+    خطأ واضح بأمر التنزيل. fetch=True: ينزل من المستودعات للكاش.
+    fetcher(url)->bytes حقن للاختبارات (بديل الشبكة).
+    بيرجع ResolvedReport؛ sha256 بيتحقق ضد المعلن وضد القفل.
+    """
+    if report is None:
+        report = load_project_deps(project_dir)
+    if report.errors:
+        raise SahlError("تبعيات فيها أخطاء:\n- " + "\n- ".join(report.errors))
+    result = ResolvedReport(warnings=list(report.warnings))
+    if not report.dependencies:
+        return result
+    cache = ensure_cache_dir(project_dir) if fetch \
+        else offline_cache_dir(project_dir)
+    repos = repositories_for(report)
+    poms = _PomResolver(cache, repos, fetch, fetcher, result.warnings)
+    lock_sha = _lock_sha_map(project_dir)
+
+    # طابور BFS: المباشر الأول (بيكسب التعارض)، بعدين المتعدي
+    queue = []
+    for dep in report.dependencies:
+        if dep.kind == "git":
+            result.missing.append(
+                f"«{dep.name}»: تبعية git مش بتتربط تلقائياً — "
+                "هاتها يدوياً وحط الـAAR/JAR كتبعية محلية (path).")
+            continue
+        if dep.scope == "testImplementation":
+            result.warnings.append(
+                f"«{dep.name}»: testImplementation بره الـAPK، اتخطت.")
+            continue
+        if dep.kind == "local":
+            full = os.path.normpath(os.path.join(project_dir, dep.path))
+            files = []
+            if os.path.isfile(full) and full.lower().endswith((".aar", ".jar")):
+                files = [full]
+            elif os.path.isdir(full):
+                files = sorted(os.path.join(full, fn)
+                               for fn in os.listdir(full)
+                               if fn.lower().endswith((".aar", ".jar")))
+            if not files:
+                result.missing.append(
+                    f"«{dep.name}»: محلي «{dep.path}» مش .aar/.jar "
+                    "(ولا مجلد فيه واحد) — مش هيتربط.")
+                continue
+            for path in files:
+                art = ResolvedArtifact(
+                    group="local", artifact=os.path.splitext(
+                        os.path.basename(path))[0],
+                    version=dep.version or "local",
+                    packaging="aar" if path.lower().endswith(".aar")
+                    else "jar",
+                    path=path, sha256=sha256_file(path),
+                    size_bytes=os.path.getsize(path), direct=True,
+                    scope=dep.scope, compile=dep.scope in COMPILE_SCOPES,
+                    runtime=dep.scope in RUNTIME_SCOPES, local=True)
+                if dep.sha256 and dep.sha256.lower() != art.sha256:
+                    raise SahlError(
+                        f"«{dep.name}»: sha256 المعلن مش مطابق للملف "
+                        "المحلي — وقفنا الربط.")
+                result.artifacts.append(art)
+            continue
+        queue.append({
+            "group": dep.group, "artifact": dep.artifact,
+            "version": dep.version, "scope": dep.scope, "direct": dep,
+            "compile": dep.scope in COMPILE_SCOPES,
+            "runtime": dep.scope in RUNTIME_SCOPES,
+            "exclusions": frozenset(), "via": None, "classifier": None,
+        })
+
+    chosen = {}       # (group, artifact, classifier) -> ResolvedArtifact
+    processed = {}    # coordinate -> (compile, runtime) اللي اتعالجت
+    warned_conflicts = set()
+    while queue:
+        item = queue.pop(0)
+        key = (item["group"], item["artifact"], item["classifier"])
+        if key in chosen:
+            prev = chosen[key]
+            if prev.version != item["version"]:
+                # المباشر المثبّت من المستخدم بيكسب دايماً؛ بين المتعديات
+                # الأعلى بيكسب (زي Gradle) عشان مكتبة متطلبش API أحدث
+                # من اللي اتربط فعلاً.
+                if not prev.direct and not item["direct"] and \
+                        _version_key(item["version"]) > \
+                        _version_key(prev.version):
+                    warn_key = (key, prev.version, item["version"])
+                    if warn_key not in warned_conflicts:
+                        warned_conflicts.add(warn_key)
+                        result.warnings.append(
+                            f"تعارض متعدي {item['group']}:"
+                            f"{item['artifact']}: رقينا {prev.version} -> "
+                            f"{item['version']} (الأعلى بيكسب، جت من "
+                            f"{item['via']}).")
+                    if prev in result.artifacts:
+                        result.artifacts.remove(prev)
+                    del chosen[key]
+                    # كمّل لتحت: حل الإصدار الأعلى من جديد
+                else:
+                    warn_key = (key, prev.version, item["version"])
+                    if warn_key not in warned_conflicts:
+                        warned_conflicts.add(warn_key)
+                        result.warnings.append(
+                            f"تعارض متعدي {item['group']}:"
+                            f"{item['artifact']}: اخترنا {prev.version} "
+                            f"(المباشر/الأعلى) وسبنا {item['version']} "
+                            f"اللي جت من {item['via']}.")
+                    continue
+            if key in chosen:
+                # نفس الإصدار: وسع الصلاحيات لو جت تاني بـscope أوسع،
+                # وعيد معالجة متعدياتها بالصلاحيات الجديدة
+                expanded = (prev.compile or item["compile"],
+                            prev.runtime or item["runtime"])
+                if expanded != (prev.compile, prev.runtime):
+                    prev.compile, prev.runtime = expanded
+                    if processed.get(prev.coordinate) != expanded:
+                        queue.append({**item, "version": prev.version,
+                                      "compile": expanded[0],
+                                      "runtime": expanded[1],
+                                      "direct": None})
+                continue
+            # ترقية إصدار متعدي: كمّل حل الإصدار الأعلى من جديد تحت
+
+        group, artifact, version = item["group"], item["artifact"], \
+            item["version"]
+        coord = f"{group}:{artifact}:{version}"
+        model = poms.model(group, artifact, version)
+        packaging = model["packaging"]
+        if packaging == "bundle":
+            packaging = "jar"
+        path, ext = _find_cached(cache, group, artifact, version,
+                                 item["classifier"])
+        repo = url = None
+        if path is None:
+            if not fetch:
+                result.missing.append(
+                    f"{coord} مش في الكاش الأوفلاين ({cache})")
+                # سجلها مختارة عشان منكررش الرسالة، من غير ملف
+                chosen[key] = ResolvedArtifact(
+                    group=group, artifact=artifact, version=version,
+                    packaging=packaging or "jar", direct=bool(item["direct"]),
+                    scope=item["scope"], compile=item["compile"],
+                    runtime=item["runtime"], classifier=item["classifier"],
+                    via=item["via"])
+                continue
+            exts = [packaging] if packaging in ("aar", "jar") \
+                else ["aar", "jar"]
+            last = None
+            for ext_try in exts:
+                dest = _cache_file(cache, group, artifact, version,
+                                   ext_try, item["classifier"])
+                # المستودع اللي خدم الـPOM الأول، بعدين الباقي
+                ordered = ([model["repo"]] if model["repo"] else []) + \
+                    [r for r in repos if r != model["repo"]]
+                try:
+                    repo, url = _fetch_first(ordered, group, artifact,
+                                             version, ext_try, dest,
+                                             fetcher, item["classifier"])
+                    path, ext = dest, ext_try
+                    break
+                except _NotFound as e:
+                    last = e
+            if path is None:
+                result.missing.append(
+                    f"{coord} مش موجود في المستودعات "
+                    f"({', '.join(repos)}) — اتأكد من الإحداثيات "
+                    f"والإصدار. ({last})")
+                chosen[key] = ResolvedArtifact(
+                    group=group, artifact=artifact, version=version,
+                    packaging=packaging or "jar", direct=bool(item["direct"]),
+                    scope=item["scope"], compile=item["compile"],
+                    runtime=item["runtime"], classifier=item["classifier"],
+                    via=item["via"])
+                continue
+        else:
+            # ملف كاش موجود: استرجع مصدره من sidecar لو موجود
+            sidecar = path + ".json"
+            if os.path.isfile(sidecar):
+                try:
+                    meta = json.load(open(sidecar, encoding="utf-8"))
+                    repo, url = meta.get("repository"), meta.get("url")
+                except (json.JSONDecodeError, OSError):
+                    pass
+        art = ResolvedArtifact(
+            group=group, artifact=artifact, version=version,
+            packaging=ext, path=path, sha256=sha256_file(path),
+            size_bytes=os.path.getsize(path), repository=repo, url=url,
+            direct=bool(item["direct"]), scope=item["scope"],
+            compile=item["compile"], runtime=item["runtime"],
+            classifier=item["classifier"], via=item["via"])
+        # تحقق البصمات: المعلن في sahl.json والقفل
+        direct_dep = item["direct"]
+        if direct_dep is not None and direct_dep.sha256 \
+                and direct_dep.sha256.lower() != art.sha256:
+            raise SahlError(
+                f"«{direct_dep.name}»: sha256 المعلن في sahl.json مش "
+                f"مطابق للملف المنزل {coord} — وقفنا (مصدر متبدل؟).")
+        locked = lock_sha.get(art.coordinate)
+        if locked and locked != art.sha256:
+            if fetch:
+                result.warnings.append(
+                    f"{coord}: بصمة الملف مختلفة عن القفل — القفل "
+                    "هيتحدث بالبصمة الجديدة (راجعها).")
+            else:
+                raise SahlError(
+                    f"{coord}: بصمة ملف الكاش مختلفة عن sahl.lock.json "
+                    "— الملف اتبدل. امسحه من الكاش ونزله بـ "
+                    "sahlc deps --fetch لو التغيير مقصود.")
+        if art.size_bytes and art.size_bytes >= 50 * 1024 * 1024:
+            result.warnings.append(
+                f"{coord}: ملف ضخم {art.size_bytes / 1048576:.0f}MB — "
+                "هيكبر الـAPK والتنزيل على المستخدم جداً.")
+        if fetch and url:
+            with open(path + ".json", "w", encoding="utf-8") as f:
+                json.dump({"repository": repo, "url": url,
+                           "sha256": art.sha256}, f, indent=2)
+                f.write("\n")
+        chosen[key] = art
+        result.artifacts.append(art)
+        processed[art.coordinate] = (art.compile, art.runtime)
+
+        # التبعيات المتعدية من الـPOM
+        if not model["dependencies"] and not os.path.isfile(
+                _cache_file(cache, group, artifact, version, "pom")):
+            result.warnings.append(
+                f"{coord}: مفيش POM متاح — التبعيات المتعدية مش "
+                "معروفة ومش هتتربط (نزل بـ --fetch عشان ييجي الـPOM).")
+        for sub in model["dependencies"]:
+            if sub["optional"] or sub["scope"] in (
+                    "test", "provided", "system", "import"):
+                continue
+            if (sub["group"], sub["artifact"]) in item["exclusions"]:
+                continue
+            sub_version = sub["version"] or model["managed"].get(
+                (sub["group"], sub["artifact"]))
+            if not sub_version or "${" in str(sub_version):
+                result.warnings.append(
+                    f"{coord}: تبعية متعدية {sub['group']}:"
+                    f"{sub['artifact']} من غير إصدار معروف — اتخطت.")
+                continue
+            if _is_dynamic(sub_version):
+                single = re.match(r"^\[([^\],]+)\]$", sub_version)
+                if single:
+                    sub_version = single.group(1)
+                else:
+                    result.warnings.append(
+                        f"{coord}: إصدار متعدي نطاقي {sub['group']}:"
+                        f"{sub['artifact']}:{sub_version} — سهل مبيحلش "
+                        "نطاقات، ثبته صراحة في sahl.json لو محتاجه.")
+                    continue
+            queue.append({
+                "group": sub["group"], "artifact": sub["artifact"],
+                "version": sub_version, "scope": sub["scope"],
+                "direct": None,
+                "compile": item["compile"] and sub["scope"] == "compile",
+                "runtime": item["runtime"]
+                and sub["scope"] in ("compile", "runtime"),
+                "exclusions": item["exclusions"] | frozenset(
+                    sub["exclusions"]),
+                "via": coord, "classifier": sub["classifier"],
+            })
+
+    if result.missing and not missing_ok:
+        raise SahlError(
+            "تبعيات ناقصة ومش هتنزل لوحدها (حصة النت):\n- "
+            + "\n- ".join(result.missing)
+            + f"\nنزلها صراحة: python3 sahlc.py deps {project_dir} "
+              "--fetch   (أو build --fetch-deps)")
+    return result
 
 
 def gradle_lines(report):

@@ -1,0 +1,12 @@
+{
+  "name": "برهان لوتي",
+  "package": "com.mostafa.lottieproof",
+  "entry": "src/main.sahl",
+  "version": "1.0.0",
+  "theme": "calm-light",
+  "assets": "assets",
+  "dependencies": [
+    {"name": "lottie", "version": "6.5.2"}
+  ],
+  "repositories": ["google()", "mavenCentral()"]
+}

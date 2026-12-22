@@ -17,3 +17,6 @@ Plan waves: (1) language correctness+features, Maven/AAR Lottie, tools LSP/REPL,
 
 ## 00:41 wave1-C done
 REPL, LSP, VSCode ext, incremental cache, stdlib json/regex/crypto/time/http. Tests +27. Note: stdlib new fns interpreter-only until codegen wiring; test_compiler transient fail from parallel project.py edit.
+
+## 00:51 wave1-B done
+Real Maven/AAR linking + Lottie 6.5.2 proof APK 7.62MB (44 artifacts), dex verified, not device-run. GeckoView arm64 AAR 94MB measured HEAD only, not downloaded. Tests +11.
