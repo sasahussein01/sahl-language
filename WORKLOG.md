@@ -47,3 +47,6 @@ Emulator rebooted TCG 14.4min boot; Browser/Showcase/Yawmy installed+launched+sc
 
 ## 01:55 wave3 started
 Perf/string-builder+const/slicing/ternary/power, GeckoView+AAB attempt, native/JNI+security, docs/guide/comparison/CHANGELOG.
+
+## 01:56 wave3 docs done
+Learn-in-30-min (14/14 snippets verified), honest comparison, CHANGELOG, coverage matrix, README/AGENTS 1.0. Test-count placeholder + version bump pending final.
