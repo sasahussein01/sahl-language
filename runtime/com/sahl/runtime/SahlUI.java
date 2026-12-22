@@ -21,7 +21,9 @@ import android.view.animation.DecelerateInterpolator;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.EditText;
+import android.widget.BaseAdapter;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -135,7 +137,7 @@ public final class SahlUI {
     public static void applyTheme(Object theme) {
         if (theme == null) return;
         // اختيار المستخدم المحفوظ (بدل_السمة) يكسب سمة الكود/المشروع
-        if (theme instanceof String) theme = SahlDev.savedThemeOr(theme);
+        if (theme instanceof String && !themeFallback) theme = SahlDev.savedThemeOr(theme);
         if (theme instanceof ThemeColors) {
             ThemeColors t = (ThemeColors) theme;
             ACCENT = parseColor(t.accent, ACCENT);
@@ -146,6 +148,11 @@ public final class SahlUI {
             String name = SahlRT.text(theme);
             if (name.startsWith("#")) {
                 ACCENT = parseColor(name, ACCENT);
+            } else if (name.equals("dynamic") || name.equals("ديناميكي")
+                    || name.equals("ألوان_النظام") || name.equals("الوان_النظام")
+                    || name.equals("dynamic-dark") || name.equals("ديناميكي_داكن")
+                    || name.equals("system") || name.equals("نظام")) {
+                applyDynamicTheme(name);
             } else if (name.equals("night") || name.equals("ليلي")) {
                 BG = 0xFF121613; SURFACE = 0xFF1C211D; SURFACE_HIGH = 0xFF262C27;
                 TEXT = 0xFFE7EDE7; TEXT_DIM = 0xFFA7B3A8; OUTLINE = 0xFF333B34;
@@ -195,9 +202,99 @@ public final class SahlUI {
         }
     }
 
+    /** يدعم_ألوان_النظام(): Material You dynamic color متاح من Android 12 (API 31). */
+    public static Object supportsDynamicColor() {
+        return Build.VERSION.SDK_INT >= 31;
+    }
+    /** الوضع_الداكن(): هل الخلفية الحالية داكنة؟ */
+    public static Object isDarkMode() {
+        double lum = 0.299 * Color.red(BG) + 0.587 * Color.green(BG)
+                + 0.114 * Color.blue(BG);
+        return lum < 128;
+    }
+    /** بدل_الوضع_الليلي(): تبديل فاتح/داكن مع الحفظ (بدل_السمة بيحفظ ويعيد الإنشاء). */
+    public static Object toggleDarkMode() {
+        return SahlDev.switchTheme((Boolean) isDarkMode() ? "calm-light" : "calm-dark");
+    }
+    /**
+     * Material3 dynamic color: ألوان نظام Android 12+ الحقيقية
+     * (system_accent1/neutral1) من غير مكتبة Material Components.
+     * "نظام"/system: يتبع وضع الجهاز الليلي بألوان هادية.
+     * لو API أقل من 31 أو مفيش Activity: يرجع للهادي الفاتح/الداكن بصراحة.
+     */
+    private static boolean themeFallback = false;
+    private static void applyDynamicTheme(String name) {
+        boolean wantDark = name.equals("dynamic-dark") || name.equals("ديناميكي_داكن");
+        Activity a = SahlRT.activity;
+        if (name.equals("system") || name.equals("نظام")) {
+            int mode = a == null ? 0 : (a.getResources().getConfiguration().uiMode
+                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK);
+            wantDark = mode == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+            if (Build.VERSION.SDK_INT < 31 || a == null) {
+                themeFallback = true;
+                try { applyTheme(wantDark ? "calm-dark" : "calm-light"); }
+                finally { themeFallback = false; }
+                return;
+            }
+        }
+        if (Build.VERSION.SDK_INT < 31 || a == null) {
+            // لا ألوان نظام قبل Android 12 — بديل هادي بنفس الروح
+            themeFallback = true;
+            try { applyTheme(wantDark ? "calm-dark" : "calm-light"); }
+            finally { themeFallback = false; }
+            return;
+        }
+        if (wantDark) {
+            ACCENT = a.getColor(android.R.color.system_accent1_200);
+            ON_ACCENT = a.getColor(android.R.color.system_accent1_800);
+            ACCENT_SOFT = a.getColor(android.R.color.system_accent1_700);
+            BG = a.getColor(android.R.color.system_neutral1_900);
+            SURFACE = a.getColor(android.R.color.system_neutral1_800);
+            SURFACE_HIGH = a.getColor(android.R.color.system_neutral1_700);
+            TEXT = a.getColor(android.R.color.system_neutral1_50);
+            TEXT_DIM = a.getColor(android.R.color.system_neutral2_200);
+            OUTLINE = a.getColor(android.R.color.system_neutral2_700);
+        } else {
+            ACCENT = a.getColor(android.R.color.system_accent1_600);
+            ON_ACCENT = a.getColor(android.R.color.system_accent1_0);
+            ACCENT_SOFT = a.getColor(android.R.color.system_accent1_50);
+            BG = a.getColor(android.R.color.system_neutral1_10);
+            SURFACE = a.getColor(android.R.color.system_neutral1_0);
+            SURFACE_HIGH = a.getColor(android.R.color.system_neutral1_50);
+            TEXT = a.getColor(android.R.color.system_neutral1_900);
+            TEXT_DIM = a.getColor(android.R.color.system_neutral2_700);
+            OUTLINE = a.getColor(android.R.color.system_neutral2_100);
+        }
+        GRAD_A = ACCENT; GRAD_B = ACCENT_SOFT; RADIUS = 20f;
+    }
+
     public static int dp(Context c, float v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v,
                 c.getResources().getDisplayMetrics());
+    }
+
+    // ---------- إمكانية الوصول (accessibility) ----------
+    /** وصف_وصول(عنصر, "نص"): وصف لقارئ الشاشة. */
+    public static Object describe(Object view, Object text) {
+        if (view instanceof View) {
+            ((View) view).setContentDescription(SahlRT.text(text));
+            ((View) view).setImportantForAccessibility(
+                    View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        }
+        return view;
+    }
+    /** عنوان_وصول(عنصر): يعلم العنصر كعنوان لقارئ الشاشة (API 28+). */
+    public static Object accessibilityHeading(Object view) {
+        if (view instanceof View && Build.VERSION.SDK_INT >= 28)
+            ((View) view).setAccessibilityHeading(true);
+        return view;
+    }
+    static void a11y(View v, Object label) {
+        if (label != null && !SahlRT.text(label).isEmpty())
+            v.setContentDescription(SahlRT.text(label));
+    }
+    static void decorative(View v) {
+        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
     public static GradientDrawable rounded(int color, float radiusDp, Context c) {
@@ -224,6 +321,7 @@ public final class SahlUI {
         SahlRT.activity = activity;
         applyTheme(SahlDev.savedThemeOr(theme));
         PAGES.clear(); NAV_STACK.clear(); NAV_BUTTONS.clear(); currentPage = null;
+        ALL_REGIONS.clear(); TRACKING.clear();
         SahlRT.activity = activity;
         appTitle = title == null ? "" : SahlRT.text(title);
         if (Build.VERSION.SDK_INT >= 17)
@@ -302,6 +400,7 @@ public final class SahlUI {
         t.setTypeface(font(true));
         t.setTextColor(TEXT);
         t.setLineSpacing(0, 1.4f);
+        a11y(t, text); accessibilityHeading(t);
         parent.addView(t, lp(parent, 12));
         enter(t, parent.getChildCount());
         return t;
@@ -373,6 +472,7 @@ public final class SahlUI {
 
     public static View spacer(ViewGroup parent, Object heightDp) {
         View v = new View(parent.getContext());
+        decorative(v);
         int h = heightDp instanceof Number ? (int) SahlRT.num(heightDp) : 16;
         parent.addView(v, new LinearLayout.LayoutParams(1, dp(parent.getContext(), h)));
         return v;
@@ -388,6 +488,7 @@ public final class SahlUI {
         b.setTypeface(font(true));
         b.setTextColor(ON_ACCENT);
         b.setAllCaps(false);
+        a11y(b, label);
         b.setMinHeight(dp(c, 48));
         b.setPadding(dp(c, 18), dp(c, 10), dp(c, 18), dp(c, 10));
         GradientDrawable bg = rounded(ACCENT, 999, c);
@@ -425,6 +526,7 @@ public final class SahlUI {
         Context c = parent.getContext();
         EditText e = new EditText(c);
         e.setHint(SahlRT.text(hint));
+        a11y(e, hint);
         e.setTextSize(15);
         e.setTextColor(TEXT);
         e.setHintTextColor(TEXT_DIM);
@@ -444,6 +546,7 @@ public final class SahlUI {
     public static View icon(ViewGroup parent, Object name, Object sizeDp) {
         Context c = parent.getContext();
         IconView v = new IconView(c, SahlRT.text(name), ACCENT);
+        a11y(v, SahlRT.text(name).replace('_', ' '));
         int s = dp(c, sizeDp instanceof Number ? (float) SahlRT.num(sizeDp) : 28);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(s, s);
         p.topMargin = dp(c, 10);
@@ -459,6 +562,7 @@ public final class SahlUI {
                 c, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100);
         bar.setProgress(clampPercent(percent));
+        bar.setContentDescription("تقدم " + clampPercent(percent) + "٪");
         bar.getProgressDrawable().setColorFilter(ACCENT,
                 android.graphics.PorterDuff.Mode.SRC_IN);
         LinearLayout.LayoutParams p = lp(parent, 12);
@@ -472,6 +576,7 @@ public final class SahlUI {
         if (view instanceof android.widget.ProgressBar) {
             final android.widget.ProgressBar bar = (android.widget.ProgressBar) view;
             final int target = clampPercent(percent);
+            bar.setContentDescription("تقدم " + target + "٪");
             bar.post(() -> android.animation.ObjectAnimator
                     .ofInt(bar, "progress", bar.getProgress(), target)
                     .setDuration(350).start());
@@ -489,6 +594,8 @@ public final class SahlUI {
         Context c = parent.getContext();
         android.widget.Switch sw = new android.widget.Switch(c);
         sw.setText(SahlRT.text(label));
+        a11y(sw, label);
+        sw.setMinHeight(dp(c, 48));
         sw.setTextSize(15);
         sw.setTextColor(TEXT);
         sw.setPadding(dp(c, 8), dp(c, 12), dp(c, 8), dp(c, 12));
@@ -548,6 +655,7 @@ public final class SahlUI {
         p.setOrientation(LinearLayout.VERTICAL);
         parent.addView(p, lp(parent, 4));
         String key = SahlRT.text(name);
+        p.setContentDescription(key);
         PAGES.put(key, p);
         if (currentPage == null) {
             currentPage = key;
@@ -558,19 +666,65 @@ public final class SahlUI {
         return p;
     }
 
-    /** تنقل "الاسم": إظهار صفحة وإخفاء الباقي + تحديث العنوان. */
+    private static final int NAV_STACK_MAX = 50;
+
+    /**
+     * تنقل "الاسم": إظهار صفحة وإخفاء الباقي + تحديث العنوان.
+     * مكدس رجوع حقيقي: نفس الصفحة متتكررش، ولو الهدف موجود أصلاً في
+     * المكدس بنرجع له (pop-to) بدل ما المكدس يكبر للأبد من شريط التنقل،
+     * وسقف 50 خطوة. زر رجوع الجهاز بيستخدم نفس المكدس (handleBack).
+     */
     public static void navigate(Object name) {
         String key = SahlRT.text(name);
-        LinearLayout target = PAGES.get(key);
-        if (target == null) { toast("مفيش صفحة اسمها " + key); return; }
-        if (currentPage != null && !currentPage.equals(key)) NAV_STACK.add(currentPage);
+        if (!PAGES.containsKey(key)) { toast("مفيش صفحة اسمها " + key); return; }
+        if (key.equals(currentPage)) return;
+        int existing = NAV_STACK.lastIndexOf(key);
+        if (existing >= 0) {
+            while (NAV_STACK.size() > existing) NAV_STACK.remove(NAV_STACK.size() - 1);
+        } else if (currentPage != null) {
+            NAV_STACK.add(currentPage);
+            while (NAV_STACK.size() > NAV_STACK_MAX) NAV_STACK.remove(0);
+        }
         showPage(key);
     }
 
-    /** ارجع: الصفحة السابقة في مكدس التنقل. */
-    public static void back() {
-        if (NAV_STACK.isEmpty()) return;
+    /** تنقل_بدون_رجوع "الاسم": استبدال الصفحة الحالية من غير دفعها في المكدس. */
+    public static void navigateReplace(Object name) {
+        String key = SahlRT.text(name);
+        if (!PAGES.containsKey(key)) { toast("مفيش صفحة اسمها " + key); return; }
+        NAV_STACK.remove(key);
+        showPage(key);
+    }
+
+    /** ارجع: الصفحة السابقة في مكدس التنقل. يرجع صح لو رجع فعلاً. */
+    public static Object back() {
+        if (NAV_STACK.isEmpty()) return false;
         showPage(NAV_STACK.remove(NAV_STACK.size() - 1));
+        return true;
+    }
+
+    /** ارجع_لـ "الاسم": رجوع لصفحة معينة في المكدس (أو لها مباشرة لو مش فيه). */
+    public static Object backTo(Object name) {
+        String key = SahlRT.text(name);
+        if (!PAGES.containsKey(key)) { toast("مفيش صفحة اسمها " + key); return false; }
+        int existing = NAV_STACK.lastIndexOf(key);
+        if (existing >= 0) {
+            while (NAV_STACK.size() > existing) NAV_STACK.remove(NAV_STACK.size() - 1);
+        } else {
+            NAV_STACK.clear();
+        }
+        showPage(key);
+        return true;
+    }
+
+    /** الصفحة_الحالية() / عمق_التنقل() / امسح_مكدس_التنقل() */
+    public static Object currentPageName() { return currentPage == null ? "" : currentPage; }
+    public static Object navDepth() { return (long) NAV_STACK.size(); }
+    public static Object clearNavStack() { NAV_STACK.clear(); return true; }
+
+    /** زر رجوع الجهاز: صح لو المكدس اتعامل معاه، غلط لو التطبيق يقفل. */
+    public static boolean handleBack() {
+        return Boolean.TRUE.equals(back());
     }
 
     private static void showPage(String key) {
@@ -581,8 +735,11 @@ public final class SahlUI {
         currentPage = key;
         if (titleView != null)
             titleView.setText(appTitle.isEmpty() ? key : appTitle + " — " + key);
+        if (target != null && Build.VERSION.SDK_INT >= 16)
+            target.announceForAccessibility(key);
         for (Button b : NAV_BUTTONS) {
             boolean active = key.equals(b.getTag());
+            b.setSelected(active);
             b.setTextColor(active ? ACCENT : TEXT_DIM);
             b.setBackground(rounded(active ? ACCENT_SOFT : Color.TRANSPARENT, 999, b.getContext()));
         }
@@ -604,6 +761,7 @@ public final class SahlUI {
             final String label = SahlRT.text(labels[i]);
             Button b = new Button(c);
             b.setText(label);
+            b.setContentDescription(label);
             b.setTag(label);
             b.setTextSize(13);
             b.setAllCaps(false);
@@ -689,6 +847,7 @@ public final class SahlUI {
             TextView t = new TextView(a);
             t.setText(SahlRT.text(title));
             t.setTextSize(19); t.setTypeface(font(true)); t.setTextColor(TEXT);
+            a11y(t, title); accessibilityHeading(t);
             box.addView(t);
             if (text != null && !SahlRT.text(text).isEmpty()) {
                 TextView body = new TextView(a);
@@ -777,6 +936,7 @@ public final class SahlUI {
         b.setTypeface(font(false));
         b.setTextColor(TEXT);
         b.setAllCaps(false);
+        a11y(b, label);
         b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         b.setMinHeight(dp(c, 52));
         b.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
@@ -819,6 +979,8 @@ public final class SahlUI {
         LinearLayout row = new LinearLayout(c);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
+        a11y(row, subtitle == null ? name
+                : SahlRT.text(name) + "، " + SahlRT.text(subtitle));
         parent.addView(row, lp(parent, 14));
         TextView circle = new TextView(c);
         String n = SahlRT.text(name);
@@ -858,7 +1020,8 @@ public final class SahlUI {
         b.setTextSize(14);
         b.setTextColor(ACCENT);
         b.setAllCaps(false);
-        b.setMinHeight(dp(c, 42));
+        a11y(b, label);
+        b.setMinHeight(dp(c, 48));
         b.setPadding(dp(c, 16), dp(c, 8), dp(c, 16), dp(c, 8));
         GradientDrawable bg = rounded(ACCENT_SOFT, 999, c);
         bg.setStroke(dp(c, 1), OUTLINE);
@@ -895,6 +1058,7 @@ public final class SahlUI {
     /** فاصل: خط فاصل هادي. */
     public static View divider(ViewGroup parent) {
         View v = new View(parent.getContext());
+        decorative(v);
         v.setBackgroundColor(OUTLINE);
         LinearLayout.LayoutParams p = lp(parent, 14);
         p.height = Math.max(1, dp(parent.getContext(), 1));
@@ -919,6 +1083,262 @@ public final class SahlUI {
         parent.addView(t, p);
         enter(t, parent.getChildCount());
         return t;
+    }
+
+
+    // ---------- حالة تفاعلية إعلانية (حالة / منطقة_تفاعلية) ----------
+    /**
+     * تفاعلي(قيمة) / عداد_حالة(0): حامل حالة. قيمة_الحالة بتقرأ (وبتسجل المنطقة
+     * التفاعلية اللي بتتبني دلوقتي كمعتمدة عليها)، وعين_الحالة بتغير
+     * وبتعيد بناء المناطق المعتمدة بس — زي Compose/React بس بأدوات
+     * أندرويد الأصلية. التغيير لنفس القيمة مبيعملش إعادة بناء.
+     */
+    public static final class State {
+        Object value;
+        final java.util.LinkedHashSet<ReactiveRegion> dependents =
+                new java.util.LinkedHashSet<>();
+        final java.util.LinkedHashMap<Long, Object> listeners =
+                new java.util.LinkedHashMap<>();
+        long nextListener = 1;
+        State(Object initial) { value = initial; }
+    }
+
+    /** المنطقة اللي بتتبني حالياً (لاكتشاف الاعتماديات تلقائياً). */
+    private static final java.util.ArrayDeque<ReactiveRegion> TRACKING =
+            new java.util.ArrayDeque<>();
+    private static final java.util.LinkedHashSet<ReactiveRegion> ALL_REGIONS =
+            new java.util.LinkedHashSet<>();
+
+    public static Object state(Object initial) { return new State(initial); }
+
+    private static State asState(Object o, String fn) {
+        if (o instanceof State) return (State) o;
+        throw new IllegalArgumentException(
+                fn + " محتاجة حالة من تفاعلي(...) — جالها: " + SahlRT.text(o));
+    }
+
+    /** قيمة_الحالة(ح): قراءة + تسجيل اعتماد المنطقة الحالية إن وجدت. */
+    public static Object stateValue(Object o) {
+        State st = asState(o, "قيمة_الحالة");
+        ReactiveRegion region = TRACKING.peek();
+        if (region != null) {
+            st.dependents.add(region);
+            region.dependencies.add(st);
+        }
+        return st.value;
+    }
+
+    /** عين_الحالة(ح, قيمة): تغيير + إعادة بناء المعتمدين + إشعار المشتركين. */
+    public static Object setState(Object o, Object value) {
+        State st = asState(o, "عين_الحالة");
+        if (java.util.Objects.equals(st.value, value)
+                || (st.value instanceof Number && value instanceof Number
+                    && SahlRT.num(st.value) == SahlRT.num(value))) {
+            return value; // نفس القيمة: مفيش إعادة بناء على الفاضي
+        }
+        st.value = value;
+        for (ReactiveRegion region : new ArrayList<>(st.dependents))
+            region.scheduleRebuild();
+        for (Object fn : new ArrayList<>(st.listeners.values())) {
+            try { SahlRT.callFn(fn, value); }
+            catch (Throwable e) { SahlRT.print("خطأ في عند_تغير_الحالة: " + e.getMessage()); }
+        }
+        return value;
+    }
+
+    /** زود_الحالة(ح, مقدار): عدّاد — مقدار افتراضي 1 (بيتظبط في المترجم). */
+    public static Object incState(Object o, Object amount) {
+        State st = asState(o, "زود_الحالة");
+        double by = amount instanceof Number ? SahlRT.num(amount) : 1;
+        double cur = st.value instanceof Number ? SahlRT.num(st.value) : 0;
+        double next = cur + by;
+        Object boxed = next == Math.floor(next) ? (Object) (long) next : (Object) next;
+        return setState(st, boxed);
+    }
+
+    /** عند_تغير_الحالة(ح, دالة(قيمة)): اشتراك، يرجع رقم الاشتراك للإلغاء. */
+    public static Object onStateChange(Object o, Object fn) {
+        State st = asState(o, "عند_تغير_الحالة");
+        long id = st.nextListener++;
+        st.listeners.put(id, fn);
+        return id;
+    }
+
+    /** الغ_اشتراك_الحالة(ح, رقم): إلغاء اشتراك سابق. */
+    public static Object offStateChange(Object o, Object id) {
+        State st = asState(o, "الغ_اشتراك_الحالة");
+        if (id instanceof Number) st.listeners.remove(((Number) id).longValue());
+        return true;
+    }
+
+    /** منطقة تفاعلية: حاوية بتتبني من دالة، وبتتعاد لوحدها عند تغير حالة قريتها. */
+    public static final class ReactiveRegion extends LinearLayout {
+        final Object builder;
+        final java.util.LinkedHashSet<State> dependencies =
+                new java.util.LinkedHashSet<>();
+        boolean rebuilding = false;
+        boolean dirtyAgain = false;
+        boolean scheduled = false;
+        ReactiveRegion(Context c, Object builder) {
+            super(c);
+            this.builder = builder;
+            setOrientation(VERTICAL);
+        }
+        void scheduleRebuild() {
+            if (rebuilding) { dirtyAgain = true; return; }
+            if (scheduled) return; // دمج التغييرات المتتالية في إعادة واحدة
+            scheduled = true;
+            post(() -> { scheduled = false; rebuild(); });
+        }
+        void rebuild() {
+            int guard = 0;
+            do {
+                dirtyAgain = false;
+                rebuilding = true;
+                for (State dep : dependencies) dep.dependents.remove(this);
+                dependencies.clear();
+                removeAllViews();
+                TRACKING.push(this);
+                pushContainer(this);
+                try { SahlRT.callFn(builder); }
+                catch (Throwable e) {
+                    SahlRT.print("خطأ في منطقة_تفاعلية: " + e.getMessage());
+                } finally {
+                    popContainer();
+                    TRACKING.pop();
+                    rebuilding = false;
+                }
+                // باني بيغير الحالة اللي بيقراها = حلقة؛ سقف صريح بدل تعليق
+            } while (dirtyAgain && ++guard < 10);
+            if (dirtyAgain) SahlRT.print(
+                    "منطقة_تفاعلية: وقفنا إعادة البناء بعد 10 مرات (حلقة حالة؟)");
+        }
+    }
+
+    /**
+     * منطقة_تفاعلية(دالة() { ...واجهة... }): بناء إعلاني — اكتب الواجهة
+     * من قيمة_الحالة، وأي عين_الحالة/زود_الحالة هيعيد بناء المنطقة دي بس.
+     */
+    public static Object reactiveRegion(ViewGroup parent, Object builder) {
+        ReactiveRegion region = new ReactiveRegion(parent.getContext(), builder);
+        parent.addView(region, lp(parent, 4));
+        ALL_REGIONS.add(region);
+        region.rebuild();
+        return region;
+    }
+
+    /** إعادة_بناء(): إعادة بناء كل المناطق التفاعلية يدوياً. */
+    public static Object rebuildAll() {
+        for (ReactiveRegion region : new ArrayList<>(ALL_REGIONS))
+            region.scheduleRebuild();
+        return true;
+    }
+
+    /** حدث_منطقة(منطقة): إعادة بناء منطقة واحدة يدوياً. */
+    public static Object rebuildRegion(Object region) {
+        if (region instanceof ReactiveRegion)
+            ((ReactiveRegion) region).scheduleRebuild();
+        return region;
+    }
+
+    // ---------- قائمة معاد تدويرها (RecyclerView-like بـ ListView) ----------
+    /**
+     * قائمة_معاد_تدويرها(عناصر, دالة(عنصر, موضع) { ...صف... }, ارتفاع؟):
+     * ListView حقيقية بمحول (adapter) بيعيد استخدام هيكل الصف
+     * (convertView) بدل بناء آلاف الصفوف — الصفوف الظاهرة بس بتتبني.
+     * بصراحة: هيكل الصف بيُعاد استخدامه ومحتواه بيتبني من جديد كل مرة
+     * (مش ViewHolder بمكونات ثابتة)، فهي مناسبة لقوائم طويلة بمحتوى خفيف.
+     * الارتفاع ثابت افتراضياً 420dp لأن الجذر ScrollView (قائمة جوه
+     * تمرير مبتتمددش لوحدها) — مرر ارتفاع تالت لو محتاج.
+     */
+    public static final class RecyclingAdapter extends BaseAdapter {
+        final Context context;
+        final Object builder;
+        java.util.List<Object> items = new ArrayList<>();
+        RecyclingAdapter(Context c, Object builder) {
+            context = c; this.builder = builder;
+        }
+        @Override public int getCount() { return items.size(); }
+        @Override public Object getItem(int position) { return items.get(position); }
+        @Override public long getItemId(int position) { return position; }
+        @Override public View getView(int position, View convertView, ViewGroup parent) {
+            LinearLayout row;
+            if (convertView instanceof LinearLayout) {
+                row = (LinearLayout) convertView;   // إعادة تدوير الهيكل
+                row.removeAllViews();
+            } else {
+                row = new LinearLayout(context);
+                row.setOrientation(LinearLayout.VERTICAL);
+                row.setPadding(dp(context, 16), dp(context, 12),
+                        dp(context, 16), dp(context, 12));
+                GradientDrawable bg = rounded(SURFACE, 18, context);
+                bg.setStroke(dp(context, 1), OUTLINE);
+                row.setBackground(bg);
+            }
+            Object item = items.get(position);
+            row.setContentDescription(SahlRT.text(item));
+            pushContainer(row);
+            try { SahlRT.callFn(builder, item, (long) position); }
+            catch (Throwable e) {
+                SahlRT.print("خطأ في صف قائمة_معاد_تدويرها: " + e.getMessage());
+            } finally { popContainer(); }
+            return row;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static java.util.List<Object> asItems(Object items, String fn) {
+        if (items == null) return new ArrayList<>();
+        if (items instanceof java.util.List)
+            return new ArrayList<>((java.util.List<Object>) items);
+        throw new IllegalArgumentException(
+                fn + " محتاجة قائمة عناصر — جالها: " + SahlRT.text(items));
+    }
+
+    public static Object recyclingList(ViewGroup parent, Object items,
+                                       Object builder, Object heightDp) {
+        Context c = parent.getContext();
+        ListView list = new ListView(c);
+        RecyclingAdapter adapter = new RecyclingAdapter(c, builder);
+        adapter.items = asItems(items, "قائمة_معاد_تدويرها");
+        list.setAdapter(adapter);
+        list.setDivider(null);
+        list.setDividerHeight(dp(c, 8));
+        list.setClipToPadding(false);
+        list.setContentDescription("قائمة فيها " + adapter.getCount() + " عنصر");
+        int h = heightDp instanceof Number ? (int) SahlRT.num(heightDp) : 420;
+        LinearLayout.LayoutParams p = lp(parent, 12);
+        p.height = dp(c, Math.max(80, h));
+        parent.addView(list, p);
+        return list;
+    }
+
+    /** حدث_قائمة_معاد_تدويرها(قائمة, عناصر_جديدة): تحديث البيانات وإعادة العرض. */
+    public static Object updateRecyclingList(Object view, Object items) {
+        if (view instanceof ListView
+                && ((ListView) view).getAdapter() instanceof RecyclingAdapter) {
+            RecyclingAdapter adapter =
+                    (RecyclingAdapter) ((ListView) view).getAdapter();
+            adapter.items = asItems(items, "حدث_قائمة_معاد_تدويرها");
+            adapter.notifyDataSetChanged();
+            ((ListView) view).setContentDescription(
+                    "قائمة فيها " + adapter.getCount() + " عنصر");
+        }
+        return view;
+    }
+
+    /** عند_ضغط_عنصر(قائمة, دالة(عنصر, موضع)): ضغطة صف كامل. */
+    public static Object onRecyclingItemClick(Object view, Object fn) {
+        if (view instanceof ListView) {
+            ListView list = (ListView) view;
+            list.setOnItemClickListener((parent, row, position, id) -> {
+                Object item = list.getAdapter() == null ? null
+                        : list.getAdapter().getItem(position);
+                try { SahlRT.callFn(fn, item, (long) position); }
+                catch (Throwable e) { SahlRT.print("خطأ: " + e.getMessage()); }
+            });
+        }
+        return view;
     }
 
     // ---------- Material icon rendering (SVG path subset parser) ----------

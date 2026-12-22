@@ -1,21 +1,26 @@
 """فحص دلالي (semantic): أسماء مكررة، استيراد مجهول، قواعد تطبيق/صفحات، أنواع، سمة/حركة."""
 import re
 
-from .ast_utils import (app_blocks, child_blocks, literal_type, split_type,
-                        stmt_exprs, stmt_extras, stmt_line,
-                        top_level_declarations, walk_exprs, walk_stmts)
+from .ast_utils import (COLLECTION_BUILTINS, app_blocks, child_blocks,
+                        literal_type, split_type, stmt_exprs, stmt_extras,
+                        stmt_line, top_level_declarations, walk_exprs,
+                        walk_stmts)
 from .errors import SahlError
 from .stdlib_registry import STDLIB_MODULES, is_stdlib_module
 
 KNOWN_TYPES = {"رقم", "نص", "منطقي", "قائمة", "قاموس", "فاضي", "اي", "أي",
-               "عنصر", "number", "string", "bool", "list", "dict", "any"}
+               "عنصر", "مدى", "دالة", "number", "string", "bool", "list",
+               "dict", "any", "range", "function"}
 _TYPE_ALIASES = {"number": "رقم", "string": "نص", "bool": "منطقي",
                  "list": "قائمة", "dict": "قاموس", "any": "اي"}
 THEME_NAMES = ("sage", "night", "sand", "ocean", "هادي", "ليلي", "رملي", "بحري",
                "mono-light", "mono-dark", "ابيض", "أبيض", "اسود", "أسود",
                "aurora-light", "aurora-dark", "نور", "نور_داكن",
                "calm-light", "calm-dark", "هادي_فاتح", "هادي_داكن",
-               "فاتح_مخصص", "داكن_مخصص")
+               "فاتح_مخصص", "داكن_مخصص",
+               # ألوان نظام ديناميكية Material You (1.0)
+               "dynamic", "dynamic-dark", "system",
+               "ديناميكي", "ديناميكي_داكن", "ألوان_النظام", "الوان_النظام", "نظام")
 ANIMATION_KINDS = ("ظهور", "انزلاق", "نبض", "تكبير", "دوران", "اهتزاز",
                    "fade", "slide", "pulse", "zoom", "rotate", "shake")
 THEME_KEYS = {"accent", "background", "surface", "text", "لون_اساسي", "خلفية", "سطح", "نص"}
@@ -28,7 +33,11 @@ def is_file_import(name):
 
 def _check_declarations(stmts, errors, scope_label):
     seen = {}
-    for kind, name, line in top_level_declarations(stmts):
+    decls = [(s[0], s[1], stmt_line(s)) for s in stmts
+             if s[0] in ("let", "class", "type_alias")
+             or (s[0] == "fun"
+                 and not stmt_extras(s).get("receiver_type"))]
+    for kind, name, line in decls:
         if name in seen:
             errors.append(SahlError(
                 f"اسم مكرر في {scope_label}: «{name}» معرف قبل كده (سطر {seen[name]})", line))
@@ -49,7 +58,8 @@ def _collect_declarations(stmts, imported_stmts=None):
             elif stmt[0] == "type_alias":
                 aliases.setdefault(stmt[1], stmt[2])
             elif stmt[0] == "fun":
-                functions.setdefault(stmt[1], stmt)
+                if not stmt_extras(stmt).get("receiver_type"):
+                    functions.setdefault(stmt[1], stmt)
                 type_params.update(stmt_extras(stmt).get("type_params", []))
     return classes, aliases, functions, type_params
 
@@ -108,6 +118,25 @@ def _check_types_and_params(stmts, errors, decls=None):
             if len(set(tp)) != len(tp):
                 errors.append(SahlError(
                     f"معاملات نوع مكررة في الدالة «{stmt[1]}»", stmt_line(stmt)))
+            for bound in extras.get("type_bounds", {}).values():
+                _check_hint(bound, stmt_line(stmt), errors, classes, aliases,
+                            type_params)
+            if extras.get("receiver_type"):
+                _check_hint(extras["receiver_type"], stmt_line(stmt), errors,
+                            classes, aliases, type_params)
+            # قيمة افتراضية حرفية مخالفة لنوع المعامل
+            for pname, default in extras.get("param_defaults", {}).items():
+                hint = extras.get("param_types", {}).get(pname)
+                got = literal_type(default)
+                if hint and got:
+                    base, _a, nullable = split_type(hint)
+                    want = _TYPE_ALIASES.get(base, base)
+                    if want not in ("اي", "أي", "عنصر") and got != want \
+                            and not (got == "فاضي" and nullable):
+                        errors.append(SahlError(
+                            f"القيمة الافتراضية للمعامل «{pname}» في "
+                            f"«{stmt[1]}» نوعها «{got}» بس المعامل «{hint}»",
+                            stmt_line(stmt)))
         if stmt[0] == "type_alias":
             _check_hint(stmt[2], stmt_line(stmt), errors, classes, aliases,
                         type_params)
@@ -159,7 +188,8 @@ def _check_classes(stmts, errors, decls):
         # عدد وسائط النوع في نداء عام: صندوق<رقم>(...) / هوية<نص>(...)
         for expr in stmt_exprs(stmt):
             for node in walk_exprs(expr):
-                if node[0] == "call" and len(node) > 4 and node[1][0] == "var":
+                if node[0] in ("call", "safe_call") and len(node) > 4 \
+                        and node[4] and node[1][0] == "var":
                     target = classes.get(node[1][1]) or functions.get(node[1][1])
                     if target is not None:
                         want = len(stmt_extras(target).get("type_params", []))
@@ -279,6 +309,263 @@ def _check_match(stmt, errors, classes):
                         stmt_line(stmt)))
 
 
+def _is_subtype_name(arg, bound, classes, aliases):
+    """هل اسم نوع arg يحقق حد bound دلالياً؟"""
+    def resolve(hint):
+        for _ in range(10):
+            base, _a, _n = split_type(hint)
+            if base in aliases:
+                hint = aliases[base]
+            else:
+                return hint
+        return hint
+    abase, _aa, _an = split_type(resolve(arg))
+    bbase, _ba, _bn = split_type(resolve(bound))
+    abase = _TYPE_ALIASES.get(abase, abase)
+    bbase = _TYPE_ALIASES.get(bbase, bbase)
+    if bbase in ("اي", "أي", "عنصر"):
+        return True
+    if abase in ("اي", "أي", "عنصر"):
+        return False
+    if abase == bbase:
+        return True
+    if abase not in classes or bbase not in classes:
+        return False
+    # أسلاف وواجهات abase
+    seen, stack = set(), [abase]
+    while stack:
+        cur = stack.pop()
+        if cur in seen or cur not in classes:
+            continue
+        seen.add(cur)
+        extras = stmt_extras(classes[cur])
+        if extras.get("parent"):
+            stack.append(extras["parent"])
+        stack += extras.get("interfaces", [])
+    return bbase in seen
+
+
+def _check_v10(stmts, errors, decls):
+    """فحوص 1.0: مسماة/افتراضية، حدود عامة، مختوم، امتدادات، طابق شامل."""
+    classes, aliases, functions, _tp = decls
+    nested_of = {}
+    for stmt in walk_stmts(stmts):
+        if stmt[0] == "class":
+            for member in stmt[2]:
+                if member[0] == "class":
+                    nested_of[member[1]] = stmt[1]
+    direct_children = {}
+    for cname, cstmt in classes.items():
+        parent = stmt_extras(cstmt).get("parent")
+        if parent:
+            direct_children.setdefault(parent, set()).add(cname)
+
+    def check_hint_bounds(hint, line):
+        if not hint:
+            return
+        base, args, _n = split_type(hint)
+        if base in classes and args:
+            extras = stmt_extras(classes[base])
+            bounds = extras.get("type_bounds", {})
+            for param, arg in zip(extras.get("type_params", []), args):
+                if param in bounds and not _is_subtype_name(
+                        arg, bounds[param], classes, aliases):
+                    errors.append(SahlError(
+                        f"معامل النوع «{param}» في «{base}» لازم يرث "
+                        f"«{bounds[param]}» بس جاله «{arg}»", line))
+        for arg in args:
+            check_hint_bounds(arg, line)
+
+    def check_match_cases(cases, line):
+        # شمولية المختوم: حالات أنواع أبناء مختوم من غير شاملة
+        covered, sealed_name, has_catch_all, only_sealed_types = \
+            set(), None, False, True
+        for patterns, guard, _body in cases:
+            for pattern in patterns:
+                if pattern[0] in ("wildcard", "var") and guard is None:
+                    has_catch_all = True
+                elif pattern[0] == "type":
+                    for sname, sstmt in classes.items():
+                        if stmt_extras(sstmt).get("is_sealed") and \
+                                pattern[1] in direct_children.get(sname, set()):
+                            sealed_name = sname
+                            if guard is None:
+                                covered.add(pattern[1])
+                            break
+                    else:
+                        only_sealed_types = False
+                else:
+                    only_sealed_types = False
+        if sealed_name and only_sealed_types and not has_catch_all:
+            missing = sorted(direct_children.get(sealed_name, set()) - covered)
+            if missing:
+                errors.append(SahlError(
+                    f"طابق على المختوم «{sealed_name}» ناقصه حالات: "
+                    f"{'، '.join(missing)} (أو ضيف حالة _ شاملة)", line))
+
+    # امتدادات: مكانها وتكرارها
+    allowed_ids = {id(s) for s in stmts}
+    for app in app_blocks(stmts):
+        allowed_ids.update(id(s) for s in app[2])
+    seen_extensions = {}
+    for stmt in walk_stmts(stmts):
+        if stmt[0] == "fun" and stmt_extras(stmt).get("receiver_type"):
+            receiver = stmt_extras(stmt)["receiver_type"]
+            key = (receiver, stmt[1])
+            if key in seen_extensions:
+                errors.append(SahlError(
+                    f"دالة الامتداد «{receiver}.{stmt[1]}» معرفة قبل كده "
+                    f"(سطر {seen_extensions[key]})", stmt_line(stmt)))
+            seen_extensions[key] = stmt_line(stmt)
+            if id(stmt) not in allowed_ids:
+                errors.append(SahlError(
+                    "دالة الامتداد بتتعرف في المستوى الأعلى أو جوه تطبيق بس",
+                    stmt_line(stmt)))
+
+    for stmt in walk_stmts(stmts):
+        line = stmt_line(stmt)
+        extras = stmt_extras(stmt)
+        for bound in extras.get("type_bounds", {}).values():
+            check_hint_bounds(bound, line)
+        if stmt[0] == "let" and len(stmt) > 4:
+            check_hint_bounds(stmt[4], line)
+        if stmt[0] == "fun":
+            for hint in list(extras.get("param_types", {}).values()) + \
+                    ([extras["return_type"]] if extras.get("return_type") else []):
+                check_hint_bounds(hint, line)
+        if stmt[0] == "match":
+            check_match_cases(stmt[2], line)
+        if stmt[0] == "class":
+            name, kind = stmt[1], extras.get("kind", "class")
+            for member in stmt[2]:
+                if member[0] == "let" and len(member) > 4:
+                    check_hint_bounds(member[4], line)
+            if extras.get("is_sealed"):
+                permitted = extras.get("permitted", [])
+                nested = [m[1] for m in stmt[2] if m[0] == "class"]
+                children = direct_children.get(name, set())
+                if not permitted and not nested and not children:
+                    errors.append(SahlError(
+                        f"المختوم «{name}» مالوش أبناء — عرف أبناء متداخلين "
+                        f"جواه أو اكتب المسموحين: مختوم صنف {name}(ابن1، ابن2)",
+                        line))
+                for child in permitted:
+                    if child not in classes:
+                        errors.append(SahlError(
+                            f"الابن المسموح «{child}» للمختوم «{name}» "
+                            f"مش معرف", line))
+                    elif stmt_extras(classes[child]).get("parent") != name \
+                            and kind == "class":
+                        errors.append(SahlError(
+                            f"الابن المسموح «{child}» لازم يرث «{name}»", line))
+            parent = extras.get("parent")
+            if parent in classes and \
+                    stmt_extras(classes[parent]).get("is_sealed"):
+                permitted = stmt_extras(classes[parent]).get("permitted", [])
+                if name not in permitted and nested_of.get(name) != parent:
+                    errors.append(SahlError(
+                        f"الصنف «{parent}» مختوم — «{name}» مش من أبنائه "
+                        f"المسموحين", line))
+            for iface in extras.get("interfaces", []):
+                if iface in classes and \
+                        stmt_extras(classes[iface]).get("is_sealed"):
+                    permitted = stmt_extras(classes[iface]).get("permitted", [])
+                    if name not in permitted and nested_of.get(name) != iface:
+                        errors.append(SahlError(
+                            f"الواجهة «{iface}» مختومة — «{name}» مش من "
+                            f"منفذيها المسموحين", line))
+        # نداءات: معاملات مسماة + حدود نوع صريحة + مدى حرفي + طابق تعبير
+        for expr in stmt_exprs(stmt):
+            for node in walk_exprs(expr):
+                if node[0] == "match_expr":
+                    check_match_cases(node[2], node[3])
+                    seen_catch_all = False
+                    for patterns, guard, _result in node[2]:
+                        if seen_catch_all:
+                            errors.append(SahlError(
+                                "حالة بعد حالة شاملة (_ أو ربط) مش هتتوصل أبداً",
+                                node[3]))
+                        if guard is None and any(
+                                p[0] in ("wildcard", "var") for p in patterns):
+                            seen_catch_all = True
+                if node[0] == "range":
+                    for bound_node in (node[1], node[2]):
+                        got = literal_type(bound_node)
+                        if got and got != "رقم":
+                            errors.append(SahlError(
+                                f"المدى بيشتغل على أرقام بس، جاله «{got}»",
+                                node[5]))
+                if node[0] not in ("call", "safe_call") or node[1][0] != "var":
+                    continue
+                callee = node[1][1]
+                kwargs = node[5] if len(node) > 5 and \
+                    isinstance(node[5], dict) else {}
+                type_args = node[4] if len(node) > 4 else None
+                target = functions.get(callee) or classes.get(callee)
+                if target is None:
+                    if callee in COLLECTION_BUILTINS and kwargs:
+                        for kname in kwargs:
+                            if kname not in ("مجموعة", "دالة", "ابتدائية"):
+                                errors.append(SahlError(
+                                    f"«{callee}» مفيهاش معامل اسمه «{kname}»",
+                                    line))
+                    continue
+                textras = stmt_extras(target)
+                if type_args and textras.get("type_bounds"):
+                    for param, arg in zip(textras.get("type_params", []),
+                                          type_args):
+                        bound = textras["type_bounds"].get(param)
+                        if bound and not _is_subtype_name(
+                                arg, bound, classes, aliases):
+                            errors.append(SahlError(
+                                f"معامل النوع «{param}» في «{callee}» لازم "
+                                f"يرث «{bound}» بس جاله «{arg}»", line))
+                if target[0] == "fun":
+                    params = target[2]
+                    defaults = set(textras.get("param_defaults", {}))
+                elif textras.get("kind") == "data":
+                    fields = [m for m in target[2] if m[0] == "let"]
+                    params = [m[1] for m in fields]
+                    defaults = {m[1] for m in fields if m[2] is not None}
+                else:
+                    init = next((m for m in target[2]
+                                 if m[0] == "fun"
+                                 and m[1] in ("انشئ", "بناء")), None)
+                    if init is None:
+                        # انشئ موروث من أب
+                        parent = textras.get("parent")
+                        while init is None and parent in classes:
+                            pextras = stmt_extras(classes[parent])
+                            init = next((m for m in classes[parent][2]
+                                         if m[0] == "fun"
+                                         and m[1] in ("انشئ", "بناء")), None)
+                            parent = pextras.get("parent")
+                    params = init[2] if init else []
+                    defaults = set(stmt_extras(init).get(
+                        "param_defaults", {})) if init else set()
+                args = node[2]
+                if len(args) > len(params):
+                    errors.append(SahlError(
+                        f"«{callee}» بياخد {len(params)} قيمة، "
+                        f"جاله {len(args)} موضعية", line))
+                covered = set(params[:len(args)])
+                for kname in kwargs:
+                    if kname not in params:
+                        errors.append(SahlError(
+                            f"«{callee}» مفيهوش معامل اسمه «{kname}» — "
+                            f"المعاملات: {'، '.join(params) or 'ولا حاجة'}",
+                            line))
+                    elif kname in covered:
+                        errors.append(SahlError(
+                            f"المعامل «{kname}» في «{callee}» اتبعت مرتين",
+                            line))
+                    covered.add(kname)
+                for pname in params:
+                    if pname not in covered and pname not in defaults:
+                        errors.append(SahlError(
+                            f"«{callee}» ناقصه قيمة المعامل «{pname}»", line))
+
+
 def _check_theme_animate(stmts, errors):
     for stmt in walk_stmts(stmts):
         if stmt[0] == "theme":
@@ -381,6 +668,7 @@ def analyze(stmts, project_mode=False, imported_stmts=None):
     decls = _collect_declarations(stmts, imported_stmts)
     _check_types_and_params(stmts, errors, decls)
     _check_classes(stmts, errors, decls)
+    _check_v10(stmts, errors, decls)
     _check_theme_animate(stmts, errors)
     _check_pages(stmts, errors)
     _check_control_flow(stmts, errors)

@@ -1,0 +1,98 @@
+{
+  "app_name": "معرض سهل",
+  "package": "com.mostafa.sahlshowcase",
+  "version_name": "1.0.0",
+  "version_code": 10000,
+  "sahl_version": "0.7.0",
+  "release": true,
+  "debuggable": false,
+  "apk": "/home/hatch/workspace/new-language/dist/Showcase-release.apk",
+  "apk_size_bytes": 74475,
+  "keystore": "/tmp/showcase-release.keystore",
+  "keystore_generated": true,
+  "alias": "sahl-release",
+  "signer_cert_sha256": "bb9de4ed271efcd3eae7d1352fddf43208bf3939240e3ef6fde4cb4fb0c832a5",
+  "signature_verified": true,
+  "minify": {
+    "requested": true,
+    "tool": "r8",
+    "r8_jar": "/home/hatch/workspace/new-language/.toolchain/android-sdk/cmdline-tools/latest/lib/r8.jar",
+    "note": null,
+    "dex_bytes_before": 171436,
+    "dex_bytes_after": 64896
+  },
+  "aab": {
+    "requested": true,
+    "path": null,
+    "note": "bundletool مش موجود (حط SAHL_BUNDLETOOL أو ثبته في PATH) — اتسلم APK موقّع بدل AAB، مفيش AAB مزيف",
+    "size_bytes": null
+  },
+  "entries": {
+    "total_bytes": 74475,
+    "dex_bytes": 64896,
+    "resources_bytes": 1061,
+    "assets_bytes": 0,
+    "largest_entries": [
+      {
+        "name": "classes.dex",
+        "size_bytes": 64896,
+        "compressed_bytes": 64896
+      },
+      {
+        "name": "META-INF/SAHL-REL.RSA",
+        "size_bytes": 1194,
+        "compressed_bytes": 1064
+      },
+      {
+        "name": "AndroidManifest.xml",
+        "size_bytes": 2284,
+        "compressed_bytes": 865
+      },
+      {
+        "name": "resources.arsc",
+        "size_bytes": 588,
+        "compressed_bytes": 588
+      },
+      {
+        "name": "META-INF/SAHL-REL.SF",
+        "size_bytes": 886,
+        "compressed_bytes": 533
+      },
+      {
+        "name": "res/drawable/ic_launcher.xml",
+        "size_bytes": 1000,
+        "compressed_bytes": 473
+      },
+      {
+        "name": "META-INF/MANIFEST.MF",
+        "size_bytes": 759,
+        "compressed_bytes": 347
+      },
+      {
+        "name": "assets/images/.gitkeep",
+        "size_bytes": 0,
+        "compressed_bytes": 0
+      },
+      {
+        "name": "assets/icons/.gitkeep",
+        "size_bytes": 0,
+        "compressed_bytes": 0
+      },
+      {
+        "name": "assets/fonts/.gitkeep",
+        "size_bytes": 0,
+        "compressed_bytes": 0
+      }
+    ]
+  },
+  "permissions": [],
+  "counts": {
+    "source_files": 9,
+    "java_files": 9,
+    "components": 4,
+    "pages": 3,
+    "icons": 11
+  },
+  "duration_ms": 44511,
+  "built_at": "2026-12-22T22:39:32"
+}

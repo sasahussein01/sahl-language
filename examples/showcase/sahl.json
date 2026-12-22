@@ -1,0 +1,10 @@
+{
+  "name": "معرض سهل",
+  "package": "com.mostafa.sahlshowcase",
+  "entry": "src/main.sahl",
+  "version": "1.0.0",
+  "permissions": [],
+  "theme": "calm-light",
+  "integrations": [],
+  "hot_reload": { "enabled": true, "watch": ["src"], "debounce_ms": 300 }
+}

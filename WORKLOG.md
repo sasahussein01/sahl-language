@@ -20,3 +20,6 @@ REPL, LSP, VSCode ext, incremental cache, stdlib json/regex/crypto/time/http. Te
 
 ## 00:51 wave1-B done
 Real Maven/AAR linking + Lottie 6.5.2 proof APK 7.62MB (44 artifacts), dex verified, not device-run. GeckoView arm64 AAR 94MB measured HEAD only, not downloaded. Tests +11.
+
+## 00:52 wave1-D done
+Reactive state, recycling list, nav back-stack, dynamic color, a11y, release signing+R8 (Showcase 177KB->73KB signed). AAB: bundletool absent, honest. Interpreter parity for UI builtins pending integration.

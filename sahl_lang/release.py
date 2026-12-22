@@ -1,0 +1,477 @@
+"""إصدار إنتاجي (release) لسهل: APK موقّع بمفتاحك + R8 + محاولة AAB.
+
+    python3 sahlc.py release myapp -o app-release.apk \
+        --keystore release.keystore --alias sahl-release
+    # كلمة سر المفتاح من البيئة بس (مش سطر أوامر عشان متتسجلش):
+    SAHL_KEYSTORE_PASSWORD=... SAHL_KEY_PASSWORD=...
+
+- لو الـkeystore مش موجود بيتولد بـkeytool (RSA 2048، صلاحية 10000 يوم).
+- R8 (لو r8.jar موجود في SDK): تصغير/إزالة كود ميت حقيقي مع قواعد
+  keep للمكونات اللي بتتنادى بالانعكاس (reflection) أو من المانيفست.
+  لو R8 مش موجود أو فشل: بناء d8 عادي + تقرير أحجام صريح في التقرير.
+- AAB: محاولة بـbundletool لو موجود (SAHL_BUNDLETOOL أو PATH)؛ لو مش
+  موجود بيتسجل في التقرير بصراحة وبيتسلم APK موقّع (مش AAB مزيف).
+- كلمات السر عمرها ما بتتطبع ولا بتتكتب في التقرير.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import zipfile
+
+from . import __version__
+from .ast_utils import component_functions, icon_names, walk_stmts
+from .codegen import transpile
+from .errors import SahlError
+from .project import (REPO_ROOT, _project_assets, find_toolchain,
+                      generate_app_icon, integration_permissions, load_program,
+                      manifest_xml, normalize_permissions, resolve_target,
+                      slugify)
+from .semantic import analyze
+
+DEFAULT_ALIAS = "sahl-release"
+DEFAULT_DNAME = "CN=Sahl, O=Mostafa, C=EG"
+
+
+def version_code_of(version, override=None):
+    """1.2.3 -> 10203. override يكسب دايماً؛ إصدار غلط = خطأ واضح."""
+    if override is not None:
+        code = int(override)
+        if code <= 0:
+            raise SahlError("versionCode لازم يكون رقم موجب")
+        return code
+    parts = str(version or "1.0.0").strip().split(".")
+    nums = []
+    for part in parts[:3]:
+        m = re.match(r"^(\d+)", part)
+        if not m:
+            raise SahlError(
+                f"إصدار «{version}» مش بصيغة أرقام (مثال 1.2.3) — "
+                "صلحه في sahl.json أو مرر --version-code")
+        nums.append(int(m.group(1)))
+    while len(nums) < 3:
+        nums.append(0)
+    return nums[0] * 10000 + nums[1] * 100 + nums[2]
+
+
+def _passwords(store_password=None, key_password=None):
+    store = store_password or os.environ.get("SAHL_KEYSTORE_PASSWORD")
+    key = key_password or os.environ.get("SAHL_KEY_PASSWORD") or store
+    return store, key
+
+
+def _run(cmd, what):
+    """تشغيل أداة بناء؛ الفشل = SahlError بآخر سطور الخطأ (من غير أسرار)."""
+    env = dict(os.environ)
+    jdk = os.path.join(REPO_ROOT, ".toolchain", "jdk")
+    if os.path.isdir(jdk):
+        env["JAVA_HOME"] = jdk
+        env["PATH"] = os.path.join(jdk, "bin") + os.pathsep + env.get("PATH", "")
+    print("+", " ".join(c if "pass:" not in c else "pass:***" for c in cmd))
+    r = subprocess.run(cmd, capture_output=True, text=True, env=env)
+    if r.returncode != 0:
+        tail = (r.stderr or r.stdout or "").strip()[-1500:]
+        raise SahlError(f"فشل {what}:\n{tail}")
+    return r
+
+
+def generate_keystore(keystore, alias=DEFAULT_ALIAS, store_password=None,
+                      key_password=None, dname=DEFAULT_DNAME):
+    """توليد keystore إنتاجي بـkeytool. يرجع المسار؛ موجود أصلاً = خطأ."""
+    store, key = _passwords(store_password, key_password)
+    if not store:
+        raise SahlError(
+            "محتاج كلمة سر للـkeystore: حطها في متغير البيئة "
+            "SAHL_KEYSTORE_PASSWORD (وممكن SAHL_KEY_PASSWORD لو مختلفة) "
+            "— مش بتتكتب في سطر الأوامر عشان متتسجلش في تاريخ الشل")
+    if len(store) < 6:
+        raise SahlError("كلمة سر الـkeystore لازم 6 حروف على الأقل (شرط keytool)")
+    keystore = os.path.abspath(keystore)
+    if os.path.exists(keystore):
+        raise SahlError(f"الـkeystore موجود أصلاً: {keystore} — مش هنكتب فوقه")
+    _javac, keytool, _sdk = find_toolchain()
+    if not os.path.exists(keytool):
+        raise SahlError(f"مش لاقي keytool: {keytool} — ثبت JDK 17")
+    os.makedirs(os.path.dirname(keystore) or ".", exist_ok=True)
+    _run([keytool, "-genkeypair", "-keystore", keystore,
+          "-storepass", store, "-keypass", key or store,
+          "-alias", alias, "-keyalg", "RSA", "-keysize", "2048",
+          "-validity", "10000", "-dname", dname], "توليد keystore")
+    return keystore
+
+
+def ensure_keystore(keystore, alias=DEFAULT_ALIAS, store_password=None,
+                    key_password=None, dname=DEFAULT_DNAME):
+    """موجود؟ استخدمه. مش موجود؟ ولّده. يرجع (path, generated_bool)."""
+    if keystore and os.path.isfile(keystore):
+        store, _key = _passwords(store_password, key_password)
+        if not store:
+            raise SahlError(
+                "الـkeystore موجود بس كلمة سره مش معروفة: حط "
+                "SAHL_KEYSTORE_PASSWORD في البيئة")
+        return os.path.abspath(keystore), False
+    return generate_keystore(keystore, alias, store_password,
+                             key_password, dname), True
+
+
+def find_r8(sdk):
+    """r8.jar من cmdline-tools أو build-tools؛ None لو مش موجود."""
+    candidates = [
+        os.environ.get("SAHL_R8_JAR"),
+        os.path.join(sdk, "cmdline-tools", "latest", "lib", "r8.jar"),
+        os.path.join(sdk, "build-tools", "34.0.0", "lib", "r8.jar"),
+    ]
+    for cand in candidates:
+        if cand and os.path.isfile(cand):
+            return cand
+    return None
+
+
+def find_bundletool():
+    """bundletool من SAHL_BUNDLETOOL أو PATH؛ None لو مش موجود."""
+    cand = os.environ.get("SAHL_BUNDLETOOL")
+    if cand and os.path.isfile(cand):
+        return cand
+    return shutil.which("bundletool")
+
+
+def r8_keep_rules(package):
+    """قواعد keep: المانيفست والانعكاس بيحتاجوا الأسماء دي ثابتة.
+
+    - MainActivity وكل أصناف حزمة التطبيق: مساعدات المترجم بتنادي
+      حقول/دوال الأصناف المولدة بالانعكاس بأسماء محسوبة (v_<hash>).
+    - SahlMedia$NotifyReceiver مذكور في المانيفست.
+    باقي مكتبة runtime بتتقلص شجرياً (tree-shaking) بجد.
+    """
+    return f"""-keep class {package}.MainActivity {{ *; }}
+-keep class {package}.** {{ *; }}
+-keep class com.sahl.runtime.SahlMedia$NotifyReceiver {{ *; }}
+-keepattributes Signature,Exceptions,InnerClasses,EnclosingMethod
+-dontwarn android.**
+"""
+
+
+def release_manifest(package, app_name, permissions, icon, version_name,
+                     version_code):
+    """مانيفست إنتاجي: versionCode/Name + debuggable=false صريح."""
+    xml = manifest_xml(package, app_name, permissions, icon=icon)
+    xml = xml.replace(
+        f'package="{package}">',
+        f'package="{package}"\n    android:versionCode="{version_code}"\n'
+        f'    android:versionName="{version_name}">', 1)
+    xml = xml.replace("<application\n",
+                      '<application\n        android:debuggable="false"\n', 1)
+    return xml
+
+
+def apk_entry_report(apk_path):
+    """أحجام مدخلات الـAPK (تقرير تصغير/موارد صريح)."""
+    entries = []
+    with zipfile.ZipFile(apk_path) as z:
+        for info in z.infolist():
+            entries.append({"name": info.filename,
+                            "size_bytes": info.file_size,
+                            "compressed_bytes": info.compress_size})
+    entries.sort(key=lambda e: -e["compressed_bytes"])
+    return {
+        "total_bytes": os.path.getsize(apk_path),
+        "dex_bytes": sum(e["compressed_bytes"] for e in entries
+                         if e["name"].endswith(".dex")),
+        "resources_bytes": sum(e["compressed_bytes"] for e in entries
+                               if e["name"].startswith(("res/", "resources"))),
+        "assets_bytes": sum(e["compressed_bytes"] for e in entries
+                            if e["name"].startswith("assets/")),
+        "largest_entries": entries[:10],
+    }
+
+
+def _attempt_aab(bundletool, work, manifest, res_dir, android_jar,
+                 dex_dir, assets, keystore, alias, store, key, out_aab):
+    """محاولة AAB حقيقية بـbundletool. أي فشل يرجع (None, سبب) بصراحة."""
+    if not bundletool:
+        return None, ("bundletool مش موجود (حط SAHL_BUNDLETOOL أو ثبته في PATH) "
+                      "— اتسلم APK موقّع بدل AAB، مفيش AAB مزيف")
+    try:
+        build_tools = os.path.dirname(os.path.dirname(android_jar))
+        # android_jar = sdk/platforms/android-34/android.jar
+        sdk = os.path.dirname(os.path.dirname(os.path.dirname(android_jar)))
+        aapt2 = os.path.join(sdk, "build-tools", "34.0.0", "aapt2")
+        compiled = os.path.join(work, "res-proto.zip")
+        _run([aapt2, "compile", "--dir", res_dir, "-o", compiled],
+             "aapt2 compile (AAB)")
+        proto_apk = os.path.join(work, "proto.apk")
+        _run([aapt2, "link", "--proto-format", "-o", proto_apk,
+              "-I", android_jar, "--manifest", manifest,
+              "--min-sdk-version", "26", "--target-sdk-version", "34",
+              compiled], "aapt2 link proto (AAB)")
+        module_dir = os.path.join(work, "aab-module")
+        if os.path.isdir(module_dir):
+            shutil.rmtree(module_dir)
+        os.makedirs(os.path.join(module_dir, "manifest"))
+        os.makedirs(os.path.join(module_dir, "dex"))
+        with zipfile.ZipFile(proto_apk) as z:
+            for name in z.namelist():
+                if name == "AndroidManifest.xml":
+                    dest = os.path.join(module_dir, "manifest", name)
+                elif name == "resources.pb":
+                    dest = os.path.join(module_dir, name)
+                elif name.startswith("res/"):
+                    dest = os.path.join(module_dir, name)
+                else:
+                    continue
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                with open(dest, "wb") as f:
+                    f.write(z.read(name))
+        shutil.copy(os.path.join(dex_dir, "classes.dex"),
+                    os.path.join(module_dir, "dex", "classes.dex"))
+        for full, arc in assets:
+            dest = os.path.join(module_dir, arc)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            shutil.copy(full, dest)
+        module_zip = os.path.join(work, "base.zip")
+        with zipfile.ZipFile(module_zip, "w", zipfile.ZIP_DEFLATED) as z:
+            for root, _dirs, files in os.walk(module_dir):
+                for fn in files:
+                    full = os.path.join(root, fn)
+                    z.write(full, os.path.relpath(full, module_dir))
+        cmd = [bundletool, "build-bundle", f"--modules={module_zip}",
+               f"--output={out_aab}", f"--ks={keystore}",
+               f"--ks-pass=pass:{store}", f"--ks-key-alias={alias}",
+               f"--key-pass=pass:{key}"]
+        if bundletool.endswith(".jar"):
+            javac, _kt, _sdk = find_toolchain()
+            java = os.path.join(os.path.dirname(javac), "java")
+            cmd = [java, "-jar", bundletool] + cmd[1:]
+        _run(cmd, "bundletool build-bundle")
+        return out_aab, None
+    except (SahlError, OSError, zipfile.BadZipFile) as e:
+        return None, f"محاولة AAB فشلت: {e}"
+
+
+def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
+                  store_password=None, key_password=None,
+                  dname=DEFAULT_DNAME, version_code=None, minify=True,
+                  want_aab=False, out_aab=None):
+    """بناء إصدار إنتاجي موقّع. يرجع تقرير dict (وبيكتبه جنب الـAPK)."""
+    started = time.time()
+    target = resolve_target(source_path)
+    cfg = target.config
+    package = cfg.package if cfg else "com.mostafa.sahlapp"
+    version_name = cfg.version if cfg else "1.0.0"
+    vcode = version_code_of(version_name, version_code)
+    store, key = _passwords(store_password, key_password)
+    if not keystore:
+        base = target.project_dir or os.getcwd()
+        keystore = os.path.join(base, "build", "release.keystore")
+    keystore, keystore_generated = ensure_keystore(
+        keystore, alias, store, key, dname)
+
+    javac, _keytool, sdk = find_toolchain()
+    android_jar = os.path.join(sdk, "platforms", "android-34", "android.jar")
+    build_tools = os.path.join(sdk, "build-tools", "34.0.0")
+    for p in (javac, android_jar, os.path.join(build_tools, "aapt2"),
+              os.path.join(build_tools, "apksigner")):
+        if not os.path.exists(p):
+            raise SahlError(
+                f"مش لاقي أداة البناء: {p}\nثبت JDK 17 وAndroid SDK "
+                "(platform 34 + build-tools 34) أو حطهم في .toolchain")
+
+    program = load_program(target.entry, project_mode=target.is_project)
+    errors = analyze(program.stmts, project_mode=target.is_project,
+                     imported_stmts=program.imported_stmts)
+    if errors:
+        raise errors[0]
+    java_code, app_name, permissions = transpile(
+        program.sources[target.entry], package,
+        base_dir=os.path.dirname(target.entry), filename=target.entry,
+        project_mode=target.is_project, theme=cfg.theme if cfg else None,
+        _program=program)
+    if cfg and not program.app_name:
+        app_name = cfg.name
+    for perm in normalize_permissions(cfg.permissions if cfg else []) + \
+            integration_permissions(cfg.integrations if cfg else []):
+        if perm not in permissions:
+            permissions.append(perm)
+
+    build_base = target.project_dir or REPO_ROOT
+    # مجلد عمل فريد لكل عملية: بناءان متوازيان ميدوسوش على بعض
+    work = os.path.join(build_base, "build",
+                        f"{slugify(app_name)}-release-{os.getpid()}")
+    if os.path.isdir(work):
+        shutil.rmtree(work)
+    src_dir = os.path.join(work, "src")
+    pkg_dir = os.path.join(src_dir, *package.split("."))
+    os.makedirs(pkg_dir)
+    with open(os.path.join(pkg_dir, "MainActivity.java"), "w",
+              encoding="utf-8") as f:
+        f.write(java_code)
+    java_dirs = [os.path.join(REPO_ROOT, "runtime")]
+    if cfg and cfg.integrations:
+        for cand in (os.path.join(target.project_dir, "integrations", "android"),
+                     os.path.join(REPO_ROOT, "integrations", "android")):
+            if os.path.isdir(cand) and cand not in java_dirs:
+                java_dirs.append(cand)
+    for extra in java_dirs:
+        for root, _dirs, files in os.walk(extra):
+            for fn in files:
+                if fn.endswith(".java"):
+                    dest = os.path.join(
+                        src_dir, os.path.relpath(os.path.join(root, fn), extra))
+                    os.makedirs(os.path.dirname(dest), exist_ok=True)
+                    shutil.copy(os.path.join(root, fn), dest)
+
+    res_dir = os.path.join(work, "res")
+    drawable = os.path.join(res_dir, "drawable")
+    os.makedirs(drawable)
+    from .project import ICON_XML
+    with open(os.path.join(drawable, "ic_launcher.xml"), "w",
+              encoding="utf-8") as f:
+        f.write(ICON_XML)
+    icon_ref = generate_app_icon(target.project_dir, cfg, drawable) \
+        or "@drawable/ic_launcher"
+    manifest = os.path.join(work, "AndroidManifest.xml")
+    with open(manifest, "w", encoding="utf-8") as f:
+        f.write(release_manifest(package, app_name, permissions, icon_ref,
+                                 version_name, vcode))
+
+    classes = os.path.join(work, "classes")
+    os.makedirs(classes)
+    java_files = [os.path.join(root, fn) for root, _d, files in os.walk(src_dir)
+                  for fn in files if fn.endswith(".java")]
+    _run([javac, "-encoding", "UTF-8", "-source", "8", "-target", "8",
+          "-cp", android_jar, "-d", classes] + java_files, "javac")
+    class_files = [os.path.join(root, fn)
+                   for root, _d, files in os.walk(classes)
+                   for fn in files if fn.endswith(".class")]
+
+    # dex: R8 تصغير حقيقي لو متاح، وإلا d8 + تقرير صريح
+    dex_dir = os.path.join(work, "dex")
+    os.makedirs(dex_dir)
+    r8_jar = find_r8(sdk) if minify else None
+    minify_report = {"requested": bool(minify), "tool": None,
+                     "r8_jar": r8_jar, "note": None}
+    plain_dex_dir = os.path.join(work, "dex-plain")
+    os.makedirs(plain_dex_dir)
+    _run([os.path.join(build_tools, "d8"), "--lib", android_jar,
+          "--min-api", "26", "--output", plain_dex_dir] + class_files, "d8")
+    plain_dex = os.path.getsize(os.path.join(plain_dex_dir, "classes.dex"))
+    if r8_jar:
+        rules = os.path.join(work, "r8-rules.pro")
+        with open(rules, "w", encoding="utf-8") as f:
+            f.write(r8_keep_rules(package))
+        java = os.path.join(os.path.dirname(javac), "java")
+        try:
+            _run([java, "-cp", r8_jar, "com.android.tools.r8.R8",
+                  "--release", "--min-api", "26", "--lib", android_jar,
+                  "--pg-conf", rules, "--output", dex_dir] + class_files,
+                 "R8")
+            minify_report["tool"] = "r8"
+        except SahlError as e:
+            minify_report["note"] = f"R8 فشل، رجعنا d8: {e}"
+            shutil.copy(os.path.join(plain_dex_dir, "classes.dex"),
+                        os.path.join(dex_dir, "classes.dex"))
+    else:
+        minify_report["note"] = ("R8 مش متاح أو التصغير مقفول — dex عادي "
+                                 "من d8، وتقرير الأحجام تحت بيبين التوزيع")
+        shutil.copy(os.path.join(plain_dex_dir, "classes.dex"),
+                    os.path.join(dex_dir, "classes.dex"))
+    minify_report["dex_bytes_before"] = plain_dex
+    minify_report["dex_bytes_after"] = os.path.getsize(
+        os.path.join(dex_dir, "classes.dex"))
+
+    compiled = os.path.join(work, "res.zip")
+    _run([os.path.join(build_tools, "aapt2"), "compile", "--dir", res_dir,
+          "-o", compiled], "aapt2 compile")
+    unsigned = os.path.join(work, "unsigned.apk")
+    _run([os.path.join(build_tools, "aapt2"), "link", "-o", unsigned,
+          "-I", android_jar, "--manifest", manifest,
+          "--min-sdk-version", "26", "--target-sdk-version", "34",
+          "--version-code", str(vcode), "--version-name", version_name,
+          compiled], "aapt2 link")
+    assets = _project_assets(target.project_dir, cfg)
+    with zipfile.ZipFile(unsigned, "a") as z:
+        z.write(os.path.join(dex_dir, "classes.dex"), "classes.dex")
+        for full, arc in assets:
+            z.write(full, arc)
+    aligned = os.path.join(work, "aligned.apk")
+    _run([os.path.join(build_tools, "zipalign"), "-f", "4", unsigned, aligned],
+         "zipalign")
+    out_apk = os.path.abspath(out_apk)
+    os.makedirs(os.path.dirname(out_apk) or ".", exist_ok=True)
+    _run([os.path.join(build_tools, "apksigner"), "sign", "--ks", keystore,
+          "--ks-key-alias", alias, "--ks-pass", f"pass:{store}",
+          "--key-pass", f"pass:{key}", "--out", out_apk, aligned],
+         "apksigner sign (اتأكد من كلمة السر والـalias)")
+    verify = _run([os.path.join(build_tools, "apksigner"), "verify",
+                   "--verbose", "--print-certs", out_apk], "apksigner verify")
+    cert_sha = None
+    m = re.search(r"Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]+)",
+                  verify.stdout)
+    if m:
+        cert_sha = m.group(1)
+
+    aab_report = {"requested": bool(want_aab), "path": None, "note": None}
+    if want_aab:
+        aab_path = os.path.abspath(out_aab or
+                                   os.path.splitext(out_apk)[0] + ".aab")
+        made, note = _attempt_aab(find_bundletool(), work, manifest, res_dir,
+                                  android_jar, dex_dir, assets, keystore,
+                                  alias, store, key, aab_path)
+        aab_report.update({"path": made, "note": note,
+                           "size_bytes": os.path.getsize(made) if made else None})
+
+    report = {
+        "app_name": app_name, "package": package,
+        "version_name": version_name, "version_code": vcode,
+        "sahl_version": __version__, "release": True, "debuggable": False,
+        "apk": out_apk, "apk_size_bytes": os.path.getsize(out_apk),
+        "keystore": keystore, "keystore_generated": keystore_generated,
+        "alias": alias, "signer_cert_sha256": cert_sha,
+        "signature_verified": True,
+        "minify": minify_report, "aab": aab_report,
+        "entries": apk_entry_report(out_apk),
+        "permissions": permissions,
+        "counts": {
+            "source_files": len(program.files),
+            "java_files": len(java_files),
+            "components": len(component_functions(program.stmts)),
+            "pages": sum(1 for s in walk_stmts(program.stmts)
+                         if s[0] == "page"),
+            "icons": len(icon_names(program.stmts)),
+        },
+        "duration_ms": int((time.time() - started) * 1000),
+        "built_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
+    for report_path in (os.path.join(work, "release-report.json"),
+                        os.path.splitext(out_apk)[0] + "-release-report.json"):
+        os.makedirs(os.path.dirname(report_path) or ".", exist_ok=True)
+        with open(report_path, "w", encoding="utf-8") as f:
+            json.dump(report, f, ensure_ascii=False, indent=2)
+    print(f"تم بناء إصدار إنتاجي موقّع: {out_apk} "
+          f"({report['apk_size_bytes']/1024:.0f} KB) — {app_name} "
+          f"{version_name} ({vcode})")
+    if minify_report["tool"] == "r8":
+        print(f"R8: dex من {plain_dex/1024:.0f}KB لـ"
+              f"{minify_report['dex_bytes_after']/1024:.0f}KB")
+    elif minify_report["note"]:
+        print(minify_report["note"])
+    if want_aab and not aab_report["path"]:
+        print(aab_report["note"])
+    return report
+
+
+def main_release(args):
+    """نقطة دخول CLI (cli.py بيناديها بسطرين)."""
+    try:
+        build_release(args.file, args.out, keystore=args.keystore,
+                      alias=args.alias, dname=args.dname,
+                      version_code=args.version_code,
+                      minify=not args.no_minify, want_aab=args.aab,
+                      out_aab=args.aab_out)
+    except SahlError as e:
+        print("خطأ في سهل:", e, file=sys.stderr)
+        return 1
+    return 0

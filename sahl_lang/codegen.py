@@ -6,8 +6,9 @@ import re
 from .errors import SahlError
 from .lexer import tokenize
 from .parser import Parser
-from .ast_utils import (child_blocks, split_type, stmt_exprs, stmt_extras,
-                        walk_exprs, walk_stmts)
+from .ast_utils import (COLLECTION_BUILTINS, COLLECTION_METHODS, child_blocks,
+                        split_type, stmt_exprs, stmt_extras, walk_exprs,
+                        walk_stmts)
 from .semantic import check as semantic_check
 
 
@@ -122,6 +123,53 @@ BUILTINS = {
     "بطارية": "SahlMedia.battery", "انسخ": "SahlMedia.clipboard",
     "اتصل": "SahlMedia.dial", "ابعت_رسالة": "SahlMedia.sendSms",
     "ابعت_ايميل": "SahlMedia.sendEmail",
+    # حالة تفاعلية وتنقل ووصول وألوان نظام (1.0) — أغلبها بفحص عدد قيم تحت
+    "قيمة_الحالة": "SahlUI.stateValue",
+    "عين_الحالة": "SahlUI.setState",
+    "عند_تغير_الحالة": "SahlUI.onStateChange",
+    "الغ_اشتراك_الحالة": "SahlUI.offStateChange",
+    "إعادة_بناء": "SahlUI.rebuildAll", "اعادة_بناء": "SahlUI.rebuildAll",
+    "حدث_منطقة": "SahlUI.rebuildRegion",
+    "حدث_قائمة_معاد_تدويرها": "SahlUI.updateRecyclingList",
+    "عند_ضغط_عنصر": "SahlUI.onRecyclingItemClick",
+    "تنقل_بدون_رجوع": "SahlUI.navigateReplace",
+    "ارجع_لـ": "SahlUI.backTo",
+    "الصفحة_الحالية": "SahlUI.currentPageName",
+    "عمق_التنقل": "SahlUI.navDepth",
+    "امسح_مكدس_التنقل": "SahlUI.clearNavStack",
+    "وصف_وصول": "SahlUI.describe",
+    "عنوان_وصول": "SahlUI.accessibilityHeading",
+    "يدعم_ألوان_النظام": "SahlUI.supportsDynamicColor",
+    "يدعم_الوان_النظام": "SahlUI.supportsDynamicColor",
+    "بدل_الوضع_الليلي": "SahlUI.toggleDarkMode",
+    "الوضع_الداكن": "SahlUI.isDarkMode",
+}
+
+# دوال واجهة 1.0 بعدد قيم مضبوط: الاسم -> (أقل، أكثر، Java)
+UI_ARITY = {
+    "تفاعلي": (0, 1, "SahlUI.state"),
+    "عداد_حالة": (0, 1, "SahlUI.state"), "state": (0, 1, "SahlUI.state"),
+    "قيمة_الحالة": (1, 1, "SahlUI.stateValue"),
+    "عين_الحالة": (2, 2, "SahlUI.setState"),
+    "زود_الحالة": (1, 2, "SahlUI.incState"),
+    "عند_تغير_الحالة": (2, 2, "SahlUI.onStateChange"),
+    "الغ_اشتراك_الحالة": (2, 2, "SahlUI.offStateChange"),
+    "إعادة_بناء": (0, 0, "SahlUI.rebuildAll"),
+    "اعادة_بناء": (0, 0, "SahlUI.rebuildAll"),
+    "حدث_منطقة": (1, 1, "SahlUI.rebuildRegion"),
+    "حدث_قائمة_معاد_تدويرها": (2, 2, "SahlUI.updateRecyclingList"),
+    "عند_ضغط_عنصر": (2, 2, "SahlUI.onRecyclingItemClick"),
+    "تنقل_بدون_رجوع": (1, 1, "SahlUI.navigateReplace"),
+    "ارجع_لـ": (1, 1, "SahlUI.backTo"),
+    "الصفحة_الحالية": (0, 0, "SahlUI.currentPageName"),
+    "عمق_التنقل": (0, 0, "SahlUI.navDepth"),
+    "امسح_مكدس_التنقل": (0, 0, "SahlUI.clearNavStack"),
+    "وصف_وصول": (2, 2, "SahlUI.describe"),
+    "عنوان_وصول": (1, 1, "SahlUI.accessibilityHeading"),
+    "يدعم_ألوان_النظام": (0, 0, "SahlUI.supportsDynamicColor"),
+    "يدعم_الوان_النظام": (0, 0, "SahlUI.supportsDynamicColor"),
+    "بدل_الوضع_الليلي": (0, 0, "SahlUI.toggleDarkMode"),
+    "الوضع_الداكن": (0, 0, "SahlUI.isDarkMode"),
 }
 
 PERMISSION_MAP = {
@@ -174,6 +222,11 @@ class Codegen:
         self.return_type_stack = []  # نوع رجوع الدالة الحالية
         self.current_class = None    # info الصنف اللي بنولد دواله دلوقتي
         self.current_bindings = {}   # معاملات نوع الصنف الحالي -> مواضعها
+        self.extensions = []         # عقد دوال امتداد (1.0)
+        self.extension_java = {}     # id(عقدة) -> اسم دالة Java
+        self.annotations_registry = {}  # اسم تعريف -> [(تعليق، قيم، مسماة)]
+        self.fn_var_params = {}      # متغير لامبدا -> عقدة اللامبدا
+        self.extension_receiver = None  # نوع مستقبل الامتداد الحالي
 
     def ident(self, name):
         return java_ident(name, self.idents)
@@ -231,6 +284,114 @@ class Codegen:
                 if base in bindings and bindings[base] is None:
                     bindings[base] = literal[arg[0]]
         return bindings
+
+    # ---------- معاملات مسماة/افتراضية (1.0) ----------
+    @staticmethod
+    def _subst_params(node, bound_nodes):
+        """يبدل متغيرات المعاملات في قيمة افتراضية بعقد القيم المربوطة."""
+        if isinstance(node, tuple):
+            if node and node[0] == "var" and node[1] in bound_nodes:
+                return bound_nodes[node[1]]
+            if node and node[0] == "lambda":
+                return node  # معاملات اللامبدا بتحجب اللي بره
+            return tuple(Codegen._subst_params(p, bound_nodes) for p in node)
+        if isinstance(node, list):
+            return [Codegen._subst_params(p, bound_nodes) for p in node]
+        if isinstance(node, dict):
+            return {k: Codegen._subst_params(v, bound_nodes)
+                    for k, v in node.items()}
+        return node
+
+    def _bind_call_nodes(self, owner, params, defaults, args, kwargs, line):
+        """يرجع عقد القيم بترتيب المعاملات (مسماة/افتراضية محلولة)."""
+        defaults = defaults or {}
+        kwargs = kwargs or {}
+        if len(args) > len(params):
+            raise SahlError(
+                f"«{owner}» بياخد {len(params)} قيمة، جاله {len(args)} موضعية",
+                line)
+        bound = {}
+        for pname, arg in zip(params, args):
+            bound[pname] = arg
+        for kname, arg in kwargs.items():
+            if kname not in params:
+                raise SahlError(
+                    f"«{owner}» مفيهوش معامل اسمه «{kname}» — المعاملات: "
+                    f"{'، '.join(params) or 'ولا حاجة'}", line)
+            if kname in bound:
+                raise SahlError(
+                    f"المعامل «{kname}» في «{owner}» اتبعت مرتين", line)
+            bound[kname] = arg
+        for pname in params:
+            if pname not in bound:
+                if pname in defaults:
+                    bound[pname] = self._subst_params(defaults[pname], bound)
+                else:
+                    raise SahlError(
+                        f"«{owner}» ناقصه قيمة المعامل «{pname}»", line)
+        return [bound[p] for p in params]
+
+    def _bound_java(self, owner, params, defaults, args, kwargs, line,
+                    container, param_types=None, bindings=None):
+        nodes = self._bind_call_nodes(owner, params, defaults, args, kwargs,
+                                      line)
+        out = []
+        for pname, node in zip(params, nodes):
+            hint = (param_types or {}).get(pname)
+            out.append(self.check_expr(self.expr(node, container), hint,
+                                       bindings))
+        return out
+
+    def _method_decl(self, name, receiver_hint=None):
+        """عقدة دالة عضو بالاسم (من صنف المستقبل لو معروف، وإلا بحث عام)."""
+        infos = []
+        if receiver_hint and receiver_hint in self.classes:
+            infos.append(self.classes[receiver_hint])
+            infos += self._ancestor_infos(self.classes[receiver_hint])
+        else:
+            infos = list(self.classes.values())
+        found = []
+        for info in infos:
+            for method in info["methods"]:
+                if method[1] == name:
+                    found.append(method)
+        if receiver_hint:
+            return found[0] if found else None
+        return found[0] if len(found) == 1 else None
+
+    def _extension_decl(self, name, receiver_hint=None):
+        candidates = [e for e in self.extensions if e[1] == name]
+        if not candidates:
+            return None
+        if receiver_hint:
+            for ext in candidates:
+                receiver = stmt_extras(ext).get("receiver_type", "")
+                base, _a, _n = split_type(self.resolve_hint(receiver))
+                if base == receiver_hint:
+                    return ext
+        return candidates[0] if len(candidates) == 1 else candidates[0]
+
+    def _receiver_hint(self, obj_node):
+        """اسم نوع المستقبل لو معروف من تلميح/حرفي/نفسه."""
+        if obj_node[0] == "var":
+            if obj_node[1] in self.var_types:
+                return self.var_types[obj_node[1]]
+            if obj_node[1] in self.var_hints:
+                base, _a, _n = split_type(
+                    self.resolve_hint(self.var_hints[obj_node[1]]))
+                return base
+            if obj_node[1] in ("نفسه", "this"):
+                if self.extension_receiver:
+                    base, _a, _n = split_type(
+                        self.resolve_hint(self.extension_receiver))
+                    return base
+                if self.current_class is not None:
+                    for cname, info in self.classes.items():
+                        if info is self.current_class:
+                            return cname
+        return {"str": "نص", "interp": "نص", "num": "رقم", "bool": "منطقي",
+                "list": "قائمة", "dict": "قاموس", "range": "مدى"}.get(
+                    obj_node[0])
 
     # متغيرات محلية بتتلقط جوه زر/حوار/دالة مجهولة لازم تبقى حقول Java
     # (اللامبدا في Java مابتقبلش متغير محلي بيتغير)
@@ -305,9 +466,44 @@ class Codegen:
             return "true" if node[1] else "false"
         if kind == "null":
             return "null"
+        if kind == "interp":
+            parts = [java_string(p) if isinstance(p, str)
+                     else f"SahlRT.text({self.expr(p, container)})"
+                     for p in node[1]]
+            return "(" + " + ".join(parts or ['""']) + ")"
+        if kind == "elvis":
+            left = self.expr(node[1], container)
+            right = self.expr(node[2], container)
+            return f"({left} != null ? {left} : {right})"
+        if kind == "range":
+            step = self.expr(node[4], container) if node[4] is not None \
+                else "null"
+            return (f"__sahlRange({self.expr(node[1], container)}, "
+                    f"{self.expr(node[2], container)}, "
+                    f"{'true' if node[3] else 'false'}, {step})")
+        if kind == "match_expr":
+            return self._match_expr_java(node, container)
+        if kind == "safe_index":
+            obj, key = node[1], node[2]
+            if key[0] == "str":
+                # خاصية امتداد/عملية مجموعة على مستقبل ممكن يبقى فاضي
+                ext = self._extension_decl(key[1], self._receiver_hint(obj))
+                if ext is not None and stmt_extras(ext).get(
+                        "extension_property"):
+                    recv = self.expr(obj, container)
+                    return (f"({recv} == null ? null : "
+                            f"{self._extension_call_java(ext, obj, [], {}, node[3], container)})")
+                if key[1] in COLLECTION_METHODS and key[1] in ("طول", "length"):
+                    recv = self.expr(obj, container)
+                    return f"({recv} == null ? null : SahlRT.len({recv}))"
+                return (f"__sahlSafeGet({self.expr(obj, container)}, "
+                        f"{java_string(self.ident(key[1]))}, "
+                        f"{java_string(key[1])})")
+            return (f"__sahlSafeIndex({self.expr(obj, container)}, "
+                    f"{self.expr(key, container)})")
         if kind == "var":
             if node[1] in ("نفسه", "this"):
-                return "this"
+                return "__sahlSelf" if self.extension_receiver else "this"
             if node[1] == "باي":
                 return "Math.PI"
             return self.ident(node[1])
@@ -321,7 +517,8 @@ class Codegen:
             self.locals_stack.append(set(params))
             self.promoted_stack.append(promoted)
             self.return_type_stack.append((extras.get("return_type"),
-                                          extras.get("type_params", [])))
+                                          extras.get("type_params", []),
+                                          extras.get("type_bounds", {})))
             body_lines = self.block(body, container, 3)
             self.return_type_stack.pop()
             self.promoted_stack.pop()
@@ -330,7 +527,13 @@ class Codegen:
             binds = []
             for i, p in enumerate(params):
                 hint = extras.get("param_types", {}).get(p)
-                value = self.check_expr(f"{args_name}[{i}]", hint)
+                raw = f"{args_name}[{i}]"
+                if p in extras.get("param_defaults", {}):
+                    default_java = self.expr(
+                        extras["param_defaults"][p], container)
+                    raw = (f"({args_name}.length > {i} ? {args_name}[{i}] "
+                           f": {default_java})")
+                value = self.check_expr(raw, hint)
                 if p in promoted:
                     binds.append(f"                {self.ident(p)} = {value}; // {p}")
                 else:
@@ -353,10 +556,46 @@ class Codegen:
             return f"SahlRT.map({inner})"
         if kind == "index":
             obj, key = node[1], node[2]
+            if key[0] == "str":
+                # صنف متداخل: نتيجة.نجاح (كقيمة صنف)
+                if obj[0] == "var" and obj[1] in self.classes and \
+                        key[1] in self.classes:
+                    return self.classes[key[1]]["java"] + ".class"
+                hint = self._receiver_hint(obj)
+                own_method = self._method_decl(key[1], hint) if hint else None
+                own_field = False
+                if hint in self.classes:
+                    own_field = any(f[0] == key[1] for f in
+                                    self._all_fields(self.classes[hint]))
+                ext = self._extension_decl(key[1], hint)
+                if ext is not None and not own_method and not own_field:
+                    if stmt_extras(ext).get("extension_property"):
+                        return self._extension_call_java(
+                            ext, obj, [], {}, node[3], container)
+                    recv = self.expr(obj, container)
+                    dispatcher = self._extension_dispatcher_name(key[1])
+                    return (f"(SahlRT.SahlFn) (__extArgs) -> "
+                            f"{dispatcher}({recv}, __extArgs)")
+                if key[1] in COLLECTION_METHODS and not own_method \
+                        and not own_field and hint not in self.classes:
+                    if key[1] in ("طول", "length"):
+                        return f"SahlRT.len({self.expr(obj, container)})"
+                    recv = self.expr(obj, container)
+                    op = COLLECTION_METHODS[key[1]]
+                    return (f"(SahlRT.SahlFn) (__collArgs) -> "
+                            f"__sahlColl({recv}, {java_string(op)}, __collArgs)")
             if obj[0] == "var" and key[0] == "str":
                 if obj[1] in ("الأب", "فوق", "super"):
                     return f"super.{self.ident(key[1])}"
                 if obj[1] in ("نفسه", "this"):
+                    if self.extension_receiver:
+                        hint = self._receiver_hint(obj)
+                        if hint in self.classes:
+                            cls = self.classes[hint]["java"]
+                            return f"(({cls}) __sahlSelf).{self.ident(key[1])}"
+                        return (f"__sahlGetMember(__sahlSelf, "
+                                f"{java_string(self.ident(key[1]))}, "
+                                f"{java_string(key[1])})")
                     if self.current_class is not None and \
                             self.current_class["kind"] == "enum":
                         member = {"الاسم": "__sahlName", "name": "__sahlName",
@@ -381,7 +620,10 @@ class Codegen:
                                   key[1], self.ident(key[1])) if is_enum \
                         else self.ident(key[1])
                     return f"(({cls}) {self.ident(obj[1])}).{member}"
-            if key[0] == "str" and obj[0] in ("call", "index", "await"):
+            if key[0] == "str" and obj[0] in ("call", "index", "await",
+                                              "safe_index", "match_expr",
+                                              "elvis", "interp", "list",
+                                              "dict", "range"):
                 return (f"__sahlGetMember({self.expr(obj, container)}, "
                         f"{java_string(self.ident(key[1]))}, "
                         f"{java_string(key[1])})")
@@ -394,6 +636,10 @@ class Codegen:
         if kind == "bin":
             _, op, left, right, _ = node
             l, r = self.expr(left, container), self.expr(right, container)
+            if op == "in":
+                return f"__sahlContains({r}, {l})"
+            if op == "notin":
+                return f"(!__sahlContains({r}, {l}))"
             return {
                 "+": f"SahlRT.add({l}, {r})",
                 "-": f"SahlRT.sub({l}, {r})",
@@ -410,20 +656,89 @@ class Codegen:
                 "and": f"(SahlRT.truthy({l}) && SahlRT.truthy({r}))",
                 "or": f"(SahlRT.truthy({l}) || SahlRT.truthy({r}))",
             }[op]
-        if kind == "call":
+        if kind in ("call", "safe_call"):
             _, callee, args, line = node[:4]
             type_args = node[4] if len(node) > 4 else None
+            kwargs = node[5] if len(node) > 5 and isinstance(node[5], dict) else {}
+            if kind == "safe_call" and callee[0] == "safe_index" \
+                    and callee[2][0] == "str":
+                recv = self.expr(callee[1], container)
+                inner = self._method_call_java(
+                    callee[1], callee[2][1], args, kwargs, line, container)
+                return f"({recv} == null ? null : {inner})"
+            if kind == "safe_call":
+                fn_java = self.expr(callee, container)
+                if kwargs:
+                    raise SahlError(
+                        "النداء الآمن بمعاملات مسماة محتاج دالة معروفة", line)
+                extra = "".join(f", {self.expr(a, container)}" for a in args)
+                return (f"({fn_java} == null ? null : "
+                        f"SahlRT.callFn({fn_java}{extra}))")
             arg_str = ", ".join(self.expr(a, container) for a in args)
             if callee[0] == "var":
                 name = callee[1]
                 if name in ("الأب", "فوق", "super"):
                     # نداء بناء الأب بيتحول لـ super(...) في مولد الصنف
                     return "null /* الأب(...) */"
-                if name in ("من_نوع", "is_type") and len(args) == 2 \
-                        and args[1][0] == "str":
-                    resolved = self.resolve_hint(args[1][1])
-                    return (f"__sahlIsType({self.expr(args[0], container)}, "
-                            f"{java_string(resolved)})")
+                if name in ("من_نوع", "is_type"):
+                    bound = self._bind_call_nodes(
+                        name, ["قيمة", "نوع"], {}, args, kwargs, line)
+                    hint_node = bound[1]
+                    if hint_node[0] == "str":
+                        hint = self.resolve_hint(hint_node[1])
+                    elif hint_node[0] == "var" and hint_node[1] in self.classes:
+                        hint = hint_node[1]
+                    elif hint_node[0] == "index" and hint_node[2][0] == "str" \
+                            and hint_node[2][1] in self.classes:
+                        hint = hint_node[2][1]
+                    else:
+                        return (f"__sahlIsType({self.expr(bound[0], container)}, "
+                                f"SahlRT.text({self.expr(hint_node, container)}))")
+                    return (f"__sahlIsType({self.expr(bound[0], container)}, "
+                            f"{java_string(hint)})")
+                if name in ("تعليقات", "annotations"):
+                    bound = self._bind_call_nodes(
+                        name, ["هدف"], {}, args, kwargs, line)
+                    target = bound[0]
+                    if target[0] == "str":
+                        return f"__sahlAnnotations({java_string(target[1])})"
+                    if target[0] == "var" and target[1] in \
+                            self.annotations_registry:
+                        return f"__sahlAnnotations({java_string(target[1])})"
+                    return f"__sahlAnnotationsOf({self.expr(target, container)})"
+                if name in ("عنده_تعليق", "has_annotation"):
+                    bound = self._bind_call_nodes(
+                        name, ["هدف", "اسم"], {}, args, kwargs, line)
+                    target, wanted = bound
+                    wanted_java = self.expr(wanted, container)
+                    if target[0] == "str":
+                        return (f"__sahlHasAnnotationNamed("
+                                f"{java_string(target[1])}, {wanted_java})")
+                    if target[0] == "var" and target[1] in \
+                            self.annotations_registry:
+                        return (f"__sahlHasAnnotationNamed("
+                                f"{java_string(target[1])}, {wanted_java})")
+                    return (f"__sahlHasAnnotationValue("
+                            f"{self.expr(target, container)}, {wanted_java})")
+                if name in COLLECTION_BUILTINS and name not in self.functions \
+                        and name not in self.classes:
+                    params = ["مجموعة", "دالة", "ابتدائية"]
+                    defaults = {"دالة": ("null", line),
+                                "ابتدائية": ("null", line)}
+                    nodes = self._bind_call_nodes(name, params, defaults,
+                                                  args, kwargs, line)
+                    while len(nodes) > 1 and nodes[-1][0] == "null" \
+                            and params[len(nodes) - 1] not in kwargs:
+                        nodes.pop()
+                    parts = ", ".join(self.expr(a, container) for a in nodes)
+                    return (f"__sahlColl({self.expr(nodes[0], container)}, "
+                            f"{java_string(COLLECTION_BUILTINS[name])}"
+                            f"{', ' + ', '.join(self.expr(a, container) for a in nodes[1:]) if len(nodes) > 1 else ''})")
+                if kwargs and name not in self.classes \
+                        and name not in self.functions \
+                        and name not in self.fn_vars:
+                    raise SahlError(
+                        f"الدالة «{name}» مابتاخدش معاملات مسماة", line)
                 if name == "نص_عرض":
                     return f"SahlUI.textView({container}, {arg_str or chr(34) + chr(34)})"
                 if name == "حقل_ادخال":
@@ -462,45 +777,295 @@ class Codegen:
                     return f"SahlMedia.map({container}, {arg_str})"
                 if name in ("رسم_بياني", "chart"):
                     return f"SahlMedia.chart({container}, {arg_str})"
+                if name in ("منطقة_تفاعلية", "reactive_region"):
+                    if len(args) != 1:
+                        raise SahlError(
+                            "منطقة_تفاعلية بتاخد دالة بناء واحدة: "
+                            "منطقة_تفاعلية(دالة() { ... })")
+                    if args[0][0] in ("num", "str", "bool", "list", "dict", "null"):
+                        raise SahlError(
+                            "منطقة_تفاعلية محتاجة دالة بناء، مش قيمة ثابتة: "
+                            "منطقة_تفاعلية(دالة() { ... })")
+                    builder = self.expr(args[0], "SahlUI.currentRoot()")
+                    return f"SahlUI.reactiveRegion({container}, {builder})"
+                if name in ("قائمة_معاد_تدويرها", "recycling_list"):
+                    if len(args) not in (2, 3):
+                        raise SahlError(
+                            "قائمة_معاد_تدويرها بتاخد عناصر ودالة صف "
+                            "(وارتفاع اختياري): قائمة_معاد_تدويرها(عناصر, "
+                            "دالة(عنصر, موضع) { ... })")
+                    if args[1][0] in ("num", "str", "bool", "list", "dict", "null"):
+                        raise SahlError(
+                            "قائمة_معاد_تدويرها محتاجة دالة صف: "
+                            "دالة(عنصر, موضع) { ... }")
+                    items = self.expr(args[0], container)
+                    builder = self.expr(args[1], "SahlUI.currentRoot()")
+                    height = self.expr(args[2], container) if len(args) == 3 else "null"
+                    return (f"SahlUI.recyclingList({container}, {items}, "
+                            f"{builder}, {height})")
+                if name in UI_ARITY:
+                    lo, hi, java_fn = UI_ARITY[name]
+                    if not lo <= len(args) <= hi:
+                        want = str(lo) if lo == hi else f"{lo}..{hi}"
+                        raise SahlError(
+                            f"الدالة «{name}» بتاخد {want} قيمة، جالها {len(args)}")
+                    parts = [self.expr(a, container) for a in args]
+                    if name in ("تفاعلي", "عداد_حالة", "state") and not parts:
+                        parts = ["null"]
+                    if name == "زود_الحالة" and len(parts) == 1:
+                        parts.append("1L")
+                    return f"{java_fn}({', '.join(parts)})"
                 if name in self.classes:
-                    return self._construct_java(name, args, type_args, container)
+                    return self._construct_java(name, args, type_args,
+                                                container, kwargs, line)
+                if name in self.functions:
+                    return self._function_call_java(name, args, type_args,
+                                                   container, kwargs, line)
                 if name in BUILTINS and BUILTINS[name]:
+                    if kwargs:
+                        raise SahlError(
+                            f"الدالة المدمجة «{name}» مابتاخدش معاملات مسماة",
+                            line)
                     return f"{BUILTINS[name]}({arg_str})"
                 if name in self.fn_vars:
-                    return f"SahlRT.callFn({self.ident(name)}, {arg_str})"
-                if name in self.functions:
-                    return self._function_call_java(name, args, type_args, container)
+                    if name in self.fn_var_params:
+                        lam = self.fn_var_params[name]
+                        nodes = self._bind_call_nodes(
+                            name, lam[1],
+                            stmt_extras(lam).get("param_defaults", {}),
+                            args, kwargs, line)
+                        bound_str = ", ".join(self.expr(a, container)
+                                              for a in nodes)
+                        extra = f", {bound_str}" if bound_str else ""
+                        return f"SahlRT.callFn({self.ident(name)}{extra})"
+                    if kwargs:
+                        raise SahlError(
+                            f"مش عارف معاملات «{name}» عشان أربط المسماة",
+                            line)
+                    return f"SahlRT.callFn({self.ident(name)}, {arg_str})" \
+                        if arg_str else f"SahlRT.callFn({self.ident(name)})"
+                if kwargs:
+                    raise SahlError(
+                        f"مش عارف تعريف «{name}» عشان أربط معاملاته المسماة",
+                        line)
                 return f"{self.ident(name)}({arg_str})"
-            if callee[0] == "index":
+            if callee[0] in ("index", "safe_index"):
                 obj, key = callee[1], callee[2]
                 if key[0] == "str":
-                    if obj[0] == "var" and obj[1] in ("الأب", "فوق", "super"):
-                        if self.current_class is not None and \
-                                not self.current_class.get("parent"):
-                            for iname in self.current_class.get("interfaces", []):
-                                iinfo = self.classes.get(iname)
-                                if iinfo and any(m[1] == key[1]
-                                                 for m in iinfo["methods"]):
-                                    return (f"{iinfo['java']}.super."
-                                            f"{self.ident(key[1])}({arg_str})")
-                        return f"super.{self.ident(key[1])}({arg_str})"
-                    if obj[0] == "var" and obj[1] in ("نفسه", "this"):
-                        return f"this.{self.ident(key[1])}({arg_str})"
-                    if obj[0] == "var" and obj[1] in self.classes and \
-                            self.classes[obj[1]]["kind"] == "enum":
-                        return f"{self.classes[obj[1]]['java']}.{self.ident(key[1])}({arg_str})"
-                    if obj[0] == "var" and obj[1] in self.var_types:
-                        cls = self.classes[self.var_types[obj[1]]]["java"]
-                        return f"(({cls}) {self.ident(obj[1])}).{self.ident(key[1])}({arg_str})"
-                if key[0] == "str":
-                    extra = f", {arg_str}" if arg_str else ""
-                    return (f"__sahlCallMethod({self.expr(obj, container)}, "
-                            f"{java_string(self.ident(key[1]))}{extra})")
+                    return self._method_call_java(obj, key[1], args, kwargs,
+                                                  line, container)
+                if kwargs:
+                    raise SahlError("النداء بمعاملات مسماة محتاج دالة معروفة",
+                                    line)
                 extra = f", {arg_str}" if arg_str else ""
                 return f"SahlRT.callFn({self.expr(callee, container)}{extra})"
+            if callee[0] == "lambda":
+                nodes = self._bind_call_nodes(
+                    "مجهولة", callee[1],
+                    stmt_extras(callee).get("param_defaults", {}),
+                    args, kwargs, line)
+                bound_str = ", ".join(self.expr(a, container) for a in nodes)
+                extra = f", {bound_str}" if bound_str else ""
+                return f"SahlRT.callFn({self.expr(callee, container)}{extra})"
+            if kwargs:
+                raise SahlError("النداء بمعاملات مسماة محتاج دالة معروفة", line)
             extra = f", {arg_str}" if arg_str else ""
             return f"SahlRT.callFn({self.expr(callee, container)}{extra})"
         raise SahlError(f"تعبير مش مدعوم في المحول: {kind}")
+
+    def _extension_dispatcher_name(self, name):
+        return f"__sahlExt_{self.ident(name)}"
+
+    def _extension_java_name(self, ext):
+        receiver = stmt_extras(ext).get("receiver_type", "")
+        return "__sahlExtFn_" + self.ident(f"{receiver}_{ext[1]}")
+
+    def _extension_call_java(self, ext, obj, args, kwargs, line, container):
+        extras = stmt_extras(ext)
+        bound = self._bound_java(ext[1], ext[2],
+                                 extras.get("param_defaults", {}), args,
+                                 kwargs, line, container,
+                                 extras.get("param_types", {}))
+        recv = self.expr(obj, container)
+        dispatcher = self._extension_dispatcher_name(ext[1])
+        extra = "".join(f", {b}" for b in bound)
+        return f"{dispatcher}({recv}{extra})"
+
+    def _method_call_java(self, obj, key, args, kwargs, line, container):
+        """نداء عضو: طريقة صنف/امتداد/مجموعة/متداخل، بمسماة وافتراضية."""
+        # بناء صنف متداخل: نتيجة.نجاح(...)
+        if obj[0] == "var" and obj[1] in self.classes and key in self.classes:
+            return self._construct_java(key, args, None, container, kwargs,
+                                        line)
+        hint = self._receiver_hint(obj)
+        decl = self._method_decl(key, hint if hint in self.classes else None)
+        own_field = hint in self.classes and any(
+            f[0] == key for f in self._all_fields(self.classes[hint]))
+
+        def bound_str(method):
+            if method is None:
+                if kwargs:
+                    raise SahlError(
+                        f"مش عارف معاملات «{key}» عشان أربط المسماة", line)
+                return ", ".join(self.expr(a, container) for a in args)
+            extras = stmt_extras(method)
+            return ", ".join(self._bound_java(
+                key, method[2], extras.get("param_defaults", {}), args,
+                kwargs, line, container, extras.get("param_types", {})))
+
+        if obj[0] == "var" and obj[1] in ("الأب", "فوق", "super"):
+            if self.current_class is not None and \
+                    not self.current_class.get("parent"):
+                for iname in self.current_class.get("interfaces", []):
+                    iinfo = self.classes.get(iname)
+                    if iinfo and any(m[1] == key for m in iinfo["methods"]):
+                        return (f"{iinfo['java']}.super.{self.ident(key)}"
+                                f"({bound_str(decl)})")
+            return f"super.{self.ident(key)}({bound_str(decl)})"
+        if obj[0] == "var" and obj[1] in ("نفسه", "this"):
+            if self.extension_receiver:
+                if decl is not None and hint in self.classes:
+                    cls = self.classes[hint]["java"]
+                    return (f"(({cls}) __sahlSelf).{self.ident(key)}"
+                            f"({bound_str(decl)})")
+                # امتداد/مجموعة على نفسه بيكمل تحت
+            else:
+                return f"this.{self.ident(key)}({bound_str(decl)})"
+        if obj[0] == "var" and obj[1] in self.classes and \
+                self.classes[obj[1]]["kind"] == "enum":
+            return (f"{self.classes[obj[1]]['java']}.{self.ident(key)}"
+                    f"({bound_str(decl)})")
+        if decl is not None and (hint in self.classes or not kwargs
+                                 or True) and hint in self.classes:
+            recv = self.expr(obj, container)
+            cls = self.classes[hint]["java"]
+            if obj[0] == "var" and obj[1] in self.var_types:
+                return f"(({cls}) {self.ident(obj[1])}).{self.ident(key)}({bound_str(decl)})"
+            return f"(({cls}) {recv}).{self.ident(key)}({bound_str(decl)})"
+        ext = self._extension_decl(key, hint)
+        if ext is not None and not own_field:
+            return self._extension_call_java(ext, obj, args, kwargs, line,
+                                             container)
+        if key in COLLECTION_METHODS and hint not in self.classes:
+            params = ["دالة", "ابتدائية"]
+            defaults = {"دالة": ("null", line), "ابتدائية": ("null", line)}
+            if kwargs:
+                nodes = self._bind_call_nodes(key, params, defaults, args,
+                                              kwargs, line)
+                while len(nodes) > 1 and nodes[-1][0] == "null" \
+                        and params[len(nodes) - 1] not in kwargs:
+                    nodes.pop()
+            else:
+                nodes = args
+            recv = self.expr(obj, container)
+            extra = "".join(f", {self.expr(a, container)}" for a in nodes)
+            return (f"__sahlColl({recv}, "
+                    f"{java_string(COLLECTION_METHODS[key])}{extra})")
+        if decl is not None:
+            # مستقبل مجهول النوع بس الطريقة معروفة: اربط الافتراضية وانعكس
+            bound = bound_str(decl)
+            extra = f", {bound}" if bound else ""
+            return (f"__sahlCallMethod({self.expr(obj, container)}, "
+                    f"{java_string(self.ident(key))}{extra})")
+        if kwargs:
+            raise SahlError(
+                f"مش عارف معاملات «{key}» عشان أربط المسماة", line)
+        arg_str = ", ".join(self.expr(a, container) for a in args)
+        extra = f", {arg_str}" if arg_str else ""
+        return (f"__sahlCallMethod({self.expr(obj, container)}, "
+                f"{java_string(self.ident(key))}{extra})")
+
+    def _match_expr_java(self, node, container):
+        """طابق كتعبير -> دالة Java مساعدة مولدة (ربطات وحالات كاملة)."""
+        _, subject, cases, line = node
+        binds = []
+        for patterns, _guard, _result in cases:
+            for pattern in patterns:
+                if pattern[0] == "var" and pattern[1] not in binds:
+                    binds.append(pattern[1])
+                elif pattern[0] == "type" and pattern[2] != "_" \
+                        and pattern[2] not in binds:
+                    binds.append(pattern[2])
+                elif pattern[0] == "list":
+                    stack = list(pattern[1])
+                    while stack:
+                        sub = stack.pop()
+                        if sub[0] == "var" and sub[1] not in binds:
+                            binds.append(sub[1])
+                        elif sub[0] == "type" and sub[2] != "_" \
+                                and sub[2] not in binds:
+                            binds.append(sub[2])
+                        elif sub[0] == "list":
+                            stack += sub[1]
+        captured = []
+        for _patterns, guard, result in cases:
+            for expr in (guard, result):
+                if expr is None:
+                    continue
+                for sub in walk_exprs(expr):
+                    if sub[0] == "var" and sub[1] not in binds \
+                            and sub[1] not in captured \
+                            and sub[1] not in self.classes \
+                            and sub[1] not in self.functions \
+                            and sub[1] not in BUILTINS \
+                            and sub[1] not in COLLECTION_BUILTINS \
+                            and sub[1] not in ("نفسه", "this", "الأب", "فوق",
+                                               "super", "باي"):
+                        captured.append(sub[1])
+        method_name = self.fresh("__sahlMatch")
+        subject_java = self.expr(subject, container)
+        uses_self = any(
+            sub[0] == "var" and sub[1] in ("نفسه", "this")
+            for _p, guard, result in cases
+            for expr in (guard, result) if expr is not None
+            for sub in walk_exprs(expr))
+        call_args = [subject_java] + [self.ident(c) for c in captured]
+        if uses_self:
+            call_args.append("__sahlSelf" if self.extension_receiver
+                             else "this")
+        saved_locals = self.locals_stack
+        saved_promoted = self.promoted_stack
+        saved_receiver = self.extension_receiver
+        self.locals_stack = [set(captured) | set(binds)]
+        self.promoted_stack = []
+        if uses_self:
+            self.extension_receiver = self.extension_receiver or "اي"
+        lines = [f"    private Object {method_name}(Object __matchSubject"
+                 + "".join(f", Object {self.ident(c)}" for c in captured)
+                 + (", Object __sahlSelf" if uses_self else "")
+                 + ") { // طابق كتعبير"]
+        for patterns, guard, result in cases:
+            conds, case_binds = [], []
+            for pattern in patterns:
+                cond, pattern_binds = self._pattern_java(
+                    "__matchSubject", pattern, "SahlUI.currentRoot()")
+                conds.append(cond)
+                if not case_binds:
+                    case_binds = pattern_binds
+            lines.append(f"        if ({' || '.join(conds)}) {{")
+            for bname, value in case_binds:
+                lines.append(
+                    f"            Object {self.ident(bname)} = {value}; // {bname}")
+            if guard is not None:
+                lines.append(
+                    f"            if (SahlRT.truthy("
+                    f"{self.expr(guard, 'SahlUI.currentRoot()')})) {{")
+                lines.append(
+                    f"                return {self.expr(result, 'SahlUI.currentRoot()')};")
+                lines.append("            }")
+            else:
+                lines.append(
+                    f"            return {self.expr(result, 'SahlUI.currentRoot()')};")
+            lines.append("        }")
+        lines.append(
+            '        throw new RuntimeException("طابق مالقاش حالة تناسب «" '
+            '+ SahlRT.text(__matchSubject) + "»");')
+        lines.append("    }")
+        self.locals_stack = saved_locals
+        self.promoted_stack = saved_promoted
+        self.extension_receiver = saved_receiver
+        self.methods.append("\n".join(lines))
+        return f"{method_name}({', '.join(call_args)})"
 
     def _field_check(self, value_java, field_name):
         """فحص نوع حقل نفسه.حقل حسب إعلانه في الصنف الحالي/أبوه."""
@@ -512,8 +1077,10 @@ class Codegen:
                 base, _a, _n = split_type(ftype)
                 if base in info["type_params"]:
                     idx = info["type_params"].index(base)
+                    bound = info.get("type_bounds", {}).get(base, "اي")
                     return (f"__sahlCheckBound({value_java}, "
-                            f"this.__sahlTypeArgs, {idx}L)")
+                            f"this.__sahlTypeArgs, {idx}L, "
+                            f"{java_string(self.resolve_hint(bound))})")
                 return self.check_expr(value_java, ftype)
         return value_java
 
@@ -525,63 +1092,78 @@ class Codegen:
             return self._init_method(self.classes[info["parent"]])
         return None
 
-    def _construct_java(self, name, args, type_args, container):
+    def _wrap_bound_checks(self, java, type_params, bounds, bindings):
+        for param in type_params:
+            bound = (bounds or {}).get(param)
+            arg = bindings.get(param)
+            if bound and arg:
+                java = (f"__sahlCheckTypeArg({java}, {java_string(arg)}, "
+                        f"{java_string(self.resolve_hint(bound))})")
+        return java
+
+    def _construct_java(self, name, args, type_args, container, kwargs=None,
+                        line=None):
         info = self.classes[name]
-        bindings = {p: None for p in info["type_params"]}
+        if info["kind"] == "data":
+            fields = self._all_fields(info)
+            params = [f[0] for f in fields]
+            defaults = {f[0]: f[1] for f in fields if f[1] is not None}
+            param_types = {f[0]: f[2] for f in fields}
+        else:
+            init = self._init_method(info)
+            params = init[2] if init else []
+            defaults = stmt_extras(init).get("param_defaults", {}) \
+                if init else {}
+            param_types = stmt_extras(init).get("param_types", {}) \
+                if init else {}
+        nodes = self._bind_call_nodes(name, params, defaults, args,
+                                      kwargs or {}, line)
+        bindings = self._infer_bindings(info["type_params"], param_types,
+                                        params, nodes)
         if type_args:
             for param, arg in zip(info["type_params"], type_args):
                 bindings[param] = self.resolve_hint(arg)
-        elif info["kind"] == "data":
-            bindings = self._infer_bindings(
-                info["type_params"], {f[0]: f[2] for f in info["fields"]},
-                [f[0] for f in info["fields"]], args)
-        else:
-            init = self._init_method(info)
-            if init is not None:
-                bindings = self._infer_bindings(
-                    info["type_params"],
-                    stmt_extras(init).get("param_types", {}), init[2], args)
-        checked = []
-        if info["kind"] == "data":
-            fields = self._all_fields(info)
-            for i, arg in enumerate(args):
-                hint = fields[i][2] if i < len(fields) else None
-                checked.append(self.check_expr(self.expr(arg, container),
-                                               hint, bindings))
-        else:
-            init = self._init_method(info)
-            param_types = stmt_extras(init).get("param_types", {}) if init else {}
-            params = init[2] if init else []
-            for i, arg in enumerate(args):
-                hint = param_types.get(params[i]) if i < len(params) else None
-                checked.append(self.check_expr(self.expr(arg, container),
-                                               hint, bindings))
+        check_bindings = dict(bindings)
+        for param, bound in info.get("type_bounds", {}).items():
+            if not check_bindings.get(param):
+                check_bindings[param] = self.resolve_hint(bound)
+        checked = [self.check_expr(self.expr(node, container),
+                                   param_types.get(pname), check_bindings)
+                   for pname, node in zip(params, nodes)]
         java = f"new {info['java']}({', '.join(checked)})"
         bound = [bindings.get(p) for p in info["type_params"]]
         if info["type_params"] and any(bound):
             bound_str = ", ".join(java_string(b or "اي") for b in bound)
             java = f"__sahlBindType({java}, {bound_str})"
-        return java
+        return self._wrap_bound_checks(java, info["type_params"],
+                                       info.get("type_bounds", {}), bindings)
 
-    def _function_call_java(self, name, args, type_args, container):
+    def _function_call_java(self, name, args, type_args, container,
+                            kwargs=None, line=None):
         stmt = self.functions[name]
         extras = stmt_extras(stmt)
+        nodes = self._bind_call_nodes(
+            name, stmt[2], extras.get("param_defaults", {}), args,
+            kwargs or {}, line)
         bindings = self._infer_bindings(extras.get("type_params", []),
                                         extras.get("param_types", {}),
-                                        stmt[2], args)
+                                        stmt[2], nodes)
         if type_args:
             for param, arg in zip(extras.get("type_params", []), type_args):
                 bindings[param] = self.resolve_hint(arg)
-        checked = []
-        for i, arg in enumerate(args):
-            hint = extras.get("param_types", {}).get(
-                stmt[2][i]) if i < len(stmt[2]) else None
-            checked.append(self.check_expr(self.expr(arg, container),
-                                           hint, bindings))
+        check_bindings = dict(bindings)
+        for param, bound in extras.get("type_bounds", {}).items():
+            if not check_bindings.get(param):
+                check_bindings[param] = self.resolve_hint(bound)
+        checked = [self.check_expr(
+            self.expr(node, container),
+            extras.get("param_types", {}).get(pname), check_bindings)
+            for pname, node in zip(stmt[2], nodes)]
         java = f"{self.ident(name)}({', '.join(checked)})"
         if extras.get("return_type") and not extras.get("is_async"):
-            java = self.check_expr(java, extras["return_type"], bindings)
-        return java
+            java = self.check_expr(java, extras["return_type"], check_bindings)
+        return self._wrap_bound_checks(java, extras.get("type_params", []),
+                                       extras.get("type_bounds", {}), bindings)
 
     def _all_fields(self, info):
         """حقول الأب الأول (الابن يغلب) — [(اسم، افتراضي، نوع)]"""
@@ -635,18 +1217,27 @@ class Codegen:
                 self.var_types[name] = value[1][1]
             if value is not None and value[0] == "lambda":
                 self.fn_vars.add(name)
+                self.fn_var_params[name] = value
+            if value is not None and value[0] == "call" \
+                    and value[1][0] == "index" and value[1][2][0] == "str" \
+                    and value[1][2][1] in self.classes:
+                self.var_types[name] = value[1][2][1]
             val = self.expr(value, container) if value is not None else "null"
             if type_hint and value is not None:
                 val = self.check_expr(val, type_hint)
+            lines = []
             if self.locals_stack and not self._is_promoted(name):
                 self.locals_stack[-1].add(name)
-                return [f"{pad}Object {jname} = {val}; // {name}"]
-            if self.class_field_sink is not None and self._is_promoted(name):
-                if name not in self.class_field_sink:
-                    self.class_field_sink.append(name)
-            elif name not in self.fields:
-                self.fields.append(name)
-            return [f"{pad}{jname} = {val}; // {name}"]
+                lines.append(f"{pad}Object {jname} = {val}; // {name}")
+            else:
+                if self.class_field_sink is not None and self._is_promoted(name):
+                    if name not in self.class_field_sink:
+                        self.class_field_sink.append(name)
+                elif name not in self.fields:
+                    self.fields.append(name)
+                lines.append(f"{pad}{jname} = {val}; // {name}")
+            lines += self._annotation_registration_lines(stmt, pad, container)
+            return lines
         if kind == "print":
             args = ", ".join(self.expr(a, container) for a in stmt[1])
             return [f"{pad}SahlRT.print({args});"]
@@ -662,10 +1253,19 @@ class Codegen:
                     self.var_types[target[1]] = value[1][1]
                 if value[0] == "lambda":
                     self.fn_vars.add(target[1])
+                    self.fn_var_params[target[1]] = value
                 if target[1] in self.var_hints:
                     val = self.check_expr(val, self.var_hints[target[1]])
                 return [f"{pad}{self.ident(target[1])} = {val};"]
             tobj, tkey = target[1], target[2]
+            if target[0] == "safe_index":
+                obj = self.expr(tobj, container)
+                if tkey[0] == "str":
+                    return [f"{pad}__sahlSafeSet({obj}, "
+                            f"{java_string(self.ident(tkey[1]))}, "
+                            f"{java_string(tkey[1])}, {val});"]
+                return [f"{pad}__sahlSafeSetIndex({obj}, "
+                        f"{self.expr(tkey, container)}, {val});"]
             if tkey[0] == "str" and tobj[0] == "var" and tobj[1] in self.var_types:
                 info = self.classes[self.var_types[tobj[1]]]
                 cls = info["java"]
@@ -674,14 +1274,25 @@ class Codegen:
                         base, _a, _n = split_type(ftype)
                         if base in info["type_params"]:
                             idx = info["type_params"].index(base)
+                            bound = info.get("type_bounds", {}).get(base, "اي")
                             val = (f"__sahlCheckBound({val}, "
-                                   f"(({cls}) {self.ident(tobj[1])}).__sahlTypeArgs, {idx}L)")
+                                   f"(({cls}) {self.ident(tobj[1])}).__sahlTypeArgs, {idx}L, "
+                                   f"{java_string(self.resolve_hint(bound))})")
                         else:
                             val = self.check_expr(val, ftype)
                 return [f"{pad}(({cls}) {self.ident(tobj[1])}).{self.ident(tkey[1])} = {val};"]
             if tkey[0] == "str" and tobj[0] == "var" and tobj[1] in ("الأب", "فوق", "super"):
                 return [f"{pad}super.{self.ident(tkey[1])} = {val};"]
             if tkey[0] == "str" and tobj[0] == "var" and tobj[1] in ("نفسه", "this"):
+                if self.extension_receiver:
+                    hint = self._receiver_hint(tobj)
+                    if hint in self.classes:
+                        cls = self.classes[hint]["java"]
+                        return [f"{pad}(({cls}) __sahlSelf)."
+                                f"{self.ident(tkey[1])} = {val};"]
+                    return [f"{pad}__sahlSafeSet(__sahlSelf, "
+                            f"{java_string(self.ident(tkey[1]))}, "
+                            f"{java_string(tkey[1])}, {val});"]
                 val = self._field_check(val, tkey[1])
                 return [f"{pad}this.{self.ident(tkey[1])} = {val};"]
             obj = self.expr(tobj, container)
@@ -738,7 +1349,7 @@ class Codegen:
                 if pname not in self.fields:
                     self.fields.append(pname)
             self.methods.append("\n".join(method))
-            return []
+            return self._annotation_registration_lines(stmt, pad, container)
         if kind == "type_alias":
             self.aliases[stmt[1]] = stmt[2]
             return [f"{pad}// اسم_نوع {stmt[1]} = {stmt[2]}"]
@@ -747,8 +1358,11 @@ class Codegen:
         if kind == "return":
             val = self.expr(stmt[1], container) if stmt[1] is not None else "null"
             if self.return_type_stack and self.return_type_stack[-1][0]:
-                hint, type_params = self.return_type_stack[-1]
-                val = self.check_expr(val, hint, {p: None for p in type_params})
+                hint, type_params = self.return_type_stack[-1][:2]
+                bounds = self.return_type_stack[-1][2] \
+                    if len(self.return_type_stack[-1]) > 2 else {}
+                bindings = {p: bounds.get(p) for p in type_params}
+                val = self.check_expr(val, hint, bindings)
             return [f"{pad}return {val};"]
         if kind == "break":
             return [f"{pad}break;"]
@@ -779,7 +1393,8 @@ class Codegen:
             lines.append(f"{pad}}}")
             return lines
         if kind == "class":
-            return []  # generated as inner class in generate()
+            # generated as inner class in generate()
+            return self._annotation_registration_lines(stmt, pad, container)
         # ---- UI DSL ----
         if kind == "heading":
             return [f"{pad}SahlUI.title({container}, {self.expr(stmt[1], container)});"]
@@ -911,19 +1526,39 @@ class Codegen:
         self.locals_stack.append(set(params))
         self.promoted_stack.append(promoted)
         self.return_type_stack.append((extras.get("return_type"),
-                                       extras.get("type_params", [])))
+                                       extras.get("type_params", []),
+                                       extras.get("type_bounds", {})))
         for pname, hint in extras.get("param_types", {}).items():
             self.var_hints[pname] = hint
+        saved_receiver = self.extension_receiver
+        if extras.get("receiver_type"):
+            self.extension_receiver = extras["receiver_type"]
         body_lines = self.block(body, "SahlUI.currentRoot()", indent + 2
                                 if extras.get("is_async") else indent + 1)
+        self.extension_receiver = saved_receiver
         self.return_type_stack.pop()
         self.promoted_stack.pop()
         self.locals_stack.pop()
         params_java = ", ".join(
             f"Object {self.ident(p)}{'_arg' if p in promoted else ''}"
             for p in params)
-        method = [f"{pad}{prefix}Object {self.ident(name)}({params_java}) "
-                  f"{{ // {name}"]
+        if extras.get("receiver_type"):
+            method_name = self._extension_java_name(stmt)
+            params_java = "Object __sahlSelf" + \
+                (f", {params_java}" if params_java else "")
+            label = f"امتداد {extras['receiver_type']}.{name}"
+        else:
+            method_name = self.ident(name)
+            label = name
+        method = [f"{pad}{prefix}Object {method_name}({params_java}) "
+                  f"{{ // {label}"]
+        if extras.get("receiver_type"):
+            receiver = self.resolve_hint(extras["receiver_type"])
+            base, _a, _n = split_type(receiver)
+            if base not in ("اي", "أي", "عنصر", "any"):
+                method.append(
+                    f"{pad}    __sahlCheckType(__sahlSelf, "
+                    f"{java_string(receiver)});")
         method += [f"{pad}    {self.ident(p)} = {self.ident(p)}_arg; // {p}"
                    for p in params if p in promoted]
         for pname in params:
@@ -931,7 +1566,8 @@ class Codegen:
             if hint:
                 checked = self.check_expr(
                     self.ident(pname), hint,
-                    {p: None for p in extras.get("type_params", [])})
+                    {p: extras.get("type_bounds", {}).get(p)
+                     for p in extras.get("type_params", [])})
                 if checked != self.ident(pname):
                     # فحص بس من غير إعادة تعيين (عشان التقاط اللامبدا في async)
                     method.append(f"{pad}    {checked};")
@@ -958,6 +1594,15 @@ class Codegen:
             return "true", [(pattern[1], subject)]
         if kind == "lit":
             return f"SahlRT.eq({subject}, {self.expr(pattern[1], container)})", []
+        if kind == "range":
+            lo = f"{pattern[1]}L" if isinstance(pattern[1], int) \
+                else repr(pattern[1])
+            hi = f"{pattern[2]}L" if isinstance(pattern[2], int) \
+                else repr(pattern[2])
+            hi_op = "<=" if pattern[3] else "<"
+            return (f"({subject} instanceof Number && "
+                    f"SahlRT.cmp({subject}, {lo}) >= 0 && "
+                    f"SahlRT.cmp({subject}, {hi}) {hi_op} 0)"), []
         if kind == "enum":
             info = self.classes.get(pattern[1])
             if info is not None:
@@ -1035,6 +1680,49 @@ class Codegen:
             return "SahlUI.themeColors(" + ", ".join(args) + ")"
         return self.expr(expr, container)
 
+    @staticmethod
+    def _is_literal_node(node):
+        if not isinstance(node, tuple) or not node:
+            return False
+        if node[0] in ("num", "str", "bool", "null"):
+            return True
+        if node[0] == "list":
+            return all(Codegen._is_literal_node(x) for x in node[1])
+        if node[0] == "dict":
+            return all(Codegen._is_literal_node(k)
+                       and Codegen._is_literal_node(v) for k, v in node[1])
+        if node[0] == "unary" and node[1] == "-":
+            return Codegen._is_literal_node(node[2])
+        return False
+
+    def _annotations_java(self, annotations, container):
+        entries = []
+        for name, arg_nodes, kwarg_nodes, _line in annotations:
+            values = ", ".join(self.expr(a, container) for a in arg_nodes)
+            named = ", ".join(
+                f"{java_string(k)}, {self.expr(v, container)}"
+                for k, v in kwarg_nodes.items())
+            entries.append(
+                f'SahlRT.map("الاسم", {java_string(name)}, '
+                f'"القيم", SahlRT.list({values}), '
+                f'"مسماة", SahlRT.map({named}), '
+                f'"name", {java_string(name)}, '
+                f'"values", SahlRT.list({values}))')
+        return f"SahlRT.list({', '.join(entries)})"
+
+    def _annotation_registration_lines(self, stmt, pad, container):
+        """تسجيل تعليقات غير حرفية عند نقطة التعريف (الحرفية في أول onCreate)."""
+        annotations = stmt_extras(stmt).get("annotations", [])
+        if not annotations:
+            return []
+        literal = all(self._is_literal_node(a)
+                      for _n, args, kwargs, _l in annotations
+                      for a in list(args) + list(kwargs.values()))
+        if literal:
+            return []
+        return [f"{pad}__sahlRegisterAnnotations({java_string(stmt[1])}, "
+                f"{self._annotations_java(annotations, container)});"]
+
     def _register_classes(self, stmts):
         for stmt in stmts:
             if not isinstance(stmt, tuple) or not stmt or \
@@ -1055,6 +1743,9 @@ class Codegen:
                     "parent_type_args": extras.get("parent_type_args", []),
                     "interfaces": extras.get("interfaces", []),
                     "type_params": extras.get("type_params", []),
+                    "type_bounds": extras.get("type_bounds", {}),
+                    "is_sealed": bool(extras.get("is_sealed")),
+                    "permitted": extras.get("permitted", []),
                     "is_abstract": bool(extras.get("is_abstract")),
                     "enum_members": extras.get("enum_members", []),
                     "data_fields": extras.get("data_fields", []),
@@ -1064,7 +1755,15 @@ class Codegen:
             elif stmt[0] == "type_alias":
                 self.aliases[stmt[1]] = stmt[2]
             elif stmt[0] == "fun":
-                self.functions.setdefault(stmt[1], stmt)
+                if stmt_extras(stmt).get("receiver_type"):
+                    if stmt not in self.extensions:
+                        self.extensions.append(stmt)
+                else:
+                    self.functions.setdefault(stmt[1], stmt)
+            if stmt[0] in ("let", "fun", "class") and \
+                    stmt_extras(stmt).get("annotations"):
+                self.annotations_registry.setdefault(stmt[1], []).extend(
+                    stmt_extras(stmt)["annotations"])
             for part in stmt[1:]:
                 if isinstance(part, list):
                     self._register_classes(part)
@@ -1193,9 +1892,37 @@ class Codegen:
                 if stmt[0] == "expr" and stmt[1][0] == "call" and \
                         stmt[1][1][0] == "var" and \
                         stmt[1][1][1] in ("الأب", "فوق", "super"):
+                    call = stmt[1]
+                    kwargs = call[5] if len(call) > 5 and \
+                        isinstance(call[5], dict) else {}
+                    if parent["kind"] == "data":
+                        pfields = self._all_fields(parent)
+                        params = [f[0] for f in pfields]
+                        defaults = {f[0]: f[1] for f in pfields
+                                    if f[1] is not None}
+                    else:
+                        parent_init = self._init_method(parent)
+                        params = parent_init[2] if parent_init else []
+                        defaults = stmt_extras(parent_init).get(
+                            "param_defaults", {}) if parent_init else {}
+                    nodes = self._bind_call_nodes(
+                        "الأب", params, defaults, call[2], kwargs, call[3])
                     args = ", ".join(self.expr(a, "SahlUI.currentRoot()")
-                                     for a in stmt[1][2])
+                                     for a in nodes)
                     return f"            super({args});"
+            # مفيش نداء أب صريح: املأ افتراضيات الأب أو null
+            if parent["kind"] != "data":
+                parent_init = self._init_method(parent)
+                if parent_init is not None:
+                    defaults = stmt_extras(parent_init).get(
+                        "param_defaults", {})
+                    if all(p in defaults for p in parent_init[2]):
+                        nodes = self._bind_call_nodes(
+                            "الأب", parent_init[2], defaults, [], {},
+                            own_init[4])
+                        args = ", ".join(
+                            self.expr(a, "SahlUI.currentRoot()") for a in nodes)
+                        return f"            super({args});"
             return "            super(" + ", ".join(["null"] * parent_arity) + ");"
         if forward_params is not None:
             args = ", ".join(self.ident(p) for p in forward_params)
@@ -1213,7 +1940,8 @@ class Codegen:
         inherited_init = self._init_method(info) if own_init is None else None
         ctor_params = (own_init or inherited_init)[2] \
             if (own_init or inherited_init) else []
-        decl = "abstract static class" if info["is_abstract"] else "static class"
+        decl = "abstract static class" if info["is_abstract"] \
+            or info.get("is_sealed") else "static class"
         extends = ""
         if info.get("parent") and info["parent"] in self.classes:
             extends = f" extends {self.classes[info['parent']]['java']}"
@@ -1470,18 +2198,29 @@ __CASES__
         return instance;
     }
 
-    private static Object __sahlCheckBound(Object value, Object typeArgs, Object index) {
+    private static Object __sahlCheckBound(Object value, Object typeArgs,
+                                           Object index, String fallback) {
         if (typeArgs instanceof java.util.List) {
             int i = (int) SahlRT.num(index);
             java.util.List<?> bound = (java.util.List<?>) typeArgs;
-            if (i < bound.size()) {
+            if (i < bound.size() && bound.get(i) != null) {
                 return __sahlCheckType(value, String.valueOf(bound.get(i)));
             }
+        }
+        if (fallback != null && !fallback.equals("اي")) {
+            return __sahlCheckType(value, fallback);
         }
         return value;
     }
 
     private static Object __sahlGetMember(Object target, String field, String name) {
+        if (name.equals("طول") || name.equals("length")) {
+            if (target instanceof java.util.List
+                    || target instanceof java.util.Map
+                    || target instanceof String) {
+                return SahlRT.len(target);
+            }
+        }
         if (target instanceof java.util.Map || target instanceof java.util.List
                 || target instanceof String) {
             return SahlRT.get(target, name);
@@ -1544,6 +2283,418 @@ __CASES__
     }
 '''.replace("__CASES__", cases_java)
 
+    def _extension_dispatchers_java(self):
+        """موزعات دوال الامتداد: اختيار حسب نوع المستقبل وقت التشغيل."""
+        by_name = {}
+        for ext in self.extensions:
+            by_name.setdefault(ext[1], []).append(ext)
+        chunks = []
+        for name, exts in by_name.items():
+            lines = [f"    private Object {self._extension_dispatcher_name(name)}"
+                     f"(Object __recv, Object... __args) {{ // امتداد {name}"]
+            for ext in exts:
+                receiver = self.resolve_hint(
+                    stmt_extras(ext).get("receiver_type", "اي"))
+                call_args = ", ".join(
+                    ["__recv"] + [f"__args[{i}]" for i in range(len(ext[2]))])
+                lines.append(
+                    f"        if (__sahlIsType(__recv, {java_string(receiver)})) "
+                    f"return {self._extension_java_name(ext)}({call_args});")
+            lines.append(
+                f'        throw new RuntimeException("مفيش امتداد «{name}» '
+                f'للنوع ده: " + SahlRT.typeOf(__recv));')
+            lines.append("    }")
+            chunks.append("\n".join(lines))
+        return "\n\n".join(chunks)
+
+    def _helpers_v10_java(self):
+        """مساعدات 1.0: مدى/احتواء/آمن/مجموعات/تعليقات/حدود أنواع."""
+        # خريطة أسلاف الأصناف لفحص حدود معاملات النوع بالاسم
+        subtype_cases = []
+        for name, info in self.classes.items():
+            ancestors = [a_name for a_name, a_info in self.classes.items()
+                         if a_info in self._ancestor_infos(info)]
+            interfaces = []
+            stack = list(info.get("interfaces", []))
+            for anc in self._ancestor_infos(info):
+                stack += anc.get("interfaces", [])
+            while stack:
+                iname = stack.pop()
+                if iname in interfaces or iname not in self.classes:
+                    continue
+                interfaces.append(iname)
+                stack += self.classes[iname].get("interfaces", [])
+            supers = ancestors + interfaces
+            if supers:
+                checks = " || ".join(
+                    f"bound.equals({java_string(s)})" for s in supers)
+                subtype_cases.append(
+                    f"            case {java_string(name)}: return {checks};")
+        subtype_java = "\n".join(subtype_cases)
+        # خريطة اسم صنف Java -> اسم تعريفه (لانعكاس التعليقات على نسخة)
+        class_name_cases = []
+        for name, info in self.classes.items():
+            if name in self.annotations_registry:
+                class_name_cases.append(
+                    f"        if (value instanceof {info['java']}) "
+                    f"return __sahlAnnotations({java_string(name)});")
+        class_name_java = "\n".join(class_name_cases)
+        return ('''
+    // ---------- مساعدات سهل 1.0 ----------
+    private static Object __sahlRange(Object start, Object end,
+                                      boolean inclusive, Object step) {
+        double s = SahlRT.num(start);
+        double e = SahlRT.num(end);
+        double st = step == null ? (e >= s ? 1 : -1) : SahlRT.num(step);
+        if (st == 0) throw new RuntimeException("خطوة المدى ماينفعش تكون صفر");
+        java.util.List<Object> out = new java.util.ArrayList<>();
+        double v = s;
+        while (st > 0 ? (inclusive ? v <= e : v < e)
+                      : (inclusive ? v >= e : v > e)) {
+            out.add(v == Math.floor(v) ? (Object) (long) v : (Object) v);
+            if (out.size() > 1000000) {
+                throw new RuntimeException("المدى كبير قوي (أكتر من مليون قيمة)");
+            }
+            v += st;
+        }
+        return out;
+    }
+
+    private static boolean __sahlContains(Object container, Object item) {
+        if (container instanceof java.util.List) {
+            for (Object x : (java.util.List<?>) container) {
+                if (SahlRT.eq(x, item)) return true;
+            }
+            return false;
+        }
+        if (container instanceof java.util.Map) {
+            return ((java.util.Map<?, ?>) container).containsKey(item);
+        }
+        if (container instanceof String) {
+            return ((String) container).contains(SahlRT.text(item));
+        }
+        throw new RuntimeException("«في» بتشتغل على قائمة/مدى/قاموس/نص بس");
+    }
+
+    private static Object __sahlSafeGet(Object target, String field, String name) {
+        if (target == null) return null;
+        if (name.equals("طول") || name.equals("length")) {
+            return SahlRT.len(target);
+        }
+        return __sahlGetMember(target, field, name);
+    }
+
+    private static Object __sahlSafeIndex(Object target, Object key) {
+        if (target == null) return null;
+        return SahlRT.get(target, key);
+    }
+
+    private static Object __sahlSafeSet(Object target, String field,
+                                        String name, Object value) {
+        if (target == null) return null;
+        if (target instanceof java.util.Map) {
+            @SuppressWarnings("unchecked")
+            java.util.Map<Object, Object> map =
+                    (java.util.Map<Object, Object>) target;
+            map.put(name, value);
+            return value;
+        }
+        try {
+            target.getClass().getField(field).set(target, value);
+            return value;
+        } catch (Exception ignored) { }
+        try {
+            java.lang.reflect.Field f =
+                    target.getClass().getDeclaredField(field);
+            f.setAccessible(true);
+            f.set(target, value);
+            return value;
+        } catch (Exception e) {
+            throw new RuntimeException("مش قادر أعين «" + name + "» هنا");
+        }
+    }
+
+    private static Object __sahlSafeSetIndex(Object target, Object key,
+                                             Object value) {
+        if (target == null) return null;
+        SahlRT.set(target, key, value);
+        return value;
+    }
+
+    private static java.util.List<Object> __sahlItems(Object receiver) {
+        java.util.List<Object> out = new java.util.ArrayList<>();
+        if (receiver instanceof java.util.List) {
+            out.addAll((java.util.List<Object>) receiver);
+        } else if (receiver instanceof String) {
+            String s = (String) receiver;
+            for (int i = 0; i < s.length(); i++) {
+                out.add(String.valueOf(s.charAt(i)));
+            }
+        } else if (receiver instanceof java.util.Map) {
+            out.addAll(((java.util.Map<Object, Object>) receiver).keySet());
+        } else {
+            throw new RuntimeException(
+                    "عملية المجموعة بتشتغل على قائمة أو مدى أو نص بس");
+        }
+        return out;
+    }
+
+    private static boolean __sahlCallable(Object value) {
+        return value instanceof SahlRT.SahlFn;
+    }
+
+    private static Object __sahlColl(Object receiver, String op, Object... args) {
+        Object fn = args.length > 0 ? args[0] : null;
+        if (op.equals("length")) return SahlRT.len(receiver);
+        if (op.equals("keys")) {
+            if (!(receiver instanceof java.util.Map)) {
+                throw new RuntimeException("«مفاتيح» بتشتغل على قاموس بس");
+            }
+            return new java.util.ArrayList<>(
+                    ((java.util.Map<?, ?>) receiver).keySet());
+        }
+        if (op.equals("values")) {
+            if (!(receiver instanceof java.util.Map)) {
+                throw new RuntimeException("«قيم» بتشتغل على قاموس بس");
+            }
+            return new java.util.ArrayList<>(
+                    ((java.util.Map<?, ?>) receiver).values());
+        }
+        if (op.equals("upper") || op.equals("lower") || op.equals("trim")
+                || op.equals("split") || op.equals("startsWith")
+                || op.equals("endsWith") || op.equals("replace")) {
+            if (!(receiver instanceof String)) {
+                throw new RuntimeException("عملية النص بتشتغل على نص بس");
+            }
+            String s = (String) receiver;
+            switch (op) {
+                case "upper": return s.toUpperCase();
+                case "lower": return s.toLowerCase();
+                case "trim": return s.trim();
+                case "split": {
+                    String sep = args.length > 0 && args[0] != null
+                            ? SahlRT.text(args[0]) : " ";
+                    java.util.List<Object> parts = new java.util.ArrayList<>();
+                    for (String p : s.split(java.util.regex.Pattern.quote(sep))) {
+                        parts.add(p);
+                    }
+                    return parts;
+                }
+                case "startsWith": return s.startsWith(SahlRT.text(fn));
+                case "endsWith": return s.endsWith(SahlRT.text(fn));
+                default:
+                    return s.replace(SahlRT.text(fn),
+                            SahlRT.text(args.length > 1 ? args[1] : ""));
+            }
+        }
+        if (op.equals("contains")) return __sahlContains(receiver, fn);
+        java.util.List<Object> items = __sahlItems(receiver);
+        switch (op) {
+            case "map": {
+                java.util.List<Object> out = new java.util.ArrayList<>();
+                for (Object item : items) out.add(SahlRT.callFn(fn, item));
+                return out;
+            }
+            case "filter": {
+                java.util.List<Object> out = new java.util.ArrayList<>();
+                for (Object item : items) {
+                    if (SahlRT.truthy(SahlRT.callFn(fn, item))) out.add(item);
+                }
+                return out;
+            }
+            case "forEach": {
+                for (Object item : items) SahlRT.callFn(fn, item);
+                return receiver;
+            }
+            case "reduce":
+            case "fold": {
+                Object func;
+                Object acc;
+                int start;
+                if (args.length >= 2 && __sahlCallable(args[0])
+                        && !__sahlCallable(args[1])) {
+                    func = args[0]; acc = args[1]; start = 0;
+                } else if (args.length >= 2) {
+                    acc = args[0]; func = args[1]; start = 0;
+                } else {
+                    if (items.isEmpty()) {
+                        throw new RuntimeException(
+                            "«اختزل» على مجموعة فاضية محتاجة قيمة ابتدائية");
+                    }
+                    func = fn; acc = items.get(0); start = 1;
+                }
+                for (int i = start; i < items.size(); i++) {
+                    acc = SahlRT.callFn(func, acc, items.get(i));
+                }
+                return acc;
+            }
+            case "any": {
+                for (Object item : items) {
+                    Object r = fn == null ? item : SahlRT.callFn(fn, item);
+                    if (SahlRT.truthy(r)) return true;
+                }
+                return false;
+            }
+            case "all": {
+                for (Object item : items) {
+                    Object r = fn == null ? item : SahlRT.callFn(fn, item);
+                    if (!SahlRT.truthy(r)) return false;
+                }
+                return true;
+            }
+            case "count": {
+                if (fn == null) return (long) items.size();
+                long n = 0;
+                for (Object item : items) {
+                    if (SahlRT.truthy(SahlRT.callFn(fn, item))) n++;
+                }
+                return n;
+            }
+            case "sorted": {
+                java.util.List<Object> out = new java.util.ArrayList<>(items);
+                final Object keyFn = fn instanceof Boolean ? null : fn;
+                out.sort((a, b) -> {
+                    Object ka = keyFn == null ? a : SahlRT.callFn(keyFn, a);
+                    Object kb = keyFn == null ? b : SahlRT.callFn(keyFn, b);
+                    return SahlRT.cmp(ka, kb);
+                });
+                if (Boolean.TRUE.equals(fn)) {
+                    java.util.Collections.reverse(out);
+                }
+                return out;
+            }
+            case "reversed": {
+                java.util.List<Object> out = new java.util.ArrayList<>(items);
+                java.util.Collections.reverse(out);
+                return out;
+            }
+            case "distinct": {
+                java.util.List<Object> out = new java.util.ArrayList<>();
+                for (Object item : items) {
+                    boolean seen = false;
+                    for (Object x : out) {
+                        if (SahlRT.eq(x, item)) { seen = true; break; }
+                    }
+                    if (!seen) out.add(item);
+                }
+                return out;
+            }
+            case "sum": {
+                double total = 0;
+                for (Object item : items) total += SahlRT.num(item);
+                return total == Math.floor(total)
+                        ? (Object) (long) total : (Object) total;
+            }
+            case "avg": {
+                if (items.isEmpty()) return 0L;
+                double total = 0;
+                for (Object item : items) total += SahlRT.num(item);
+                double avg = total / items.size();
+                return avg == Math.floor(avg)
+                        ? (Object) (long) avg : (Object) avg;
+            }
+            case "first": {
+                if (items.isEmpty()) {
+                    throw new RuntimeException("المجموعة فاضية، مفيهاش أول عنصر");
+                }
+                return items.get(0);
+            }
+            case "last": {
+                if (items.isEmpty()) {
+                    throw new RuntimeException("المجموعة فاضية، مفيهاش آخر عنصر");
+                }
+                return items.get(items.size() - 1);
+            }
+            case "join": {
+                String sep = fn == null ? "" : SahlRT.text(fn);
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < items.size(); i++) {
+                    if (i > 0) sb.append(sep);
+                    sb.append(SahlRT.text(items.get(i)));
+                }
+                return sb.toString();
+            }
+            default:
+                throw new RuntimeException("عملية مجموعة مش معروفة: " + op);
+        }
+    }
+
+    private static final java.util.Map<String, Object> __sahlAnnotationsMap =
+            new java.util.HashMap<>();
+
+    private static Object __sahlRegisterAnnotations(String name, Object annots) {
+        __sahlAnnotationsMap.put(name, annots);
+        return annots;
+    }
+
+    private static Object __sahlAnnotations(String name) {
+        Object annots = __sahlAnnotationsMap.get(name);
+        return annots != null ? annots : new java.util.ArrayList<>();
+    }
+
+    private static Object __sahlAnnotationsOf(Object value) {
+__CLASS_CASES__
+        return new java.util.ArrayList<>();
+    }
+
+    private static boolean __sahlHasAnnotationNamed(String name, Object wanted) {
+        Object annots = __sahlAnnotations(name);
+        if (annots instanceof java.util.List) {
+            for (Object entry : (java.util.List<?>) annots) {
+                if (entry instanceof java.util.Map
+                        && SahlRT.eq(((java.util.Map<?, ?>) entry).get("الاسم"),
+                                     wanted)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean __sahlHasAnnotationValue(Object value, Object wanted) {
+        Object annots = __sahlAnnotationsOf(value);
+        if (annots instanceof java.util.List) {
+            for (Object entry : (java.util.List<?>) annots) {
+                if (entry instanceof java.util.Map
+                        && SahlRT.eq(((java.util.Map<?, ?>) entry).get("الاسم"),
+                                     wanted)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean __sahlIsSubtypeName(String arg, String bound) {
+        String a = __sahlTypeBase(arg);
+        String b = __sahlTypeBase(bound);
+        if (b.equals("اي") || b.equals("أي") || b.equals("عنصر")
+                || b.equals("any")) {
+            return true;
+        }
+        if (a.equals("اي") || a.equals("أي") || a.equals("عنصر")
+                || a.equals("any")) {
+            return false;
+        }
+        if (a.equals(b)) return true;
+        switch (a) {
+__SUBTYPE_CASES__
+            default: return false;
+        }
+    }
+
+    private static Object __sahlCheckTypeArg(Object value, String arg,
+                                             String bound) {
+        if (!__sahlIsSubtypeName(arg, bound)) {
+            throw new RuntimeException("معامل النوع لازم يرث «" + bound
+                    + "» بس جاله «" + arg + "»");
+        }
+        return value;
+    }
+'''.replace("__SUBTYPE_CASES__", subtype_java)
+          .replace("__CLASS_CASES__", class_name_java))
+
+
     def generate(self, source=None, stmts=None):
         """يولد MainActivity.java من مصدر أو AST مدمج (ملفات متعددة)."""
         ast = stmts if stmts is not None else Parser(tokenize(source)).parse()
@@ -1570,7 +2721,23 @@ __CASES__
             else:
                 body_lines += self.stmt(stmt, "root", 2)
         classes_java = self._class_java()
-        helpers_java = self._helpers_java()
+        helpers_java = self._helpers_java() + self._helpers_v10_java()
+        dispatchers = self._extension_dispatchers_java()
+        if dispatchers:
+            self.methods.append(dispatchers)
+        # تسجيل التعليقات الحرفية قبل جسم التطبيق
+        registrations = []
+        for decl_name, annotations in self.annotations_registry.items():
+            literal = [a for a in annotations
+                       if all(self._is_literal_node(x)
+                              for x in list(a[1]) + list(a[2].values()))]
+            if literal:
+                registrations.append(
+                    f"        __sahlRegisterAnnotations("
+                    f"{java_string(decl_name)}, "
+                    f"{self._annotations_java(literal, 'root')});")
+        if registrations:
+            body_lines = registrations + body_lines
         fields_java = "\n".join(
             f"    private Object {self.ident(f)}; // {f}" for f in self.fields)
         methods_java = "\n\n".join(self.methods)
@@ -1596,6 +2763,12 @@ public class MainActivity extends Activity {{
         super.onCreate(savedInstanceState);
         LinearLayout root = SahlUI.setup(this, {java_string(self.app_name)}, {theme_arg});
 {chr(10).join(body_lines)}
+    }}
+
+    @Override
+    public void onBackPressed() {{
+        // زر رجوع الجهاز بيمشي على مكدس تنقل سهل الأول
+        if (!SahlUI.handleBack()) super.onBackPressed();
     }}
 
 {methods_java}
