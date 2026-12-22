@@ -89,6 +89,20 @@ def make_builtins(out, after, background):
         "شارك": b_noop("مشاركة"), "افتح_رابط": b_noop("رابط"),
     })
     builtins.update({
+        "محرر_كود": lambda a, line: {"__editor": a[0] if a else ""},
+        "ترمينال": lambda a, line: {"__terminal": ""},
+        "نص_المحرر": lambda a, line: a[0].get("__editor", "") if isinstance(a[0], dict) else "",
+        "عين_نص_المحرر": lambda a, line: a[1] if len(a) > 1 else "",
+        "خط_المحرر": lambda a, line: a[1] if len(a) > 1 else 14,
+        "ارقام_الاسطر": lambda a, line: a[1] if len(a) > 1 else True,
+        "نفذ_امر": b_noop("أمر ترمينال"),
+        "مسح_الترمينال": b_noop("مسح ترمينال"),
+        "اطبع_ترمينال": lambda a, line: print(to_text(a[1]), file=out) if len(a) > 1 else None,
+        "شغل_كود_سهل": b_noop("تشغيل كود"),
+        "بدل_السمة": lambda a, line: a[0] if a else "",
+        "السمة_الحالية": lambda a, line: "mono-light",
+    })
+    builtins.update({
         "شريط_تقدم": lambda a, line: {"__progress": a[0] if a else 0},
         "عين_تقدم": lambda a, line: a[1] if len(a) > 1 else 0,
         "مفتاح": lambda a, line: {"__toggle": False, "__label": a[0] if a else ""},

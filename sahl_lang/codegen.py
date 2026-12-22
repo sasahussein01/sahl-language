@@ -54,6 +54,19 @@ BUILTINS = {
     "احفظ_في_قاعدة": "SahlRT.dbSave", "اقرا_من_قاعدة": "SahlRT.dbLoad",
     "شريط_تقدم": None,   # handled: needs container
     "مفتاح": None,        # handled: needs container
+    # محرر وترمينال وسمة (SahlDev)
+    "محرر_كود": None,     # handled: needs container
+    "ترمينال": None,      # handled: needs container
+    "نص_المحرر": "SahlDev.editorText",
+    "عين_نص_المحرر": "SahlDev.setEditorText",
+    "خط_المحرر": "SahlDev.editorFontSize",
+    "ارقام_الاسطر": "SahlDev.editorLineNumbers",
+    "نفذ_امر": "SahlDev.execCommand",
+    "مسح_الترمينال": "SahlDev.clearTerminal",
+    "اطبع_ترمينال": "SahlDev.terminalPrint",
+    "شغل_كود_سهل": "SahlDev.runSahlCode",
+    "بدل_السمة": "SahlDev.switchTheme",
+    "السمة_الحالية": "SahlDev.currentTheme",
 }
 
 PERMISSION_MAP = {
@@ -256,6 +269,10 @@ class Codegen:
                     return f"SahlUI.toggle({container}, {arg_str or '\"\"'})"
                 if name in ("بحث", "search"):
                     return f"SahlUI.search({container}, {arg_str or '\"\"'})"
+                if name == "محرر_كود":
+                    return f"SahlDev.editor({container}, {arg_str or '\"\"'})"
+                if name == "ترمينال":
+                    return f"SahlDev.terminal({container})"
                 if name in self.classes:
                     return f"new {self.classes[name]['java']}({arg_str})"
                 if name in BUILTINS and BUILTINS[name]:
@@ -669,6 +686,7 @@ class Codegen:
 import android.app.Activity;
 import android.os.Bundle;
 import android.widget.LinearLayout;
+import com.sahl.runtime.SahlDev;
 import com.sahl.runtime.SahlRT;
 import com.sahl.runtime.SahlUI;
 

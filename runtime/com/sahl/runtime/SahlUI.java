@@ -100,6 +100,8 @@ public final class SahlUI {
     /** سمة هادية بالاسم (sage/night/sand/ocean) أو لون أساسي #RRGGBB أو ThemeColors. */
     public static void applyTheme(Object theme) {
         if (theme == null) return;
+        // اختيار المستخدم المحفوظ (بدل_السمة) يكسب سمة الكود/المشروع
+        if (theme instanceof String) theme = SahlDev.savedThemeOr(theme);
         if (theme instanceof ThemeColors) {
             ThemeColors t = (ThemeColors) theme;
             ACCENT = parseColor(t.accent, ACCENT);
@@ -114,6 +116,14 @@ public final class SahlUI {
                 BG = 0xFF121613; SURFACE = 0xFF1C211D; SURFACE_HIGH = 0xFF262C27;
                 TEXT = 0xFFE7EDE7; TEXT_DIM = 0xFFA7B3A8; OUTLINE = 0xFF333B34;
                 ACCENT = 0xFF7FB894; ON_ACCENT = 0xFF0E2417; ACCENT_SOFT = 0xFF24382B;
+            } else if (name.equals("mono-light") || name.equals("ابيض") || name.equals("أبيض")) {
+                BG = 0xFFFFFFFF; SURFACE = 0xFFFFFFFF; SURFACE_HIGH = 0xFFF2F2F2;
+                TEXT = 0xFF0A0A0A; TEXT_DIM = 0xFF5C5C5C; OUTLINE = 0xFFE3E3E3;
+                ACCENT = 0xFF111111; ON_ACCENT = 0xFFFFFFFF; ACCENT_SOFT = 0xFFEEEEEE;
+            } else if (name.equals("mono-dark") || name.equals("اسود") || name.equals("أسود")) {
+                BG = 0xFF0A0A0A; SURFACE = 0xFF161616; SURFACE_HIGH = 0xFF232323;
+                TEXT = 0xFFF5F5F5; TEXT_DIM = 0xFFA3A3A3; OUTLINE = 0xFF2E2E2E;
+                ACCENT = 0xFFF5F5F5; ON_ACCENT = 0xFF0A0A0A; ACCENT_SOFT = 0xFF262626;
             } else if (name.equals("sand") || name.equals("رملي")) {
                 BG = 0xFFF8F4EC; SURFACE = 0xFFFFFFFF; SURFACE_HIGH = 0xFFF0E8D8;
                 TEXT = 0xFF211D16; TEXT_DIM = 0xFF6B6355; OUTLINE = 0xFFE7DCC8;
@@ -166,7 +176,8 @@ public final class SahlUI {
     }
 
     public static LinearLayout setup(Activity activity, Object title, Object theme) {
-        applyTheme(theme);
+        SahlRT.activity = activity;
+        applyTheme(SahlDev.savedThemeOr(theme));
         PAGES.clear(); NAV_STACK.clear(); NAV_BUTTONS.clear(); currentPage = null;
         SahlRT.activity = activity;
         appTitle = title == null ? "" : SahlRT.text(title);
@@ -174,9 +185,12 @@ public final class SahlUI {
             activity.getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         activity.getWindow().setStatusBarColor(BG);
         activity.getWindow().setNavigationBarColor(BG);
-        if (Build.VERSION.SDK_INT >= 23)
+        if (Build.VERSION.SDK_INT >= 23) {
+            double lum = 0.299 * Color.red(BG) + 0.587 * Color.green(BG)
+                    + 0.114 * Color.blue(BG);
             activity.getWindow().getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+                    lum > 128 ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0);
+        }
 
         ScrollView scroll = new ScrollView(activity);
         scroll.setBackgroundColor(BG);
