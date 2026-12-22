@@ -55,6 +55,16 @@ check_error("قسمة على صفر", 'اطبع 1 / 0')
 check_error("خطأ صياغة", 'لو { اطبع 1 }')
 
 check("واجهة تطبيق", 'تطبيق "تجربة" { عنوان "أهلا" زر "اضغط" ايقونة "add" { اطبع "اتضغط" } }', "أهلا\n[زر: اضغط]")
+check("صنف وطرق", 'صنف محفظة { متغير الرصيد = 0 دالة انشئ(بداية) { نفسه.الرصيد = بداية } دالة ضيف(م) { نفسه.الرصيد += م رجع نفسه.الرصيد } }\nمتغير م = محفظة(100)\nاطبع م.ضيف(50)\nاطبع م.الرصيد', "150\n150")
+check("حاول/امسك/اخيرا", 'حاول { ارمي "غلطة" } امسك خطأ { اطبع "مسكنا " + خطأ } اخيرا { اطبع "خلصنا" }', "مسكنا غلطة\nخلصنا")
+check("حاول مع خطأ حقيقي", 'حاول { اطبع 1 / 0 } امسك خطأ { اطبع "اتمسك" }', "اتمسك")
+check("استورد رياضيات", 'استورد رياضيات\nاطبع جذر(16)\nاطبع اكبر(3، 9، 4)\nاطبع قوة(2، 10)', "4\n9\n1024")
+check("استورد نصوص", 'استورد نصوص\nاطبع كبير("sahl")\nاطبع وصل(["أ"، "ب"]، "-")\nاطبع يحتوي("مصروفاتي"، "مصروف")', "SAHL\nأ-ب\nصح")
+check("استورد قوائم", 'استورد قوائم\nاطبع مجموع([1، 2، 3])\nاطبع رتب([3، 1، 2])\nاطبع متوسط([10، 20])', "6\n[1، 2، 3]\n15")
+check("دالة مجهولة", 'متغير ضعف = دالة(س) { رجع س * 2 }\nاطبع ضعف(21)', "42")
+check("تلميح نوع صح", 'متغير س: رقم = 5\nاطبع س', "5")
+check_error("تلميح نوع غلط", 'متغير س: رقم = "نص"')
+check_error("استورد مكتبة مش موجودة", 'استورد سحر')
 
 # transpiler checks
 from transpiler import transpile
@@ -63,6 +73,20 @@ assert name == "سهل برو", name
 assert "android.permission.VIBRATE" in perms
 assert "SahlUI.button" in java and "SahlRT.vibrate" in java and "SahlUI.lottie" in java
 passed += 1; print("  ✓ محول أندرويد (transpiler)")
+
+java2, name2, _ = transpile(open("examples/expenses.sahl", encoding="utf-8").read())
+assert name2 == "مصروفاتي", name2
+assert "SahlUI.progress" in java2 and "SahlUI.toggle" in java2
+assert "try {" in java2 and "catch (RuntimeException" in java2
+assert "SahlRT.min" in java2 and "SahlRT.checkType" in java2
+passed += 1; print("  ✓ محول: مصروفاتي (تقدم/مفتاح/حاول)")
+
+java3, _, _ = transpile(
+    'صنف محفظة { متغير الرصيد = 0 دالة انشئ(ب) { نفسه.الرصيد = ب } '
+    'دالة ضيف(م) { نفسه.الرصيد += م رجع نفسه.الرصيد } }\n'
+    'تطبيق "تجربة" { متغير م = محفظة(100) عنوان نص(م.ضيف(50)) }')
+assert "static class Cls_" in java3 and "this." in java3
+passed += 1; print("  ✓ محول: أصناف")
 
 print(f"\nالنتيجة: {passed} نجح، {failed} فشل")
 sys.exit(1 if failed else 0)
