@@ -97,7 +97,8 @@ public class MainActivity extends Activity implements SahlInterpreter.Host {
         editor.setTypeface(Typeface.MONOSPACE);
         editor.setTextSize(14);
         editor.setTextColor(SahlUI.TEXT);
-        editor.setGravity(Gravity.TOP | Gravity.START);
+        editor.setGravity(Gravity.TOP | Gravity.LEFT);
+        editor.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         editor.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         editor.setTextDirection(View.TEXT_DIRECTION_LTR);
         editor.setMinLines(12);
