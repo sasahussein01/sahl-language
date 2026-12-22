@@ -23,12 +23,14 @@
 استورد "models/expense.sahl"
 استورد "models/task.sahl"
 استورد "models/note.sahl"
+استورد "models/result.sahl"
 
-# خدمات: حفظ وميزانية وإشعارات ومشاركة
+# خدمات: حفظ وميزانية وإشعارات ومشاركة وتحليلات
 استورد "services/storage.sahl"
 استورد "services/budget.sahl"
 استورد "services/notifications.sahl"
 استورد "services/share.sahl"
+استورد "services/analytics.sahl"
 
 # مكونات واجهة قابلة لإعادة الاستخدام
 استورد "components/header.sahl"
@@ -45,6 +47,7 @@
 استورد "screens/stats.sahl"
 استورد "screens/profile.sahl"
 استورد "screens/settings.sahl"
+استورد "screens/analytics.sahl"
 
 تطبيق "يومي" {
     صلاحية "اهتزاز"
@@ -73,6 +76,11 @@
     }
     صفحة "الإعدادات" ايقونة "settings" {
         شاشة_الاعدادات()
+    }
+    # التحليلات مش في الشريط السفلي عشان ميزحمش: بتتفتح بزر من
+    # الإحصائيات أو الرئيسية، وزر رجوع الجهاز بيرجع منها بمكدس الرجوع
+    صفحة "التحليلات" ايقونة "bolt" {
+        شاشة_التحليلات()
     }
 
     # شريط التنقل السفلي — كل عنصر بيودي لصفحة بنفس الاسم

@@ -61,6 +61,8 @@ required_files = [
     "src/screens/expenses.sahl", "src/screens/tasks.sahl",
     "src/screens/notes.sahl", "src/screens/stats.sahl",
     "src/screens/profile.sahl", "src/screens/settings.sahl",
+    "src/screens/analytics.sahl", "src/models/result.sahl",
+    "src/services/analytics.sahl",
     "src/components/header.sahl", "src/components/stat_card.sahl",
     "src/components/empty_state.sahl", "src/components/action_row.sahl",
     "src/services/storage.sahl", "src/services/budget.sahl",
@@ -73,7 +75,7 @@ required_files = [
     "build/README.md", "config/app.json", "config/hot-reload.json",
     "config/preview.json", "docs/README.md",
     "tests/test_models.sahl", "tests/test_utils.sahl",
-    "tests/test_budget_logic.sahl",
+    "tests/test_budget_logic.sahl", "tests/test_analytics.sahl",
 ]
 missing = [p for p in required_files if not os.path.isfile(os.path.join(APP, p))]
 check(f"كل الملفات المطلوبة موجودة ({len(required_files)})", not missing, ", ".join(missing))
@@ -182,17 +184,18 @@ check("كتلة تطبيق واحدة بس في src وفي main.sahl",
 
 page_re = re.compile(r'صفحة\s+"([^"]+)"\s+ايقونة\s+"([^"]+)"')
 pages = {name: "src/main.sahl" for name, _icon in page_re.findall(main_src)}
-check("8 صفحات معلنة في main.sahl", len(pages) == 8, repr(sorted(pages)))
+check("9 صفحات معلنة في main.sahl", len(pages) == 9, repr(sorted(pages)))
 screen_fns = ["شاشة_الترحيب", "شاشة_الرئيسية", "شاشة_المصروفات", "شاشة_المهام",
-              "شاشة_الملاحظات", "شاشة_الاحصائيات", "شاشة_البروفايل", "شاشة_الاعدادات"]
+              "شاشة_الملاحظات", "شاشة_الاحصائيات", "شاشة_البروفايل", "شاشة_الاعدادات",
+              "شاشة_التحليلات"]
 screens_text = "\n".join(read(path) for path in
                          walk_files(os.path.join(APP, "src", "screens"), ".sahl"))
 for fn in screen_fns:
     check(f"دالة الشاشة {fn} معرفة وبتتنادى من main",
           f"دالة {fn}()" in screens_text and f"{fn}()" in main_src)
 expected_pages = {"الترحيب", "الرئيسية", "المصروفات", "المهام",
-                  "الملاحظات", "الإحصائيات", "البروفايل", "الإعدادات"}
-check("الصفحات الثمانية موجودة", set(pages) == expected_pages,
+                  "الملاحظات", "الإحصائيات", "البروفايل", "الإعدادات", "التحليلات"}
+check("الصفحات التسعة موجودة", set(pages) == expected_pages,
       f"الموجود: {sorted(pages)}")
 
 nav_targets = re.findall(r'عنصر_تنقل\s+"([^"]+)"', main_src)

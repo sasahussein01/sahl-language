@@ -2,7 +2,7 @@
   "name": "يومي",
   "package": "com.mostafa.yawmy",
   "entry": "src/main.sahl",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "permissions": [
     "اهتزاز",
     "اشعارات"
