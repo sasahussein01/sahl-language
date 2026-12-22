@@ -32,3 +32,6 @@ Default+named params, null safety ?./?:, ranges, interpolation, collections, sea
 
 ## 00:57 wave2 started
 Parity (interpreter UI + stdlib codegen), structured concurrency+strict+error quality, emulator+benchmarks+large app, bug hunt 15 programs+fuzz.
+
+## 01:09 wave2 bug-hunt done
+15 programs, fuzz 600 property +1500 parser +800 mutation, 14 crash/wrong bugs fixed. 708 pass, 1 fail (الغاء keyword vs ui_release test, concurrency agent fixing).

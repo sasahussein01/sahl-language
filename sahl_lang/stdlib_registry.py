@@ -477,12 +477,19 @@ def make_modules():
     """قاموس {اسم المكتبة: {اسم الدالة: callable(args, line)}}."""
     def num1(f):
         return lambda a, line: f(float(a[0]))
+
+    def _power(a, line):
+        result = float(a[0]) ** float(a[1])
+        if isinstance(result, complex):
+            raise SahlError(
+                "«قوة» لعدد سالب بأس كسري مالهاش ناتج حقيقي", line)
+        return result
     modules = {
         "رياضيات": {
             "جذر": num1(math.sqrt), "مطلق": num1(abs),
             "ارضية": num1(math.floor), "سقف": num1(math.ceil),
             "تقريب": lambda a, line: round(float(a[0])),
-            "قوة": lambda a, line: float(a[0]) ** float(a[1]),
+            "قوة": _power,
             "اكبر": lambda a, line: max(a), "اصغر": lambda a, line: min(a),
             "عشوائي": lambda a, line: random.randint(int(a[0]), int(a[1])) if len(a) > 1 else random.random(),
         },

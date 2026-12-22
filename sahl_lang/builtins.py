@@ -1,5 +1,12 @@
-"""الدوال المدمجة في سهل + تحويل القيم لنص (to_text/truthy)."""
+"""الدوال المدمجة في سهل + تحويل القيم لنص (to_text/truthy).
+
+فيه كمان بدائيات التزامن النقية (قناة/تدفق) اللي المفسر ومولد الكود
+بيبنوا عليها: قناة بذاكرة مؤقتة اختيارية وإغلاق، وتدفق بارد
+(المُنتج بيشتغل مع كل اجمع) بتحويلات حول/صفي الكسولة.
+"""
 import datetime
+import queue
+import threading
 
 from .errors import SahlError
 
@@ -29,6 +36,10 @@ def to_text(v):
         return f"<{v.cls.name} {inner}>"
     if type(v).__name__ == "SahlClass":
         return f"<صنف {v.name}>"
+    if type(v).__name__ in ("SahlChannel", "SahlFlow", "SahlTask",
+                            "SahlFuture"):
+        return {"SahlChannel": "<قناة>", "SahlFlow": "<تدفق>",
+                "SahlTask": "<مهمة>", "SahlFuture": "<مستقبل>"}[type(v).__name__]
     return str(v)
 
 
@@ -36,12 +47,191 @@ def truthy(v):
     return not (v is None or v is False or v == 0 or v == "" or v == [])
 
 
+class SahlCancelled(Exception):
+    """إلغاء تعاوني: مش بيتمسك بـ حاول/امسك، بس اخيرا بتشتغل."""
+
+
+_CLOSED = object()
+
+
+class SahlChannel:
+    """قناة: ابعت/استقبل بين مهام. سعة 0/من غير = بلا حد، >0 = ممتلئة تحجب."""
+
+    def __init__(self, capacity=0):
+        if capacity is None:
+            capacity = 0
+        if not isinstance(capacity, (int, float)) or isinstance(capacity, bool) \
+                or capacity < 0:
+            raise SahlError("سعة القناة لازم تكون رقم صفر أو أكتر")
+        self.capacity = int(capacity)
+        self._queue = queue.Queue(maxsize=self.capacity)
+        self._closed = threading.Event()
+        self._lock = threading.Lock()
+
+    @property
+    def closed(self):
+        return self._closed.is_set()
+
+    def send(self, value, line=None, cancel_check=None):
+        while True:
+            if self.closed:
+                raise SahlError("القناة مقفولة — ماينفعش تبعت عليها", line)
+            if cancel_check:
+                cancel_check(line)
+            try:
+                self._queue.put(value, timeout=0.005)
+                return value
+            except queue.Full:
+                continue
+
+    def try_send(self, value, line=None):
+        if self.closed:
+            raise SahlError("القناة مقفولة — ماينفعش تبعت عليها", line)
+        try:
+            self._queue.put_nowait(value)
+            return True
+        except queue.Full:
+            return False
+
+    def receive(self, line=None, cancel_check=None):
+        """يستنى قيمة؛ قناة مقفولة وفاضية ترجع فاضي (None)."""
+        value = self._receive(line, cancel_check)
+        return None if value is _CLOSED else value
+
+    def _receive(self, line=None, cancel_check=None):
+        while True:
+            if cancel_check:
+                cancel_check(line)
+            try:
+                return self._queue.get(timeout=0.005)
+            except queue.Empty:
+                if self.closed and self._queue.empty():
+                    return _CLOSED
+
+    def try_receive(self, line=None):
+        try:
+            return self._queue.get_nowait()
+        except queue.Empty:
+            return None
+
+    def close(self):
+        with self._lock:
+            self._closed.set()
+        return True
+
+    def __len__(self):
+        return self._queue.qsize()
+
+
+class SahlEmitter:
+    """باث التدفق: باث(قيمة) أو باث.ابث(قيمة) جوه مُنتج تدفق."""
+
+    def __init__(self, emit):
+        self._emit = emit
+
+    def emit(self, value, line=None):
+        return self._emit(value, line)
+
+
+class SahlFlow:
+    """تدفق بارد: المُنتج (دالة بتاخد باث) بيشتغل من جديد مع كل اجمع.
+
+    call_value(fn, args, line) من المفسر لنداء دوال سهل؛ التحويلات
+    حول/صفي كسولة وبتتطبق وقت الجمع بس.
+    """
+
+    def __init__(self, producer=None, items=None, call_value=None,
+                 transforms=()):
+        self.producer = producer
+        self.items = list(items) if items is not None else None
+        self.call_value = call_value
+        self.transforms = list(transforms)
+
+    def _derive(self, op, fn):
+        return SahlFlow(self.producer, self.items, self.call_value,
+                        self.transforms + [(op, fn)])
+
+    def map(self, fn):
+        return self._derive("map", fn)
+
+    def filter(self, fn):
+        return self._derive("filter", fn)
+
+    def collect(self, fn, line=None, cancel_check=None, on_emit=None):
+        """يجمع: ينادي fn لكل قيمة (بعد التحويلات). يرجع عدد القيم."""
+        count = 0
+
+        def deliver(value):
+            nonlocal count
+            for op, transform in self.transforms:
+                if cancel_check:
+                    cancel_check(line)
+                if op == "map":
+                    value = self.call_value(transform, [value], line)
+                elif not truthy(self.call_value(transform, [value], line)):
+                    return None
+            if cancel_check:
+                cancel_check(line)
+            count += 1
+            if fn is not None:
+                return self.call_value(fn, [value], line)
+            return None
+
+        if self.items is not None:
+            for item in list(self.items):
+                if cancel_check:
+                    cancel_check(line)
+                deliver(item)
+            return count
+        if self.producer is None:
+            return count
+        emitter = SahlEmitter(lambda v, ln=None: deliver(v))
+        if on_emit is not None:
+            on_emit(emitter)
+        try:
+            result = self.call_value(self.producer, [emitter], line)
+            # مُنتج غير_متزامن: استنى مستقبله (المفسر بيمرر wait_future)
+            wait = getattr(self, "wait_future", None)
+            if wait is not None:
+                wait(result, line)
+        finally:
+            if on_emit is not None:
+                on_emit(None)
+        return count
+
+    def to_list(self, line=None, cancel_check=None, on_emit=None):
+        out = []
+        # دالة جمع بايثون ملفوفة كـ builtin؛ call_value المفسر بيفهمها،
+        # ومن غير مفسر (قيم جاهزة) بنناديها مباشرة
+        marker = ("builtin", lambda a, ln: out.append(a[0]))
+        if self.call_value is None:
+            proxy = SahlFlow(self.producer, self.items,
+                             lambda fn, args, ln: fn[1](args, ln)
+                             if isinstance(fn, tuple) else fn(args[0]),
+                             self.transforms)
+            proxy.wait_future = getattr(self, "wait_future", None)
+            proxy.collect(marker, line, cancel_check, on_emit)
+        else:
+            self.collect(marker, line, cancel_check, on_emit)
+        return out
+
+
 def make_builtins(out, after, background):
     """يبني قاموس الدوال المدمجة؛ after/background من المفسر (خيوط)."""
     def b_len(a, line):
-        check_arity(a, 1, "طول", line); return len(a[0])
+        check_arity(a, 1, "طول", line)
+        try:
+            return len(a[0])  # قائمة/نص/قاموس/مدى
+        except TypeError:
+            raise SahlError(
+                f"«طول» بتشتغل على قائمة أو نص أو قاموس أو مدى، "
+                f"مش على {to_text(a[0])}", line)
     def b_append(a, line):
-        check_arity(a, 2, "ضيف", line); a[0].append(a[1]); return a[0]
+        check_arity(a, 2, "ضيف", line)
+        if not isinstance(a[0], list):
+            raise SahlError(
+                f"«ضيف» بتضيف لقائمة بس، مش لـ {to_text(a[0])}", line)
+        a[0].append(a[1]); return a[0]
     def b_str(a, line):
         check_arity(a, 1, "نص", line); return to_text(a[0])
     def b_num(a, line):
@@ -57,6 +247,14 @@ def make_builtins(out, after, background):
     def b_input(a, line):
         return input(to_text(a[0]) if a else "")
     def b_range(a, line):
+        if not 1 <= len(a) <= 3:
+            raise SahlError(
+                f"الدالة «مدى» بتاخد من 1 لـ 3 قيم، جالها {len(a)}", line)
+        if any(not isinstance(x, (int, float)) or isinstance(x, bool)
+               for x in a):
+            raise SahlError("«مدى» بتاخد أرقام بس", line)
+        if len(a) == 3 and int(a[2]) == 0:
+            raise SahlError("خطوة «مدى» ماينفعش تكون صفر", line)
         return list(range(*[int(x) for x in a]))
     builtins = {
         "طول": b_len, "len": b_len,
@@ -238,5 +436,14 @@ def make_builtins(out, after, background):
         "بطارية": lambda a, line: 100, "انسخ": b_noop("نسخ"),
         "اتصل": b_noop("اتصال"), "ابعت_رسالة": b_noop("رسالة"),
         "ابعت_ايميل": b_noop("إيميل"),
+    })
+    def b_channel(a, line):
+        if len(a) > 1:
+            raise SahlError("«قناة» بتاخد سعة اختيارية واحدة: قناة() أو قناة(2)", line)
+        return SahlChannel(a[0] if a else 0)
+    builtins.update({
+        "قناة": b_channel, "channel": b_channel,
+        "تدفق_من": lambda a, line: SahlFlow(items=a[0] if a else []),
+        "flow_of": lambda a, line: SahlFlow(items=a[0] if a else []),
     })
     return builtins
