@@ -8,9 +8,12 @@
     python3 sahl.py -e 'اطبع "أهلا يا بطل"'
     python3 sahl.py            # وضع تفاعلي REPL
 """
+import datetime
+import math
+import random
 import sys
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 KEYWORDS = {
     # عربي مصري
@@ -22,6 +25,11 @@ KEYWORDS = {
     "دالة": "FUN", "رجع": "RETURN",
     "اقطع": "BREAK", "كمل": "CONTINUE",
     "صح": "TRUE", "غلط": "FALSE", "فاضي": "NULL",
+    "صنف": "CLASS", "حاول": "TRY", "امسك": "CATCH",
+    "اخيرا": "FINALLY", "أخيرا": "FINALLY", "ارمي": "THROW",
+    "استورد": "IMPORT",
+    "class": "CLASS", "try": "TRY", "catch": "CATCH",
+    "finally": "FINALLY", "throw": "THROW", "import": "IMPORT",
     "و": "AND", "او": "OR", "أو": "OR", "مش": "NOT",
     # واجهة وتطبيق (UI DSL)
     "تطبيق": "APP", "عنوان": "HEADING", "وصف": "SUBTITLE",
@@ -160,10 +168,13 @@ class Parser:
         if t.type == "LET":
             self.advance()
             name = self.expect("IDENT", "اسم متغير")
+            type_hint = None
+            if self.match(":"):
+                type_hint = self.expect("IDENT", "اسم النوع").value
             value = None
             if self.match("="):
                 value = self.expression()
-            return ("let", name.value, value, t.line)
+            return ("let", name.value, value, t.line, type_hint)
         if t.type == "PRINT":
             self.advance()
             args = [self.expression()]
@@ -205,6 +216,31 @@ class Parser:
                     params.append(self.expect("IDENT", "اسم معامل").value)
             self.expect(")", ")")
             return ("fun", name.value, params, self.block(), t.line)
+        if t.type == "CLASS":
+            self.advance()
+            name = self.expect("IDENT", "اسم الصنف")
+            return ("class", name.value, self.block(), t.line)
+        if t.type == "TRY":
+            self.advance()
+            body = self.block()
+            catch_name, catch_body, finally_body = None, None, None
+            if self.match("CATCH"):
+                if self.peek().type == "IDENT":
+                    catch_name = self.advance().value
+                catch_body = self.block()
+            if self.match("FINALLY"):
+                finally_body = self.block()
+            return ("try", body, catch_name, catch_body, finally_body, t.line)
+        if t.type == "THROW":
+            self.advance()
+            return ("throw", self.expression(), t.line)
+        if t.type == "IMPORT":
+            self.advance()
+            mod = self.peek()
+            if mod.type not in ("IDENT", "STRING"):
+                raise SahlError("استورد بياخد اسم مكتبة، مثال: استورد رياضيات", t.line)
+            self.advance()
+            return ("import", mod.value, t.line)
         if t.type == "RETURN":
             self.advance()
             if self.peek().type in ("}", "EOF"):
@@ -336,6 +372,15 @@ class Parser:
             return ("null", t.line)
         if t.type == "IDENT":
             return ("var", t.value, t.line)
+        if t.type == "FUN":  # دالة مجهولة: دالة(س) { رجع س * 2 }
+            self.expect("(", "(")
+            params = []
+            if self.peek().type != ")":
+                params.append(self.expect("IDENT", "اسم معامل").value)
+                while self.match(","):
+                    params.append(self.expect("IDENT", "اسم معامل").value)
+            self.expect(")", ")")
+            return ("lambda", params, self.block(), t.line)
         if t.type == "(":
             expr = self.expression()
             self.expect(")", ")")
@@ -406,6 +451,28 @@ class SahlFunction:
         self.name, self.params, self.body, self.closure = name, params, body, closure
 
 
+class SahlThrow(Exception):
+    def __init__(self, value):
+        self.value = value
+        super().__init__(to_text(value))
+
+
+class SahlClass:
+    def __init__(self, name, fields, methods, closure):
+        self.name, self.fields, self.methods, self.closure = name, fields, methods, closure
+
+
+class SahlInstance:
+    def __init__(self, cls):
+        self.cls = cls
+        self.fields = {}
+
+
+class BoundMethod:
+    def __init__(self, instance, fn):
+        self.instance, self.fn = instance, fn
+
+
 def to_text(v):
     if v is None:
         return "فاضي"
@@ -421,6 +488,11 @@ def to_text(v):
         return "{" + "، ".join(f"{to_text(k)}: {to_text(val)}" for k, val in v.items()) + "}"
     if isinstance(v, SahlFunction):
         return f"<دالة {v.name}>"
+    if isinstance(v, SahlInstance):
+        inner = "، ".join(f"{k}: {to_text(val)}" for k, val in v.fields.items())
+        return f"<{v.cls.name} {inner}>"
+    if isinstance(v, SahlClass):
+        return f"<صنف {v.name}>"
     return str(v)
 
 
@@ -483,8 +555,78 @@ class Interpreter:
             "احفظ": b_noop("حفظ"), "اقرا": lambda a, line: a[1] if len(a) > 1 else "",
             "شارك": b_noop("مشاركة"), "افتح_رابط": b_noop("رابط"),
         })
+        builtins.update({
+            "شريط_تقدم": lambda a, line: {"__progress": a[0] if a else 0},
+            "عين_تقدم": lambda a, line: a[1] if len(a) > 1 else 0,
+            "مفتاح": lambda a, line: {"__toggle": False, "__label": a[0] if a else ""},
+            "قيمة_المفتاح": lambda a, line: a[0].get("__toggle", False) if isinstance(a[0], dict) else False,
+            "الان": lambda a, line: int(datetime.datetime.now().timestamp() * 1000),
+            "تاريخ": lambda a, line: datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "بعد": lambda a, line: self._after(a, line),
+            "خلفية": lambda a, line: self._background(a, line),
+        })
         for name, fn in builtins.items():
             self.globals.set(name, ("builtin", fn))
+        # ---- مكتبة قياسية: بتتفعل بـ «استورد اسم_المكتبة» ----
+        def num1(f):
+            return lambda a, line: f(float(a[0]))
+        self.modules = {
+            "رياضيات": {
+                "جذر": num1(math.sqrt), "مطلق": num1(abs),
+                "ارضية": num1(math.floor), "سقف": num1(math.ceil),
+                "تقريب": lambda a, line: round(float(a[0])),
+                "قوة": lambda a, line: float(a[0]) ** float(a[1]),
+                "اكبر": lambda a, line: max(a), "اصغر": lambda a, line: min(a),
+                "عشوائي": lambda a, line: random.randint(int(a[0]), int(a[1])) if len(a) > 1 else random.random(),
+            },
+            "نصوص": {
+                "قسم": lambda a, line: to_text(a[0]).split(to_text(a[1])) if len(a) > 1 else to_text(a[0]).split(),
+                "وصل": lambda a, line: to_text(a[1] if len(a) > 1 else "").join(to_text(x) for x in a[0]),
+                "كبير": lambda a, line: to_text(a[0]).upper(),
+                "صغير": lambda a, line: to_text(a[0]).lower(),
+                "قص": lambda a, line: to_text(a[0]).strip(),
+                "يحتوي": lambda a, line: to_text(a[1]) in to_text(a[0]),
+                "استبدل": lambda a, line: to_text(a[0]).replace(to_text(a[1]), to_text(a[2])),
+                "يبدأ_ب": lambda a, line: to_text(a[0]).startswith(to_text(a[1])),
+                "ينتهي_ب": lambda a, line: to_text(a[0]).endswith(to_text(a[1])),
+            },
+            "قوائم": {
+                "رتب": lambda a, line: sorted(a[0]),
+                "اعكس": lambda a, line: list(reversed(a[0])),
+                "مجموع": lambda a, line: sum(a[0]),
+                "متوسط": lambda a, line: sum(a[0]) / len(a[0]) if a[0] else 0,
+                "اول": lambda a, line: a[0][0] if a[0] else None,
+                "اخر": lambda a, line: a[0][-1] if a[0] else None,
+                "شيل": lambda a, line: [x for x in a[0] if x != a[1]],
+                "فيه": lambda a, line: a[1] in a[0],
+            },
+            "وقت": {
+                "الان": lambda a, line: int(datetime.datetime.now().timestamp() * 1000),
+                "تاريخ": lambda a, line: datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+                "سنة": lambda a, line: datetime.datetime.now().year,
+                "شهر": lambda a, line: datetime.datetime.now().month,
+                "يوم": lambda a, line: datetime.datetime.now().day,
+            },
+        }
+        self.module_aliases = {"math": "رياضيات", "strings": "نصوص",
+                               "lists": "قوائم", "time": "وقت"}
+
+    def _after(self, args, line):
+        import threading
+        fn = args[1]
+        timer = threading.Timer(float(args[0]),
+                                lambda: self._call_function(fn, [], line))
+        timer.daemon = True
+        timer.start()
+        return None
+
+    def _background(self, args, line):
+        import threading
+        fn = args[0]
+        thread = threading.Thread(
+            target=lambda: self._call_function(fn, [], line), daemon=True)
+        thread.start()
+        return None
 
     @staticmethod
     def _arity(args, n, name, line):
@@ -502,8 +644,16 @@ class Interpreter:
     def exec_stmt(self, stmt, env):
         kind = stmt[0]
         if kind == "let":
-            _, name, value, _ = stmt
-            env.set(name, self.eval(value, env) if value is not None else None)
+            _, name, value, line = stmt[:4]
+            type_hint = stmt[4] if len(stmt) > 4 else None
+            val = self.eval(value, env) if value is not None else None
+            if type_hint and val is not None:
+                got = {int: "رقم", float: "رقم", str: "نص", bool: "منطقي",
+                       list: "قائمة", dict: "قاموس"}.get(type(val), "عنصر")
+                if type_hint not in (got, "اي", "أي"):
+                    raise SahlError(
+                        f"النوع غلط: «{name}» مستني «{type_hint}» بس جاله «{got}»", line)
+            env.set(name, val)
         elif kind == "print":
             print(" ".join(to_text(self.eval(a, env)) for a in stmt[1]), file=self.out)
         elif kind == "if":
@@ -553,6 +703,50 @@ class Interpreter:
         elif kind == "fun":
             _, name, params, body, _ = stmt
             env.set(name, SahlFunction(name, params, body, env))
+        elif kind == "class":
+            _, name, body, line = stmt
+            fields, methods = [], {}
+            for member in body:
+                if member[0] == "let":
+                    fields.append((member[1], member[2]))
+                elif member[0] == "fun":
+                    methods[member[1]] = SahlFunction(member[1], member[2], member[3], env)
+                else:
+                    raise SahlError("الصنف بيحتوي متغيرات ودوال بس", line)
+            env.set(name, SahlClass(name, fields, methods, env))
+        elif kind == "try":
+            _, body, catch_name, catch_body, finally_body, _ = stmt
+            try:
+                try:
+                    self.exec_block(body, Env(env))
+                except SahlThrow as thrown:
+                    if catch_body is None:
+                        raise
+                    scope = Env(env)
+                    if catch_name:
+                        scope.set(catch_name, thrown.value)
+                    self.exec_block(catch_body, scope)
+                except SahlError as err:
+                    if catch_body is None:
+                        raise
+                    scope = Env(env)
+                    if catch_name:
+                        scope.set(catch_name, str(err))
+                    self.exec_block(catch_body, scope)
+            finally:
+                if finally_body:
+                    self.exec_block(finally_body, Env(env))
+        elif kind == "throw":
+            raise SahlThrow(self.eval(stmt[1], env))
+        elif kind == "import":
+            mod = self.module_aliases.get(stmt[1], stmt[1])
+            if mod not in self.modules:
+                raise SahlError(
+                    f"مفيش مكتبة اسمها «{stmt[1]}»، المتاح: رياضيات، نصوص، قوائم، وقت", stmt[2])
+            for fname, fn in self.modules[mod].items():
+                self.globals.set(fname, ("builtin", fn))
+            if mod == "رياضيات":
+                self.globals.set("باي", math.pi)
         elif kind == "return":
             raise ReturnSignal(self.eval(stmt[1], env) if stmt[1] is not None else None)
         elif kind == "break":
@@ -570,10 +764,13 @@ class Interpreter:
             else:
                 obj = self.eval(target[1], env)
                 key = self.eval(target[2], env)
-                try:
-                    obj[key] = val
-                except Exception:
-                    raise SahlError(f"مش قادر أعين العنصر {key!r}", line)
+                if isinstance(obj, SahlInstance):
+                    obj.fields[key] = val
+                else:
+                    try:
+                        obj[key] = val
+                    except Exception:
+                        raise SahlError(f"مش قادر أعين العنصر {key!r}", line)
         elif kind == "app":
             self.exec_block(stmt[2], env)
         elif kind in ("card", "row", "column"):
@@ -597,6 +794,8 @@ class Interpreter:
             return None
         if kind == "var":
             return env.get(node[1], node[2])
+        if kind == "lambda":
+            return SahlFunction("مجهولة", node[1], node[2], env)
         if kind == "list":
             return [self.eval(x, env) for x in node[1]]
         if kind == "dict":
@@ -604,6 +803,12 @@ class Interpreter:
         if kind == "index":
             obj = self.eval(node[1], env)
             key = self.eval(node[2], env)
+            if isinstance(obj, SahlInstance):
+                if key in obj.fields:
+                    return obj.fields[key]
+                if key in obj.cls.methods:
+                    return BoundMethod(obj, obj.cls.methods[key])
+                raise SahlError(f"الصنف «{obj.cls.name}» مفيهوش «{key}»", node[3])
             try:
                 return obj[key]
             except (KeyError, IndexError, TypeError):
@@ -629,20 +834,39 @@ class Interpreter:
             args = [self.eval(a, env) for a in arg_nodes]
             if isinstance(callee, tuple) and callee and callee[0] == "builtin":
                 return callee[1](args, line)
+            if isinstance(callee, SahlClass):
+                instance = SahlInstance(callee)
+                for fname, fvalue in callee.fields:
+                    instance.fields[fname] = (
+                        self.eval(fvalue, callee.closure) if fvalue is not None else None)
+                init = callee.methods.get("انشئ") or callee.methods.get("بناء")
+                if init is not None:
+                    self._call_function(init, args, line, instance)
+                elif args:
+                    raise SahlError(f"الصنف «{callee.name}» مفيهوش دالة «انشئ» تستقبل قيم", line)
+                return instance
+            if isinstance(callee, BoundMethod):
+                return self._call_function(callee.fn, args, line, callee.instance)
             if isinstance(callee, SahlFunction):
-                if len(args) != len(callee.params):
-                    raise SahlError(
-                        f"الدالة «{callee.name}» بتاخد {len(callee.params)} قيمة، جالها {len(args)}", line)
-                scope = Env(callee.closure)
-                for p, a in zip(callee.params, args):
-                    scope.set(p, a)
-                try:
-                    self.exec_block(callee.body, scope)
-                except ReturnSignal as r:
-                    return r.value
-                return None
+                return self._call_function(callee, args, line)
             raise SahlError("ده مش دالة عشان تتنادى", line)
         raise SahlError(f"تعبير مش معروف: {kind}")
+
+    def _call_function(self, fn, args, line, instance=None):
+        if len(args) != len(fn.params):
+            raise SahlError(
+                f"الدالة «{fn.name}» بتاخد {len(fn.params)} قيمة، جالها {len(args)}", line)
+        scope = Env(fn.closure)
+        if instance is not None:
+            scope.set("نفسه", instance)
+            scope.set("this", instance)
+        for p, a in zip(fn.params, args):
+            scope.set(p, a)
+        try:
+            self.exec_block(fn.body, scope)
+        except ReturnSignal as r:
+            return r.value
+        return None
 
     def _binop(self, op, a, b, line):
         try:
