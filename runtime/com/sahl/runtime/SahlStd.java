@@ -886,6 +886,7 @@ public final class SahlStd {
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(15000);
             conn.setRequestProperty("User-Agent", "Sahl/1.0");
+            SahlSecure.applyPinning(conn); // تثبيت شهادة من sahl.json
             Object body = a.length > 2 ? a[2] : null;
             if (a.length > 3 && a[3] != null) {
                 if (!(a[3] instanceof Map)) throw new RuntimeException(

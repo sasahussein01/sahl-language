@@ -94,6 +94,13 @@ BUILTINS = {
     "كلمات_مفتاحية": "SahlRT.keywords",
     # متصفح وويب (0.7) — SahlWeb
     "متصفح": None, "عارض_ويب": None, "webview": None, "browser": None,
+    # جيكو (GeckoView): جسر مولّد com.sahl.deps.SahlGecko بيُزرع بس
+    # لما تبعية org.mozilla.geckoview مربوطة فعلاً (شوف project.py)
+    "متصفح_جيكو": None, "geckoview": None,
+    "افتح_في_جيكو": "com.sahl.deps.SahlGecko.load",
+    "رجوع_جيكو": "com.sahl.deps.SahlGecko.back",
+    "تقدم_جيكو": "com.sahl.deps.SahlGecko.forward",
+    "حدث_جيكو": "com.sahl.deps.SahlGecko.reload",
     "افتح_في_المتصفح": "SahlWeb.load", "web_load": "SahlWeb.load",
     "رجوع_متصفح": "SahlWeb.back", "تقدم_متصفح": "SahlWeb.forward",
     "حدث_المتصفح": "SahlWeb.reload", "اوقف_المتصفح": "SahlWeb.stop",
@@ -252,6 +259,13 @@ STD_ARITY = {
     "سلسلة_استعلام": (1, 1, "SahlStd.queryString"), "query_string": (1, 1, "SahlStd.queryString"),
     "شفر_رابط": (1, 1, "SahlStd.urlEncode"), "url_encode": (1, 1, "SahlStd.urlEncode"),
     "فك_رابط": (1, 1, "SahlStd.urlDecode"), "url_decode": (1, 1, "SahlStd.urlDecode"),
+    # ناتيف JNI + تخزين آمن (1.0)
+    "ناتيف": (2, 3, "SahlNative.call"), "native_call": (2, 3, "SahlNative.call"),
+    "مكتبة_ناتيف": (0, 0, "SahlNative.libraryName"),
+    "native_library": (0, 0, "SahlNative.libraryName"),
+    "احفظ_آمن": (2, 2, "SahlSecure.save"), "secure_save": (2, 2, "SahlSecure.save"),
+    "اقرا_آمن": (1, 2, "SahlSecure.load"), "secure_load": (1, 2, "SahlSecure.load"),
+    "امسح_آمن": (1, 1, "SahlSecure.remove"), "secure_remove": (1, 1, "SahlSecure.remove"),
 }
 
 PERMISSION_MAP = {
@@ -901,6 +915,9 @@ class Codegen:
                     return f"SahlChat.chatScreen({container}, {arg_str})"
                 if name in ("متصفح", "عارض_ويب", "webview", "browser"):
                     return f"SahlWeb.browser({container}, {arg_str or chr(34) + chr(34)})"
+                if name in ("متصفح_جيكو", "geckoview"):
+                    return (f"com.sahl.deps.SahlGecko.browser({container}, "
+                            f"{arg_str or chr(34) + chr(34)})")
                 if name in ("فيديو", "video"):
                     return f"SahlMedia.video({container}, {arg_str})"
                 if name in ("خريطة", "map"):
@@ -3564,7 +3581,8 @@ __SUBTYPE_CASES__
                 self.app_name = stmt[1][1]
                 break
         self._register_classes(ast)
-        _web_names = {"متصفح", "عارض_ويب", "webview", "browser", "خريطة", "map",
+        _web_names = {"متصفح", "عارض_ويب", "webview", "browser",
+                      "متصفح_جيكو", "geckoview", "خريطة", "map",
                       "اجلب_رابط", "fetch", "طقس", "weather", "فيديو", "video",
                       "شغل_صوت", "نزل_رابط",
                       # مكتبة شبكة 1.0
@@ -3615,6 +3633,8 @@ import com.sahl.runtime.SahlChat;
 import com.sahl.runtime.SahlDesign;
 import com.sahl.runtime.SahlDev;
 import com.sahl.runtime.SahlMedia;
+import com.sahl.runtime.SahlNative;
+import com.sahl.runtime.SahlSecure;
 import com.sahl.runtime.SahlRT;
 import com.sahl.runtime.SahlStd;
 import com.sahl.runtime.SahlWeb;

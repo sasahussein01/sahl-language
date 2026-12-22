@@ -1,0 +1,28 @@
+{
+  "name": "برهان ناتيف",
+  "package": "com.mostafa.nativeproof",
+  "entry": "src/main.sahl",
+  "version": "1.0.0",
+  "theme": "calm-light",
+  "native": {
+    "library": "sahlnative",
+    "sources": [
+      "native/math.c"
+    ],
+    "functions": [
+      "add",
+      "mul",
+      "hypot2"
+    ],
+    "abi": [
+      "arm64-v8a"
+    ]
+  },
+  "security": {
+    "certificate_pinning": {
+      "api.example.com": [
+        "sha256/KIO/g7Ih0+GjXdvkxjtKUiDu4CdmLhWFA/vtFacEWpo="
+      ]
+    }
+  }
+}

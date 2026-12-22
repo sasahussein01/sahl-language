@@ -7,7 +7,7 @@ import time
 from concurrent.futures import Future
 
 from .ast_utils import (COLLECTION_BUILTINS, COLLECTION_METHODS,
-                        split_type, stmt_extras)
+                        is_const_decl, split_type, stmt_extras)
 from .builtins import (SahlCancelled, SahlChannel, SahlEmitter, SahlFlow,
                        check_arity, make_builtins, to_text, truthy)
 from .errors import SahlError, did_you_mean
@@ -38,6 +38,7 @@ class Env:
         self.vars, self.parent = {}, parent
         self.types = {}  # اسم -> تلميح نوع معلن (لفحص التعيين بعدين)
         self.annots = {}  # اسم -> تعليقات @ المعلنة عليه
+        self.consts = set()  # أسماء ثابت في النطاق ده (ممنوع إعادة تعيينها)
 
     def set_type(self, name, hint):
         if hint:
@@ -64,7 +65,34 @@ class Env:
             line)
 
     def set(self, name, value):
+        # ربط داخلي (معامل/حلقة/مدمجة): بيكتب في النطاق الحالي ويلغي ثباته
         self.vars[name] = value
+        self.consts.discard(name)
+
+    def is_const(self, name):
+        if name in self.vars:
+            return name in self.consts
+        return self.parent.is_const(name) if self.parent else False
+
+    def declare(self, name, value, is_const, line):
+        """تعريف متغير/ثابت من كود المستخدم في النطاق الحالي."""
+        if name in self.vars and (name in self.consts or is_const):
+            raise SahlError(
+                f"«{name}» معرف قبل كده في نفس النطاق"
+                + (" وهو ثابت ماينفعش يتعاد تعريفه" if name in self.consts
+                   else " — الثابت ماينفعش يعيد تعريف اسم موجود"),
+                line)
+        self.vars[name] = value
+        if is_const:
+            self.consts.add(name)
+        else:
+            self.consts.discard(name)
+
+    def check_not_const(self, name, line):
+        if self.is_const(name):
+            raise SahlError(
+                f"«{name}» ثابت ماينفعش يتغير — عرفه بـ «متغير» "
+                f"لو عايز تغير قيمته", line)
 
     def lookup_annots(self, name):
         if name in self.annots:
@@ -73,6 +101,7 @@ class Env:
 
     def assign(self, name, value, line):
         if name in self.vars:
+            self.check_not_const(name, line)
             self.vars[name] = value
         elif self.parent:
             self.parent.assign(name, value, line)

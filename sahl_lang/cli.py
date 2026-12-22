@@ -34,6 +34,7 @@ _EPILOG = """أمثلة:
   python3 sahlc.py build myapp --offline     # بناء من الكاش بس (افتراضي)
   python3 sahlc.py deps --catalog       # كتالوج المكتبات المعروفة
   python3 sahlc.py lock myapp           # كتابة sahl.lock.json
+  python3 sahlc.py sbom myapp           # قائمة مكونات CycloneDX (sbom.cdx.json)
   python3 sahlc.py fmt myapp            # تنسيق ملفات .sahl (--check للفحص بس)
   python3 sahlc.py lint myapp           # تدقيق أسلوبي (--strict: التحذير يفشل)
   python3 sahlc.py test myapp           # تشغيل tests/*.sahl
@@ -278,6 +279,10 @@ def main(argv=None):
                         "للكاش وكتابة بصماتها في sahl.lock.json")
     p = sub.add_parser("lock", help="كتابة sahl.lock.json من التبعيات")
     p.add_argument("file")
+    p = sub.add_parser("sbom", help="توليد SBOM بصيغة CycloneDX من التبعيات والقفل")
+    p.add_argument("file")
+    p.add_argument("-o", "--out", default=None,
+                   help="مسار المخرج (افتراضي: <project>/sbom.cdx.json)")
     p = sub.add_parser("fmt", help="تنسيق ملفات .sahl")
     p.add_argument("file")
     p.add_argument("--check", action="store_true",
@@ -413,6 +418,14 @@ def main(argv=None):
             out, lock = write_lock(args.file, resolved=resolved)
             print(f"اتقفلت {len(lock['dependencies'])} تبعية في {out} "
                   f"(حجم تقريبي {lock['approx_total_mb']}MB)")
+        elif args.cmd == "sbom":
+            if not os.path.isdir(args.file):
+                print("sbom محتاجة مجلد مشروع فيه sahl.json", file=sys.stderr)
+                return 1
+            from .native_security import write_sbom
+            out, sbom = write_sbom(args.file, args.out)
+            print(f"SBOM: {out} — {len(sbom['components'])} مكوّن "
+                  f"(CycloneDX {sbom['specVersion']})")
         elif args.cmd == "fmt":
             changed = format_target(args.file, check=args.check)
             for path in changed:

@@ -498,6 +498,7 @@ public final class SahlRT {
         conn.setConnectTimeout(10000);
         conn.setReadTimeout(15000);
         conn.setRequestProperty("User-Agent", "Sahl/0.4");
+        SahlSecure.applyPinning(conn); // تثبيت شهادة من sahl.json
         java.io.InputStream in = conn.getInputStream();
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         byte[] buf = new byte[8192];

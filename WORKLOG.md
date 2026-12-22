@@ -50,3 +50,6 @@ Perf/string-builder+const/slicing/ternary/power, GeckoView+AAB attempt, native/J
 
 ## 01:56 wave3 docs done
 Learn-in-30-min (14/14 snippets verified), honest comparison, CHANGELOG, coverage matrix, README/AGENTS 1.0. Test-count placeholder + version bump pending final.
+
+## 01:58 wave3 native/security done
+JNI pipeline (no NDK: freestanding arm64 .so proof, libc needs NDK honest), secure storage AES-GCM KeyStore, cert pinning, SBOM CycloneDX. +16 tests.
