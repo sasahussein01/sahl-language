@@ -481,7 +481,29 @@ def generate_sbom(project_dir):
         if entry.get("sha256"):
             comp["hashes"] = [{"alg": "SHA-256",
                                "content": entry["sha256"]}]
+        # ترخيص المتعدية من كتالوج التبعيات لو الإحداثيات معروفة فيه
+        from .deps import CATALOG
+        for known in CATALOG.values():
+            if any(coord.startswith(p) for p in known["prefixes"]):
+                comp["licenses"] = [{"license": {"id": known["license"]}}]
+                break
         add_component(comp)
+    # مكتبة تشغيل سهل نفسها داخلة كل APK — لازم تبقى في الـSBOM بترخيصها
+    add_component({
+        "type": "library", "name": "sahl-runtime",
+        "bom-ref": f"sahl-runtime:{__version__}", "version": __version__,
+        "licenses": [{"license": {"id": "MIT"}}],
+        "properties": [{"name": "sahl:direct", "value": "true"},
+                       {"name": "sahl:scope", "value": "runtime"}]})
+    # خطوط مضمنة بترخيص OFL جنبها (assets/fonts/OFL.txt)
+    ofl = os.path.join(project_dir, "assets", "fonts", "OFL.txt")
+    if os.path.isfile(ofl):
+        add_component({
+            "type": "file", "name": "bundled-fonts",
+            "bom-ref": "assets:fonts",
+            "licenses": [{"license": {"id": "OFL-1.1"}}],
+            "hashes": [{"alg": "SHA-256", "content": _sha256_file(ofl)}],
+            "properties": [{"name": "sahl:direct", "value": "true"}]})
     native = parse_native_config(raw, project_dir)
     if native:
         hashes = []

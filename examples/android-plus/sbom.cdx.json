@@ -1,0 +1,55 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:00d2df4c-7885-44d3-b770-f489199cde22",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-23T01:11:54Z",
+    "tools": [
+      {
+        "vendor": "Sahl",
+        "name": "sahlc",
+        "version": "0.7.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "name": "أندرويد بلس",
+      "version": "1.0.0",
+      "bom-ref": "app:com.mostafa.androidplus"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "sahl-runtime",
+      "bom-ref": "sahl-runtime:0.7.0",
+      "version": "0.7.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "true"
+        },
+        {
+          "name": "sahl:scope",
+          "value": "runtime"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "app:com.mostafa.androidplus",
+      "dependsOn": [
+        "sahl-runtime:0.7.0"
+      ]
+    }
+  ]
+}

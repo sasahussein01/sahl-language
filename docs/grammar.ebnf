@@ -1,0 +1,505 @@
+(* =====================================================================
+   لغة سهل — Sahl formal grammar (ISO/IEC 14977 EBNF)
+   Derived production-by-production from sahl_lang/lexer.py,
+   sahl_lang/keywords.py and sahl_lang/parser.py (Sahl 1.0, wave 5 audit).
+   Verified by tests/test_release_audit.py: every keyword in KEYWORDS
+   appears below, every referenced non-terminal is defined, and sample
+   programs covering these productions parse with the real parser.
+
+   Notation:  = definition   ; end   | alternative   [ ] optional
+              { } zero or more   ( ) group   " " terminal
+   Arabic keyword is primary; English alias (where the lexer has one)
+   is the alternative after |.  Whitespace/newlines are insignificant
+   except where a note says otherwise; ";" and "؛" are skipped by the
+   lexer, so statement terminators are never required (and never
+   separate two statements on their own — parsing is greedy).
+   Semantic rules (types, const, sealed exhaustiveness, strict mode,
+   name resolution) are NOT in this grammar; see SPEC.md.
+   ===================================================================== *)
+
+(* ------------------------- lexical layer ------------------------- *)
+
+program          = [ strict-directive ] , { statement } ;
+                   (* strict-directive is a comment, not a token: a
+                      "#صارم" / "# صارم" / "#وضع_صارم" / "#strict" line
+                      within the first 10 lines, before any code line,
+                      sets strict mode (lexer.source_is_strict). *)
+strict-directive = comment ;
+
+comment          = "#" , { any-char-except-newline } ;
+identifier       = ( unicode-letter | "_" ) ,
+                   { unicode-letter | unicode-digit | "_" } ;
+                   (* Python str.isalpha/isalnum: Arabic letters and
+                      Arabic-Indic digits are accepted. A word in the
+                      keyword table below lexes as that keyword, never
+                      as identifier — except contextual-name. *)
+number           = digit , { digit | ( "_" , digit ) } ,
+                   [ "." , digit , { digit | ( "_" , digit ) } ] ,
+                   [ ( "e" | "E" ) , [ "+" | "-" ] , digit , { digit } ] ;
+                   (* "1..3" is number ".." number, not a float: the
+                      decimal point is taken only when a digit follows.
+                      Underscores only between digits. No hex/binary. *)
+string           = '"' , { string-char } , '"'
+                 | "'" , { string-char } , "'" ;
+string-char      = escape | any-char-except-quote ;
+                   (* Raw newlines are allowed inside a string.
+                      Escapes: \n \t \\ \" \' \$ ; any other \x is x. *)
+escape           = "\" , ( "n" | "t" | "\" | '"' | "'" | "$" | any-char ) ;
+                   (* Inside the string VALUE, interpolation is parsed
+                      by the parser (not the lexer):
+                        $identifier   ${ expression }   $$  \$  literal $
+                      A lone "$" not followed by a letter/"_"/"{"/"$"
+                      stays literal (e.g. "$5"). *)
+
+(* Operators / punctuation (longest match first in the lexer):
+   "..<" "?." "?:" "؟." "؟:" ".." "=>" "==" "!=" "<=" ">=" "+=" "-="
+   "**=" "**" "*=" "/=" "//" "&&" "||"
+   "+" "-" "*" "/" "%" "(" ")" "{" "}" "[" "]" "," "،" ":" "=" "<" ">"
+   "!" "." "؟" "?" "@"
+   "،" (Arabic comma) lexes as ",".  "؟" lexes as "?". *)
+
+(* ------------------------- keywords ------------------------------ *)
+(* Every word below is reserved (keywords.KEYWORDS). *)
+
+kw-let        = "متغير" | "let" | "var" ;
+kw-const      = "ثابت" | "const" ;
+kw-print      = "اطبع" | "print" ;
+kw-if         = "لو" | "if" ;
+kw-else       = "ولا" | "غير" | "else" ;
+kw-while      = "طالما" | "while" ;
+kw-for        = "كرر" | "for" ;
+kw-from       = "من" | "from" ;
+kw-to         = "الى" | "إلى" | "to" ;
+kw-in         = "في" | "in" ;
+kw-step       = "خطوة" | "step" ;
+kw-fun        = "دالة" | "fun" | "function" ;
+kw-return     = "رجع" | "return" ;
+kw-break      = "اقطع" | "break" ;
+kw-continue   = "كمل" | "continue" ;
+kw-true       = "صح" | "true" ;
+kw-false      = "غلط" | "false" ;
+kw-null       = "فاضي" | "null" ;
+kw-class      = "صنف" | "class" ;
+kw-try        = "حاول" | "try" ;
+kw-catch      = "امسك" | "catch" ;
+kw-extends    = "يرث" | "extends" ;
+kw-implements = "ينفذ" | "implements" ;
+kw-interface  = "واجهة" | "interface" ;
+kw-enum       = "تعداد" | "enum" ;
+kw-dataclass  = "صنف_بيانات" | "dataclass" ;
+kw-abstract   = "مجرد" | "abstract" ;
+kw-typealias  = "اسم_نوع" | "typealias" ;
+kw-sealed     = "مختوم" | "sealed" ;
+kw-extension  = "امتداد" | "extension" ;
+kw-async      = "غير_متزامن" | "async" ;
+kw-await      = "انتظر" | "await" ;
+kw-scope      = "نطاق_متزامن" | "scope" ;
+kw-launch     = "اطلق" | "أطلق" | "launch" ;
+kw-cancel     = "الغاء" | "إلغاء" | "cancel" ;
+kw-match      = "طابق" | "match" ;
+kw-case       = "حالة" | "case" ;
+kw-finally    = "اخيرا" | "أخيرا" | "finally" ;
+kw-throw      = "ارمي" | "throw" ;
+kw-import     = "استورد" | "import" ;
+kw-and        = "و" | "and" ;
+kw-or         = "او" | "أو" | "or" ;
+kw-not        = "مش" | "not" ;
+(* UI DSL keywords *)
+kw-app        = "تطبيق" | "app" ;
+kw-heading    = "عنوان" | "heading" ;
+kw-subtitle   = "وصف" | "subtitle" ;
+kw-card       = "بطاقة" | "card" ;
+kw-row        = "صف" | "row" ;
+kw-column     = "عمود" | "column" ;
+kw-button     = "زر" | "button" ;
+kw-icon       = "ايقونة" | "أيقونة" | "icon" ;
+kw-spacer     = "مسافة" | "spacer" ;
+kw-lottie     = "متحرك" | "lottie" ;
+kw-permission = "صلاحية" | "permission" ;
+kw-theme      = "سمة" | "theme" ;
+kw-animate    = "حرك" | "انيميشن" | "animate" ;
+kw-page       = "صفحة" | "page" ;
+kw-navigate   = "تنقل" | "navigate" ;
+kw-back       = "ارجع" | "back" ;
+kw-bottomnav  = "شريط_تنقل" | "bottomnav" ;
+kw-navitem    = "عنصر_تنقل" | "navitem" ;
+kw-tabs       = "تبويبات" | "tabs" ;
+kw-drawer     = "درج" | "drawer" ;
+kw-dialog     = "حوار" | "dialog" ;
+kw-sheet      = "شيت" | "sheet" ;
+kw-toast      = "تنبيه" | "toast" ;
+kw-confirm    = "تأكيد" | "confirm" ;
+kw-listitem   = "عنصر_قائمة" | "listitem" ;
+kw-search     = "بحث" | "search" ;
+kw-avatar     = "صورة_شخصية" | "بروفايل" | "avatar" | "profile" ;
+kw-chip       = "شريحة" | "chip" ;
+kw-divider    = "فاصل" | "divider" ;
+kw-badge      = "شارة" | "badge" ;
+kw-group      = "مجموعة" | "group" ;
+kw-glass      = "زجاجية" | "glass" ;
+kw-gradient   = "متدرجة" | "gradientcard" ;
+
+(* Contextual names: these UI/concurrency keywords may still be used as
+   a variable / function / member / parameter name (parser
+   _NAME_TOKEN_TYPES + primary).  "بحث" as a value is the variable بحث.
+   Other keywords (لو، دالة، ...) are never names. *)
+contextual-name = kw-heading | kw-subtitle | kw-card | kw-row | kw-column
+                | kw-button | kw-icon | kw-spacer | kw-page | kw-search
+                | kw-chip | kw-badge | kw-avatar | kw-dialog | kw-sheet
+                | kw-toast | kw-group | kw-cancel | kw-launch | kw-scope ;
+name            = identifier | contextual-name ;
+member-name     = identifier | (* any keyword word *) contextual-name
+                | kw-let | kw-const | kw-print | kw-if | kw-else
+                | kw-while | kw-for | kw-from | kw-to | kw-in | kw-step
+                | kw-fun | kw-return | kw-break | kw-continue | kw-true
+                | kw-false | kw-null | kw-class | kw-try | kw-catch
+                | kw-extends | kw-implements | kw-interface | kw-enum
+                | kw-dataclass | kw-abstract | kw-typealias | kw-sealed
+                | kw-extension | kw-async | kw-await | kw-match | kw-case
+                | kw-finally | kw-throw | kw-import | kw-and | kw-or
+                | kw-not | kw-app | kw-lottie | kw-permission | kw-theme
+                | kw-animate | kw-navigate | kw-back | kw-bottomnav
+                | kw-navitem | kw-tabs | kw-drawer | kw-confirm
+                | kw-listitem | kw-divider | kw-glass | kw-gradient ;
+                   (* after "." / "?." the parser accepts an identifier
+                      or ANY keyword token as the property name *)
+
+(* ------------------------- types --------------------------------- *)
+
+type            = ( identifier | kw-fun ) ,
+                  [ "<" , type , { "," , type } , ">" ] ,
+                  [ "?" | "؟" ] ;
+                   (* نص؟ nullable; قائمة<رقم>; دالة as a type name.
+                      No function types, tuples, or union types. *)
+type-params     = [ "<" , type-param , { "," , type-param } , ">" ] ;
+type-param      = [ variance ] , identifier ,
+                  [ ( kw-extends | ":" ) , type ] ;
+variance        = "منتج" | "out" | "مستهلك" | "in" ;
+                   (* variance word only counts when an identifier
+                      follows it; "in" here is the English word, lexed
+                      as kw-in. Bound: <نوع يرث حيوان> or <نوع: حيوان>. *)
+
+params          = "(" , [ param , { "," , param } ] , ")" ;
+param           = name , [ ":" , type ] , [ "=" , expression ] ;
+                   (* duplicate parameter names are a parse error.
+                      No trailing comma, no varargs/rest parameter. *)
+
+annotations     = { "@" , name , [ call-args ] } ;
+                   (* only before متغير/ثابت, دالة, صنف-family —
+                      enforced by the parser after the statement *)
+
+(* ------------------------- statements ---------------------------- *)
+(* AST node kinds in comments, as produced by parser.statement. *)
+
+statement       = annotated-statement
+                | extension-decl | scope-stmt | cancel-stmt
+                | let-decl | print-stmt | if-stmt | while-stmt | for-stmt
+                | fun-decl | async-fun-decl | class-decl | enum-decl
+                | dataclass-decl | typealias-decl | match-stmt | try-stmt
+                | throw-stmt | import-stmt | return-stmt | break-stmt
+                | continue-stmt | ui-statement | assignment | expr-stmt ;
+
+annotated-statement = annotations , ( let-decl | fun-decl | async-fun-decl
+                | class-decl | enum-decl | dataclass-decl ) ;
+                   (* "@" must be followed by one of those; the parser
+                      rejects annotations on any other statement. *)
+
+block           = "{" , { statement } , "}" ;
+
+let-decl        = ( kw-let | kw-const ) , name ,
+                  [ ":" , type ] , [ "=" , expression ] ;
+                   (* "let"; ثابت REQUIRES "= expression" (parse error
+                      without it); متغير may omit the initializer. *)
+
+print-stmt      = kw-print , expression , { "," , expression } ;
+                   (* "print"; no parentheses form of its own —
+                      اطبع (س) prints the parenthesised expression. *)
+if-stmt         = kw-if , expression , block ,
+                  [ kw-else , ( if-stmt | block ) ] ;       (* "if" *)
+while-stmt      = kw-while , expression , block ;          (* "while" *)
+for-stmt        = kw-for , identifier ,
+                  ( kw-from , expression , kw-to , expression ,
+                    [ kw-step , expression ]
+                  | kw-in , expression ) , block ;
+                   (* "for_range" | "for_in"; loop variable is a plain
+                      identifier (contextual names not accepted) *)
+return-stmt     = kw-return , [ expression ] ;             (* "return" *)
+                   (* The expression is taken whenever the next token
+                      is not "}" or EOF — even on the next line, so
+                      "رجع\n5" returns 5. Write رجع } or رجع فاضي for
+                      a bare return before more code. *)
+break-stmt      = kw-break ;                               (* "break" *)
+continue-stmt   = kw-continue ;                            (* "continue" *)
+throw-stmt      = kw-throw , expression ;                  (* "throw" *)
+import-stmt     = kw-import , ( identifier | string ) ;    (* "import" *)
+                   (* استورد رياضيات | استورد "screens/home.sahl" *)
+try-stmt        = kw-try , block ,
+                  [ kw-catch , [ identifier ] , block ] ,
+                  [ kw-finally , block ] ;                 (* "try" *)
+                   (* both clauses optional in the grammar; a try with
+                      neither is accepted by the parser *)
+
+fun-decl        = kw-fun , fun-rest ;                      (* "fun" *)
+async-fun-decl  = kw-async , kw-fun , fun-rest ;           (* "fun"+async *)
+fun-rest        = extension-fun-rest | plain-fun-rest ;
+plain-fun-rest  = name , type-params , params ,
+                  [ ":" , type ] , block ;
+extension-fun-rest
+                = type , "." , name , type-params ,
+                  ( params | (* property: no parens *) ) ,
+                  [ ":" , type ] , block ;
+                   (* دالة نص.كبر() {...} / دالة حيوان.وصف {...};
+                      recognised only when IDENT [<...>] "." name is
+                      followed by "(" , "{" or "<" (lookahead) *)
+extension-decl  = kw-extension , [ kw-async ] , kw-fun ,
+                  extension-fun-rest ;
+
+class-decl      = [ kw-abstract | kw-sealed ] ,
+                  [ kw-abstract | kw-sealed ] ,
+                  ( class-rest | interface-rest | abstract-fun-rest ) ;
+                   (* at most two modifiers, either order; مجرد alone
+                      before دالة is an abstract function *)
+abstract-fun-rest = kw-fun , name , type-params , params ,
+                  [ ":" , type ] , [ block ] ;
+                   (* body optional => abstract; only outside a class
+                      body via مجرد, or inside an interface *)
+class-rest      = kw-class , identifier , type-params ,
+                  [ "(" , identifier , { "," , identifier } , ")" ] ,
+                  heritage , class-body ;
+                   (* the parenthesised permitted-subclass list is
+                      accepted ONLY after مختوم *)
+interface-rest  = kw-interface , identifier , type-params ,
+                  [ "(" , identifier , { "," , identifier } , ")" ] ,
+                  [ kw-extends , type , { "," , type } ] , class-body ;
+heritage        = [ kw-extends , type ] , [ kw-implements , type-list ]
+                | [ kw-implements , type-list ] , [ kw-extends , type ] ;
+type-list       = type , { "," , type } ;
+                   (* يرث/ينفذ in either order, each at most once;
+                      generic arguments on ينفذ types are parsed then
+                      dropped to the bare name *)
+class-body      = "{" , { class-member } , "}" ;
+class-member    = annotations ,
+                  ( kw-abstract , kw-fun , name , type-params , params ,
+                      [ ":" , type ] , [ block ]
+                  | kw-async , kw-fun , fun-rest
+                  | kw-fun , name , type-params , params ,
+                      [ ":" , type ] , [ block ]
+                      (* body optional only in an interface; extension
+                         functions are rejected inside a class body *)
+                  | class-decl | enum-decl | dataclass-decl
+                  | statement ) ;
+                   (* nested classes (sealed children) and ordinary
+                      statements (fields) are class members *)
+
+enum-decl       = kw-enum , identifier , heritage , "{" ,
+                  { enum-member } , "}" ;                  (* "class"+enum *)
+enum-member     = fun-decl | async-fun-decl
+                | kw-abstract , kw-fun , name , type-params , params ,
+                      [ ":" , type ] , [ block ]
+                | name , [ "=" , expression ] , [ "," ] ;
+dataclass-decl  = kw-dataclass , identifier , type-params ,
+                  "(" , [ data-field , { "," , data-field } ] , ")" ,
+                  heritage , [ class-body ] ;              (* "class"+data *)
+data-field      = identifier , [ ":" , type ] , [ "=" , expression ] ;
+typealias-decl  = kw-typealias , identifier , "=" , type ;
+                   (* "type_alias"; no type parameters on aliases *)
+
+match-stmt      = kw-match , expression , "{" ,
+                  { kw-case , pattern , { kw-or , pattern } ,
+                    [ kw-if , expression ] ,
+                    ( "=>" , ( statement | expression )
+                    | block ) } , "}" ;                    (* "match" *)
+                   (* after "=>" a statement keyword starts a single
+                      statement, anything else is one expression;
+                      zero cases are accepted for the statement form *)
+pattern         = "[" , [ pattern , { "," , pattern } ] , "]"
+                                                            (* "list" *)
+                | [ "-" ] , number , [ ( ".." | "..<" ) , [ "-" ] , number ]
+                | string | kw-true | kw-false | kw-null
+                | "_" | "غير_ذلك"                  (* "wildcard" *)
+                | identifier , "." , name          (* "enum" member *)
+                | identifier , identifier          (* "type" + binding *)
+                | identifier ;                     (* "var" binding *)
+                   (* range pattern bounds are numeric literals only;
+                      literal patterns are "lit", range is "range" *)
+
+scope-stmt      = kw-scope , block ;                       (* "scope" *)
+                   (* نطاق_متزامن not followed by "{" is a variable *)
+cancel-stmt     = kw-cancel , [ expression ] ;             (* "cancel" *)
+                   (* target taken only if on the SAME line and starting
+                      with identifier or "("; الغاء = 5 is assignment
+                      to a variable named الغاء *)
+
+assignment      = assign-target ,
+                  ( "=" | "+=" | "-=" | "*=" | "/=" | "**=" ) ,
+                  expression ;                             (* "assign" *)
+assign-target   = identifier | postfix-index ;
+                   (* parser: target AST must be var / index /
+                      safe_index; slices are rejected explicitly *)
+expr-stmt       = expression ;                             (* "expr" *)
+
+(* ------------------------- UI statements ------------------------- *)
+(* The UI DSL is statement-level syntax, not function calls. *)
+
+ui-statement    = app-stmt | heading-stmt | card-stmt | group-stmt
+                | button-stmt | theme-stmt | animate-stmt | page-stmt
+                | navigate-stmt | back-stmt | nav-bar-stmt | navitem-stmt
+                | drawer-stmt | dialog-stmt | sheet-stmt | toast-stmt
+                | listitem-stmt | search-stmt | avatar-stmt | chip-stmt
+                | divider-stmt | badge-stmt | listview-stmt ;
+
+app-stmt        = kw-app , expression , block ;            (* "app" *)
+heading-stmt    = ( kw-heading | kw-subtitle | kw-lottie
+                  | kw-permission | kw-spacer ) , expression ;
+                   (* "heading"|"subtitle"|"lottie"|"permission"|"spacer" *)
+card-stmt       = ( kw-card | kw-row | kw-column | kw-glass
+                  | kw-gradient ) , block ;
+                   (* "card"|"row"|"column"|"glass"|"gradientcard" *)
+group-stmt      = kw-group , [ string | identifier ] , block ;
+                   (* "group"; title only if a string/identifier follows *)
+button-stmt     = kw-button , expression ,
+                  [ kw-icon , expression ] , [ block ] ;   (* "button" *)
+theme-stmt      = kw-theme , expression ;                  (* "theme" *)
+animate-stmt    = kw-animate , expression , block ;        (* "animate" *)
+page-stmt       = kw-page , expression ,
+                  [ kw-icon , expression ] , block ;       (* "page" *)
+navigate-stmt   = kw-navigate , expression ;               (* "navigate" *)
+back-stmt       = kw-back ;                                (* "back" *)
+nav-bar-stmt    = ( kw-bottomnav | kw-tabs ) , block ;
+                   (* "bottomnav" | "tabs" *)
+navitem-stmt    = kw-navitem , expression ,
+                  [ kw-icon , expression ] ;               (* "navitem" *)
+drawer-stmt     = kw-drawer , block ;                      (* "drawer" *)
+dialog-stmt     = ( kw-dialog | kw-confirm ) , expression ,
+                  [ string | identifier ] , [ block ] ;
+                   (* "dialog" | "confirm"; second text only if a
+                      string/identifier follows the title *)
+sheet-stmt      = kw-sheet , expression , block ;          (* "sheet" *)
+toast-stmt      = kw-toast , expression ;                  (* "toast" *)
+listitem-stmt   = kw-listitem , expression ,
+                  [ kw-icon , expression ] , [ block ] ;   (* "listitem" *)
+search-stmt     = kw-search , expression ;                 (* "search" *)
+avatar-stmt     = kw-avatar , expression ,
+                  [ string | identifier ] ;                (* "avatar" *)
+chip-stmt       = kw-chip , expression ,
+                  [ kw-icon , expression ] , [ block ] ;   (* "chip" *)
+divider-stmt    = kw-divider ;                             (* "divider" *)
+badge-stmt      = kw-badge , expression ;                  (* "badge" *)
+listview-stmt   = ( "قائمة" | "listview" ) , block ;       (* "listview" *)
+                   (* قائمة is NOT a keyword: it is this statement only
+                      when directly followed by "{"; elsewhere it is an
+                      ordinary identifier (the list type name) *)
+
+(* ------------------------- expressions --------------------------- *)
+(* Precedence, lowest to highest, exactly as the parser's call chain:
+   ternary > elvis > or > and > equality > comparison > range >
+   additive > multiplicative > unary/power > prefix > postfix > primary *)
+
+expression      = ternary-expr ;
+ternary-expr    = elvis-expr ,
+                  [ ( "?" | "؟" ) , expression , ":" , expression ] ;
+                   (* "ternary", right-associative; "?:" with the colon
+                      immediately after is elvis, not ternary *)
+elvis-expr      = or-expr ,
+                  [ ( "?:" | "؟:" | "?" , ":" ) , elvis-expr ] ;
+                   (* "elvis", right-associative *)
+or-expr         = and-expr , { ( kw-or | "||" ) , and-expr } ;
+                   (* binary operators are "bin" nodes; a plain call
+                      is "call", a safe call "safe_call" *)
+and-expr        = equality-expr , { ( kw-and | "&&" ) , equality-expr } ;
+equality-expr   = comparison-expr ,
+                  { ( "==" | "!=" ) , comparison-expr } ;
+comparison-expr = range-expr ,
+                  { ( "<" | ">" | "<=" | ">=" | kw-in
+                    | kw-not , kw-in ) , range-expr } ;
+                   (* chained: 1 <= س <= 10 is (1 <= س) و (س <= 10);
+                      the middle operand is evaluated twice if it has
+                      side effects (documented parser behaviour) *)
+range-expr      = additive-expr ,
+                  [ ( ".." | "..<" ) , additive-expr ,
+                    [ kw-step , additive-expr ] ] ;
+                   (* "range"; a second ".." is a parse error *)
+additive-expr   = multiplicative-expr ,
+                  { ( "+" | "-" ) , multiplicative-expr } ;
+multiplicative-expr
+                = unary-expr ,
+                  { ( "*" | "/" | "//" | "%" ) , unary-expr } ;
+unary-expr      = ( "-" | kw-not | "!" ) , unary-expr
+                | power-expr ;                             (* "unary" *)
+power-expr      = prefix-expr , [ "**" , unary-expr ] ;
+                   (* "bin **": right-associative, binds tighter than
+                      "*"; -2**2 = -(2**2), 2**-2 is allowed *)
+prefix-expr     = kw-await , prefix-expr                   (* "await" *)
+                | kw-launch , ( block | postfix-expr )     (* "launch" *)
+                | kw-cancel , postfix-expr           (* "cancel_expr" *)
+                | postfix-expr ;
+                   (* اطلق/الغاء followed by an operator, "=", ")", ",",
+                      "}" etc. are plain variables, not prefixes;
+                      الغاء prefix needs identifier or "(" next *)
+
+postfix-expr    = primary , { postfix-op } ;
+postfix-op      = generic-call | safe-op | call-args | index-op
+                | "." , member-name ;
+generic-call    = "<" , type , { "," , type } , ">" , call-args ;
+                   (* speculative: only after var/index and only if a
+                      "(" follows the ">", else "<" is comparison *)
+safe-op         = ( "?." | "؟." ) ,
+                  ( call-args | index-op | member-name ) ;
+                   (* "safe_call" | "safe_index" | "safe_slice"; after
+                      one "?." the rest of the chain stays safe *)
+call-args       = "(" , [ argument , { "," , argument } , [ "," ] ] , ")" ;
+argument        = expression
+                | ( identifier | contextual-name ) ,
+                  ( "=" | ":" ) , expression ;
+                   (* named arguments: اسم = قيمة or اسم: قيمة;
+                      positional after named is a parse error, duplicate
+                      named is a parse error, trailing comma allowed *)
+index-op        = "[" , ( expression
+                        | [ expression ] , ":" , [ expression ] ,
+                          [ ":" , [ expression ] ] ) , "]" ;
+                   (* "index" | "slice" (start:end:step, any part may
+                      be omitted, but "[]" alone is a parse error) *)
+postfix-index   = primary , { postfix-op } ;
+                   (* an index/member chain used as assignment target;
+                      NOTE: "(" and "[" postfix ops only bind when on
+                      the SAME LINE as the previous token — a call or
+                      index opening on the next line starts a new
+                      statement. "." and "?." have no line rule. *)
+
+primary         = number                                   (* "num" *)
+                | string                    (* "str" | "interp" *)
+                | kw-true | kw-false                       (* "bool" *)
+                | kw-null                                  (* "null" *)
+                | identifier                               (* "var" *)
+                | contextual-name                          (* "var" *)
+                | lambda-expr | match-expr | scope-expr
+                | "(" , expression , ")"
+                | "[" , [ expression ,
+                          { "," , expression } , [ "," ] ] , "]"
+                                                           (* "list" *)
+                | "{" , [ dict-pair ,
+                          { "," , dict-pair } ] , "}" ;   (* "dict" *)
+dict-pair       = expression , ":" , expression ;
+                   (* no trailing comma in dict literals *)
+lambda-expr     = [ kw-async ] , kw-fun , type-params , params ,
+                  [ ":" , type ] , block ;                 (* "lambda" *)
+                   (* anonymous function; a name after دالة here makes
+                      it a declaration, not a lambda *)
+match-expr      = kw-match , expression , "{" ,
+                  kw-case , pattern , { kw-or , pattern } ,
+                  [ kw-if , expression ] , "=>" , expression ,
+                  { kw-case , pattern , { kw-or , pattern } ,
+                    [ kw-if , expression ] , "=>" , expression } ,
+                  "}" ;                                    (* "match_expr" *)
+                   (* expression form REQUIRES "=>" and >= 1 case *)
+scope-expr      = kw-scope , block ;                (* "scope_expr" *)
+
+(* Terminals referenced above but defined lexically:
+   any-char, any-char-except-newline, any-char-except-quote, digit,
+   unicode-letter, unicode-digit — Unicode classes as in the lexer. *)
+any-char        = ? any Unicode character ? ;
+any-char-except-newline = ? any Unicode character except U+000A ? ;
+any-char-except-quote   = ? any Unicode character except the quote ? ;
+digit           = ? Unicode decimal digit (str.isdigit) ? ;
+unicode-letter  = ? Unicode letter (str.isalpha) ? ;
+unicode-digit   = ? Unicode alphanumeric digit (str.isalnum minus letter) ? ;

@@ -86,3 +86,6 @@ OpenAI-compatible AI client streaming+retry, key secure-only, WebSocket RFC6455,
 
 ## 03:11 wave5 browser done
 Tab groups, incognito (honest cookie limit), find UI, desktop, downloads UI, history search, bookmark folders, offline game, proxy honest, VPN detection only. Gecko private + WebExtension uBlock install bridge compile-proof 94.5MiB build-only. +22 tests, ~1093 checks.
+
+## 03:13 wave5 audit done
+Grammar EBNF 505 lines, SPEC 1.0 complete, 13 release R8 builds, APK auditor, SBOM all examples, a11y fixes. +13 tests.

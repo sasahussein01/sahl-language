@@ -1,0 +1,85 @@
+{
+  "app_name": "مصروفاتي",
+  "package": "com.mostafa.sahlapp",
+  "version_name": "1.0.0",
+  "version_code": 10000,
+  "sahl_version": "0.7.0",
+  "release": true,
+  "debuggable": false,
+  "apk": "/home/hatch/workspace/new-language/dist/release/Masroufaty-release.apk",
+  "apk_size_bytes": 111069,
+  "keystore": "/home/hatch/workspace/new-language/build/audit-test.keystore",
+  "keystore_generated": true,
+  "alias": "sahl-test",
+  "signer_cert_sha256": "b035e528d990ddaee0a6bc6d33d27541fa2955c37584e412cc0634c76c6fa85e",
+  "signature_verified": true,
+  "minify": {
+    "requested": true,
+    "tool": "r8",
+    "r8_jar": "/home/hatch/workspace/new-language/.toolchain/r8-9.6.3.jar",
+    "note": null,
+    "dex_bytes_before": 289112,
+    "dex_bytes_after": 101464
+  },
+  "aab": {
+    "requested": false,
+    "path": null,
+    "note": null
+  },
+  "entries": {
+    "total_bytes": 111069,
+    "dex_bytes": 101464,
+    "resources_bytes": 1061,
+    "assets_bytes": 0,
+    "largest_entries": [
+      {
+        "name": "classes.dex",
+        "size_bytes": 101464,
+        "compressed_bytes": 101464
+      },
+      {
+        "name": "AndroidManifest.xml",
+        "size_bytes": 3464,
+        "compressed_bytes": 1162
+      },
+      {
+        "name": "META-INF/SAHL-TES.RSA",
+        "size_bytes": 1209,
+        "compressed_bytes": 1070
+      },
+      {
+        "name": "resources.arsc",
+        "size_bytes": 588,
+        "compressed_bytes": 588
+      },
+      {
+        "name": "res/drawable/ic_launcher.xml",
+        "size_bytes": 1000,
+        "compressed_bytes": 473
+      },
+      {
+        "name": "META-INF/SAHL-TES.SF",
+        "size_bytes": 512,
+        "compressed_bytes": 353
+      },
+      {
+        "name": "META-INF/MANIFEST.MF",
+        "size_bytes": 385,
+        "compressed_bytes": 272
+      }
+    ]
+  },
+  "permissions": [
+    "android.permission.VIBRATE",
+    "android.permission.POST_NOTIFICATIONS"
+  ],
+  "counts": {
+    "source_files": 1,
+    "java_files": 14,
+    "components": 0,
+    "pages": 0,
+    "icons": 8
+  },
+  "duration_ms": 49811,
+  "built_at": "2026-12-23T00:42:57"
+}

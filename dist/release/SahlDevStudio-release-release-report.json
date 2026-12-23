@@ -1,0 +1,84 @@
+{
+  "app_name": "استوديو سهل برو",
+  "package": "com.mostafa.sahldev",
+  "version_name": "1.0.0",
+  "version_code": 10000,
+  "sahl_version": "0.7.0",
+  "release": true,
+  "debuggable": false,
+  "apk": "/home/hatch/workspace/new-language/dist/release/SahlDevStudio-release.apk",
+  "apk_size_bytes": 135645,
+  "keystore": "/home/hatch/workspace/new-language/build/audit-test.keystore",
+  "keystore_generated": false,
+  "alias": "sahl-test",
+  "signer_cert_sha256": "b035e528d990ddaee0a6bc6d33d27541fa2955c37584e412cc0634c76c6fa85e",
+  "signature_verified": true,
+  "minify": {
+    "requested": true,
+    "tool": "r8",
+    "r8_jar": "/home/hatch/workspace/new-language/.toolchain/r8-9.6.3.jar",
+    "note": null,
+    "dex_bytes_before": 335736,
+    "dex_bytes_after": 123116
+  },
+  "aab": {
+    "requested": false,
+    "path": null,
+    "note": null
+  },
+  "entries": {
+    "total_bytes": 135645,
+    "dex_bytes": 123116,
+    "resources_bytes": 1061,
+    "assets_bytes": 0,
+    "largest_entries": [
+      {
+        "name": "classes.dex",
+        "size_bytes": 123116,
+        "compressed_bytes": 123116
+      },
+      {
+        "name": "AndroidManifest.xml",
+        "size_bytes": 3316,
+        "compressed_bytes": 1127
+      },
+      {
+        "name": "META-INF/SAHL-TES.RSA",
+        "size_bytes": 1209,
+        "compressed_bytes": 1069
+      },
+      {
+        "name": "resources.arsc",
+        "size_bytes": 588,
+        "compressed_bytes": 588
+      },
+      {
+        "name": "res/drawable/ic_launcher.xml",
+        "size_bytes": 1000,
+        "compressed_bytes": 473
+      },
+      {
+        "name": "META-INF/SAHL-TES.SF",
+        "size_bytes": 512,
+        "compressed_bytes": 354
+      },
+      {
+        "name": "META-INF/MANIFEST.MF",
+        "size_bytes": 385,
+        "compressed_bytes": 272
+      }
+    ]
+  },
+  "permissions": [
+    "android.permission.VIBRATE"
+  ],
+  "counts": {
+    "source_files": 9,
+    "java_files": 15,
+    "components": 6,
+    "pages": 5,
+    "icons": 14
+  },
+  "duration_ms": 80919,
+  "built_at": "2026-12-23T00:45:12"
+}

@@ -1,0 +1,101 @@
+{
+  "app_name": "نور",
+  "package": "com.mostafa.noor",
+  "version_name": "1.1.0",
+  "version_code": 10100,
+  "sahl_version": "0.7.0",
+  "release": true,
+  "debuggable": false,
+  "apk": "/home/hatch/workspace/new-language/dist/release/Noor-release.apk",
+  "apk_size_bytes": 742461,
+  "keystore": "/home/hatch/workspace/new-language/build/audit-test.keystore",
+  "keystore_generated": false,
+  "alias": "sahl-test",
+  "signer_cert_sha256": "b035e528d990ddaee0a6bc6d33d27541fa2955c37584e412cc0634c76c6fa85e",
+  "signature_verified": true,
+  "minify": {
+    "requested": true,
+    "tool": "r8",
+    "r8_jar": "/home/hatch/workspace/new-language/.toolchain/r8-9.6.3.jar",
+    "note": null,
+    "dex_bytes_before": 335964,
+    "dex_bytes_after": 155544
+  },
+  "aab": {
+    "requested": false,
+    "path": null,
+    "note": null
+  },
+  "entries": {
+    "total_bytes": 742461,
+    "dex_bytes": 155544,
+    "resources_bytes": 34487,
+    "assets_bytes": 538832,
+    "largest_entries": [
+      {
+        "name": "assets/fonts/plex-semibold.ttf",
+        "size_bytes": 244616,
+        "compressed_bytes": 244616
+      },
+      {
+        "name": "assets/fonts/plex.ttf",
+        "size_bytes": 235924,
+        "compressed_bytes": 235924
+      },
+      {
+        "name": "classes.dex",
+        "size_bytes": 155544,
+        "compressed_bytes": 155544
+      },
+      {
+        "name": "assets/images/hero.jpg",
+        "size_bytes": 35189,
+        "compressed_bytes": 35189
+      },
+      {
+        "name": "assets/icons/app-icon.png",
+        "size_bytes": 18647,
+        "compressed_bytes": 18647
+      },
+      {
+        "name": "res/mipmap-xxxhdpi-v4/ic_launcher.png",
+        "size_bytes": 16293,
+        "compressed_bytes": 16293
+      },
+      {
+        "name": "res/mipmap-xxxhdpi-v4/ic_launcher_foreground.png",
+        "size_bytes": 16293,
+        "compressed_bytes": 16293
+      },
+      {
+        "name": "assets/fonts/OFL.txt",
+        "size_bytes": 4456,
+        "compressed_bytes": 4456
+      },
+      {
+        "name": "resources.arsc",
+        "size_bytes": 1208,
+        "compressed_bytes": 1208
+      },
+      {
+        "name": "AndroidManifest.xml",
+        "size_bytes": 3596,
+        "compressed_bytes": 1176
+      }
+    ]
+  },
+  "permissions": [
+    "android.permission.INTERNET",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.VIBRATE"
+  ],
+  "counts": {
+    "source_files": 8,
+    "java_files": 15,
+    "components": 3,
+    "pages": 3,
+    "icons": 2
+  },
+  "duration_ms": 147588,
+  "built_at": "2026-12-23T01:09:06"
+}
