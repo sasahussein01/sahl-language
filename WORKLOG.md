@@ -89,3 +89,6 @@ Tab groups, incognito (honest cookie limit), find UI, desktop, downloads UI, his
 
 ## 03:13 wave5 audit done
 Grammar EBNF 505 lines, SPEC 1.0 complete, 13 release R8 builds, APK auditor, SBOM all examples, a11y fixes. +13 tests.
+
+## 03:15 wave6 started
+Game engine canvas, GPS+i18n+hardening, emulator proof round2, mutation/property/stress quality.
