@@ -5,9 +5,9 @@ import sys
 import time
 
 from . import __version__
-from .deps import (CATALOG, cache_status, doctor_report as deps_doctor,
-                   load_project_deps, offline_cache_dir,
-                   resolve_dependencies, write_lock)
+from .deps import (CATALOG, PRESETS, apply_preset_to_project, cache_status,
+                   doctor_report as deps_doctor, load_project_deps,
+                   offline_cache_dir, resolve_dependencies, write_lock)
 from .errors import SahlError
 from .interpreter import Interpreter
 from .project import (build_apk, check_target, doctor, export_project, load_program,
@@ -33,6 +33,8 @@ _EPILOG = """أمثلة:
   python3 sahlc.py build myapp --fetch-deps  # بناء مع تنزيل الناقص
   python3 sahlc.py build myapp --offline     # بناء من الكاش بس (افتراضي)
   python3 sahlc.py deps --catalog       # كتالوج المكتبات المعروفة
+  python3 sahlc.py deps --presets       # إعدادات مكتبات جاهزة (lottie/media3/camerax/room)
+  python3 sahlc.py deps myapp --preset media3  # ضيف إحداثياتها المثبّتة لـsahl.json (من غير تنزيل)
   python3 sahlc.py lock myapp           # كتابة sahl.lock.json
   python3 sahlc.py sbom myapp           # قائمة مكونات CycloneDX (sbom.cdx.json)
   python3 sahlc.py fmt myapp            # تنسيق ملفات .sahl (--check للفحص بس)
@@ -52,6 +54,12 @@ _EPILOG = """أمثلة:
   python3 sahlc.py registry add maps-lib myapp --index registry.json  # تنزيل + تحقق sha256 + تثبيت
   python3 sahlc.py designer -o designer.html   # مصمم واجهة بصري (HTML مستقل سحب/إفلات)
   python3 sahlc.py designer --from-json design.json -o main.sahl  # تصميم JSON -> كود سهل
+  python3 sahlc.py agent plan myapp --preset huge --json       # خطة مشروع ضخم للوكلاء
+  python3 sahlc.py agent scaffold myapp --preset commerce --json  # توليد مشروع ضخم متعدد الملفات
+  python3 sahlc.py agent verify myapp --json                   # doctor + check + test
+  python3 sahlc.py agent pipeline myapp -o app.apk --screenshot build/screen.png --json  # بناء+تثبيت+لقطة adb
+  python3 sahlc.py screenshot -o build/screen.png --json       # لقطة محاكي/جهاز عبر adb
+  python3 sahlc.py agent tools --json                          # مانيفست أدوات الوكلاء
 إعدادات المشروع في sahl.json: name/package/entry/version/permissions/theme
 (theme: sage|night|sand|ocean أو قاموس ألوان) و hot_reload
 ({"enabled": true, "watch": ["src"], "debounce_ms": 300}) و dependencies
@@ -130,7 +138,41 @@ def _doctor_all(path):
     return problems, warnings, stats
 
 
-def _deps(path, catalog=False, fetch=False):
+def _deps(path, catalog=False, fetch=False, presets=False, preset=None):
+    if presets:
+        print("إعدادات مكتبات سهل الجاهزة (إصدارات مثبّتة مجرّبة، "
+              "الحجم تقريبي للمكتبة نفسها):")
+        for name in sorted(PRESETS):
+            e = PRESETS[name]
+            print(f"  {name}: {e['title']} | ~{e['approx_mb']}MB")
+            for coord in e["dependencies"]:
+                print(f"      {coord}")
+            print(f"      الاستخدام: {e['usage']}")
+            print(f"      {e['notes']}")
+        print("التطبيق: python3 sahlc.py deps <project> --preset <name> "
+              "(بيعدل sahl.json بس؛ التنزيل بعده بـ--fetch صراحة)")
+        return 0
+    if preset:
+        if not path or not os.path.isdir(path):
+            print("deps --preset محتاجة مجلد مشروع فيه sahl.json",
+                  file=sys.stderr)
+            return 1
+        result = apply_preset_to_project(path, preset)
+        if result["added"]:
+            print(f"اتطبق إعداد {result['preset']} على {path}/sahl.json "
+                  f"(~{result['approx_mb']}MB تقريبياً) — اتضاف:")
+            for coord in result["added"]:
+                print(f"  {coord}")
+        else:
+            print(f"إعداد {result['preset']} موجود أصلاً في "
+                  f"{path}/sahl.json — مفيش حاجة اتضافت")
+        for coord in result["already"]:
+            print(f"  موجودة: {coord}")
+        print(f"الاستخدام:\n{result['usage']}")
+        print(result["notes"])
+        print("الخطوة الجاية (تنزيل صريح بياكل من الحصة): "
+              f"python3 sahlc.py deps {path} --fetch")
+        return 0
     if catalog:
         print("كتالوج مكتبات سهل المعروفة (الحجم تقريبي):")
         for name in sorted(CATALOG):
@@ -284,6 +326,12 @@ def main(argv=None):
     p.add_argument("file", nargs="?", default=None)
     p.add_argument("--catalog", action="store_true",
                    help="عرض كتالوج المكتبات المعروفة")
+    p.add_argument("--presets", action="store_true",
+                   help="عرض إعدادات المكتبات الجاهزة "
+                        "(lottie/media3/camerax/room)")
+    p.add_argument("--preset", default=None, metavar="NAME",
+                   help="تطبيق إعداد مكتبة جاهز على sahl.json المشروع "
+                        "(من غير تنزيل؛ التنزيل بـ--fetch)")
     p.add_argument("--fetch", action="store_true",
                    help="تنزيل التبعيات (+المتعدية) من google()/mavenCentral() "
                         "للكاش وكتابة بصماتها في sahl.lock.json")
@@ -372,6 +420,8 @@ def main(argv=None):
         p.add_argument("--json", action="store_true")
         p.add_argument("--quick", action="store_true")
         p.add_argument("--fail-under", type=float, default=None)
+    from .agent_tools import add_cli as _agent_add_cli
+    _agent_add_cli(sub)
     sub.add_parser("repl", help="REPL تفاعلي ببيئة ثابتة (:help / :exit)")
     sub.add_parser("lsp", help="خادم لغة LSP على stdio للمحررات")
     args = ap.parse_args(argv)
@@ -448,6 +498,9 @@ def main(argv=None):
         elif args.cmd == "designer":
             from .designer import main_designer
             return main_designer(args)
+        elif args.cmd in ("agent", "scaffold", "screenshot"):
+            from .agent_tools import cli_main as _agent_cli
+            return _agent_cli(args)
         elif args.cmd == "repl":
             from .repl import run_repl
             return run_repl()
@@ -550,7 +603,8 @@ def main(argv=None):
         elif args.cmd == "export":
             export_project(args.file, args.out)
         elif args.cmd == "deps":
-            return _deps(args.file, catalog=args.catalog, fetch=args.fetch)
+            return _deps(args.file, catalog=args.catalog, fetch=args.fetch,
+                         presets=args.presets, preset=args.preset)
         elif args.cmd == "lock":
             if not os.path.isdir(args.file):
                 print("lock محتاجة مجلد مشروع فيه sahl.json", file=sys.stderr)

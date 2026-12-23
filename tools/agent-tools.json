@@ -1,0 +1,372 @@
+{
+  "name": "sahl-agent-tools",
+  "version": "1.2.0",
+  "protocol": "mcp-like manifest (discovery only, not a live MCP server)",
+  "features": [
+    "ai",
+    "auth",
+    "browser",
+    "camera",
+    "cart",
+    "charts",
+    "chat",
+    "checkout",
+    "database",
+    "expenses",
+    "favorites",
+    "files",
+    "game",
+    "help",
+    "maps",
+    "media",
+    "music",
+    "notes",
+    "notifications",
+    "onboarding",
+    "orders",
+    "profile",
+    "search",
+    "store",
+    "tasks",
+    "weather"
+  ],
+  "presets": {
+    "minimal": [],
+    "standard": [
+      "search",
+      "favorites",
+      "notifications",
+      "profile"
+    ],
+    "productivity": [
+      "tasks",
+      "notes",
+      "expenses",
+      "charts",
+      "notifications",
+      "search"
+    ],
+    "commerce": [
+      "store",
+      "cart",
+      "checkout",
+      "orders",
+      "favorites",
+      "search",
+      "profile",
+      "notifications"
+    ],
+    "social": [
+      "onboarding",
+      "auth",
+      "profile",
+      "chat",
+      "ai",
+      "notifications",
+      "search",
+      "media"
+    ],
+    "media": [
+      "media",
+      "music",
+      "camera",
+      "files",
+      "browser",
+      "favorites"
+    ],
+    "huge": [
+      "onboarding",
+      "auth",
+      "profile",
+      "search",
+      "favorites",
+      "notifications",
+      "store",
+      "cart",
+      "checkout",
+      "orders",
+      "chat",
+      "ai",
+      "browser",
+      "maps",
+      "camera",
+      "media",
+      "music",
+      "files",
+      "charts",
+      "tasks",
+      "notes",
+      "expenses",
+      "weather",
+      "game",
+      "database",
+      "help"
+    ]
+  },
+  "tools": [
+    {
+      "name": "sahl_agent_plan",
+      "description": "خطة مشروع ضخم (ميزات/صفحات/مكونات/أصول/تبعيات) من غير كتابة ملفات",
+      "command": "python3 sahlc.py agent plan <name> [--preset huge] [--features a,b] [--pages x,y] [--components c] [--assets images/hero.png] [--deps lottie] --json",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "preset": {
+            "type": "string"
+          },
+          "features": {
+            "type": "string",
+            "description": "قائمة مفصولة بفواصل"
+          },
+          "pages": {
+            "type": "string",
+            "description": "قائمة مفصولة بفواصل"
+          },
+          "components": {
+            "type": "string",
+            "description": "قائمة مفصولة بفواصل"
+          },
+          "assets": {
+            "type": "string",
+            "description": "قائمة مفصولة بفواصل"
+          },
+          "deps": {
+            "type": "string",
+            "description": "قائمة مفصولة بفواصل"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sahl_agent_scaffold",
+      "description": "توليد مشروع سهل ضخم متعدد الملفات (ميزة = screen/component/service/model/test/data)",
+      "command": "python3 sahlc.py agent scaffold <name> --preset huge --json",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "parent": {
+            "type": "string"
+          },
+          "preset": {
+            "type": "string"
+          },
+          "features": {
+            "type": "string",
+            "description": "قائمة مفصولة بفواصل"
+          },
+          "pages": {
+            "type": "string",
+            "description": "قائمة مفصولة بفواصل"
+          },
+          "components": {
+            "type": "string",
+            "description": "قائمة مفصولة بفواصل"
+          },
+          "assets": {
+            "type": "string",
+            "description": "قائمة مفصولة بفواصل"
+          },
+          "deps": {
+            "type": "string",
+            "description": "قائمة مفصولة بفواصل"
+          },
+          "theme": {
+            "type": "string"
+          },
+          "package": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sahl_agent_verify",
+      "description": "doctor + check + test (+lint) في تقرير JSON واحد",
+      "command": "python3 sahlc.py agent verify <project> --json",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "lint": {
+            "type": "boolean"
+          },
+          "no_test": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sahl_agent_pipeline",
+      "description": "verify + build APK + تثبيت/فتح على محاكي أو جهاز + لقطة شاشة حقيقية عبر adb",
+      "command": "python3 sahlc.py agent pipeline <project> -o app.apk --screenshot build/screen.png --json",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "out": {
+            "type": "string"
+          },
+          "screenshot": {
+            "type": "string"
+          },
+          "serial": {
+            "type": "string"
+          },
+          "no_build": {
+            "type": "boolean"
+          },
+          "no_test": {
+            "type": "boolean"
+          },
+          "no_install": {
+            "type": "boolean"
+          },
+          "fetch_deps": {
+            "type": "boolean"
+          },
+          "offline": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sahl_screenshot",
+      "description": "لقطة PNG من محاكي/جهاز متصل بـ adb (فشل صريح مصنّف لو مفيش جهاز)",
+      "command": "python3 sahlc.py screenshot -o build/screen.png --json",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "out": {
+            "type": "string"
+          },
+          "serial": {
+            "type": "string"
+          },
+          "adb": {
+            "type": "string"
+          },
+          "timeout": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "out"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sahl_agent_tools",
+      "description": "مانيفست الأدوات ده نفسه (اكتشاف للوكلاء)",
+      "command": "python3 sahlc.py agent tools --json",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sahl_check",
+      "description": "فحص دلالي لملف أو مشروع",
+      "command": "python3 sahlc.py check <project>",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sahl_build",
+      "description": "بناء APK حقيقي",
+      "command": "python3 sahlc.py build <project> -o app.apk",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "out": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sahl_test",
+      "description": "تشغيل tests/*.sahl بالمفسر",
+      "command": "python3 sahlc.py test <project>",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sahl_doctor",
+      "description": "فحص شجرة المشروع الكاملة",
+      "command": "python3 sahlc.py doctor <project>",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

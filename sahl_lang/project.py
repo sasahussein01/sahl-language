@@ -1224,6 +1224,7 @@ def _merge_library_manifests(lib_manifests, app_package, base_permissions):
     permissions = list(base_permissions)
     top_level, app_children, warnings = [], [], []
     seen_top, seen_child = set(), set()
+    child_elems = {}  # (tag,name) -> element, for merging children of duplicates
 
     def clean(elem, lib_package):
         for child in list(elem.iter()):
@@ -1272,18 +1273,34 @@ def _merge_library_manifests(lib_manifests, app_package, base_permissions):
                                     "receiver", "provider", "meta-data"):
                         continue
                     key = (ctag, child.get(f"{{{_ANDROID_NS}}}name"))
+                    clean(child, lib_package)
                     if key in seen_child:
+                        # Same component from another library (e.g. AndroidX
+                        # InitializationProvider): merge its meta-data children
+                        # instead of dropping them — dropping ProcessLifecycle
+                        # meta-data crashes androidx.startup at launch.
+                        existing = child_elems.get(key)
+                        if existing is not None:
+                            have = {(g.tag.rsplit("}",1)[-1],
+                                     g.get(f"{{{_ANDROID_NS}}}name"))
+                                    for g in existing}
+                            for g in list(child):
+                                gkey = (g.tag.rsplit("}",1)[-1],
+                                        g.get(f"{{{_ANDROID_NS}}}name"))
+                                if gkey not in have:
+                                    existing.append(g)
+                                    have.add(gkey)
                         continue
                     seen_child.add(key)
-                    clean(child, lib_package)
                     if ctag in ("activity", "service", "receiver") and \
                             child.get(f"{{{_ANDROID_NS}}}exported") is None \
                             and child.find("intent-filter") is not None:
                         child.set(f"{{{_ANDROID_NS}}}exported", "false")
-                    app_children.append(
-                        ET.tostring(child, encoding="unicode"))
+                    child_elems[key] = child
+                    app_children.append(child)
             # uses-sdk/package/خصائص application: بتتجاهل عمداً
-    return permissions, "\n".join(top_level), "\n".join(app_children), warnings
+    return permissions, "\n".join(top_level), "\n".join(
+        ET.tostring(c, encoding="unicode") for c in app_children), warnings
 
 
 

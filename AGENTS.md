@@ -58,6 +58,13 @@ python3 sahlc.py lsp                            # خادم لغة LSP على std
 python3 sahlc.py check myapp --incremental      # تخطي الفحص لو المصادر ثابتة (ونفسه build)
 python3 sahlc.py sbom myapp                     # قائمة مكونات CycloneDX 1.5 (docs/native-security.md)
 python3 benchmarks/run.py                       # قياسات أداء موثقة (docs/benchmarks.md)
+python3 sahlc.py agent plan myapp --preset huge --json        # خطة مشروع ضخم من غير كتابة (ميزات/صفحات/مكونات/أصول/تبعيات)
+python3 sahlc.py agent scaffold myapp --preset commerce --json # توليد مشروع ضخم متعدد الملفات (أو scaffold مختصراً)
+python3 sahlc.py agent verify myapp --json                    # doctor + check + test بتقرير JSON واحد
+python3 sahlc.py agent pipeline myapp -o app.apk --json        # verify + build + test
+python3 sahlc.py agent pipeline myapp -o app.apk --screenshot build/screen.png --json # + تثبيت وفتح ولقطة adb من جوه التطبيق
+python3 sahlc.py screenshot -o build/screen.png --json        # لقطة محاكي/جهاز عبر adb (فشل صريح مصنّف لو مفيش جهاز)
+python3 sahlc.py agent tools --json                           # مانيفست أدوات الوكلاء (tools/agent-tools.json)
 ```
 
 البناء محتاج JDK 17 + Android SDK 34 أو مجلد `.toolchain/` جنب
@@ -95,6 +102,8 @@ python3 benchmarks/run.py                       # قياسات أداء موثق
 | شبكة/API | `اجلب_رابط` `طقس` + مكتبات `integrations/` |
 | مشاركة/اتصال | `شارك` `اتصل` `ابعت_رسالة` `ابعت_ايميل` `انسخ` |
 | تصميم مخصص | `توكن_تصميم` `خصص` `زجاجية` `متدرجة` `شكل` `خط_مخصص` `صورة` |
+| زجاج سائل وخطوط (1.3) | `زجاج_سائل {...}` `زر_زجاجي` `خلفية_متدرجة` `حزمة_خط("اسم", {"عادي": "fonts/x.ttf", "عنوان": {...}})` `طبق_خط` — ضبابية حقيقية API 31+ بس، `docs/wave13-rich.md` |
+| بطاقة ويب ومكتبات (1.3) | `بطاقة_ويب(url, {"ارتفاع": 300})` `جسر_ويب` `حالة_بطاقة_ويب`؛ `deps --presets` و`deps <p> --preset lottie\|media3\|camerax\|room` |
 | حالة تفاعلية | `تفاعلي(قيمة)` `عداد_حالة(0)` `منطقة_تفاعلية(دالة() {...})` `قيمة_الحالة` `عين_الحالة` `زود_الحالة` `عند_تغير_الحالة` `إعادة_بناء` |
 | قائمة طويلة | `قائمة_معاد_تدويرها(عناصر, دالة(عنصر, موضع) {...}, ارتفاع?)` `عند_ضغط_عنصر` `حدث_قائمة_معاد_تدويرها` |
 | تنقل بمكدس | `تنقل` `ارجع` `ارجع_لـ("صفحة")` `تنقل_بدون_رجوع` `الصفحة_الحالية()` `عمق_التنقل()` |
@@ -123,6 +132,19 @@ python3 benchmarks/run.py                       # قياسات أداء موثق
 `docs/ai-network.md`، `docs/android-plus.md`،
 `docs/emulator-proof.md` (برهان محاكي، مش هاتف)،
 `docs/benchmarks.md`، `CHANGELOG.md`.
+
+## مشروع ضخم بأمر واحد (wave13 — docs/agent-pipeline.md)
+
+لأي تطبيق كبير ابدأ بـ `agent plan` ثم `agent scaffold` (presets:
+minimal/standard/productivity/commerce/social/media/huge، و`--features`
+و`--pages` و`--components` و`--assets` و`--deps` للتخصيص): كل ميزة
+من الـ26 بتتولد `src/features/<slug>/` (screen/component/service/model)
++ اختبار + بيانات، والشريط السفلي 5 عناصر بالكتير. التبعيات المقترحة
+مش بتتضاف لوحدها (حجم وحصة) — `--deps` صراحة بس. قبل التسليم
+`agent pipeline <project> -o app.apk --json`، وللقطة حقيقية من جوه
+التطبيق زوّد `--screenshot build/screen.png` (محتاجة adb ومحاكي/جهاز؛
+الفشل بيطلع مصنّفاً في JSON ومفيش صورة وهمية أبداً — انقل السبب زي
+ما هو). كل الأوامر دي بتقبل `--json` وكود خروج 0/1.
 
 ## قائمة تحقق قبل التسليم (1.0)
 

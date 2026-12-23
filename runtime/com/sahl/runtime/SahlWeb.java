@@ -6,7 +6,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.Outline;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -14,12 +16,16 @@ import android.net.Uri;
 import android.os.Environment;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.net.http.SslError;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.inputmethod.EditorInfo;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
+import android.webkit.JavascriptInterface;
+import android.webkit.SslErrorHandler;
 import android.webkit.URLUtil;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -101,29 +107,81 @@ public final class SahlWeb {
         int current = 0;
         String home;
         Object onPage; // SahlFn(url, title)
+        // ---- بطاقة ويب مدمجة (بطاقة_ويب): نفس المتصفح بوضع مدمج ----
+        final boolean cardMode;
+        int cardHeightDp = 320;
+        boolean toolbarVisible = true;
+        int darkMode = -1; // -1 تلقائي (يتبع سمة التطبيق) / 0 فاتح / 1 داكن
+        boolean jsEnabled = true;
+        Object bridgeFn; // SahlFn(message, url) — جسر ويب صريح بس
+        final List<String> bridgeHosts = new ArrayList<>();
+        volatile String currentPageUrl = "";
+        String lastError = "";
+        String errorForUrl = "";
+        int loadingProgress = 0;
+        LinearLayout errorPanel;
+        TextView errorTitle;
+        TextView errorText;
+        // ألوان كروم البطاقة (تتظبط قبل بناء الشريط لو داكن مفروض)
+        int chromeBg = SahlUI.BG;
+        int chromeChip = SahlUI.SURFACE;
+        int chromeField = SahlUI.SURFACE_HIGH;
+        int chromeText = SahlUI.TEXT;
+        int chromeDim = SahlUI.TEXT_DIM;
 
-        Browser(Context c, String home) {
+        Browser(Context c, String home) { this(c, home, false, null); }
+
+        Browser(Context c, String home, boolean card, Object options) {
             super(c);
             this.home = home;
+            this.cardMode = card;
+            String cardTitle = "";
+            if (card) cardTitle = applyCardOptions(options);
             setOrientation(VERTICAL);
-            setBackgroundColor(SahlUI.BG);
-            int screenH = c.getResources().getDisplayMetrics().heightPixels;
-            setMinimumHeight((int) (screenH * 0.82f));
+            if (card) {
+                // بطاقة هادية: حواف مدورة وقص حقيقي للمحتوى وظل خفيف
+                setBackground(SahlUI.rounded(chromeBg, 20, c));
+                setClipToOutline(true);
+                setOutlineProvider(new ViewOutlineProvider() {
+                    @Override public void getOutline(View view, Outline o) {
+                        o.setRoundRect(0, 0, view.getWidth(),
+                                view.getHeight(), dp(c, 20));
+                    }
+                });
+                setElevation(dp(c, 2));
+                setMinimumHeight(dp(c, cardHeightDp));
+            } else {
+                setBackgroundColor(SahlUI.BG);
+                int screenH = c.getResources().getDisplayMetrics().heightPixels;
+                setMinimumHeight((int) (screenH * 0.82f));
+            }
 
+            if (!cardTitle.isEmpty()) {
+                TextView title = new TextView(c);
+                title.setText(cardTitle);
+                title.setTextSize(15);
+                title.setTextColor(chromeText);
+                title.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), 0);
+                title.setContentDescription(cardTitle);
+                addView(title);
+            }
             LinearLayout bar = new LinearLayout(c);
             bar.setOrientation(HORIZONTAL);
             bar.setGravity(Gravity.CENTER_VERTICAL);
             bar.setPadding(dp(c, 8), dp(c, 8), dp(c, 8), dp(c, 4));
+            bar.setVisibility(toolbarVisible ? View.VISIBLE : View.GONE);
             bar.addView(chip(c, "‹", "رجوع", v -> back(this)));
-            bar.addView(chip(c, "›", "تقدم", v -> forward(this)));
+            TextView fwd = chip(c, "›", "تقدم", v -> forward(this));
+            if (card) fwd.setVisibility(View.GONE);
+            bar.addView(fwd);
             bar.addView(chip(c, "⟳", "تحديث", v -> reload(this)));
             address = new EditText(c);
             address.setSingleLine(true);
             address.setHint("ابحث أو اكتب عنوان موقع");
             address.setTextSize(14);
-            address.setTextColor(SahlUI.TEXT);
-            address.setHintTextColor(SahlUI.TEXT_DIM);
-            address.setBackground(SahlUI.rounded(SahlUI.SURFACE_HIGH, 22, c));
+            address.setTextColor(chromeText);
+            address.setHintTextColor(chromeDim);
+            address.setBackground(SahlUI.rounded(chromeField, 22, c));
             address.setPadding(dp(c, 16), dp(c, 8), dp(c, 16), dp(c, 8));
             address.setImeOptions(EditorInfo.IME_ACTION_GO);
             address.setOnEditorActionListener((v, actionId, event) -> {
@@ -139,9 +197,19 @@ public final class SahlWeb {
             incognitoLabel.setVisibility(View.GONE);
             bar.addView(incognitoLabel);
             tabLabel = chip(c, "1", "التبويبات", v -> showTabsDialog());
+            if (card) tabLabel.setVisibility(View.GONE);
             bar.addView(tabLabel);
-            bar.addView(chip(c, "+", "تبويب جديد", v -> newTab(this, home)));
-            bar.addView(chip(c, "⋮", "قائمة المتصفح", v -> showMenu()));
+            TextView plus = chip(c, "+", "تبويب جديد",
+                    v -> newTab(this, home));
+            TextView menu = chip(c, "⋮", "قائمة المتصفح", v -> showMenu());
+            if (card) {
+                // بطاقة مدمجة هادية: رجوع + تحديث + عنوان بس، من غير
+                // تبويبات/قائمة تزحم الشاشة (الدوال لسه شغالة برمجياً)
+                plus.setVisibility(View.GONE);
+                menu.setVisibility(View.GONE);
+            }
+            bar.addView(plus);
+            bar.addView(menu);
             addView(bar);
 
             // شريط بحث في الصفحة (مخفي لحد ما يتفتح)
@@ -154,9 +222,9 @@ public final class SahlWeb {
             findInput.setSingleLine(true);
             findInput.setHint("ابحث في الصفحة");
             findInput.setTextSize(14);
-            findInput.setTextColor(SahlUI.TEXT);
-            findInput.setHintTextColor(SahlUI.TEXT_DIM);
-            findInput.setBackground(SahlUI.rounded(SahlUI.SURFACE_HIGH, 22, c));
+            findInput.setTextColor(chromeText);
+            findInput.setHintTextColor(chromeDim);
+            findInput.setBackground(SahlUI.rounded(chromeField, 22, c));
             findInput.setPadding(dp(c, 16), dp(c, 8), dp(c, 16), dp(c, 8));
             findInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
             findInput.setOnEditorActionListener((v, a, e) -> {
@@ -178,11 +246,21 @@ public final class SahlWeb {
             progress = new ProgressBar(c, null,
                     android.R.attr.progressBarStyleHorizontal);
             progress.setMax(100);
+            progress.setProgressTintList(
+                    ColorStateList.valueOf(SahlUI.ACCENT));
+            progress.setVisibility(View.GONE);
             addView(progress, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 3)));
 
             holder = new FrameLayout(c);
-            addView(holder, new LinearLayout.LayoutParams(
+            FrameLayout stage = new FrameLayout(c);
+            stage.addView(holder, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+            stage.addView(buildErrorPanel(c), new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+            addView(stage, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
             newTabInternal(home, false, "");
             // بروكسي محفوظ من جلسة قبل كده: طبّقه لو androidx.webkit
@@ -197,9 +275,9 @@ public final class SahlWeb {
             t.setText(label);
             t.setTextSize(label.length() > 2 ? 12 : 17);
             t.setGravity(Gravity.CENTER);
-            t.setTextColor(SahlUI.TEXT);
+            t.setTextColor(chromeText);
             t.setContentDescription(desc);
-            t.setBackground(SahlUI.rounded(SahlUI.SURFACE, 18, c));
+            t.setBackground(SahlUI.rounded(chromeChip, 18, c));
             t.setPadding(dp(c, 12), dp(c, 6), dp(c, 12), dp(c, 6));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -213,11 +291,180 @@ public final class SahlWeb {
         Tab tab() { return tabs.isEmpty() ? null : tabs.get(current); }
         WebView web() { Tab t = tab(); return t == null ? null : t.web; }
 
+        /** خيارات بطاقة_ويب: رقم = ارتفاع، أو قاموس عربي/إنجليزي. */
+        String applyCardOptions(Object options) {
+            if (options instanceof Number) {
+                cardHeightDp = clampHeight((int) SahlRT.num(options));
+                return "";
+            }
+            if (!(options instanceof Map)) return "";
+            Map<?, ?> o = (Map<?, ?>) options;
+            Object h = firstOf(o, "ارتفاع", "height");
+            if (h != null) cardHeightDp = clampHeight((int) SahlRT.num(h));
+            Object bar = firstOf(o, "شريط", "toolbar");
+            if (bar != null) toolbarVisible = SahlRT.truthy(bar);
+            Object js = firstOf(o, "جافاسكربت", "javascript", "js");
+            if (js != null) jsEnabled = SahlRT.truthy(js);
+            Object dark = firstOf(o, "داكن", "dark");
+            if (dark instanceof Boolean) darkMode = (Boolean) dark ? 1 : 0;
+            else if (dark != null) {
+                String d = SahlRT.text(dark).trim().toLowerCase();
+                if (d.equals("داكن") || d.equals("dark")) darkMode = 1;
+                else if (d.equals("فاتح") || d.equals("light")) darkMode = 0;
+                else darkMode = -1; // تلقائي/auto: يتبع سمة التطبيق
+            }
+            if (darkMode == 1) {
+                chromeBg = 0xFF171A18;
+                chromeChip = 0xFF232723;
+                chromeField = 0xFF232723;
+                chromeText = 0xFFF2F2EE;
+                chromeDim = 0xFFB8BDB6;
+            }
+            Object bridge = firstOf(o, "جسر", "bridge");
+            if (bridge != null) bridgeFn = bridge;
+            Object hosts = firstOf(o, "نطاقات_الجسر", "bridge_hosts",
+                    "bridgeHosts");
+            if (hosts instanceof List) {
+                for (Object x : (List<?>) hosts)
+                    bridgeHosts.add(SahlRT.text(x).trim().toLowerCase());
+            } else if (hosts != null) {
+                for (String x : SahlRT.text(hosts).split(","))
+                    if (!x.trim().isEmpty())
+                        bridgeHosts.add(x.trim().toLowerCase());
+            }
+            Object title = firstOf(o, "عنوان", "title");
+            return title == null ? "" : SahlRT.text(title);
+        }
+
+        static Object firstOf(Map<?, ?> o, String... keys) {
+            for (String k : keys) if (o.containsKey(k)) return o.get(k);
+            return null;
+        }
+
+        static int clampHeight(int h) {
+            return Math.max(160, Math.min(720, h <= 0 ? 320 : h));
+        }
+
+        boolean wantsDark() {
+            return darkMode == 1 || (darkMode < 0 && cardMode
+                    && Boolean.TRUE.equals(SahlUI.isDarkMode()));
+        }
+
+        void applyDark(WebView w) {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                w.getSettings().setForceDark(wantsDark()
+                        ? WebSettings.FORCE_DARK_ON
+                        : WebSettings.FORCE_DARK_OFF);
+            }
+        }
+
+        /** لوحة خطأ/أوفلاين للبطاقة (بدل لعبة المتصفح الكامل). */
+        LinearLayout buildErrorPanel(Context c) {
+            errorPanel = new LinearLayout(c);
+            errorPanel.setOrientation(VERTICAL);
+            errorPanel.setGravity(Gravity.CENTER);
+            errorPanel.setPadding(dp(c, 24), dp(c, 24), dp(c, 24), dp(c, 24));
+            errorPanel.setBackgroundColor(chromeBg);
+            errorPanel.setVisibility(View.GONE);
+            errorTitle = new TextView(c);
+            errorTitle.setText("مفيش اتصال");
+            errorTitle.setTextSize(18);
+            errorTitle.setGravity(Gravity.CENTER);
+            errorTitle.setTextColor(chromeText);
+            errorPanel.addView(errorTitle);
+            errorText = new TextView(c);
+            errorText.setText("الصفحة ماتحملتش. اتأكد من الشبكة وحاول تاني.");
+            errorText.setTextSize(14);
+            errorText.setGravity(Gravity.CENTER);
+            errorText.setTextColor(chromeDim);
+            errorText.setPadding(0, dp(c, 8), 0, dp(c, 16));
+            errorPanel.addView(errorText);
+            TextView retry = chip(c, "حاول تاني", "إعادة تحميل الصفحة",
+                    v -> {
+                        hideCardError();
+                        if (web() != null) {
+                            if (!errorForUrl.isEmpty()
+                                    && !errorForUrl.startsWith("about:"))
+                                web().loadUrl(errorForUrl);
+                            else web().reload();
+                        }
+                    });
+            retry.setTextSize(15);
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            rp.gravity = Gravity.CENTER_HORIZONTAL;
+            errorPanel.addView(retry, rp);
+            return errorPanel;
+        }
+
+        void showCardError(String url, String title, String message) {
+            lastError = message;
+            errorForUrl = url == null ? "" : url;
+            if (errorPanel != null) {
+                errorTitle.setText(title);
+                errorText.setText(message);
+                errorPanel.setVisibility(View.VISIBLE);
+            }
+            progress.setVisibility(View.GONE);
+        }
+
+        void hideCardError() {
+            lastError = "";
+            if (errorPanel != null) errorPanel.setVisibility(View.GONE);
+        }
+
+        /**
+         * جسر جافاسكربت الآمن: الصفحة تنادي Sahl.postMessage("نص") بس.
+         * مفيش وصول لملفات/نوايا/انعكاس، والرسالة بتتوصل لدالة سهل
+         * بس لو الصفحة الحالية https (ونطاقها مسموح لو اتحددت
+         * نطاقات) وحجمها ≤ 8192 حرف. الجسر مش بيتركب إلا بنداء
+         * صريح (جسر_ويب أو خيار «جسر»)، وبيتشال بـاقفل_جسر_ويب.
+         */
+        final class Bridge {
+            @JavascriptInterface
+            public boolean postMessage(String message) {
+                if (bridgeFn == null || message == null
+                        || message.length() > 8192) return false;
+                String url = currentPageUrl;
+                if (url == null || !url.startsWith("https://")) return false;
+                if (!bridgeHosts.isEmpty()) {
+                    String host = Uri.parse(url).getHost();
+                    if (host == null) return false;
+                    host = host.toLowerCase();
+                    boolean allowed = false;
+                    for (String h : bridgeHosts) {
+                        if (host.equals(h) || host.endsWith("." + h)) {
+                            allowed = true;
+                            break;
+                        }
+                    }
+                    if (!allowed) return false;
+                }
+                final Object fn = bridgeFn;
+                final String msg = message;
+                final String pageUrl = url;
+                Browser.this.post(() -> {
+                    try { SahlRT.callFn(fn, msg, pageUrl); }
+                    catch (Exception ignored) {}
+                });
+                return true;
+            }
+        }
+
+        void installBridge(WebView w) {
+            if (bridgeFn != null) {
+                w.getSettings().setJavaScriptEnabled(true);
+                w.addJavascriptInterface(new Bridge(), "Sahl");
+            }
+        }
+
         WebView makeWebView(boolean incognito) {
             Context c = getContext();
             WebView w = new WebView(c);
             WebSettings s = w.getSettings();
-            s.setJavaScriptEnabled(true);
+            s.setJavaScriptEnabled(jsEnabled || bridgeFn != null);
+            applyDark(w);
             // تحصين WebView: مفيش وصول لملفات الجهاز أو محتوى
             // التطبيقات التانية من صفحات الويب، ومفيش محتوى مختلط
             // http جوه https، والموقع الجغرافي للويب مقفول (الموقع
@@ -260,13 +507,19 @@ public final class SahlWeb {
             w.setWebViewClient(new WebViewClient() {
                 @Override public void onPageStarted(WebView view, String url,
                                                     Bitmap favicon) {
-                    if (view == web() && !url.startsWith("data:"))
-                        address.setText(url);
+                    if (view == web()) {
+                        currentPageUrl = url == null ? "" : url;
+                        if (!url.startsWith("data:")) address.setText(url);
+                        if (cardMode && !url.equals(errorForUrl))
+                            hideCardError();
+                    }
                 }
                 @Override public void onPageFinished(WebView view, String url) {
                     Tab t = tabOf(view);
-                    if (view == web() && !url.startsWith("data:"))
-                        address.setText(url);
+                    if (view == web()) {
+                        currentPageUrl = url == null ? "" : url;
+                        if (!url.startsWith("data:")) address.setText(url);
+                    }
                     if (t != null && !t.incognito && !t.offlineShown)
                         saveHistory(url, view.getTitle());
                     injectExtensions(view);
@@ -276,8 +529,33 @@ public final class SahlWeb {
                         catch (Exception ignored) {}
                     }
                 }
+                @Override public void onReceivedSslError(WebView view,
+                        SslErrorHandler handler, SslError error) {
+                    // شهادة مش موثوقة: إلغاء دايماً، مفيش «كمل على أي حال»
+                    handler.cancel();
+                    if (cardMode && view == web()) {
+                        showCardError(view.getUrl(), "اتصال مش آمن",
+                                "شهادة أمان الموقع مش موثوقة، فوقفنا "
+                                + "التحميل. اتأكد من العنوان وحاول تاني.");
+                    } else if (view == web()) {
+                        SahlUI.toast("شهادة أمان الموقع مش موثوقة — اتوقف التحميل");
+                    }
+                }
                 @Override public void onReceivedError(WebView view,
                         WebResourceRequest request, WebResourceError error) {
+                    if (!request.isForMainFrame()) return;
+                    if (cardMode) {
+                        // بطاقة مدمجة: حالة خطأ/أوفلاين هادية بزر إعادة
+                        boolean offline = !isOnline(getContext());
+                        showCardError(request.getUrl().toString(),
+                                offline ? "مفيش اتصال" : "الصفحة ماتحملتش",
+                                offline
+                                    ? "مفيش شبكة دلوقتي. لما ترجع دوس "
+                                      + "«حاول تاني»."
+                                    : "حصل خطأ أثناء تحميل الصفحة. "
+                                      + "اتأكد من العنوان وحاول تاني.");
+                        return;
+                    }
                     // مفيش شبكة: صفحة لعبة أوفلاين بدل صفحة خطأ فاضية
                     Tab t = tabOf(view);
                     if (request.isForMainFrame() && t != null
@@ -321,8 +599,11 @@ public final class SahlWeb {
             w.setWebChromeClient(new WebChromeClient() {
                 @Override public void onProgressChanged(WebView view, int p) {
                     if (view == web()) {
+                        loadingProgress = p;
                         progress.setProgress(p);
-                        progress.setVisibility(p >= 100 ? View.GONE : View.VISIBLE);
+                        progress.setVisibility(p >= 100
+                                || errorPanel.getVisibility() == View.VISIBLE
+                                ? View.GONE : View.VISIBLE);
                     }
                 }
                 @Override public void onReceivedTitle(WebView view, String title) {
@@ -338,6 +619,7 @@ public final class SahlWeb {
                             Browser.this, t == null || !t.incognito);
                 }
             });
+            installBridge(w);
             return w;
         }
 
@@ -929,10 +1211,78 @@ public final class SahlWeb {
         return b;
     }
 
+    /**
+     * بطاقة_ويب(رابط، خيارات؟): ويب مدمج جوه الشاشة — نفس متصفح
+     * سهل (كل دواله شغالة عليها: افتتح_في_المتصفح/رجوع_متصفح/
+     * حدث_المتصفح/رابط_الحالي/اعداد_متصفح...) بس بهيئة بطاقة:
+     * حواف مدورة وقص للمحتوى، شريط هادي (رجوع/تحديث/عنوان)،
+     * شريط تقدم، حالة خطأ/أوفلاين بزر إعادة، وداكن تلقائي بيتبع
+     * سمة التطبيق. الخيارات رقم (ارتفاع dp) أو قاموس:
+     * {"ارتفاع": 320, "عنوان": "…", "شريط": صح, "داكن": "تلقائي"|صح|غلط,
+     *  "جافاسكربت": صح, "جسر": دالة(رسالة، رابط){},
+     *  "نطاقات_الجسر": ["example.com"]}
+     */
+    public static Browser webCard(ViewGroup parent, Object url,
+                                  Object options) {
+        Context c = parent.getContext();
+        Browser b = new Browser(c,
+                url == null ? "about:blank" : SahlRT.text(url), true, options);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(c, b.cardHeightDp));
+        p.topMargin = dp(c, 8);
+        parent.addView(b, p);
+        return b;
+    }
+
+    /** جسر_ويب(بطاقة، دالة): تركيب جسر Sahl.postMessage الآمن صراحة. */
+    public static Object webBridge(Object b, Object fn) {
+        Browser br = asBrowser(b);
+        if (br == null || fn == null) return false;
+        br.bridgeFn = fn;
+        for (Tab t : br.tabs) br.installBridge(t.web);
+        return true;
+    }
+
+    /** اقفل_جسر_ويب(بطاقة): شيل الجسر من كل التبويبات فوراً. */
+    public static Object removeWebBridge(Object b) {
+        Browser br = asBrowser(b);
+        if (br == null) return false;
+        br.bridgeFn = null;
+        for (Tab t : br.tabs) {
+            try { t.web.removeJavascriptInterface("Sahl"); }
+            catch (Exception ignored) {}
+        }
+        return true;
+    }
+
+    /** حالة_بطاقة_ويب(بطاقة): رابط/عنوان/تقدم/خطأ/داكن/جسر. */
+    public static Object webCardState(Object b) {
+        Browser br = asBrowser(b);
+        Map<String, Object> out = new LinkedHashMap<>();
+        String url = br == null ? "" : String.valueOf(currentUrl(b));
+        String title = br == null ? "" : String.valueOf(currentTitle(b));
+        long progress = br == null ? 0 : br.loadingProgress;
+        String error = br == null ? "" : br.lastError;
+        boolean dark = br != null && br.wantsDark();
+        boolean bridge = br != null && br.bridgeFn != null;
+        out.put("رابط", url); out.put("url", url);
+        out.put("عنوان", title); out.put("title", title);
+        out.put("تقدم", progress); out.put("progress", progress);
+        out.put("بيحمل", progress > 0 && progress < 100);
+        out.put("loading", progress > 0 && progress < 100);
+        out.put("خطأ", error); out.put("error", error);
+        out.put("داكن", dark); out.put("dark", dark);
+        out.put("جسر", bridge); out.put("bridge", bridge);
+        out.put("بطاقة", br != null && br.cardMode);
+        out.put("card", br != null && br.cardMode);
+        return out;
+    }
+
     public static Object load(Object b, Object url) {
         Browser br = asBrowser(b);
         if (br != null && br.web() != null) {
             br.tab().offlineShown = false;
+            br.hideCardError();
             br.web().loadUrl(normalize(url));
         }
         return url;
@@ -956,6 +1306,7 @@ public final class SahlWeb {
         Browser br = asBrowser(b);
         if (br != null && br.web() != null) {
             br.tab().offlineShown = false;
+            br.hideCardError();
             br.web().reload();
         }
         return true;
@@ -1330,10 +1681,8 @@ public final class SahlWeb {
             case "تكبير": case "zoom":
                 s.setTextZoom((int) SahlRT.num(value)); break;
             case "داكن": case "dark":
-                if (android.os.Build.VERSION.SDK_INT >= 29) {
-                    s.setForceDark(on ? WebSettings.FORCE_DARK_ON
-                            : WebSettings.FORCE_DARK_OFF);
-                }
+                br.darkMode = on ? 1 : 0;
+                br.applyDark(br.web());
                 break;
             default: return false;
         }

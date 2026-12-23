@@ -1,0 +1,1015 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:53a880b0-f1e2-41b6-b034-d5a66830f4e1",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-23T20:46:46Z",
+    "tools": [
+      {
+        "vendor": "Sahl",
+        "name": "sahlc",
+        "version": "1.2.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "name": "المعرض الغني",
+      "version": "1.0.0",
+      "bom-ref": "app:com.mostafa.sahlrich"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "lottie",
+      "bom-ref": "com.airbnb.android:lottie:6.5.2",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "true"
+        },
+        {
+          "name": "sahl:scope",
+          "value": "implementation"
+        }
+      ],
+      "version": "6.5.2",
+      "group": "com.airbnb.android",
+      "purl": "pkg:maven/com.airbnb.android/lottie@6.5.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ba33ecc031f7e67bd5ab161bd01c6ec92e0607761ae076da26a2c5bf2577bb0c"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "activity",
+      "bom-ref": "androidx.activity:activity:1.6.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.6.0",
+      "group": "androidx.activity",
+      "purl": "pkg:maven/androidx.activity/activity@1.6.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7f08723ecabefba616d60c714b0e9a31301bd4d0792fcc7946c1479c57fd2d28"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "annotation-experimental",
+      "bom-ref": "androidx.annotation:annotation-experimental:1.3.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.3.0",
+      "group": "androidx.annotation",
+      "purl": "pkg:maven/androidx.annotation/annotation-experimental@1.3.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "abfd29c8556e5bd0325a9f769ab9e9d154ff4a5515c476cdd5a2a8285b1b19dc"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "annotation",
+      "bom-ref": "androidx.annotation:annotation:1.3.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.3.0",
+      "group": "androidx.annotation",
+      "purl": "pkg:maven/androidx.annotation/annotation@1.3.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "97dc45afefe3a1e421da42b8b6e9f90491477c45fc6178203e3a5e8a05ee8553"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "appcompat-resources",
+      "bom-ref": "androidx.appcompat:appcompat-resources:1.6.1",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.6.1",
+      "group": "androidx.appcompat",
+      "purl": "pkg:maven/androidx.appcompat/appcompat-resources@1.6.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "db915dbf49357863de1669ff9fdd8e9008d65fe357af6cce9ae63043ad5f6617"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "appcompat",
+      "bom-ref": "androidx.appcompat:appcompat:1.6.1",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.6.1",
+      "group": "androidx.appcompat",
+      "purl": "pkg:maven/androidx.appcompat/appcompat@1.6.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7ea5573b93ababd3bd32312451c6ea48a662b03a140dda81aebe75776a20a422"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "core-common",
+      "bom-ref": "androidx.arch.core:core-common:2.1.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "2.1.0",
+      "group": "androidx.arch.core",
+      "purl": "pkg:maven/androidx.arch.core/core-common@2.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fe1237bf029d063e7f29fe39aeaf73ef74c8b0a3658486fc29d3c54326653889"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "core-runtime",
+      "bom-ref": "androidx.arch.core:core-runtime:2.1.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "2.1.0",
+      "group": "androidx.arch.core",
+      "purl": "pkg:maven/androidx.arch.core/core-runtime@2.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "dd77615bd3dd275afb11b62df25bae46b10b4a117cd37943af45bdcbf8755852"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "collection",
+      "bom-ref": "androidx.collection:collection:1.1.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.1.0",
+      "group": "androidx.collection",
+      "purl": "pkg:maven/androidx.collection/collection@1.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "632a0e5407461de774409352940e292a291037724207a787820c77daf7d33b72"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "concurrent-futures",
+      "bom-ref": "androidx.concurrent:concurrent-futures:1.0.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.0.0",
+      "group": "androidx.concurrent",
+      "purl": "pkg:maven/androidx.concurrent/concurrent-futures@1.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5595a40e278a7b39fa78a09490e3d7f3faa95c7b01447148bd38b5ade0605c35"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "core-ktx",
+      "bom-ref": "androidx.core:core-ktx:1.8.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.8.0",
+      "group": "androidx.core",
+      "purl": "pkg:maven/androidx.core/core-ktx@1.8.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1790bb9b0b3efe6a27fb1ba3a3530b0b9aa6654e58bf8a9ef783f767e50d31b4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "core",
+      "bom-ref": "androidx.core:core:1.9.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.9.0",
+      "group": "androidx.core",
+      "purl": "pkg:maven/androidx.core/core@1.9.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8bda3ee3a88887d54f6679fb6b6cd788629f73234ac91c8bbed924e721ec85b8"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "cursoradapter",
+      "bom-ref": "androidx.cursoradapter:cursoradapter:1.0.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.0.0",
+      "group": "androidx.cursoradapter",
+      "purl": "pkg:maven/androidx.cursoradapter/cursoradapter@1.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a81c8fe78815fa47df5b749deb52727ad11f9397da58b16017f4eb2c11e28564"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "customview",
+      "bom-ref": "androidx.customview:customview:1.0.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.0.0",
+      "group": "androidx.customview",
+      "purl": "pkg:maven/androidx.customview/customview@1.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "20e5b8f6526a34595a604f56718da81167c0b40a7a94a57daa355663f2594df2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "drawerlayout",
+      "bom-ref": "androidx.drawerlayout:drawerlayout:1.0.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.0.0",
+      "group": "androidx.drawerlayout",
+      "purl": "pkg:maven/androidx.drawerlayout/drawerlayout@1.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9402442cdc5a43cf62fb14f8cf98c63342d4d9d9b805c8033c6cf7e802749ac1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "emoji2-views-helper",
+      "bom-ref": "androidx.emoji2:emoji2-views-helper:1.2.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.2.0",
+      "group": "androidx.emoji2",
+      "purl": "pkg:maven/androidx.emoji2/emoji2-views-helper@1.2.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7ffa4d464d9db259fca0cdb50fbd4ab63d6872bcda59468b9f7555504c7d5ac4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "emoji2",
+      "bom-ref": "androidx.emoji2:emoji2:1.2.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.2.0",
+      "group": "androidx.emoji2",
+      "purl": "pkg:maven/androidx.emoji2/emoji2@1.2.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f31a06c150ecb03073f55a6f7b0b74a240a6a8d727c14ce76726d020570dfa8c"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "fragment",
+      "bom-ref": "androidx.fragment:fragment:1.3.6",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.3.6",
+      "group": "androidx.fragment",
+      "purl": "pkg:maven/androidx.fragment/fragment@1.3.6",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "12f0831b4f08092d5dda272c1923c11a022ff20ceffed3e801751e21bb8d1c1e"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "interpolator",
+      "bom-ref": "androidx.interpolator:interpolator:1.0.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.0.0",
+      "group": "androidx.interpolator",
+      "purl": "pkg:maven/androidx.interpolator/interpolator@1.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "33193135a64fe21fa2c35eec6688f1a76e512606c0fc83dc1b689e37add7732a"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lifecycle-common",
+      "bom-ref": "androidx.lifecycle:lifecycle-common:2.5.1",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "2.5.1",
+      "group": "androidx.lifecycle",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-common@2.5.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "20ad1520f625cf455e6afd7290988306d3a9886efa993e0860fbabf4bb3f7bda"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lifecycle-livedata-core",
+      "bom-ref": "androidx.lifecycle:lifecycle-livedata-core:2.5.1",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "2.5.1",
+      "group": "androidx.lifecycle",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-livedata-core@2.5.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ee792103ca248bfaf150c45a93871e4cf7e8cebab990e0f62f7de5d4ff2f209f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lifecycle-livedata",
+      "bom-ref": "androidx.lifecycle:lifecycle-livedata:2.0.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "2.0.0",
+      "group": "androidx.lifecycle",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-livedata@2.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c82609ced8c498f0a701a30fb6771bb7480860daee84d82e0a81ee86edf7ba39"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lifecycle-process",
+      "bom-ref": "androidx.lifecycle:lifecycle-process:2.4.1",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "2.4.1",
+      "group": "androidx.lifecycle",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-process@2.4.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "db649b3efa24e31052145310b002db91da346b3f89c093ec38c3046db45e794e"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lifecycle-runtime",
+      "bom-ref": "androidx.lifecycle:lifecycle-runtime:2.5.1",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "2.5.1",
+      "group": "androidx.lifecycle",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-runtime@2.5.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "33b0d73dc2f028fceb3599bacabe563c3db6d26f3513d889595863536a4ac8c0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lifecycle-viewmodel-savedstate",
+      "bom-ref": "androidx.lifecycle:lifecycle-viewmodel-savedstate:2.5.1",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "2.5.1",
+      "group": "androidx.lifecycle",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel-savedstate@2.5.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8481141f97f0e6213dd33fcc89a784c4bd11a6ff7d4779a1cf6a0e9fbdbf24e0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lifecycle-viewmodel",
+      "bom-ref": "androidx.lifecycle:lifecycle-viewmodel:2.5.1",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "2.5.1",
+      "group": "androidx.lifecycle",
+      "purl": "pkg:maven/androidx.lifecycle/lifecycle-viewmodel@2.5.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "14a27d5fb8a1436b1b7dec18bebaa66c830cdbbc8e28a81ce5f85b7c33b3ae9d"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "loader",
+      "bom-ref": "androidx.loader:loader:1.0.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.0.0",
+      "group": "androidx.loader",
+      "purl": "pkg:maven/androidx.loader/loader@1.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "11f735cb3b55c458d470bed9e25254375b518b4b1bad6926783a7026db0f5025"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "resourceinspection-annotation",
+      "bom-ref": "androidx.resourceinspection:resourceinspection-annotation:1.0.1",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.0.1",
+      "group": "androidx.resourceinspection",
+      "purl": "pkg:maven/androidx.resourceinspection/resourceinspection-annotation@1.0.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8cff870ec6fb31db48a52f4a792335b4bf8de07e03bd37823181526433ccd5cb"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "savedstate",
+      "bom-ref": "androidx.savedstate:savedstate:1.2.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.2.0",
+      "group": "androidx.savedstate",
+      "purl": "pkg:maven/androidx.savedstate/savedstate@1.2.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2de528d6898e95ef020d22d9ffdf9d1f77cbdd93f92d39dfaa5d5c43b0c311c8"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "startup-runtime",
+      "bom-ref": "androidx.startup:startup-runtime:1.1.1",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.1.1",
+      "group": "androidx.startup",
+      "purl": "pkg:maven/androidx.startup/startup-runtime@1.1.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e0a6329a371262fe4c450372b70fdaf33b769ef6917094723787cfce896b1dd3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tracing",
+      "bom-ref": "androidx.tracing:tracing:1.0.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.0.0",
+      "group": "androidx.tracing",
+      "purl": "pkg:maven/androidx.tracing/tracing@1.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "07b8b6139665b884a162eccf97891ca50f7f56831233bf25168ae04f7b568612"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "vectordrawable-animated",
+      "bom-ref": "androidx.vectordrawable:vectordrawable-animated:1.1.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.1.0",
+      "group": "androidx.vectordrawable",
+      "purl": "pkg:maven/androidx.vectordrawable/vectordrawable-animated@1.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "76da2c502371d9c38054df5e2b248d00da87809ed058f3363eae87ce5e2403f8"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "vectordrawable",
+      "bom-ref": "androidx.vectordrawable:vectordrawable:1.1.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.1.0",
+      "group": "androidx.vectordrawable",
+      "purl": "pkg:maven/androidx.vectordrawable/vectordrawable@1.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "46fd633ac01b49b7fcabc263bf098c5a8b9e9a69774d234edcca04fb02df8e26"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "versionedparcelable",
+      "bom-ref": "androidx.versionedparcelable:versionedparcelable:1.1.1",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.1.1",
+      "group": "androidx.versionedparcelable",
+      "purl": "pkg:maven/androidx.versionedparcelable/versionedparcelable@1.1.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "57e8d93260d18d5b9007c9eed3c64ad159de90c8609ebfc74a347cbd514535a4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "viewpager",
+      "bom-ref": "androidx.viewpager:viewpager:1.0.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.0.0",
+      "group": "androidx.viewpager",
+      "purl": "pkg:maven/androidx.viewpager/viewpager@1.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "147af4e14a1984010d8f155e5e19d781f03c1d70dfed02a8e0d18428b8fc8682"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "listenablefuture",
+      "bom-ref": "com.google.guava:listenablefuture:1.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.0",
+      "group": "com.google.guava",
+      "purl": "pkg:maven/com.google.guava/listenablefuture@1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e4ad7607e5c0477c6f890ef26a49cb8d1bb4dffb650bab4502afee64644e3069"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "okio",
+      "bom-ref": "com.squareup.okio:okio:1.17.6",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.17.6",
+      "group": "com.squareup.okio",
+      "purl": "pkg:maven/com.squareup.okio/okio@1.17.6",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8e88b055523cc80613dfb844d598740e10ada62f4bd98304cdd140c5854cc3b6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "kotlin-stdlib-common",
+      "bom-ref": "org.jetbrains.kotlin:kotlin-stdlib-common:1.7.10",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.7.10",
+      "group": "org.jetbrains.kotlin",
+      "purl": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-common@1.7.10",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "19f102efe9629f8eabc63853ad15c533e47c47f91fca09285c5bde86e59f91d4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "kotlin-stdlib-jdk7",
+      "bom-ref": "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.6.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.6.0",
+      "group": "org.jetbrains.kotlin",
+      "purl": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-jdk7@1.6.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "870d35fd266b2daf64c1080fe51824d3c368f7995384a8d7c5fc2fdc40eb7b3a"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "kotlin-stdlib-jdk8",
+      "bom-ref": "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.6.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.6.0",
+      "group": "org.jetbrains.kotlin",
+      "purl": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib-jdk8@1.6.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ab0547c495953214a5f2b28150014f4e02133678d52b77d76375ea235e443dbd"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "kotlin-stdlib",
+      "bom-ref": "org.jetbrains.kotlin:kotlin-stdlib:1.7.10",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.7.10",
+      "group": "org.jetbrains.kotlin",
+      "purl": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib@1.7.10",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e771fe74250a943e8f6346713201ff1d8cb95c3a5d1a91a22b65a9e04f6a8901"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "kotlinx-coroutines-android",
+      "bom-ref": "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.1",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.6.1",
+      "group": "org.jetbrains.kotlinx",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-android@1.6.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "961ebde8138779a299430ca325a86e28c490527a87ba518362fa45c44c7e7e95"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "kotlinx-coroutines-core-jvm",
+      "bom-ref": "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.6.1",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "1.6.1",
+      "group": "org.jetbrains.kotlinx",
+      "purl": "pkg:maven/org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm@1.6.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3a93ffd052844643c0fef950ae5578db47cccbe9e7176d681333182e232bb0f1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "annotations",
+      "bom-ref": "org.jetbrains:annotations:13.0",
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "false"
+        }
+      ],
+      "version": "13.0",
+      "group": "org.jetbrains",
+      "purl": "pkg:maven/org.jetbrains/annotations@13.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ace2a10dc8e2d5fd34925ecac03e4988b2c0f851650c94b8cef49ba1bd111478"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "sahl-runtime",
+      "bom-ref": "sahl-runtime:1.2.0",
+      "version": "1.2.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "true"
+        },
+        {
+          "name": "sahl:scope",
+          "value": "runtime"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "bundled-fonts",
+      "bom-ref": "assets:fonts",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+        }
+      ],
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "true"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "app:com.mostafa.sahlrich",
+      "dependsOn": [
+        "com.airbnb.android:lottie:6.5.2",
+        "androidx.activity:activity:1.6.0",
+        "androidx.annotation:annotation-experimental:1.3.0",
+        "androidx.annotation:annotation:1.3.0",
+        "androidx.appcompat:appcompat-resources:1.6.1",
+        "androidx.appcompat:appcompat:1.6.1",
+        "androidx.arch.core:core-common:2.1.0",
+        "androidx.arch.core:core-runtime:2.1.0",
+        "androidx.collection:collection:1.1.0",
+        "androidx.concurrent:concurrent-futures:1.0.0",
+        "androidx.core:core-ktx:1.8.0",
+        "androidx.core:core:1.9.0",
+        "androidx.cursoradapter:cursoradapter:1.0.0",
+        "androidx.customview:customview:1.0.0",
+        "androidx.drawerlayout:drawerlayout:1.0.0",
+        "androidx.emoji2:emoji2-views-helper:1.2.0",
+        "androidx.emoji2:emoji2:1.2.0",
+        "androidx.fragment:fragment:1.3.6",
+        "androidx.interpolator:interpolator:1.0.0",
+        "androidx.lifecycle:lifecycle-common:2.5.1",
+        "androidx.lifecycle:lifecycle-livedata-core:2.5.1",
+        "androidx.lifecycle:lifecycle-livedata:2.0.0",
+        "androidx.lifecycle:lifecycle-process:2.4.1",
+        "androidx.lifecycle:lifecycle-runtime:2.5.1",
+        "androidx.lifecycle:lifecycle-viewmodel-savedstate:2.5.1",
+        "androidx.lifecycle:lifecycle-viewmodel:2.5.1",
+        "androidx.loader:loader:1.0.0",
+        "androidx.resourceinspection:resourceinspection-annotation:1.0.1",
+        "androidx.savedstate:savedstate:1.2.0",
+        "androidx.startup:startup-runtime:1.1.1",
+        "androidx.tracing:tracing:1.0.0",
+        "androidx.vectordrawable:vectordrawable-animated:1.1.0",
+        "androidx.vectordrawable:vectordrawable:1.1.0",
+        "androidx.versionedparcelable:versionedparcelable:1.1.1",
+        "androidx.viewpager:viewpager:1.0.0",
+        "com.google.guava:listenablefuture:1.0",
+        "com.squareup.okio:okio:1.17.6",
+        "org.jetbrains.kotlin:kotlin-stdlib-common:1.7.10",
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.6.0",
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.6.0",
+        "org.jetbrains.kotlin:kotlin-stdlib:1.7.10",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.1",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.6.1",
+        "org.jetbrains:annotations:13.0",
+        "sahl-runtime:1.2.0",
+        "assets:fonts"
+      ]
+    }
+  ]
+}

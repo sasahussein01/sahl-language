@@ -165,6 +165,72 @@ ALIASES = {
     "androidx-webkit": "webkit", "web-kit": "webkit",
 }
 
+# إعدادات مكتبات جاهزة (presets): مجموعة الإحداثيات المثبّتة
+# المجرّبة كاملة لكل جسر، بدل ما المبرمج ينسخ 6 سطور CameraX
+# بإيده ويغلط في وحدة. الإصدارات هي نفس براهين البناء الموثقة:
+# Lottie 6.5.2 (examples/lottie-proof)، وCameraX/Media3/Room هي
+# نفس ثوابت androidx_bridges (examples/androidx-proof) — اختبار
+# wave13 بيقارنهم عشان مايحصلش انحراف. التطبيق بيعدل sahl.json
+# بس؛ التنزيل لسه صريح بـdeps --fetch (حصة النت قرار المستخدم).
+PRESETS = {
+    "lottie": {
+        "title": "Lottie — حركات JSON رسمية",
+        "dependencies": ["com.airbnb.android:lottie:6.5.2"],
+        "repositories": ["google()", "mavenCentral()"],
+        "approx_mb": 0.4,
+        "usage": 'متحرك "success"   # بيحمل assets/lottie/success.json',
+        "notes": "من غير التبعية «متحرك» بيشتغل بالمشغل المبسط "
+                 "المدمج. الحجم التقريبي للمكتبة نفسها؛ تبعياتها "
+                 "المتعدية (AppCompat/Kotlin) بتكبر الـAPK أكتر — "
+                 "قيس بعد البناء.",
+    },
+    "media3": {
+        "title": "Media3 — مشغل فيديو/صوت احترافي (ExoPlayer)",
+        "dependencies": [
+            "androidx.media3:media3-exoplayer:1.11.2",
+            "androidx.media3:media3-ui:1.11.2",
+        ],
+        "repositories": ["google()", "mavenCentral()"],
+        "approx_mb": 1.5,
+        "usage": 'متغير م = مشغل_احترافي("https://example.com/video.mp4")\n'
+                 "شغل_مشغل(م)   # واوقف_مشغل/قدم_مشغل/موضع_مشغل/اقفل_مشغل",
+        "notes": "وحدتين بس (exoplayer + ui) — متضيفش كل media3-*. "
+                 "البديل الخفيف من غير زيادة: «فيديو».",
+    },
+    "camerax": {
+        "title": "CameraX — كاميرا احترافية (معاينة + التقاط)",
+        "dependencies": [
+            "androidx.camera:camera-core:1.7.0",
+            "androidx.camera:camera-camera2:1.7.0",
+            "androidx.camera:camera-lifecycle:1.7.0",
+            "androidx.camera:camera-view:1.7.0",
+            "androidx.lifecycle:lifecycle-runtime:2.6.2",
+            "androidx.tracing:tracing-ktx:1.3.0",
+        ],
+        "repositories": ["google()", "mavenCentral()"],
+        "approx_mb": 2.0,
+        "usage": 'متغير ك = كاميرا_احترافية("خلفية")\n'
+                 "التقط_صورة(ك، دالة(مسار) { اطبع مسار })",
+        "notes": "الست وحدات لازم مع بعض (lifecycle + محاذاة "
+                 "tracing-ktx 1.3.0 لمنع تكرار كلاسات TraceKt). "
+                 "صلاحية الكاميرا بتتعلن تلقائياً وموافقة المستخدم "
+                 "لازمة وقت التشغيل. البديل الخفيف: «افتح_كاميرا».",
+    },
+    "room": {
+        "title": "Room — قاعدة بيانات AndroidX",
+        "dependencies": ["androidx.room:room-runtime:2.8.5"],
+        "repositories": ["google()", "mavenCentral()"],
+        "approx_mb": 0.6,
+        "usage": 'متغير ق = قاعدة_روم("تطبيقي")\n'
+                 'روم_احفظ(ق، "اسم", "مصطفى")\n'
+                 'اطبع روم_اقرا(ق، "اسم")',
+        "notes": "room-runtime بس: مفيش annotation processing في "
+                 "سهل، فمفيش DAO مولّد من room-compiler — كيان "
+                 "مفتاح/قيمة مولّد وSQL صريح فوق RoomDatabase "
+                 "الحقيقي. البديل الخفيف: «احفظ_في_قاعدة» (SQLite).",
+    },
+}
+
 _COORD_RE = re.compile(r"^([A-Za-z0-9_.\-]+):([A-Za-z0-9_.\-]+):([^\s:]+)$")
 _GROUP_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
 _VERSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-+]*$")
@@ -244,6 +310,119 @@ def catalog_lookup(name_or_coordinate):
         if any(coord.startswith(p) for p in entry["prefixes"]):
             return cat_key, entry
     return None
+
+
+def preset_lookup(name):
+    """اسم إعداد جاهز (lottie/media3/camerax/room + أسماء بديلة)
+    -> (مفتاح, إعداد) أو None."""
+    if not name:
+        return None
+    key = str(name).strip().lower()
+    key = ALIASES.get(key, key)
+    if key in PRESETS:
+        return key, PRESETS[key]
+    return None
+
+
+def _declared_ga(item):
+    """(group:artifact, version) لعنصر dependencies معلن بأي شكل،
+    أو (None, None) لو مش Maven معروف (محلي/git يفضل زي ما هو)."""
+    if isinstance(item, str):
+        m = _COORD_RE.match(item.strip())
+        return (f"{m.group(1)}:{m.group(2)}", m.group(3)) if m else (None, None)
+    if isinstance(item, dict):
+        if item.get("group") and item.get("artifact"):
+            return (f"{item['group']}:{item['artifact']}",
+                    item.get("version"))
+        if item.get("name") and ":" not in str(item["name"]):
+            found = catalog_lookup(item["name"])
+            if found:
+                return found[1]["coordinate"], item.get("version")
+    return None, None
+
+
+def apply_preset(config, name):
+    """يضيف إعداد مكتبة جاهز لقاموس sahl.json (من غير لمس ملفات).
+
+    بيرجع (config جديد، [إحداثيات اتضافت]، [إحداثيات موجودة أصلاً]).
+    الموجود بنفس الإصدار بيعدي، وبإصدار مختلف بيقف بـSahlError
+    عربي — مفيش تغيير صامت لإصدار اختاره المبرمج. الشكل القاموسي
+    المختصر لـdependencies بيتحول لقائمة (نفس الدلالات).
+    """
+    found = preset_lookup(name)
+    if not found:
+        raise SahlError(
+            f"مفيش إعداد جاهز اسمه «{name}» — المتاح: "
+            + "، ".join(sorted(PRESETS))
+            + " (شوفهم بـpython3 sahlc.py deps --presets)")
+    key, preset = found
+    config = dict(config or {})
+    raw = config.get("dependencies", [])
+    if isinstance(raw, dict):
+        raw = [f"{k}:{v}" if ":" in k else {"name": k, "version": v}
+               for k, v in raw.items()]
+    elif not isinstance(raw, list):
+        raise SahlError("«dependencies» في sahl.json لازم تكون قائمة.")
+    deps = list(raw)
+    existing = {}
+    for item in deps:
+        ga, ver = _declared_ga(item)
+        if ga:
+            existing[ga] = ver
+    added, already = [], []
+    for coord in preset["dependencies"]:
+        ga, ver = coord.rsplit(":", 1)[0], coord.rsplit(":", 1)[1]
+        if ga in existing:
+            if str(existing[ga]) != ver:
+                raise SahlError(
+                    f"تعارض: «{ga}» معلنة أصلاً بإصدار "
+                    f"{existing[ga]} وإعداد {key} المجرّب بيستخدم "
+                    f"{ver} — عدّل الإصدار بإيدك في sahl.json لو "
+                    "قاصد، أو شيلها وطبق الإعداد من جديد.")
+            already.append(coord)
+        else:
+            deps.append(coord)
+            existing[ga] = ver
+            added.append(coord)
+    config["dependencies"] = deps
+    repos = config.get("repositories", [])
+    if not isinstance(repos, list):
+        raise SahlError("«repositories» في sahl.json لازم تكون قائمة.")
+    repos = list(repos)
+    for repo in preset["repositories"]:
+        url = REPOSITORY_ALIASES.get(repo, repo)
+        if repo not in repos and url not in repos:
+            repos.append(repo)
+    config["repositories"] = repos
+    report = parse_dependencies(config)
+    if report.errors:
+        raise SahlError("بعد تطبيق الإعداد فيه مشاكل: "
+                        + "؛ ".join(report.errors))
+    return config, added, already
+
+
+def apply_preset_to_project(project_dir, name):
+    """يطبق إعداد جاهز على sahl.json المشروع ويكتبه (من غير تنزيل).
+
+    بيرجع قاموس: preset/added/already/approx_mb/usage/notes.
+    التنزيل خطوة صريحة لوحدها: deps <project> --fetch.
+    """
+    path = os.path.join(project_dir, "sahl.json")
+    if not os.path.isfile(path):
+        raise SahlError(f"مفيش sahl.json في {project_dir}")
+    try:
+        with open(path, encoding="utf-8") as f:
+            config = json.load(f)
+    except json.JSONDecodeError as e:
+        raise SahlError(f"sahl.json مش JSON سليم: {e}")
+    key, preset = preset_lookup(name) or (None, None)
+    config, added, already = apply_preset(config, name)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(config, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    return {"preset": key, "added": added, "already": already,
+            "approx_mb": preset["approx_mb"], "usage": preset["usage"],
+            "notes": preset["notes"], "title": preset["title"]}
 
 
 def _is_dynamic(version):

@@ -1,0 +1,12 @@
+# هوية المعرض الغني — هادية احترافية: مريمي مطفي ورملي دافئ
+# الخط: IBM Plex Sans Arabic (OFL-1.1، الترخيص في assets/fonts/OFL.txt)
+# خط_مخصص بيحمّل plex-semibold.ttf للعناوين تلقائياً من نفس المجلد.
+حزمة_خط("هادي", {"عادي": "fonts/plex.ttf", "عريض": "fonts/plex-semibold.ttf", "عنوان": {"ملف": "fonts/plex-semibold.ttf", "حجم": 20}, "كبير": {"ملف": "fonts/plex-semibold.ttf", "حجم": 26}, "تعليق": {"ملف": "fonts/plex.ttf", "حجم": 12}, "زر": {"ملف": "fonts/plex-semibold.ttf", "حجم": 14}})
+توكن_تصميم("accent", "#256B57")
+توكن_تصميم("gradient_a", "#256B57")
+توكن_تصميم("gradient_b", "#4E8A74")
+توكن_تصميم("radius", 24)
+
+توكن_تصميم("glass_alpha", 0.55)
+توكن_تصميم("glass_blur", 18)
+توكن_تصميم("glass_radius", 28)

@@ -1,15 +1,15 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:3d448fb7-a817-4925-b61e-44a7f7b4c78a",
+  "serialNumber": "urn:uuid:138e30f3-601e-4bca-88c6-461ec26932e5",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-23T01:11:54Z",
+    "timestamp": "2026-12-23T03:09:46Z",
     "tools": [
       {
         "vendor": "Sahl",
         "name": "sahlc",
-        "version": "0.7.0"
+        "version": "1.0.0"
       }
     ],
     "component": {
@@ -23,8 +23,8 @@
     {
       "type": "library",
       "name": "sahl-runtime",
-      "bom-ref": "sahl-runtime:0.7.0",
-      "version": "0.7.0",
+      "bom-ref": "sahl-runtime:1.0.0",
+      "version": "1.0.0",
       "licenses": [
         {
           "license": {
@@ -48,7 +48,7 @@
     {
       "ref": "app:com.mostafa.sahlbrowser",
       "dependsOn": [
-        "sahl-runtime:0.7.0"
+        "sahl-runtime:1.0.0"
       ]
     }
   ]

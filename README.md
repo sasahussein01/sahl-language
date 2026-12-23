@@ -10,7 +10,7 @@
 [![Tests](https://img.shields.io/badge/tests-1261%20passing-2F6B45)](#)
 [![APK](https://img.shields.io/badge/Yawmy%20APK-249KB-2F6B45)](#)
 [![Studio](https://img.shields.io/badge/Sahl%20Dev%20Studio-225KB-2F6B45)](#)
-[![Version](https://img.shields.io/badge/version-1.1.0-2F6B45)](#)
+[![Version](https://img.shields.io/badge/version-1.3.0-2F6B45)](#)
 
 </div>
 
@@ -20,6 +20,18 @@
 > وكل صلاحيات وAPIs الهاتف متاحة من كود سهل، وطريق JNI/Native موجود في الخطة للأجزاء
 > اللي محتاجة سرعة قصوى. الفرق إنك بتكتب بالمصري وبتصميم جاهز هادي.
 
+
+## جديد في 1.3 — تصميم غني وأدوات وكلاء
+
+- **زجاج سائل** `زجاج_سائل` بضبابية حقيقية API 31+، تدرجات،
+  **حزم خطوط** `حزمة_خط`، وتصميم مخصص بالتوكنات — مش قالب ثابت.
+- **بطاقة ويب** `بطاقة_ويب` وإعدادات مكتبات
+  `deps --preset lottie|media3|camerax|room`.
+- **أدوات وكلاء** `agent scaffold|pipeline` لبناء مشروع ضخم
+  وبنائه واختباره وتصويره من جوه التطبيق.
+- مثال `examples/rich-showcase` وAPK ‏4.7MB: الحجم بيتبع المحتوى
+  (صور وخطوط ومكتبة حقيقية)، من غير حشو. التفاصيل:
+  `docs/wave13-rich.md`.
 
 ## جديد في 1.2 — مكتبة قياسية وأندرويد وأدوات تدقيق
 

@@ -1,15 +1,15 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:00d2df4c-7885-44d3-b770-f489199cde22",
+  "serialNumber": "urn:uuid:afe9fc47-50f5-4ffc-ab4c-9be9dfbd0772",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-23T01:11:54Z",
+    "timestamp": "2026-12-23T03:09:46Z",
     "tools": [
       {
         "vendor": "Sahl",
         "name": "sahlc",
-        "version": "0.7.0"
+        "version": "1.0.0"
       }
     ],
     "component": {
@@ -23,8 +23,8 @@
     {
       "type": "library",
       "name": "sahl-runtime",
-      "bom-ref": "sahl-runtime:0.7.0",
-      "version": "0.7.0",
+      "bom-ref": "sahl-runtime:1.0.0",
+      "version": "1.0.0",
       "licenses": [
         {
           "license": {
@@ -48,7 +48,7 @@
     {
       "ref": "app:com.mostafa.androidplus",
       "dependsOn": [
-        "sahl-runtime:0.7.0"
+        "sahl-runtime:1.0.0"
       ]
     }
   ]

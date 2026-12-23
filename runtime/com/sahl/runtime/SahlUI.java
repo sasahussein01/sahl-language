@@ -52,6 +52,54 @@ public final class SahlUI {
     public static int GRAD_A = 0xFF256B57;
     public static int GRAD_B = 0xFF4E8A74;
     public static float RADIUS = 20f;
+    // ---- توكنات مصقولة (موجة 1.1): مسافات/حواف/ظل/خط/حركة ----
+    public static float SPACE_XS = 4f, SPACE_SM = 8f, SPACE_MD = 16f;
+    public static float SPACE_LG = 24f, SPACE_XL = 32f;
+    public static float GRID_GAP = 12f, PAGE_PADDING = 20f;
+    public static float RADIUS_SM = 12f, RADIUS_LG = 28f;
+    public static float ELEVATION = 2f, ELEVATION_HIGH = 6f;
+    public static float BORDER_WIDTH = 1f, TOUCH_MIN = 48f;
+    public static float TYPE_CAPTION = 12f, TYPE_BODY = 15f;
+    public static float TYPE_TITLE = 16f, TYPE_DISPLAY = 23f;
+    public static float LINE_HEIGHT = 1.5f;
+    public static float MOTION_FAST = 140f, MOTION_NORMAL = 260f;
+    public static float MOTION_SLOW = 420f, OPACITY_DISABLED = 0.38f;
+    // ---- موجة 13: تدرج ثلاثي/زجاج سائل/ظلال وحواف أغنى ----
+    public static int GRAD_C = 0xFF7FB894;
+    public static float GRADIENT_ANGLE = 135f;
+    public static float GLASS_OPACITY = 0.55f, GLASS_BLUR = 18f;
+    public static float GLASS_HIGHLIGHT = 0.35f;
+    public static float GLASS_BORDER_ALPHA = 0.55f, GLASS_RADIUS = 28f;
+    public static float RADIUS_XL = 36f, RADIUS_PILL = 999f;
+    public static float ELEVATION_LOW = 1f, SHADOW_SOFT = 10f;
+    public static int SHADOW_COLOR = 0xFF1B1B19;
+    public static float SHADOW_OPACITY = 0.18f, FONT_SCALE = 1f;
+    private static final java.util.LinkedHashMap<String, Object> CUSTOM_TOKENS =
+            new java.util.LinkedHashMap<>();
+    public static Object customToken(String key) {
+        return CUSTOM_TOKENS.get(key);
+    }
+    /** التوكنات المخصصة الحرة (أي اسم بره المعروف) لعرضها في توكنات_تصميم. */
+    public static java.util.Map<String, Object> customTokens() {
+        return new java.util.LinkedHashMap<>(CUSTOM_TOKENS);
+    }
+    /** ظل ناعم ملوّن (API 28+ للون الظل، والارتفاع نفسه شغال دايماً). */
+    public static void softShadow(View v, float elevationDp) {
+        v.setElevation(dp(v.getContext(), elevationDp));
+        if (Build.VERSION.SDK_INT >= 28) {
+            int a = Math.round(255f * Math.max(0f,
+                    Math.min(1f, SHADOW_OPACITY)));
+            int c = Color.argb(a, Color.red(SHADOW_COLOR),
+                    Color.green(SHADOW_COLOR), Color.blue(SHADOW_COLOR));
+            v.setOutlineAmbientShadowColor(c);
+            v.setOutlineSpotShadowColor(c);
+        }
+    }
+    private static float clampToken(Object value, float lo, float hi,
+                                    float current) {
+        if (!(value instanceof Number)) return current;
+        return Math.max(lo, Math.min(hi, (float) SahlRT.num(value)));
+    }
     public static Typeface FONT = null;
     public static Typeface FONT_BOLD = null;
     public static Typeface font(boolean bold) {
@@ -61,10 +109,96 @@ public final class SahlUI {
     }
     /** توكن_تصميم("accent", "#123456") / ("radius", 32) — أي تصميم مخصص. */
     public static Object setToken(Object key, Object value) {
-        String k = SahlRT.text(key);
-        if (k.equals("radius") || k.equals("حواف")) {
-            if (value instanceof Number) RADIUS = (float) SahlRT.num(value);
-            return value;
+        String k = SahlRT.text(key).trim();
+        // توكنات رقمية مصقولة (موجة 1.1) بحدود آمنة
+        switch (k) {
+            case "spacing_xs": case "مسافة_صغيرة_جدا":
+                SPACE_XS = clampToken(value, 0, 64, SPACE_XS); return value;
+            case "spacing_sm": case "مسافة_صغيرة":
+                SPACE_SM = clampToken(value, 0, 64, SPACE_SM); return value;
+            case "spacing_md": case "مسافة_متوسطة":
+                SPACE_MD = clampToken(value, 0, 96, SPACE_MD); return value;
+            case "spacing_lg": case "مسافة_كبيرة":
+                SPACE_LG = clampToken(value, 0, 128, SPACE_LG); return value;
+            case "spacing_xl": case "مسافة_كبيرة_جدا":
+                SPACE_XL = clampToken(value, 0, 160, SPACE_XL); return value;
+            case "grid_gap": case "فجوة_شبكة":
+                GRID_GAP = clampToken(value, 0, 48, GRID_GAP); return value;
+            case "page_padding": case "حشوة_الصفحة":
+                PAGE_PADDING = clampToken(value, 0, 64, PAGE_PADDING); return value;
+            case "radius_sm": case "حواف_صغيرة":
+                RADIUS_SM = clampToken(value, 0, 64, RADIUS_SM); return value;
+            case "radius": case "حواف":
+                RADIUS = clampToken(value, 0, 64, RADIUS); return value;
+            case "radius_lg": case "حواف_كبيرة":
+                RADIUS_LG = clampToken(value, 0, 96, RADIUS_LG); return value;
+            case "elevation": case "ظل":
+                ELEVATION = clampToken(value, 0, 24, ELEVATION); return value;
+            case "elevation_high": case "ظل_عالي":
+                ELEVATION_HIGH = clampToken(value, 0, 32, ELEVATION_HIGH);
+                return value;
+            case "border_width": case "سمك_حدود":
+                BORDER_WIDTH = clampToken(value, 0, 8, BORDER_WIDTH); return value;
+            case "touch_min": case "لمس_أدنى":
+                TOUCH_MIN = clampToken(value, 40, 72, TOUCH_MIN); return value;
+            case "type_caption": case "خط_تعليق":
+                TYPE_CAPTION = clampToken(value, 10, 20, TYPE_CAPTION); return value;
+            case "type_body": case "خط_نص":
+                TYPE_BODY = clampToken(value, 12, 24, TYPE_BODY); return value;
+            case "type_title": case "خط_عنوان":
+                TYPE_TITLE = clampToken(value, 13, 32, TYPE_TITLE); return value;
+            case "type_display": case "خط_كبير":
+                TYPE_DISPLAY = clampToken(value, 18, 48, TYPE_DISPLAY); return value;
+            case "line_height": case "ارتفاع_سطر":
+                LINE_HEIGHT = clampToken(value, 1f, 2.2f, LINE_HEIGHT); return value;
+            case "motion_fast": case "حركة_سريعة":
+                MOTION_FAST = clampToken(value, 0, 1000, MOTION_FAST); return value;
+            case "motion_normal": case "حركة_عادية":
+                MOTION_NORMAL = clampToken(value, 0, 1500, MOTION_NORMAL);
+                return value;
+            case "motion_slow": case "حركة_بطيئة":
+                MOTION_SLOW = clampToken(value, 0, 2500, MOTION_SLOW); return value;
+            case "opacity_disabled": case "شفافية_معطل":
+                OPACITY_DISABLED = clampToken(value, 0, 1, OPACITY_DISABLED);
+                return value;
+            case "gradient_angle": case "زاوية_تدرج":
+                GRADIENT_ANGLE = clampToken(value, 0, 360, GRADIENT_ANGLE);
+                return value;
+            case "glass_opacity": case "شفافية_زجاج":
+                GLASS_OPACITY = clampToken(value, 0.05f, 0.95f, GLASS_OPACITY);
+                return value;
+            case "glass_blur": case "ضبابية_زجاج":
+                GLASS_BLUR = clampToken(value, 0, 64, GLASS_BLUR);
+                return value;
+            case "glass_highlight": case "لمعة_زجاج":
+                GLASS_HIGHLIGHT = clampToken(value, 0, 1, GLASS_HIGHLIGHT);
+                return value;
+            case "glass_border_alpha": case "شفافية_حدود_زجاج":
+                GLASS_BORDER_ALPHA = clampToken(value, 0, 1,
+                        GLASS_BORDER_ALPHA);
+                return value;
+            case "glass_radius": case "حواف_زجاج":
+                GLASS_RADIUS = clampToken(value, 0, 96, GLASS_RADIUS);
+                return value;
+            case "radius_xl": case "حواف_كبيرة_جدا":
+                RADIUS_XL = clampToken(value, 0, 128, RADIUS_XL);
+                return value;
+            case "radius_pill": case "حواف_كبسولة":
+                RADIUS_PILL = clampToken(value, 0, 999, RADIUS_PILL);
+                return value;
+            case "elevation_low": case "ظل_خفيف":
+                ELEVATION_LOW = clampToken(value, 0, 16, ELEVATION_LOW);
+                return value;
+            case "shadow_soft": case "ظل_ناعم":
+                SHADOW_SOFT = clampToken(value, 0, 32, SHADOW_SOFT);
+                return value;
+            case "shadow_opacity": case "شفافية_ظل":
+                SHADOW_OPACITY = clampToken(value, 0, 1, SHADOW_OPACITY);
+                return value;
+            case "font_scale": case "مقياس_خط":
+                FONT_SCALE = clampToken(value, 0.8f, 1.4f, FONT_SCALE);
+                return value;
+            default: break;
         }
         int c = parseColor(value, ACCENT);
         switch (k) {
@@ -79,7 +213,9 @@ public final class SahlUI {
             case "accent_soft": case "اساسي_ناعم": ACCENT_SOFT = c; break;
             case "gradient_a": case "تدرج_أ": case "تدرج_1": GRAD_A = c; break;
             case "gradient_b": case "تدرج_ب": case "تدرج_2": GRAD_B = c; break;
-            default: break;
+            case "gradient_c": case "تدرج_ج": case "تدرج_3": GRAD_C = c; break;
+            case "shadow_color": case "لون_ظل": SHADOW_COLOR = c; break;
+            default: CUSTOM_TOKENS.put(k, value); break;
         }
         return value;
     }
@@ -98,10 +234,10 @@ public final class SahlUI {
             new java.util.ArrayList<>();
 
     /** مكدس الحاويات: دالة مكون بتتنادى جوه صفحة/بطاقة بتضيف واجهتها هناك. */
-    private static final java.util.ArrayDeque<LinearLayout> CONTAINER_STACK =
+    private static final java.util.ArrayDeque<ViewGroup> CONTAINER_STACK =
             new java.util.ArrayDeque<>();
 
-    public static void pushContainer(LinearLayout container) {
+    public static void pushContainer(ViewGroup container) {
         if (container != null) CONTAINER_STACK.push(container);
     }
 
@@ -110,8 +246,8 @@ public final class SahlUI {
     }
 
     /** جذر الشاشة الحالي — دوال المكونات بتضيف واجهتها هنا. */
-    public static LinearLayout currentRoot() {
-        LinearLayout top = CONTAINER_STACK.peek();
+    public static ViewGroup currentRoot() {
+        ViewGroup top = CONTAINER_STACK.peek();
         return top != null ? top : rootView;
     }
 
@@ -322,7 +458,7 @@ public final class SahlUI {
         v.setAlpha(0f);
         v.setTranslationY(dp(v.getContext(), 12));
         v.animate().alpha(1f).translationY(0f)
-                .setDuration(260).setStartDelay(Math.min(index * 40L, 320))
+                .setDuration((long) MOTION_NORMAL).setStartDelay(Math.min(index * 40L, 320))
                 .setInterpolator(new DecelerateInterpolator()).start();
     }
 
@@ -420,7 +556,7 @@ public final class SahlUI {
     }
     /** حشوة_صفحة(20): حشوة الحاوية الحالية. */
     public static Object pagePadding(Object dpValue) {
-        LinearLayout root = currentRoot();
+        ViewGroup root = currentRoot();
         if (root != null && root.getContext() != null) {
             int p = dp(root.getContext(),
                     dpValue instanceof Number ? (float) SahlRT.num(dpValue) : 20);
@@ -432,10 +568,10 @@ public final class SahlUI {
     public static TextView title(ViewGroup parent, Object text) {
         TextView t = new TextView(parent.getContext());
         t.setText(SahlRT.text(text));
-        t.setTextSize(16);
+        t.setTextSize(TYPE_TITLE);
         t.setTypeface(font(true));
         t.setTextColor(TEXT);
-        t.setLineSpacing(0, 1.4f);
+        t.setLineSpacing(0, Math.max(1.2f, LINE_HEIGHT - 0.1f));
         a11y(t, text); accessibilityHeading(t);
         parent.addView(t, lp(parent, 12));
         enter(t, parent.getChildCount());
@@ -482,10 +618,10 @@ public final class SahlUI {
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(c, 16), dp(c, 14), dp(c, 16), dp(c, 16));
-        GradientDrawable bg = rounded(SURFACE, 20, c);
-        bg.setStroke(dp(c, 1), OUTLINE);
+        GradientDrawable bg = rounded(SURFACE, RADIUS, c);
+        bg.setStroke(dp(c, BORDER_WIDTH), OUTLINE);
         card.setBackground(bg);
-        card.setElevation(dp(c, 1));
+        softShadow(card, ELEVATION);
         parent.addView(card, lp(parent, 16));
         enter(card, parent.getChildCount());
         return card;
@@ -530,7 +666,7 @@ public final class SahlUI {
         GradientDrawable bg = rounded(ACCENT, 999, c);
         b.setBackground(new RippleDrawable(
                 ColorStateList.valueOf(0x33FFFFFF), bg, null));
-        b.setElevation(dp(c, 2));
+        softShadow(b, Math.max(ELEVATION_LOW, 2f));
         if (icon != null && SahlIcons.PATHS.containsKey(SahlRT.text(icon))) {
             IconDrawable d = new IconDrawable(SahlRT.text(icon), ON_ACCENT);
             int s = dp(c, 20);

@@ -137,6 +137,7 @@ kw-divider    = "فاصل" | "divider" ;
 kw-badge      = "شارة" | "badge" ;
 kw-group      = "مجموعة" | "group" ;
 kw-glass      = "زجاجية" | "glass" ;
+kw-liquidglass = "زجاج_سائل" | "liquid_glass" ;
 kw-gradient   = "متدرجة" | "gradientcard" ;
 
 (* Contextual names: these UI/concurrency keywords may still be used as
@@ -160,7 +161,7 @@ member-name     = identifier | (* any keyword word *) contextual-name
                 | kw-not | kw-app | kw-lottie | kw-permission | kw-theme
                 | kw-animate | kw-navigate | kw-back | kw-bottomnav
                 | kw-navitem | kw-tabs | kw-drawer | kw-confirm
-                | kw-listitem | kw-divider | kw-glass | kw-gradient ;
+                | kw-listitem | kw-divider | kw-glass | kw-liquidglass | kw-gradient ;
                    (* after "." / "?." the parser accepts an identifier
                       or ANY keyword token as the property name *)
 
@@ -352,9 +353,9 @@ app-stmt        = kw-app , expression , block ;            (* "app" *)
 heading-stmt    = ( kw-heading | kw-subtitle | kw-lottie
                   | kw-permission | kw-spacer ) , expression ;
                    (* "heading"|"subtitle"|"lottie"|"permission"|"spacer" *)
-card-stmt       = ( kw-card | kw-row | kw-column | kw-glass
+card-stmt       = ( kw-card | kw-row | kw-column | kw-glass | kw-liquidglass
                   | kw-gradient ) , block ;
-                   (* "card"|"row"|"column"|"glass"|"gradientcard" *)
+                   (* "card"|"row"|"column"|"glass"|"liquidglass"|"gradientcard" *)
 group-stmt      = kw-group , [ string | identifier ] , block ;
                    (* "group"; title only if a string/identifier follows *)
 button-stmt     = kw-button , expression ,

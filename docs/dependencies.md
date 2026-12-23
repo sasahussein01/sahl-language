@@ -105,6 +105,34 @@ Credential Manager غالباً
 وقت `--fetch` سهل بيتحقق من وجوده فعلاً وبيفشل برسالة واضحة لو
 مش موجود في أي مستودع.
 
+## إعدادات جاهزة (presets): Lottie / Media3 / CameraX / Room
+
+بدل نسخ إحداثيات كل جسر بإيدك (CameraX لوحده 6 وحدات)، فيه
+إعداد جاهز لكل مكتبة بالإصدارات المثبّتة المجرّبة في براهين
+البناء (`examples/lottie-proof` و`examples/androidx-proof`):
+
+```bash
+python3 sahlc.py deps --presets                  # عرض الكل: إحداثيات/حجم/استخدام/حدود
+python3 sahlc.py deps myapp --preset media3      # يضيفها لـsahl.json بس (من غير تنزيل)
+python3 sahlc.py deps myapp --fetch              # التنزيل الصريح بعدها (بياكل من الحصة)
+```
+
+| الإعداد | بيضيف | الاستخدام في سهل |
+|---|---|---|
+| `lottie` | `com.airbnb.android:lottie:6.5.2` | `متحرك "success"` من `assets/lottie/` |
+| `media3` | `media3-exoplayer` + `media3-ui` ‏1.11.2 | `مشغل_احترافي(رابط)` |
+| `camerax` | ‏4 وحدات camera ‏1.7.0 + `lifecycle-runtime:2.6.2` + `tracing-ktx:1.3.0` | `كاميرا_احترافية("خلفية")` |
+| `room` | `androidx.room:room-runtime:2.8.5` | `قاعدة_روم("اسم")` |
+
+التطبيق بيضيف `repositories` الناقصة (`google()`/`mavenCentral()`)
+وبيحافظ على تبعياتك الموجودة. الموجود بنفس الإصدار بيعدي من غير
+تكرار، وبإصدار مختلف بيقف برسالة تعارض عربية — مفيش تغيير صامت
+لإصدار اخترته. الأسماء البديلة شغالة (`camera` = `camerax`).
+برمجياً: `sahl_lang.deps.PRESETS` و`apply_preset(config, name)`
+و`apply_preset_to_project(dir, name)`. الحدود زي ما هي: Room من
+غير DAO مولّد، وCameraX محتاج موافقة كاميرا وقت التشغيل،
+والأحجام تقريبية للمكتبة نفسها قبل تبعياتها المتعدية.
+
 ## التنزيل والربط (fetch + link)
 
 ```bash

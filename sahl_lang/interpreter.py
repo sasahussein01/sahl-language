@@ -3033,8 +3033,19 @@ class Interpreter:
             self.type_aliases[name] = target
         elif kind == "app":
             self.exec_block(stmt[2], env)
-        elif kind in ("card", "row", "column", "glass", "gradientcard"):
+        elif kind in ("card", "row", "column"):
             self.exec_block(stmt[1], Env(env))
+        elif kind in ("glass", "gradientcard", "liquidglass"):
+            # موجة 13: مواصفة اختيارية بتتقيّم وتتحقق (الرسم في APK)
+            if stmt[1] is not None:
+                from .wave13_design import validate_design_spec
+                validate_design_spec(
+                    self.eval(stmt[1], env),
+                    "gradient" if kind == "gradientcard" else "glass",
+                    stmt[3])
+            if kind == "liquidglass":
+                print("[زجاج سائل]", file=self.out)
+            self.exec_block(stmt[2], Env(env))
         elif kind in ("grid", "absolute"):
             # موجة 1.1: كتلة شبكة/مطلق — المفسر بينفذ الأبناء
             # وبيطبع علامة بالمعامل (التخطيط الحقيقي في الـAPK)

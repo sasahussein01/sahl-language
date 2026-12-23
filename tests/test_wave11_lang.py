@@ -310,7 +310,7 @@ class PhysicsTest(unittest.TestCase):
 
 class DesignTokensTest(unittest.TestCase):
     def test_token_catalog(self):
-        self.assertEqual(len(DESIGN_TOKENS), 34)
+        self.assertEqual(len(DESIGN_TOKENS), 48)  # 34 + 14 موجة 13
         out = run('اطبع قيمة_توكن("فجوة_شبكة")\n'
                   'اطبع قيمة_توكن("grid_gap")\n'
                   'طبق_توكنات({"حواف": 24, "لمس_أدنى": 10})\n'
@@ -319,9 +319,9 @@ class DesignTokensTest(unittest.TestCase):
                   'توكن_تصميم("لون_اساسي", "#123456")\n'
                   'اطبع قيمة_توكن("accent")\n'
                   'اطبع طول(توكنات_تصميم())')
-        # لمس_أدنى بيتلجم لـ40، والتوكنات عربي+إنجليزي = 68 مفتاح
+        # لمس_أدنى بيتلجم لـ40، والتوكنات عربي+إنجليزي = 96 مفتاح
         self.assertEqual(out.splitlines(),
-                         ["12", "12", "24", "40", "#123456", "68"])
+                         ["12", "12", "24", "40", "#123456", "96"])
 
     def test_token_validation(self):
         with self.assertRaises(SahlError):

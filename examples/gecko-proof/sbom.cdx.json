@@ -1,15 +1,15 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:938f6fc8-aae8-43af-ae33-119b796a2a4a",
+  "serialNumber": "urn:uuid:a1988087-b11a-433e-b91b-813b38224599",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-23T01:11:54Z",
+    "timestamp": "2026-12-23T03:09:47Z",
     "tools": [
       {
         "vendor": "Sahl",
         "name": "sahlc",
-        "version": "0.7.0"
+        "version": "1.0.0"
       }
     ],
     "component": {
@@ -1170,8 +1170,8 @@
     {
       "type": "library",
       "name": "sahl-runtime",
-      "bom-ref": "sahl-runtime:0.7.0",
-      "version": "0.7.0",
+      "bom-ref": "sahl-runtime:1.0.0",
+      "version": "1.0.0",
       "licenses": [
         {
           "license": {
@@ -1249,7 +1249,7 @@
         "org.jetbrains:annotations:23.0.0",
         "org.jspecify:jspecify:1.0.0",
         "org.yaml:snakeyaml:2.2",
-        "sahl-runtime:0.7.0"
+        "sahl-runtime:1.0.0"
       ]
     }
   ]

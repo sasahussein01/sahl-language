@@ -728,6 +728,12 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     def b_browser_setting(a, line):
         if _is_browser(a[0]) and str(a[1]) in ("سطح_مكتب", "desktop"):
             return b_desktop([a[0], a[2]], line)
+        if _is_browser(a[0]) and str(a[1]) in ("داكن", "dark"):
+            a[0].setdefault("__web_card", {})["dark"] = bool(a[2])
+            return True
+        if _is_browser(a[0]) and str(a[1]) in ("جافاسكربت", "javascript"):
+            a[0].setdefault("__web_card", {})["javascript"] = bool(a[2])
+            return True
         return True
     def _valid_proxy(hp):
         p = str(hp).strip().split(":", 1)
@@ -744,6 +750,80 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
             a[0]["__proxy"] = str(a[1]).strip()
             return True
         return False
+    def _web_card(a, line):
+        # بطاقة_ويب في المفسر: نفس نموذج المتصفح + خيارات البطاقة
+        # (ارتفاع/شريط/داكن/جافاسكربت/جسر/نطاقات) بنفس حدود الـAPK.
+        b = _browser(a, line)
+        opts = a[1] if len(a) > 1 else None
+        card = {"height": 320, "toolbar": True, "dark": "auto",
+                "javascript": True, "title": "", "bridge_hosts": []}
+        if isinstance(opts, (int, float)) and not isinstance(opts, bool):
+            card["height"] = max(160, min(720, int(opts) or 320))
+        elif isinstance(opts, dict):
+            def pick(*keys):
+                for k in keys:
+                    if k in opts:
+                        return opts[k]
+                return None
+            h = pick("ارتفاع", "height")
+            if h is not None:
+                card["height"] = max(160, min(720, int(h) or 320))
+            bar = pick("شريط", "toolbar")
+            if bar is not None:
+                card["toolbar"] = bool(bar)
+            js = pick("جافاسكربت", "javascript", "js")
+            if js is not None:
+                card["javascript"] = bool(js)
+            dark = pick("داكن", "dark")
+            if isinstance(dark, bool):
+                card["dark"] = dark
+            elif dark is not None:
+                d = str(dark).strip().lower()
+                card["dark"] = (True if d in ("داكن", "dark")
+                                else False if d in ("فاتح", "light")
+                                else "auto")
+            title = pick("عنوان", "title")
+            if title is not None:
+                card["title"] = str(title)
+            hosts = pick("نطاقات_الجسر", "bridge_hosts", "bridgeHosts")
+            if isinstance(hosts, list):
+                card["bridge_hosts"] = [str(x).strip().lower()
+                                        for x in hosts]
+            elif hosts:
+                card["bridge_hosts"] = [x.strip().lower() for x in
+                                        str(hosts).split(",") if x.strip()]
+            bridge = pick("جسر", "bridge")
+            if bridge is not None:
+                b["__bridge"] = bridge
+        b["__web_card"] = card
+        b.setdefault("__bridge", None)
+        b["__card_error"] = ""
+        return b
+    def b_web_bridge(a, line):
+        if _is_browser(a[0]) and len(a) > 1 and a[1] is not None:
+            a[0]["__bridge"] = a[1]
+            return True
+        return False
+    def b_remove_web_bridge(a, line):
+        if _is_browser(a[0]):
+            a[0]["__bridge"] = None
+            return True
+        return False
+    def b_web_card_state(a, line):
+        b = a[0] if a else None
+        card = b.get("__web_card", {}) if _is_browser(b) else {}
+        dark = card.get("dark", "auto")
+        url = _cur(b)["url"] if _is_browser(b) else ""
+        error = b.get("__card_error", "") if _is_browser(b) else ""
+        bridge = bool(_is_browser(b) and b.get("__bridge") is not None)
+        return {"رابط": url, "url": url, "عنوان": "", "title": "",
+                "تقدم": 0, "progress": 0, "بيحمل": False,
+                "loading": False, "خطأ": error, "error": error,
+                "داكن": dark is True, "dark": dark is True,
+                "جسر": bridge, "bridge": bridge,
+                "بطاقة": bool(card), "card": bool(card),
+                "ارتفاع": card.get("height", 320),
+                "height": card.get("height", 320)}
     def b_gecko_install(a, line):
         # تثبيت WebExtension الحقيقي في APK جيكو بس (compile proof)
         if isinstance(a[0], dict):
@@ -753,6 +833,12 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     builtins.update({
         "متصفح": _browser, "عارض_ويب": _browser, "webview": _browser,
         "browser": _browser,
+        "بطاقة_ويب": _web_card, "web_card": _web_card,
+        "جسر_ويب": b_web_bridge, "web_bridge": b_web_bridge,
+        "اقفل_جسر_ويب": b_remove_web_bridge,
+        "remove_web_bridge": b_remove_web_bridge,
+        "حالة_بطاقة_ويب": b_web_card_state,
+        "web_card_state": b_web_card_state,
         # جيكو في المفسر: قيمة رمزية (التشغيل الحقيقي في الـAPK بس)
         "متصفح_جيكو": lambda a, line: {"__gecko": a[0] if a else ""},
         "geckoview": lambda a, line: {"__gecko": a[0] if a else ""},
@@ -1539,4 +1625,7 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     builtins.update(make_wave12_builtins())
     from .wave12_android import make_wave12_android_builtins
     builtins.update(make_wave12_android_builtins(out))
+    # ---- موجة 13 تصميم: زجاج سائل/تدرجات/حزم خطوط ----
+    from .wave13_design import make_wave13_builtins
+    builtins.update(make_wave13_builtins(out))
     return builtins

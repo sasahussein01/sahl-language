@@ -15,6 +15,7 @@ from .wave11_lang import WAVE11_ARITY, WAVE11_CONTAINER
 from .wave11_android import WAVE11_ANDROID_ARITY
 from .wave12_lang import WAVE12_ARITY
 from .wave12_android import WAVE12_ANDROID_ARITY
+from .wave13_design import WAVE13_ARITY, WAVE13_CONTAINER
 
 
 BUILTINS = {
@@ -117,6 +118,12 @@ BUILTINS = {
     "كلمات_مفتاحية": "SahlRT.keywords",
     # متصفح وويب (0.7) — SahlWeb
     "متصفح": None, "عارض_ويب": None, "webview": None, "browser": None,
+    "بطاقة_ويب": None, "web_card": None,  # ويب مدمج (SahlWeb.webCard)
+    "جسر_ويب": "SahlWeb.webBridge", "web_bridge": "SahlWeb.webBridge",
+    "اقفل_جسر_ويب": "SahlWeb.removeWebBridge",
+    "remove_web_bridge": "SahlWeb.removeWebBridge",
+    "حالة_بطاقة_ويب": "SahlWeb.webCardState",
+    "web_card_state": "SahlWeb.webCardState",
     # جيكو (GeckoView): جسر مولّد com.sahl.deps.SahlGecko بيُزرع بس
     # لما تبعية org.mozilla.geckoview مربوطة فعلاً (شوف project.py)
     "متصفح_جيكو": None, "geckoview": None,
@@ -2072,10 +2079,32 @@ class Codegen:
                     return f"SahlDesign.absolute({container}, {arg_str or '220L'})"
                 if name in ("مجموعة_اعدادات", "settings_group"):
                     return f"SahlDesign.group({container}, {arg_str or chr(34) + chr(34)})"
+                # موجة 13 تصميم: أزرار/بطاقات متدرجة وزجاجية (حاوية)
+                if name in ("زر_متدرج", "gradient_button"):
+                    return f"SahlDesign.gradientButton({container}, {arg_str})"
+                if name in ("زر_زجاجي", "glass_button"):
+                    return f"SahlDesign.glassButton({container}, {arg_str})"
+                if name in ("بطاقة_متدرجة", "gradient_card_fn"):
+                    return (f"SahlDesign.gradientCard({container}"
+                            f"{', ' + arg_str if arg_str else ', null'})")
+                if name in ("بطاقة_زجاجية", "liquid_glass_card"):
+                    return (f"SahlDesign.liquidGlass({container}"
+                            f"{', ' + arg_str if arg_str else ', null'})")
                 if name in ("شاشة_محادثة", "chat_screen"):
                     return f"SahlChat.chatScreen({container}, {arg_str})"
                 if name in ("متصفح", "عارض_ويب", "webview", "browser"):
                     return f"SahlWeb.browser({container}, {arg_str or chr(34) + chr(34)})"
+                if name in ("بطاقة_ويب", "web_card"):
+                    if not 1 <= len(args) <= 2:
+                        raise SahlError(
+                            "بطاقة_ويب بتاخد رابط وخيارات اختيارية: "
+                            "بطاقة_ويب(\"https://example.com\") أو "
+                            "بطاقة_ويب(رابط، {\"ارتفاع\": 320، "
+                            "\"داكن\": \"تلقائي\"})", line)
+                    opts = (self.expr(args[1], container)
+                            if len(args) == 2 else "null")
+                    return (f"SahlWeb.webCard({container}, "
+                            f"{self.expr(args[0], container)}, {opts})")
                 if name in ("متصفح_جيكو", "geckoview"):
                     return (f"com.sahl.deps.SahlGecko.browser({container}, "
                             f"{arg_str or chr(34) + chr(34)})")
@@ -2151,6 +2180,16 @@ class Codegen:
                             "الدالة «بصمة» بتاخد لحد 3 قيم، جالها "
                             f"{len(args)}", line)
                     return f"SahlAndroid.biometricOrHash({arg_str})"
+                if name in WAVE13_ARITY and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    lo, hi, java_fn = WAVE13_ARITY[name]
+                    if not lo <= len(args) <= hi:
+                        want = str(lo) if lo == hi else f"{lo}..{hi}"
+                        raise SahlError(
+                            f"الدالة «{name}» بتاخد {want} قيمة، جالها {len(args)}",
+                            line)
+                    return f"{java_fn}({arg_str})"
                 if name in WAVE11_ARITY and name not in self.functions \
                         and name not in self.classes \
                         and name not in self.fn_vars:
@@ -2292,7 +2331,8 @@ class Codegen:
                     known = (set(self.functions) | set(self.classes)
                              | set(BUILTINS) | set(COLLECTION_BUILTINS)
                              | set(UI_ARITY) | set(ANDROID_ARITY) | set(GAME_ARITY)
-                             | set(WAVE11_ARITY) | self.fn_vars)
+                             | set(WAVE11_ARITY) | set(WAVE13_ARITY)
+                             | set(WAVE13_CONTAINER) | self.fn_vars)
                     try:
                         from .stdlib_registry import make_modules
                         for module in make_modules().values():
@@ -3299,11 +3339,15 @@ class Codegen:
                     f"new Object[]{{{icons}}});"]
         if kind == "navitem":
             return [f"{pad}// عنصر تنقل: {stmt[1][1] if stmt[1][0] == 'str' else ''}"]
-        if kind in ("glass", "gradientcard"):
+        if kind in ("glass", "gradientcard", "liquidglass"):
             var = self.fresh(kind)
-            fn = "glass" if kind == "glass" else "gradientCard"
+            fn = {"glass": "glass", "gradientcard": "gradientCard",
+                  "liquidglass": "liquidGlass"}[kind]
+            spec = self.expr(stmt[1], container) \
+                if stmt[1] is not None else "null"
             return self._container_lines(
-                var, f"SahlDesign.{fn}({container})", stmt[1], pad, indent)
+                var, f"SahlDesign.{fn}({container}, {spec})",
+                stmt[2], pad, indent)
         if kind == "group":
             var = self.fresh("group")
             title = self.expr(stmt[1], container) if stmt[1] is not None else '""'
@@ -5779,6 +5823,7 @@ __SUBTYPE_CASES__
                 break
         self._register_classes(ast)
         _web_names = {"متصفح", "عارض_ويب", "webview", "browser",
+                      "بطاقة_ويب", "web_card", "جسر_ويب", "web_bridge",
                       "متصفح_جيكو", "geckoview", "متصفح_جيكو_متخفي",
                       "gecko_private", "هل_متصل", "متصل_بالشبكة",
                       "is_online", "في_بي_ان_شغال", "vpn_active",

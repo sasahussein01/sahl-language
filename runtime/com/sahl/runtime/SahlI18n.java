@@ -54,6 +54,7 @@ public final class SahlI18n {
             if (saved != null && !saved.isEmpty()) return saved;
         }
         return SahlI18nConfig.TABLE.length > 0
+                || SahlI18nConfig.PLURAL_TABLE.length > 0
                 ? SahlI18nConfig.DEFAULT_LOCALE : null;
     }
 
@@ -89,7 +90,8 @@ public final class SahlI18n {
         SahlRT.activity = act;
         String saved = prefs(act).getString("locale", null);
         if (saved != null && !saved.isEmpty()) apply(act, saved);
-        else if (SahlI18nConfig.TABLE.length > 0)
+        else if (SahlI18nConfig.TABLE.length > 0
+                || SahlI18nConfig.PLURAL_TABLE.length > 0)
             apply(act, SahlI18nConfig.DEFAULT_LOCALE);
     }
 
@@ -108,7 +110,8 @@ public final class SahlI18n {
         if (a.length < 1) return false;
         String code = SahlRT.text(a[0]).trim();
         if (code.isEmpty()) return false;
-        if (SahlI18nConfig.TABLE.length > 0 && !known(code)) {
+        if ((SahlI18nConfig.TABLE.length > 0
+                || SahlI18nConfig.PLURAL_TABLE.length > 0) && !known(code)) {
             SahlUI.toast("اللغة «" + code
                     + "» مش معلنة في locales في sahl.json");
             return false;
@@ -124,6 +127,8 @@ public final class SahlI18n {
 
     private static boolean known(String code) {
         for (String[] row : SahlI18nConfig.TABLE)
+            if (row[0].equals(code)) return true;
+        for (String[] row : SahlI18nConfig.PLURAL_TABLE)
             if (row[0].equals(code)) return true;
         return false;
     }
@@ -143,7 +148,8 @@ public final class SahlI18n {
 
     private static String fromResources(String key) {
         Activity act = SahlRT.activity;
-        if (act == null || SahlI18nConfig.TABLE.length == 0) return null;
+        if (act == null || (SahlI18nConfig.TABLE.length == 0
+                && SahlI18nConfig.PLURAL_TABLE.length == 0)) return null;
         try {
             Resources res = act.getResources();
             int id = res.getIdentifier(resourceName(key), "string",
@@ -171,6 +177,139 @@ public final class SahlI18n {
         } catch (Exception e) {
             return "sahl_" + Integer.toHexString(key.hashCode());
         }
+    }
+
+    // ---------- جمع i18n (موجة 1.1) ----------
+    /** صيغة_جمع(عدد، لغة؟): CLDR — عربي كامل وإنجليزي one/other. */
+    public static Object pluralCategory(Object countValue, Object... rest) {
+        double count = countNumber(countValue, "صيغة_جمع");
+        String locale = rest.length > 0 && rest[0] != null
+                ? SahlRT.text(rest[0]) : currentCode();
+        return category(locale, count);
+    }
+
+    static String category(String locale, double count) {
+        String lang = locale == null ? "ar"
+                : locale.split("-")[0].toLowerCase(Locale.ROOT);
+        double n = Math.abs(count);
+        boolean integer = n == Math.floor(n);
+        if (lang.equals("ar")) {
+            if (!integer) return "other";
+            long i = (long) n;
+            if (i == 0) return "zero";
+            if (i == 1) return "one";
+            if (i == 2) return "two";
+            long mod = i % 100;
+            if (mod >= 3 && mod <= 10) return "few";
+            if (mod >= 11 && mod <= 99) return "many";
+            return "other";
+        }
+        return integer && (long) n == 1 ? "one" : "other";
+    }
+
+    private static double countNumber(Object v, String name) {
+        if (!(v instanceof Number) || v instanceof Boolean)
+            throw new RuntimeException(
+                    "«" + name + "» العدد لازم يكون رقم، جاله " + SahlRT.text(v));
+        return ((Number) v).doubleValue();
+    }
+
+    /**
+     * جمع(مفتاح، عدد، قيم؟): نص الجمع من موارد <plurals> الحقيقية
+     * (getQuantityString) أو الجدول المدمج احتياطياً، بصيغة CLDR
+     * للغة الحالية ثم الافتراضية ثم المفتاح نفسه. {عدد} بيتبدل.
+     */
+    public static Object plural(Object keyValue, Object countValue,
+                                Object... rest) {
+        String key = SahlRT.text(keyValue);
+        double count = countNumber(countValue, "جمع");
+        String text = null;
+        // موارد أندرويد بتختار بالعدد الصحيح؛ الكسور من الجدول
+        // عشان صيغة other العربية للكسور تفضل مطابقة للمفسر
+        if (count == Math.floor(count)) text = pluralFromResources(key, count);
+        if (text == null) text = pluralFromTable(currentCode(), key, count);
+        if (text == null)
+            text = pluralFromTable(SahlI18nConfig.DEFAULT_LOCALE, key, count);
+        if (text == null) {
+            // قيمة نصية عادية لنفس المفتاح تشتغل كقالب واحد
+            text = fromTable(currentCode(), key);
+            if (text == null) text = fromTable(SahlI18nConfig.DEFAULT_LOCALE, key);
+        }
+        if (text == null) text = key;
+        text = substituteCount(text, count);
+        if (rest.length > 0) text = substitute(text, rest[0]);
+        return text;
+    }
+
+    private static String pluralFromResources(String key, double count) {
+        Activity act = SahlRT.activity;
+        if (act == null || SahlI18nConfig.PLURAL_TABLE.length == 0) return null;
+        try {
+            Resources res = act.getResources();
+            int id = res.getIdentifier(resourceName(key), "plurals",
+                    act.getPackageName());
+            if (id != 0) {
+                String text = res.getQuantityString(id, (int) Math.round(count));
+                return text == null ? null : text.replace("%%", "%");
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    private static String pluralFromTable(String code, String key,
+                                          double count) {
+        String cat = category(code, count);
+        String other = null;
+        for (String[] row : SahlI18nConfig.PLURAL_TABLE) {
+            if (!row[0].equals(code) || !row[1].equals(key)) continue;
+            if (row[2].equals(cat)) return row[3];
+            if (row[2].equals("other")) other = row[3];
+        }
+        return other;
+    }
+
+    /** جمع_نص(عدد، {one: ...، other: ...}، قيم؟): صيغ مضمنة في الكود. */
+    public static Object pluralText(Object countValue, Object formsValue,
+                                    Object... rest) {
+        double count = countNumber(countValue, "جمع_نص");
+        if (!(formsValue instanceof Map))
+            throw new RuntimeException("«جمع_نص» بتاخد قاموس صيغ فيه other: "
+                    + "جمع_نص(عدد، {\"one\": \"عنصر\"، \"other\": \"{عدد} عنصر\"})");
+        Map<?, ?> forms = (Map<?, ?>) formsValue;
+        String cat = category(currentCode(), count);
+        String text = formOf(forms, cat);
+        if (text == null) text = formOf(forms, "other");
+        if (text == null)
+            throw new RuntimeException(
+                    "«جمع_نص»: صيغة other إجبارية (احتياطي أي عدد)");
+        text = substituteCount(text, count);
+        if (rest.length > 0) text = substitute(text, rest[0]);
+        return text;
+    }
+
+    private static String formOf(Map<?, ?> forms, String cat) {
+        String[] aliases;
+        switch (cat) {
+            case "zero": aliases = new String[]{"zero", "صفر", "لا_شيء"}; break;
+            case "one": aliases = new String[]{"one", "واحد", "مفرد"}; break;
+            case "two": aliases = new String[]{"two", "اثنان", "مثنى"}; break;
+            case "few": aliases = new String[]{"few", "قليل", "قليلة"}; break;
+            case "many": aliases = new String[]{"many", "كثير", "كثيرة"}; break;
+            default: aliases = new String[]{"other", "أخرى", "اخرى", "عام"};
+        }
+        for (String alias : aliases) {
+            Object v = forms.get(alias);
+            if (v != null) return SahlRT.text(v);
+        }
+        return null;
+    }
+
+    private static String substituteCount(String text, double count) {
+        String shown = count == Math.floor(count)
+                ? String.valueOf((long) count)
+                : String.valueOf(count);
+        return text.replace("{عدد}", shown)
+                .replace("{count}", shown).replace("{0}", shown);
     }
 
     private static String substitute(String text, Object args) {

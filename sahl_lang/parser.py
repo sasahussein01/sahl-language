@@ -624,9 +624,43 @@ class Parser:
         if t.type in ("HEADING", "SUBTITLE", "LOTTIE", "PERMISSION", "SPACER"):
             self.advance()
             return (t.type.lower(), self.expression(), t.line)
-        if t.type in ("CARD", "ROW", "COLUMN", "GLASS", "GRADIENTCARD"):
+        if t.type in ("CARD", "ROW", "COLUMN"):
             self.advance()
             return (t.type.lower(), self.block(), t.line)
+        if t.type in ("GLASS", "GRADIENTCARD"):
+            # زجاجية { } / متدرجة({"ألوان": [...]}) { } (موجة 13)
+            self.advance()
+            spec = None
+            if self.match("("):
+                spec = self.expression()
+                self.expect(")", ")")
+            return (t.type.lower(), spec, self.block(), t.line)
+        if t.type == "IDENT" and t.value in ("زجاج_سائل", "liquid_glass"):
+            # كتلة زجاج سائل: زجاج_سائل { } أو
+            # زجاج_سائل({"شفافية": 0.55، "ضبابية": 18}) { }
+            # من غير { بعدها تفضل دالة تطبيق على عنصر موجود.
+            ahead = self.peek(1).type
+            is_block = ahead == "{"
+            if ahead == "(":
+                depth = 0
+                for i in range(1, 200):
+                    tok = self.peek(i).type
+                    if tok == "(":
+                        depth += 1
+                    elif tok == ")":
+                        depth -= 1
+                        if depth == 0:
+                            is_block = self.peek(i + 1).type == "{"
+                            break
+                    elif tok == "EOF":
+                        break
+            if is_block:
+                self.advance()
+                spec = None
+                if self.match("("):
+                    spec = self.expression()
+                    self.expect(")", ")")
+                return ("liquidglass", spec, self.block(), t.line)
         if t.type == "GROUP":
             self.advance()
             title = self.expression() if self.peek().type in ("STRING", "IDENT") else None

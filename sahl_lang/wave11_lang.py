@@ -181,12 +181,28 @@ DESIGN_TOKENS = {
     "outline": ("#E7E7E2", "حدود", "color", None, None),
     "gradient_a": ("#256B57", "تدرج_أ", "color", None, None),
     "gradient_b": ("#4E8A74", "تدرج_ب", "color", None, None),
+    # موجة 13: تدرج ثلاثي/زجاج سائل/ظلال وحواف أغنى/مقياس خط
+    "gradient_c": ("#7FB894", "تدرج_ج", "color", None, None),
+    "gradient_angle": (135, "زاوية_تدرج", "num", 0, 360),
+    "glass_opacity": (0.55, "شفافية_زجاج", "num", 0.05, 0.95),
+    "glass_blur": (18, "ضبابية_زجاج", "num", 0, 64),
+    "glass_highlight": (0.35, "لمعة_زجاج", "num", 0, 1),
+    "glass_border_alpha": (0.55, "شفافية_حدود_زجاج", "num", 0, 1),
+    "glass_radius": (28, "حواف_زجاج", "num", 0, 96),
+    "radius_xl": (36, "حواف_كبيرة_جدا", "num", 0, 128),
+    "radius_pill": (999, "حواف_كبسولة", "num", 0, 999),
+    "elevation_low": (1, "ظل_خفيف", "num", 0, 16),
+    "shadow_soft": (10, "ظل_ناعم", "num", 0, 32),
+    "shadow_color": ("#1B1B19", "لون_ظل", "color", None, None),
+    "shadow_opacity": (0.18, "شفافية_ظل", "num", 0, 1),
+    "font_scale": (1.0, "مقياس_خط", "num", 0.8, 1.4),
 }
 _TOKEN_ALIASES = {}
 for _canon, (_val, _ar, _kind, _lo, _hi) in DESIGN_TOKENS.items():
     _TOKEN_ALIASES[_canon] = _canon
     _TOKEN_ALIASES[_ar] = _canon
-_TOKEN_ALIASES.update({"تدرج_1": "gradient_a", "تدرج_2": "gradient_b"})
+_TOKEN_ALIASES.update({"تدرج_1": "gradient_a", "تدرج_2": "gradient_b",
+                       "تدرج_3": "gradient_c"})
 _HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")
 
 
@@ -211,7 +227,9 @@ def validate_token(name, value, line=None):
             f"توكن «{name}» رقم بين {lo} و{hi}، جاله {value!r}", line)
     clamped = max(lo, min(hi, value))
     if _is_int_number(clamped) and canon not in (
-            "line_height", "opacity_disabled"):
+            "line_height", "opacity_disabled", "glass_opacity",
+            "glass_highlight", "glass_border_alpha", "shadow_opacity",
+            "font_scale"):
         clamped = int(clamped)
     return canon, clamped
 
