@@ -350,12 +350,16 @@ public final class SahlUI {
         ALL_REGIONS.clear(); TRACKING.clear();
         SahlRT.activity = activity;
         appTitle = title == null ? "" : SahlRT.text(title);
-        if (Build.VERSION.SDK_INT >= 17)
-            // RTL للعربي (الافتراضي) وLTR لو العنوان إنجليزي صريح من غير
-            // عربي — تطبيق إنجليزي ميتفرضش عليه اتجاه عربي
+        if (Build.VERSION.SDK_INT >= 17) {
+            // لغة معلنة/محفوظة (locales) اتجاهها يحكم: ar RTL وen
+            // LTR؛ من غيرها RTL للعربي وLTR لو العنوان إنجليزي صريح
+            String loc = SahlI18n.appliedLocale();
+            boolean rtl = loc != null ? SahlI18n.isRtl(loc)
+                    : isRtlTitle(appTitle);
             activity.getWindow().getDecorView().setLayoutDirection(
-                    isRtlTitle(appTitle) ? View.LAYOUT_DIRECTION_RTL
-                                         : View.LAYOUT_DIRECTION_LTR);
+                    rtl ? View.LAYOUT_DIRECTION_RTL
+                        : View.LAYOUT_DIRECTION_LTR);
+        }
         activity.getWindow().setStatusBarColor(BG);
         activity.getWindow().setNavigationBarColor(BG);
         if (Build.VERSION.SDK_INT >= 23) {

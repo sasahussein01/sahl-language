@@ -128,6 +128,25 @@ public final class SahlSecure {
         return true;
     }
 
+    // ---------- cleartext ----------
+    /**
+     * يرفض http المكشوف (usesCleartextTraffic=false في المانيفست
+     * وإعداد أمان الشبكة المولّد) برسالة عربية واضحة بدل خطأ نظام
+     * غامض. الاستثناء الوحيد localhost/127.0.0.1 للتطوير المحلي،
+     * وهو نفس الاستثناء المعلن في network_security_config.
+     */
+    public static void requireHttps(String url) {
+        if (url == null) return;
+        String u = url.trim().toLowerCase(java.util.Locale.ROOT);
+        if (u.startsWith("https://")) return;
+        if (u.startsWith("http://localhost")
+                || u.startsWith("http://127.0.0.1")) return;
+        if (u.startsWith("http://"))
+            throw new RuntimeException(
+                "رابط http المكشوف مرفوض لأمان التطبيق — استخدم "
+                + "https:// بدل http:// في «" + url + "»");
+    }
+
     // ---------- تثبيت الشهادة ----------
     private static List<String> pinsFor(String host) {
         List<String> out = new ArrayList<>();

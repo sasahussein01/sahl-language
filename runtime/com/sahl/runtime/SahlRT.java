@@ -610,6 +610,7 @@ public final class SahlRT {
     }
 
     private static String httpGet(String url) throws Exception {
+        SahlSecure.requireHttps(url); // cleartext مقفول (عدا localhost)
         java.net.HttpURLConnection conn =
                 (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
         conn.setConnectTimeout(10000);

@@ -854,7 +854,8 @@ public final class SahlStd {
         final String url = textArg(a, 1, "طلب_ويب");
         if (!url.startsWith("http://") && !url.startsWith("https://"))
             throw new RuntimeException("رابط غلط «" + url
-                    + "» — لازم http:// أو https://");
+                    + "» — لازم https://");
+        SahlSecure.requireHttps(url); // cleartext مقفول (عدا localhost)
         final Object[] result = new Object[1];
         final RuntimeException[] failure = new RuntimeException[1];
         Thread worker = new Thread(() -> {

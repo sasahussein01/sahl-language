@@ -88,12 +88,31 @@ public final class SahlMedia {
     }
 
     // ---------- خريطة (OpenStreetMap داخل عارض ويب + فتح تطبيق خرائط) ----------
-    public static Object map(ViewGroup parent, Object lat, Object lng, Object zoom) {
-        String url = "https://www.openstreetmap.org/export/embed.html?bbox="
-                + (SahlRT.num(lng) - 0.02) + "," + (SahlRT.num(lat) - 0.02) + ","
-                + (SahlRT.num(lng) + 0.02) + "," + (SahlRT.num(lat) + 0.02)
+    private static String mapUrl(Object lat, Object lng, Object zoom) {
+        double z = zoom == null ? 14 : SahlRT.num(zoom);
+        // نصف عرض صندوق العرض بيصغر مع التكبير (تقريب OSM القياسي)
+        double span = 180.0 / Math.pow(2, Math.max(1, Math.min(19, z)));
+        return "https://www.openstreetmap.org/export/embed.html?bbox="
+                + (SahlRT.num(lng) - span) + "," + (SahlRT.num(lat) - span / 2) + ","
+                + (SahlRT.num(lng) + span) + "," + (SahlRT.num(lat) + span / 2)
                 + "&layer=mapnik&marker=" + SahlRT.num(lat) + "," + SahlRT.num(lng);
-        return SahlWeb.browser(parent, url);
+    }
+
+    public static Object map(ViewGroup parent, Object lat, Object lng, Object zoom) {
+        return SahlWeb.browser(parent, mapUrl(lat, lng, zoom));
+    }
+
+    /**
+     * مركز_خريطة(خريطة، خط_عرض، خط_طول، تكبير؟): إعادة تمركز نفس
+     * الخريطة المدمجة على إحداثيات جديدة (مثلاً موقعي الحقيقي)
+     * من غير ما تتعمل خريطة جديدة. بترجع صح لو العنصر خريطة سهل.
+     */
+    public static Object recenterMap(Object... a) {
+        if (a.length < 3 || !(a[0] instanceof SahlWeb.Browser))
+            return false;
+        Object zoom = a.length > 3 ? a[3] : 15L;
+        SahlWeb.load(a[0], mapUrl(a[1], a[2], zoom));
+        return true;
     }
 
     public static Object openMaps(Object lat, Object lng, Object label) {

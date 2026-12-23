@@ -30,9 +30,10 @@ from .codegen import transpile
 from .errors import SahlError
 from .project import (REPO_ROOT, _project_assets, d8_command,
                       find_r8_jar, find_toolchain,
-                      generate_app_icon, integration_permissions, load_program,
+                      generate_app_icon, install_i18n_java,
+                      integration_permissions, load_program,
                       manifest_xml, normalize_permissions, resolve_target,
-                      slugify)
+                      slugify, write_hardening_res, write_i18n_res)
 from .semantic import analyze
 
 DEFAULT_ALIAS = "sahl-release"
@@ -419,6 +420,7 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
                         src_dir, os.path.relpath(os.path.join(root, fn), extra))
                     os.makedirs(os.path.dirname(dest), exist_ok=True)
                     shutil.copy(os.path.join(root, fn), dest)
+    install_i18n_java(src_dir, cfg)
 
     res_dir = os.path.join(work, "res")
     drawable = os.path.join(res_dir, "drawable")
@@ -434,6 +436,9 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
         os.makedirs(os.path.dirname(_dest), exist_ok=True)
         with open(_dest, "w", encoding="utf-8") as f:
             f.write(_content)
+    # تحصين (allowBackup/cleartext) + strings.xml من locales
+    write_hardening_res(res_dir)
+    write_i18n_res(res_dir, cfg)
     manifest = os.path.join(work, "AndroidManifest.xml")
     with open(manifest, "w", encoding="utf-8") as f:
         f.write(release_manifest(package, app_name, permissions, icon_ref,

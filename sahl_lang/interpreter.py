@@ -407,6 +407,9 @@ class SahlTask:
                     self.future.set_exception(exc)
             finally:
                 local.current_task = None
+                # المهمة المنتهية ماتحتفظش بإغلاقها (بيئته ومتغيراته):
+                # ألف مهمة منتهية محفوظة في قائمة مايسربوش ذاكرة
+                self.thunk = None
         self.thread = threading.Thread(
             target=run_task, daemon=True, name=f"sahl-task-{self.name}")
         self.thread.start()
@@ -493,8 +496,10 @@ class Interpreter:
         self._ui_regions = []     # مناطق تفاعلية حية
         self._ui_tracking = []    # مناطق بتتبني دلوقتي (اعتماديات)
         self._dark_mode = False
+        self._i18n = {"config": None, "current": None}
         for name, fn in make_builtins(self.out, self._after, self._background,
-                      call_value=self._call_value).items():
+                      call_value=self._call_value,
+                      i18n_state=self._i18n).items():
             self.globals.set(name, ("builtin", fn))
         self.modules = make_modules(call_value=self._call_value)
         self.type_aliases = {}  # اسم_نوع -> نوع
@@ -1134,13 +1139,31 @@ class Interpreter:
                 bindings.setdefault(param, arg)
         return bindings
 
-    def fmt(self, v):
+    def fmt(self, v, _seen=None):
         if isinstance(v, SahlEnumValue):
             return f"{v.cls.name}.{v.member}"
-        if isinstance(v, SahlInstance) and v.cls.kind == "data":
-            inner = "، ".join(f"{k}: {self.fmt(val)}"
-                               for k, val in v.fields.items())
-            return f"{v.cls.name}({inner})"
+        if isinstance(v, (list, dict)) or (
+                isinstance(v, SahlInstance) and v.cls.kind == "data"):
+            # قيمة بتشير لنفسها تتعرض بـ «...» مش تداخل لا نهائي
+            if _seen is None:
+                _seen = set()
+            if id(v) in _seen:
+                return "..."
+            _seen = _seen | {id(v)}
+            if isinstance(v, SahlInstance):
+                inner = "، ".join(f"{k}: {self.fmt(val, _seen)}"
+                                   for k, val in v.fields.items())
+                return f"{v.cls.name}({inner})"
+            if isinstance(v, list):
+                return "[" + "، ".join(self.fmt(x, _seen) for x in v) + "]"
+            if v.get("__state"):
+                return f"<حالة: {self.fmt(v.get('__value'), _seen)}>"
+            if v.get("__region"):
+                return "<منطقة تفاعلية>"
+            if v.get("__recycling"):
+                return (f"<قائمة معاد تدويرها: "
+                        f"{len(v.get('__items') or [])} عنصر>")
+            return to_text(v)
         if isinstance(v, (SahlFuture, SahlTask, SahlChannel, SahlFlow)):
             return to_text(v)
         if isinstance(v, SahlRange):
@@ -1150,14 +1173,6 @@ class Interpreter:
         if isinstance(v, (SahlFunction, BoundMethod)):
             fn = v.fn if isinstance(v, BoundMethod) else v
             return f"<دالة {fn.name}>"
-        if isinstance(v, list):
-            return "[" + "، ".join(self.fmt(x) for x in v) + "]"
-        if isinstance(v, dict) and v.get("__state"):
-            return f"<حالة: {self.fmt(v.get('__value'))}>"
-        if isinstance(v, dict) and v.get("__region"):
-            return "<منطقة تفاعلية>"
-        if isinstance(v, dict) and v.get("__recycling"):
-            return f"<قائمة معاد تدويرها: {len(v.get('__items') or [])} عنصر>"
         return to_text(v)
 
 
@@ -1311,6 +1326,23 @@ class Interpreter:
             f"«{self.value_type_name(receiver)}»", line)
 
     def collection_op(self, op, receiver, args, line, name="مجموعة"):
+        # عدد قيم صارم: قيمة زايدة غلطة بتتقال، مش بتتبلع بصمت
+        _arity = {"length": (0, 0), "keys": (0, 0), "values": (0, 0),
+                  "upper": (0, 0), "lower": (0, 0), "trim": (0, 0),
+                  "reversed": (0, 0), "distinct": (0, 0), "sum": (0, 0),
+                  "avg": (0, 0), "first": (0, 0), "last": (0, 0),
+                  "split": (0, 1), "join": (0, 1), "any": (0, 1),
+                  "all": (0, 1), "count": (0, 1), "sorted": (0, 2),
+                  "startsWith": (1, 1), "endsWith": (1, 1),
+                  "contains": (1, 1), "replace": (2, 2),
+                  "map": (1, 1), "filter": (1, 1), "forEach": (1, 1),
+                  "reduce": (1, 2), "fold": (1, 2)}
+        if op in _arity:
+            lo, hi = _arity[op]
+            if not lo <= len(args) <= hi:
+                want = str(lo) if lo == hi else f"{lo} لـ {hi}"
+                raise SahlError(
+                    f"«{name}» بتاخد {want} قيمة، جالها {len(args)}", line)
         if op == "length":
             if isinstance(receiver, (list, str, dict, SahlRange)):
                 return len(receiver)
@@ -1335,8 +1367,14 @@ class Interpreter:
             if op == "trim":
                 return receiver.strip()
             if op == "split":
-                return receiver.split(to_text(args[0])) if args \
-                    else receiver.split()
+                if not args:
+                    return receiver.split()
+                sep = to_text(args[0])
+                if sep == "":
+                    raise SahlError(
+                        "«قسم» الفاصل ماينفعش يكون نص فاضي — "
+                        "قسم() من غير فاصل بتقسم على المسافات", line)
+                return receiver.split(sep)
             if not args:
                 raise SahlError(f"«{name}» بتاخد قيمة تقارن/تستبدل بيها", line)
             if op == "startsWith":
@@ -1353,16 +1391,16 @@ class Interpreter:
         items = self._as_items(receiver, line, name)
         fn = args[0] if args else None
         if op == "map":
-            if fn is None:
+            if not self._is_callable(fn):
                 raise SahlError("«حول» بتاخد دالة تحول كل عنصر", line)
             return [self._call_value(fn, [item], line) for item in items]
         if op == "filter":
-            if fn is None:
+            if not self._is_callable(fn):
                 raise SahlError("«صفي» بتاخد دالة شرط", line)
             return [item for item in items
                     if truthy(self._call_value(fn, [item], line))]
         if op == "forEach":
-            if fn is None:
+            if not self._is_callable(fn):
                 raise SahlError("«لكل» بتاخد دالة تتنفذ على كل عنصر", line)
             for index, item in enumerate(items):
                 self._call_value(fn, [item], line)
@@ -1383,9 +1421,14 @@ class Interpreter:
                 rest = items
             else:
                 raise SahlError("«اختزل» بتاخد دالة تجميع", line)
+            if not self._is_callable(func):
+                raise SahlError("«اختزل» بتاخد دالة تجميع", line)
             for item in rest:
                 acc = self._call_value(func, [acc, item], line)
             return acc
+        if op in ("any", "all", "count") and fn is not None and \
+                not self._is_callable(fn):
+            raise SahlError(f"«{name}» بتاخد دالة شرط اختيارية", line)
         if op == "any":
             if fn is None:
                 return any(truthy(item) for item in items)
@@ -1739,6 +1782,9 @@ class Interpreter:
                                strict=strict)
             if target.config is not None:
                 self.theme = target.config.theme
+                # ترجمات locales من sahl.json لترجمة()/بدل_اللغة
+                self._i18n["config"] = getattr(
+                    target.config, "locales", None)
             self._bind_trace(program)
             self.exec_block(program.stmts, self.globals)
         return self._guarded(go)
@@ -1852,16 +1898,49 @@ class Interpreter:
                 cls.permitted.append(child.name)
         return cls
 
-    def _values_equal(self, a, b):
+    def _values_equal(self, a, b, _seen=None):
+        # مساواة عميقة بنفس دلالات السطحي: صح != 1 حتى جوه قائمة
+        # أو قاموس ([1] == [صح] غلط زي صح == 1)، وأمان ضد قيم
+        # بتشير لنفسها (زوج شفناه قبل كده = متساوي مؤقتاً)
+        if isinstance(a, float) and a != a:
+            return False
+        if a is b:
+            return True
         if isinstance(a, bool) != isinstance(b, bool):
             return False
         if isinstance(a, SahlEnumValue) or isinstance(b, SahlEnumValue):
-            return a is b
-        if isinstance(a, SahlInstance) and isinstance(b, SahlInstance):
-            if a.cls.kind == "data" and a.cls is b.cls:
-                return a.fields.keys() == b.fields.keys() and all(
-                    self._values_equal(a.fields[k], b.fields[k]) for k in a.fields)
-            return a is b
+            return False
+        if isinstance(a, (list, dict)) or isinstance(b, (list, dict)) or (
+                isinstance(a, SahlInstance) and isinstance(b, SahlInstance)):
+            if _seen is None:
+                _seen = set()
+            pair = (id(a), id(b))
+            if pair in _seen:
+                return True
+            _seen = _seen | {pair}
+            if isinstance(a, list) and isinstance(b, list):
+                return len(a) == len(b) and all(
+                    self._values_equal(x, y, _seen) for x, y in zip(a, b))
+            if isinstance(a, dict) and isinstance(b, dict):
+                if len(a) != len(b):
+                    return False
+                rest = list(b.items())
+                for key, value in a.items():
+                    for i, (bkey, bvalue) in enumerate(rest):
+                        if self._values_equal(key, bkey, _seen) and \
+                                self._values_equal(value, bvalue, _seen):
+                            del rest[i]
+                            break
+                    else:
+                        return False
+                return True
+            if isinstance(a, SahlInstance) and isinstance(b, SahlInstance):
+                if a.cls.kind == "data" and a.cls is b.cls:
+                    return a.fields.keys() == b.fields.keys() and all(
+                        self._values_equal(a.fields[k], b.fields[k], _seen)
+                        for k in a.fields)
+                return False
+            return False
         return a == b
 
     def _match_pattern(self, pattern, value):
@@ -2380,11 +2459,15 @@ class Interpreter:
         if isinstance(obj, (SahlTask, SahlFuture)) and isinstance(key, str):
             task = obj if isinstance(obj, SahlTask) else obj.task
             if key in ("انتظر", "wait", "await", "نتيجة"):
-                return ("builtin", lambda a, line, o=obj:
-                        self._await_value(o, line))
+                def _wait(a, line, o=obj):
+                    check_arity(a, 0, "انتظر", line)
+                    return self._await_value(o, line)
+                return ("builtin", _wait)
             if key in ("الغ", "الغاء", "إلغاء", "cancel"):
-                return ("builtin", lambda a, line, o=obj:
-                        self._cancel_value(o, line))
+                def _cancel(a, line, o=obj):
+                    check_arity(a, 0, "الغ", line)
+                    return self._cancel_value(o, line)
+                return ("builtin", _cancel)
             if key in ("منتهية", "انتهت", "done", "isDone"):
                 return task.done if task else obj.future.done()
             if key in ("ملغاة", "isCancelled"):
@@ -2400,16 +2483,26 @@ class Interpreter:
                                    cancel_check=self._check_cancelled)
                 return ("builtin", _send)
             if key in ("استقبل", "receive"):
-                return ("builtin", lambda a, line, ch=obj: ch.receive(
-                    line, cancel_check=self._check_cancelled))
+                def _receive(a, line, ch=obj):
+                    check_arity(a, 0, "استقبل", line)
+                    return ch.receive(
+                        line, cancel_check=self._check_cancelled)
+                return ("builtin", _receive)
             if key in ("حاول_ابعت", "trySend"):
-                return ("builtin", lambda a, line, ch=obj:
-                        ch.try_send(a[0], line))
+                def _try_send(a, line, ch=obj):
+                    check_arity(a, 1, "حاول_ابعت", line)
+                    return ch.try_send(a[0], line)
+                return ("builtin", _try_send)
             if key in ("حاول_استقبل", "tryReceive"):
-                return ("builtin", lambda a, line, ch=obj:
-                        ch.try_receive(line))
+                def _try_receive(a, line, ch=obj):
+                    check_arity(a, 0, "حاول_استقبل", line)
+                    return ch.try_receive(line)
+                return ("builtin", _try_receive)
             if key in ("اقفل", "اغلق", "أغلق", "close"):
-                return ("builtin", lambda a, line, ch=obj: ch.close())
+                def _close(a, line, ch=obj):
+                    check_arity(a, 0, "اقفل", line)
+                    return ch.close()
+                return ("builtin", _close)
             if key in ("مقفولة", "closed", "isClosed"):
                 return obj.closed
             if key in ("طول", "حجم", "length", "size"):
@@ -2428,20 +2521,31 @@ class Interpreter:
                         on_emit=self._push_emitter)
                 return ("builtin", _collect)
             if key in ("اجمع_قائمة", "toList", "قائمة"):
-                return ("builtin", lambda a, line, fl=obj: fl.to_list(
-                    line, cancel_check=self._check_cancelled,
-                    on_emit=self._push_emitter))
-            if key in ("حول", "map"):
-                return ("builtin", lambda a, line, fl=obj: fl.map(a[0]))
-            if key in ("صفي", "filter"):
-                return ("builtin", lambda a, line, fl=obj: fl.filter(a[0]))
+                def _to_list(a, line, fl=obj):
+                    check_arity(a, 0, "اجمع_قائمة", line)
+                    return fl.to_list(
+                        line, cancel_check=self._check_cancelled,
+                        on_emit=self._push_emitter)
+                return ("builtin", _to_list)
+            if key in ("حول", "map", "صفي", "filter"):
+                def _derive(a, line, fl=obj, k=key):
+                    check_arity(a, 1, k, line)
+                    if not self._is_callable(a[0]):
+                        raise SahlError(
+                            f"«{k}» على تدفق بتاخد دالة، جالها "
+                            f"«{self.value_type_name(a[0])}»", line)
+                    return fl.map(a[0]) if k in ("حول", "map") \
+                        else fl.filter(a[0])
+                return ("builtin", _derive)
             raise SahlError(
                 f"التدفق مفيهوش «{key}»" + did_you_mean(
                     key, ["اجمع", "اجمع_قائمة", "حول", "صفي"]), line)
         if isinstance(obj, SahlEmitter) and isinstance(key, str):
             if key in ("ابث", "emit", "ابعت", "ارسال"):
-                return ("builtin", lambda a, line, em=obj:
-                        em.emit(a[0], line))
+                def _emit(a, line, em=obj):
+                    check_arity(a, 1, "ابث", line)
+                    return em.emit(a[0], line)
+                return ("builtin", _emit)
             raise SahlError(f"الباث مفيهوش «{key}» — استخدم ابث(قيمة)", line)
         if isinstance(obj, SahlClass):
             if key in obj.nested:

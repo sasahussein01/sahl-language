@@ -95,3 +95,29 @@ Game engine canvas, GPS+i18n+hardening, emulator proof round2, mutation/property
 
 ## 03:40 wave6 game engine done
 SurfaceView 60fps canvas, draw/touch/collision/sound/lifecycle, StarCatcher2 APK 201KB. +10 tests.
+
+## 03:43 wave6 GPS+i18n+hardening done
+Real GPS موقعي(callback) LocationManager + runtime permission flow
+(fine+coarse, onRequestPermissionsResult in generated activity),
+تابع_موقعي/اوقف_الموقع/اذن_الموقع, مركز_خريطة recenter; interpreter
+honest failure dict. i18n: sahl.json locales ar/en -> generated
+values/values-ar/values-en strings.xml (sahl_<md5(key)>), ترجمة()
+reads Android resources + embedded fallback table, {name}
+substitution, بدل_اللغة persisted + recreate + RTL/LTR flip,
+interpreter same semantics from project config. Hardening every
+APK (build+release): allowBackup=false + fullBackupContent=false +
+generated dataExtractionRules (exclude all) + usesCleartextTraffic=
+false + networkSecurityConfig (localhost only), WebView
+setAllowFileAccess/ContentAccess/FileURLs/Universal=false,
+mixed-content never, geolocation off, safe browsing, http->https
+upgrade, file/content blocked, intent scheme allowlist, https-only
+downloads, طلب_ويب/اجلب_رابط reject cleartext. maps-app uses GPS
+recenter + ar/en locales + language switch. tests/
+test_location_i18n.py +24 (incl. real maps APK build + aapt2
+binary manifest/resources verify: allowBackup=false,
+usesCleartextTraffic=false, ar/en strings). All 32 suites pass
+(4 transient parallel-edit fails rerun green; proof_apps maps
+tokens/honest updated to GPS reality). No git push.
+
+## 03:43 wave6 location/i18n/hardening done
+Real GPS, ar/en strings.xml i18n, allowBackup/cleartext/WebView hardening. Maps APK 201KB manifest verified. +24 tests, 32 suites pass.

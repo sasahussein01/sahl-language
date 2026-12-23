@@ -218,6 +218,19 @@ public final class SahlWeb {
             WebView w = new WebView(c);
             WebSettings s = w.getSettings();
             s.setJavaScriptEnabled(true);
+            // تحصين WebView: مفيش وصول لملفات الجهاز أو محتوى
+            // التطبيقات التانية من صفحات الويب، ومفيش محتوى مختلط
+            // http جوه https، والموقع الجغرافي للويب مقفول (الموقع
+            // الحقيقي بييجي من موقعي() بإذن صريح، مش من صفحة).
+            s.setAllowFileAccess(false);
+            s.setAllowContentAccess(false);
+            s.setAllowFileAccessFromFileURLs(false);
+            s.setAllowUniversalAccessFromFileURLs(false);
+            s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+            s.setGeolocationEnabled(false);
+            if (android.os.Build.VERSION.SDK_INT >= 26)
+                s.setSafeBrowsingEnabled(true);
+            WebView.setWebContentsDebuggingEnabled(false);
             s.setBuiltInZoomControls(true);
             s.setDisplayZoomControls(false);
             s.setLoadWithOverviewMode(true);
@@ -279,13 +292,29 @@ public final class SahlWeb {
                 @Override public boolean shouldOverrideUrlLoading(WebView view,
                         WebResourceRequest request) {
                     String url = request.getUrl().toString();
-                    if (url.startsWith("http://") || url.startsWith("https://"))
-                        return false;
-                    try {
-                        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        getContext().startActivity(i);
-                    } catch (Exception ignored) {}
+                    if (url.startsWith("https://")) return false;
+                    if (url.startsWith("http://")) {
+                        // cleartext مقفول في المانيفست: رقّي لـhttps
+                        // بدل صفحة خطأ (أغلب المواقع بتدعمه)
+                        view.loadUrl("https://" + url.substring(7));
+                        return true;
+                    }
+                    // مخططات خارجية مسموحة بس: صفحة ويب ماتقدرش
+                    // تفتح intent:// أو file:// أو مكونات تطبيقات
+                    String scheme = request.getUrl().getScheme();
+                    if (scheme != null && (scheme.equals("tel")
+                            || scheme.equals("mailto")
+                            || scheme.equals("sms")
+                            || scheme.equals("smsto")
+                            || scheme.equals("geo")
+                            || scheme.equals("market"))) {
+                        try {
+                            Intent i = new Intent(Intent.ACTION_VIEW,
+                                    Uri.parse(url));
+                            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            getContext().startActivity(i);
+                        } catch (Exception ignored) {}
+                    }
                     return true;
                 }
             });
@@ -696,9 +725,15 @@ public final class SahlWeb {
     static String normalize(Object raw) {
         String url = SahlRT.text(raw).trim();
         if (url.isEmpty()) return "about:blank";
-        if (url.startsWith("http://") || url.startsWith("https://")
-                || url.startsWith("about:") || url.startsWith("data:")
-                || url.startsWith("file://")) return url;
+        // تحصين: http المكشوف بيترقى https (cleartext مقفول في
+        // المانيفست)، وfile:// مرفوض — المتصفح مايقراش ملفات الجهاز
+        if (url.startsWith("http://"))
+            return "https://" + url.substring(7);
+        if (url.startsWith("file://") || url.startsWith("content://"))
+            return "about:blank";
+        if (url.startsWith("https://")
+                || url.startsWith("about:") || url.startsWith("data:"))
+            return url;
         if (url.contains(" ") || !url.contains(".")) {
             return "https://duckduckgo.com/?q=" + Uri.encode(url);
         }
@@ -748,6 +783,11 @@ public final class SahlWeb {
     // ---------- تنزيلات ----------
     static long download(Context c, String url, String disposition,
                          String mime, Browser br, boolean record) {
+        if (url == null || !url.startsWith("https://")) {
+            // تنزيل http المكشوف مرفوض (cleartext مقفول في المانيفست)
+            SahlUI.toast("التنزيل لازم يكون من رابط https آمن");
+            return -1;
+        }
         try {
             DownloadManager.Request req =
                     new DownloadManager.Request(Uri.parse(url));

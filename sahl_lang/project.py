@@ -52,6 +52,7 @@ class ProjectConfig:
     strict_mode: bool = False  # وضع_صارم: تحذيرات الأنواع تبقى أخطاء
     native: dict = None     # قسم native (JNI/C) مطبّع أو None
     security: dict = field(default_factory=lambda: {"pins": {}})
+    locales: dict = None    # {default, locales:{ar:{...},en:{...}}} أو None
     raw: dict = field(default_factory=dict)
 
     def to_dict(self):
@@ -61,7 +62,8 @@ class ProjectConfig:
                 "integrations": list(self.integrations),
                 "icon": self.icon, "assets": self.assets,
                 "وضع_صارم": self.strict_mode,
-                "native": self.native, "security": self.security}
+                "native": self.native, "security": self.security,
+                "locales": self.locales}
 
 
 def load_config(project_dir):
@@ -133,6 +135,8 @@ def load_config(project_dir):
     normalize_share_target(raw)
     cfg.native = parse_native_config(raw, project_dir)
     cfg.security = parse_security_config(raw)
+    from .i18n import parse_locales_config
+    cfg.locales = parse_locales_config(raw)
     return cfg
 
 
@@ -144,8 +148,10 @@ INTEGRATION_PERMISSIONS = {
     "اجلب_رابط": ["android.permission.INTERNET"],
     "weather": ["android.permission.INTERNET"],
     "طقس": ["android.permission.INTERNET"],
-    "location": ["android.permission.ACCESS_FINE_LOCATION"],
-    "موقع": ["android.permission.ACCESS_FINE_LOCATION"],
+    "location": ["android.permission.ACCESS_FINE_LOCATION",
+                 "android.permission.ACCESS_COARSE_LOCATION"],
+    "موقع": ["android.permission.ACCESS_FINE_LOCATION",
+             "android.permission.ACCESS_COARSE_LOCATION"],
     "camera": ["android.permission.CAMERA"],
     "كاميرا": ["android.permission.CAMERA"],
     "bluetooth": ["android.permission.BLUETOOTH_CONNECT"],
@@ -427,6 +433,10 @@ def normalize_permissions(permissions):
         mapped = PERMISSION_MAP.get(perm, perm)
         if mapped not in out:
             out.append(mapped)
+    # موقع دقيق بيعلن التقريبي معاه (اختيار الدقة في أندرويد 12+)
+    if "android.permission.ACCESS_FINE_LOCATION" in out and \
+            "android.permission.ACCESS_COARSE_LOCATION" not in out:
+        out.append("android.permission.ACCESS_COARSE_LOCATION")
     return out
 
 
@@ -455,6 +465,10 @@ def preview_metadata(path):
         "permissions": normalize_permissions(cfg.permissions if cfg else []),
         "hot_reload": cfg.hot_reload if cfg else {"enabled": False},
         "integrations": list(cfg.integrations) if cfg else [],
+        "locales": (sorted(cfg.locales["locales"])
+                    if cfg and cfg.locales else []),
+        "default_locale": (cfg.locales["default"]
+                           if cfg and cfg.locales else None),
         "screens": screens,
         "components": components,
         "icons": icon_names(program.stmts),
@@ -575,6 +589,82 @@ def _run_tool(cmd):
     return r
 
 
+# تحصين المانيفست (موجة 6): مفيش نسخ احتياطي لبيانات التطبيق
+# (allowBackup=false + قواعد استخراج بيانات صريحة بتستبعد كل
+# حاجة من النسخ السحابي والنقل بين الأجهزة)، ومفيش http مكشوف
+# (usesCleartextTraffic=false + إعداد أمان شبكة صريح، الاستثناء
+# الوحيد localhost للتطوير المحلي). الملفات دي بتتولد في res/xml
+# في كل بناء (build وrelease) بـ write_hardening_res.
+DATA_EXTRACTION_RULES_XML = """<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </device-transfer>
+</data-extraction-rules>
+"""
+
+NETWORK_SECURITY_CONFIG_XML = """<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>
+"""
+
+
+def write_hardening_res(res_root):
+    """ملفات res/xml للتحصين اللي المانيفست بيشاور عليها."""
+    xml_dir = os.path.join(res_root, "xml")
+    os.makedirs(xml_dir, exist_ok=True)
+    with open(os.path.join(xml_dir, "sahl_data_extraction_rules.xml"),
+              "w", encoding="utf-8") as f:
+        f.write(DATA_EXTRACTION_RULES_XML)
+    with open(os.path.join(xml_dir, "sahl_network_security_config.xml"),
+              "w", encoding="utf-8") as f:
+        f.write(NETWORK_SECURITY_CONFIG_XML)
+
+
+def write_i18n_res(res_root, cfg):
+    """strings.xml من locales في sahl.json (values/values-ar/values-en)."""
+    if cfg is None or not getattr(cfg, "locales", None):
+        return []
+    from .i18n import locale_resource_files
+    written = []
+    for rel, content in locale_resource_files(cfg.locales).items():
+        dest = os.path.join(res_root, rel)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with open(dest, "w", encoding="utf-8") as f:
+            f.write(content)
+        written.append(rel)
+    return written
+
+
+def install_i18n_java(src_dir, cfg):
+    """SahlI18nConfig.java مولّد فوق النسخة الافتراضية في runtime."""
+    if cfg is None or not getattr(cfg, "locales", None):
+        return False
+    from .i18n import generate_i18n_java
+    dest = os.path.join(src_dir, "com", "sahl", "runtime",
+                        "SahlI18nConfig.java")
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    with open(dest, "w", encoding="utf-8") as f:
+        f.write(generate_i18n_java(cfg.locales))
+    return True
+
+
 def manifest_xml(package, app_name, permissions, activity=".MainActivity",
                  icon="@drawable/ic_launcher", extra_top_level="",
                  extra_app_children="", activity_filters=""):
@@ -592,6 +682,11 @@ def manifest_xml(package, app_name, permissions, activity=".MainActivity",
         android:label="{label}"
         android:icon="{icon}"
         android:supportsRtl="true"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/sahl_data_extraction_rules"
+        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/sahl_network_security_config"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name="{activity}" android:exported="true"
             android:launchMode="singleTop"
@@ -880,6 +975,10 @@ public final class SahlGecko {
     private static String normalize(Object url) {
         String u = url == null ? "" : String.valueOf(url).trim();
         if (u.isEmpty()) return "about:blank";
+        // تحصين زي العارض المدمج: http بيترقى https وfile مرفوض
+        if (u.startsWith("http://")) return "https://" + u.substring(7);
+        if (u.startsWith("file://") || u.startsWith("content://"))
+            return "about:blank";
         if (!u.contains("://") && !u.startsWith("about:")
                 && !u.startsWith("data:")) {
             u = "https://" + u;
@@ -1352,6 +1451,10 @@ def build_apk(source_path, out_apk, package=None, extra_java_dirs=None,
         with open(gen_sec, "w", encoding="utf-8") as f:
             f.write(generate_security_java(cfg.security["pins"]))
         print("تثبيت شهادة: " + "، ".join(sorted(cfg.security["pins"])))
+    if install_i18n_java(src_dir, cfg):
+        print("ترجمات locales: " + "، ".join(
+            sorted(cfg.locales["locales"]))
+            + f" (الافتراضية {cfg.locales['default']})")
 
     res_dir = os.path.join(work, "res", "drawable")
     os.makedirs(res_dir)
@@ -1364,6 +1467,9 @@ def build_apk(source_path, out_apk, package=None, extra_java_dirs=None,
         os.makedirs(os.path.dirname(_dest), exist_ok=True)
         with open(_dest, "w", encoding="utf-8") as f:
             f.write(_content)
+    # تحصين (allowBackup/cleartext) + strings.xml من locales
+    write_hardening_res(os.path.join(work, "res"))
+    write_i18n_res(os.path.join(work, "res"), cfg)
 
     # ---- فك الـAARs وتجميع أجزاء الربط ----
     compile_jars, runtime_jars = [], []

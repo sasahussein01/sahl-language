@@ -44,6 +44,57 @@ def is_stdlib_module(name):
     return canonical_module(name) in STDLIB_MODULES
 
 
+def _sahl_equal(a, b):
+    """مساواة سهل (صح != 1) لقوائم المكتبة — بايثون بتساويهم."""
+    if isinstance(a, bool) != isinstance(b, bool):
+        return False
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(
+            _sahl_equal(x, y) for x, y in zip(a, b))
+    if isinstance(a, dict) and isinstance(b, dict):
+        return len(a) == len(b) and all(
+            k in b and _sahl_equal(v, b[k]) for k, v in a.items())
+    return a == b
+
+
+def _list_items(args, name, line):
+    _need(args, 1, 2, name, line)
+    if not isinstance(args[0], (list, str)):
+        raise SahlError(f"الدالة «{name}» بتاخد قائمة، جالها "
+                        f"{type(args[0]).__name__}", line)
+    return list(args[0])
+
+
+def _list_sum(args, name, line):
+    # زي SahlRT.sum في APK وزي صح + 1 في اللغة: المنطقي بيتحسب
+    # 1/0، وغير الأرقام خطأ عربي (مش تسرب TypeError)
+    total = 0
+    for item in _list_items(args, name, line):
+        if not isinstance(item, (int, float)):
+            raise SahlError(f"«{name}» بيجمع أرقام بس", line)
+        total += item
+    return total
+
+
+def _sort_key(value):
+    if isinstance(value, bool):
+        return (2, int(value))
+    if isinstance(value, (int, float)):
+        return (0, value)
+    return (1, to_text(value))
+
+
+def _split_text(args, line):
+    _need(args, 1, 2, "قسم", line)
+    if len(args) == 1:
+        return to_text(args[0]).split()
+    sep = to_text(args[1])
+    if sep == "":
+        raise SahlError("«قسم» الفاصل ماينفعش يكون نص فاضي — "
+                        "قسم(نص) من غير فاصل بتقسم على المسافات", line)
+    return to_text(args[0]).split(sep)
+
+
 def _chat_title(value):
     s = " ".join(to_text(value).split())
     return s[:42].rstrip() + "…" if len(s) > 42 else s
@@ -525,7 +576,7 @@ def make_modules(call_value=None):
             "عشوائي": lambda a, line: random.randint(int(a[0]), int(a[1])) if len(a) > 1 else random.random(),
         },
         "نصوص": {
-            "قسم": lambda a, line: to_text(a[0]).split(to_text(a[1])) if len(a) > 1 else to_text(a[0]).split(),
+            "قسم": _split_text,
             "وصل": lambda a, line: to_text(a[1] if len(a) > 1 else "").join(to_text(x) for x in a[0]),
             "كبير": lambda a, line: to_text(a[0]).upper(),
             "صغير": lambda a, line: to_text(a[0]).lower(),
@@ -536,14 +587,22 @@ def make_modules(call_value=None):
             "ينتهي_ب": lambda a, line: to_text(a[0]).endswith(to_text(a[1])),
         },
         "قوائم": {
-            "رتب": lambda a, line: sorted(a[0]),
-            "اعكس": lambda a, line: list(reversed(a[0])),
-            "مجموع": lambda a, line: sum(a[0]),
-            "متوسط": lambda a, line: sum(a[0]) / len(a[0]) if a[0] else 0,
+            # نفس دلالات طرق المجموعات: فرز مختلط الأنواع بمفتاح
+            # سهل، مجموع أرقام بس (صح مش 1)، ومساواة سهل في فيه/شيل
+            "رتب": lambda a, line: sorted(
+                _list_items(a, "رتب", line), key=_sort_key),
+            "اعكس": lambda a, line: list(
+                reversed(_list_items(a, "اعكس", line))),
+            "مجموع": lambda a, line: _list_sum(a, "مجموع", line),
+            "متوسط": lambda a, line: (
+                _list_sum(a, "متوسط", line) / len(a[0]) if a[0] else 0),
             "اول": lambda a, line: a[0][0] if a[0] else None,
             "اخر": lambda a, line: a[0][-1] if a[0] else None,
-            "شيل": lambda a, line: [x for x in a[0] if x != a[1]],
-            "فيه": lambda a, line: a[1] in a[0],
+            "شيل": lambda a, line: [
+                x for x in _list_items(a, "شيل", line)
+                if not _sahl_equal(x, a[1])],
+            "فيه": lambda a, line: any(
+                _sahl_equal(x, a[1]) for x in _list_items(a, "فيه", line)),
         },
 
         "تصميم": {
