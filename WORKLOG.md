@@ -178,3 +178,6 @@ Calendar, file IO, CSV/XML/ZIP, images, PDF, charts, DI, store, typed nav. APK d
 
 ## 05:10 wave8 started
 Music crash fix, version 1.0 + rebuild dist + full count, reflection/serialization/Result, docs final.
+
+## 05:12 wave8 docs done
+README/coverage/roadmap/CHANGELOG/learn/comparison/AGENTS final, 18 guide snippets verified.

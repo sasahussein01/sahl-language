@@ -8,8 +8,9 @@
 واجهة Material 3 هادية تلقائياً · أيقونات Material رسمية · حركة وLottie · صلاحيات وAPIs الهاتف بعمق
 
 [![Tests](https://img.shields.io/badge/tests-__TEST_COUNT__%20passing-2F6B45)](#)
-[![APK](https://img.shields.io/badge/Yawmy%20APK-152KB-2F6B45)](#)
-[![Studio](https://img.shields.io/badge/Sahl%20Studio-85KB-2F6B45)](#)
+[![APK](https://img.shields.io/badge/Yawmy%20APK-267KB-2F6B45)](#)
+[![Studio](https://img.shields.io/badge/Sahl%20Dev%20Studio-193KB-2F6B45)](#)
+[![Version](https://img.shields.io/badge/version-1.0.0-2F6B45)](#)
 
 </div>
 
@@ -22,36 +23,96 @@
 
 ## جديد في 1.0 — لغة مكتملة وتزامن وتبعيات مربوطة وإصدار إنتاجي
 
+الإصدار `1.0.0` اتبنى على ثماني موجات موثقة في `CHANGELOG.md`
+و`WORKLOG.md`. اللي تحت ملخص النتيجة النهائية، مش وعود:
+
 - **__TEST_COUNT__ اختبار ناجح** (العدد النهائي يُستبدل بعد
-  التحقق الأخير؛ كان 787 عند نهاية موجة 2). سجل كامل من 0.2:
-  `CHANGELOG.md`.
+  التحقق الأخير؛ كان 787 عند نهاية موجة 2 وعدّى الألف في
+  موجة 4). سجل كامل من 0.2: `CHANGELOG.md`.
 - **قلب لغة:** معاملات افتراضية ومسماة، أمان فراغ `?.` و`?:`،
   مدى `1..3`، تضمين نصي `"$اسم"`، عمليات مجموعات
   (`صفي/حول/اختزل/مرتبة`)، أصناف مختومة، امتدادات، تعليقات
-  `@وسم`، حدود نوع وتباين منتج/مستهلك، و`طابق` كتعبير.
+  `@وسم`، حدود نوع وتباين منتج/مستهلك، `طابق` كتعبير،
+  شرائح `ق[1:3]`، شرطي `شرط ? أ : ب`، قوة `**`، و`ثابت`
+  مفروض فعلاً.
 - **تزامن منظم:** `نطاق_متزامن` و`اطلق` و`الغاء` و`مهمة`
   و`قناة` و`تدفق`، ووضع صارم `#صارم`، وأخطاء بسطر وعمود
   واقتراح «قصدك كذا؟» ومكدس نداء عربي.
-- **مكتبات وأدوات:** جيسون/تعبيرات/تشفير/شبكة في المفسر وAPK
-  بنفس الدلالات، REPL وLSP وإضافة VS Code وكاش تزايدي،
-  و15 برنامج أمثلة في `examples/programs/`.
-- **واجهة:** حالة إعلانية ومنطقة تفاعلية، قائمة معاد تدويرها،
-  تنقل بمكدس رجوع، ألوان نظام Material You ووضع ليلي وإمكانية
-  وصول — مثال `examples/showcase` (release ‏73KB بعد R8).
+- **مكتبات:** جيسون/تعبيرات/تشفير/شبكة، تقويم عربي، ملفات
+  خاصة بالتطبيق، CSV/XML/ZIP، صور، PDF، رسوم بتسميات،
+  حقن تبعيات ومخزن حالة، وتنقل بمعاملات مكتوبة النوع،
+  ونوع نتيجة نجاح/فشل ومناطق زمنية IANA وإطار اختبار
+  مدمج وانعكاس وتسلسل تلقائي للأصناف وتحقق بالتعليقات
+  `@تحقق` — في المفسر وAPK بنفس الدلالات. التفاصيل:
+  `docs/stdlib.md` و`docs/stdlib-wave7.md`.
+- **أندرويد بعمق:** متصفح WebView كامل (تبويبات ومجموعات
+  ومتخفي وسجل ومفضلة وتنزيلات وبحث في الصفحة) وخيار
+  GeckoView مربوط كبرهان بناء (~94MB، مش متجرب على جهاز)،
+  GPS حقيقي `موقعي(...)`، ترجمة ar/en لموارد `strings.xml`
+  حقيقية، ويدجت وخدمة أمامية وعمل مجدول وإشعارات غنية
+  وروابط عميقة وهدف مشاركة وبصمة حيوية وSAF، محرك لعبة
+  Canvas 2D بحلقة 60fps، وتحصين افتراضي لكل APK
+  (`allowBackup=false` ومنع http المكشوف وWebView مقيد).
+- **ذكاء وشبكة:** عميل ذكاء OpenAI-compatible بتدفق SSE
+  وإعادة محاولة (المفتاح من تخزين آمن/بيئة بس)، مقبس ويب
+  WebSocket، وتخزين آمن AES-GCM بـAndroidKeyStore وتثبيت
+  شهادة وSBOM بصيغة CycloneDX. gRPC مش مدعوم، ومعلن.
 - **تبعيات حقيقية:** ربط Maven/AAR من `deps --fetch` مع حل
-  متعدي وقفل بصمات وكاش أوفلاين؛ إثبات Lottie الرسمية 6.5.2
-  في `examples/lottie-proof` (APK ‏7.62MB، فحص dex من غير
-  تشغيل جهاز). و`sahlc.py release` توقيع بمفتاحك وR8 ومحاولة
-  AAB صريحة النتيجة.
-- **أداء موثق بصراحة:** Java المولدة سريعة (fib ‏5.9ms على JVM
-  سطح مكتب)، والمفسر بطيء ومعلن، وتجميع النصوص نقطة ضعف —
-  الأرقام في `docs/benchmarks.md`.
+  متعدي وقفل بصمات وكاش أوفلاين، وجسور CameraX وMedia3
+  وRoom وWorkManager فوق تبعياتها المثبتة. إثبات Lottie
+  الرسمية 6.5.2 في `examples/lottie-proof` (APK ‏7.62MB،
+  فحص dex من غير تشغيل جهاز)، وإثبات AndroidX الأربعة
+  8.71MiB في `build/` بس. مفيش annotation processing ولا
+  Gradle metadata — الحل من POM.
+- **أدوات:** REPL وLSP وإضافة VS Code، مصحح مفسر بنقاط
+  توقف، محلل أداء، تغطية اختبارات، حزم مكتبات محلية
+  (`publish`/`add`)، كاش تزايدي، و25 برنامج أمثلة
+  (`examples/programs/` و`examples/programs2/`).
+- **إصدار إنتاجي:** `sahlc.py release` توقيع بمفتاحك (كلمة
+  السر من البيئة بس) وR8 حقيقي وتقرير حجم وبصمة، وAAB
+  حقيقي بـbundletool لما يكون متاح (اتثبت على Showcase).
+- **أداء موثق بصراحة:** Java المولدة سريعة (fib(25) ‏6.2ms
+  على JVM سطح مكتب)، والمفسر بطيء ومعلن رغم إنه اتسرع
+  حوالي الضعف في موجة 4 — الأرقام في `docs/benchmarks.md`.
+- **تحقق محاكي:** تطبيقات اتثبتت واتفتحت واتصورت على محاكي
+  أندرويد 28 في جولات موثقة (`docs/emulator-proof.md`) —
+  ده برهان محاكي بمحاكاة برمجية، مش برهان هاتف حقيقي.
 - **اتعلم بسرعة:** `docs/learn-in-30-minutes.md` (كل أمثلته
-  متشغلة بالمفسر)، والمقارنة الصريحة مع Java وKotlin وFlutter
-  في `docs/comparison.md`، والتغطية الكاملة في `docs/coverage.md`.
-  الحدود اللي لسه قائمة (GeckoView وNative وDebugger وغيرها)
-  في `docs/roadmap.md` — أقسام الإصدارات القديمة تحت تاريخ،
+  متشغلة بالمفسر)، والمقارنة الصريحة مع Java وKotlin
+  وFlutter في `docs/comparison.md`، والتغطية الكاملة في
+  `docs/coverage.md`، والحدود اللي لسه قائمة بصراحة في
+  `docs/roadmap.md`. أقسام الإصدارات القديمة تحت تاريخ،
   وحدودها اتجاوزها 1.0 في بنود مذكورة فوق.
+
+### تطبيقات إثبات 1.0 — أحجام حقيقية من `dist/`
+
+الأحجام مقاسة من ملفات `dist/` الحالية (2026-12-23)، وكلها
+مكتوبة بسهل بس من غير Java/Kotlin في كود التطبيق. نسخ
+release بـR8 في `dist/release/` وتفاصيلها في
+`docs/release-sizes.md`.
+
+| التطبيق | المصدر | APK | بيُثبت |
+|---|---|---|---|
+| سهل برو | `examples/pro_app.sahl` | 62KB | واجهة وصلاحيات وإشعارات وحفظ |
+| مصروفاتي | `examples/expenses.sahl` | 205KB | تطبيق كامل بملف واحد وحفظ دائم |
+| استوديو سهل | `studio-src/` (Java) | 86KB | كتابة وتشغيل وتصدير من الموبايل |
+| بنك سهل | `examples/bank` | 230KB | تخزين آمن وبصمة حيوية |
+| موسيقى سهل | `examples/music` | 152KB | مشغل صوت وقوائم |
+| خرائط سهل | `examples/maps-app` | 160KB | خريطة وGPS وترجمة ar/en |
+| معرض سهل | `examples/showcase` | 181KB (release ‏74KB) | حالة تفاعلية وقائمة معاد تدويرها وتنقل |
+| متصفح سهل | `examples/browser` | 193KB | WebView كامل بتبويبات وسجل وتنزيلات |
+| استوديو سهل برو | `examples/dev-studio` | 193KB | محرر وترمينال وإكمال وتشخيص |
+| متجر سهل | `examples/store` | 193KB | منتجات وبحث وسلة وحوار شراء |
+| ملفات سهل | `examples/files` | 193KB | ملفات وبحث واختيار ومشاركة |
+| صياد النجوم | `examples/game` | 197KB | لعبة 2D أشكال وتصادم ونقاط |
+| طقس سهل | `examples/weather-app` | 230KB | Open-Meteo حقيقي وGPS ورسوم |
+| ملاحظات برو | `examples/notes-pro` | 234KB | بحث ووسوم وتثبيت وحفظ آمن |
+| يومي | `examples/large-app` | 267KB | 9 صفحات: مصروفات ومهام وملاحظات وتحليلات |
+| نور | `examples/ai-chat` | 501KB | محادثة ذكاء (ردود محلية؛ الحقيقي بمفتاحك) |
+
+براهين بناء مش في `dist/` عشان حجمها: Lottie الرسمية
+7.62MB، AndroidX الأربعة 8.71MiB، وGeckoView حوالي 94MB —
+كلها فحص dex/مانيفست، مش تشغيل على جهاز حقيقي.
 
 ## جديد في 0.7 — قلب لغة كامل وتبعيات وأمثلة إثبات
 
@@ -162,7 +223,7 @@ python3 sahlc.py gallery                    # معرض مكونات
 عندك طريقتين، والاتنين شغالين:
 
 ### الطريقة الأولى: من موبايلك (استوديو سهل) — من غير كمبيوتر
-1. ثبّت **SahlStudio.apk** (85KB).
+1. ثبّت **SahlStudio.apk** (86KB) أو **SahlDevStudio.apk** (193KB، محرر وترمينال وإكمال).
 2. اكتب كودك في المحرر، أو اختار مثال جاهز.
 3. اضغط **تشغيل**: البرنامج بيشتغل فوراً في المعاينة والمخرجات.
 4. اضغط **بناء APK**: بيجهز مشروع فيه كودك وملف GitHub Actions.
@@ -219,7 +280,7 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
     }
 }
 ```
-المثال الكامل في `examples/pro_app.sahl` وبيتبني APK حجمه **61KB بس**.
+المثال الكامل في `examples/pro_app.sahl` وبيتبني APK حجمه **62KB بس**.
 
 ## اللغة
 
@@ -259,42 +320,72 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
    مكتبة تشغيل `com.sahl.runtime` (واجهة M3 + APIs)، وبعدين أدوات
    أندرويد الرسمية تبني APK موقّع جاهز للتثبيت.
 4. الأداء: الكود المتحول Java أصلي بيشتغل على ART زي أي تطبيق،
-   والمكتبة صغيرة (APK كامل 61KB). أجزاء السرعة القصوى طريقها JNI/C++
-   من نفس المكتبة — دي خطوة جاية في الخطة، مش موجودة دلوقتي.
+   والمكتبة صغيرة (APK كامل 62KB). أجزاء السرعة القصوى ليها جسر
+   Native/JNI (`ناتيف("add", 20, 22)`) — بNDK كامل، ومن غيره
+   freestanding من غير libc، وده معلن في `docs/native-security.md`.
 
 ## الملفات
 
-- `sahl.py` — المفسر (Lexer + Parser + Interpreter + REPL)
-- `transpiler.py` — محوّل سهل → Java/Android
-- `sahlc.py` — مترجم CLI: `run` / `build` (APK) / `export` (GitHub Actions)
-- `runtime/` — مكتبة تشغيل أندرويد (Material 3 UI + أيقونات + APIs)
-- `studio-src/` — استوديو سهل (محرر + مفسر Java + معاينة + تصدير)
-- `examples/` — `expenses.sahl` تطبيق «مصروفاتي» كامل، `pro_app.sahl`، آلة حاسبة، لعبة تخمين، مهام
-- `tests/` — 40 اختبار: `python3 tests/test_sahl.py`
-- `dist/` — APKs جاهزة: `SahlPro.apk` و`SahlStudio.apk`
+- `sahl_lang/` — المترجم مقسم وحدات: lexer وparser وفحص دلالي
+  ومفسر ومولد Java ونظام مشاريع وتبعيات وإصدار وأدوات
+- `sahl.py` / `sahlc.py` / `transpiler.py` — مداخل CLI:
+  `run` و`build` و`release` و`all` و`doctor` و`check` و`deps`
+  و`fmt` و`lint` و`test` و`debug` و`profile` و`coverage`
+  و`publish`/`add` و`repl` و`lsp` و`sbom` و`export`
+- `stdlib/` — مكتبات سهل القياسية، و`integrations/` تكاملات
+  APIs، و`design/` نظام التصميم، و`templates/` قوالب مشاريع
+- `examples/` — تطبيقات إثبات شجرة كاملة و25 برنامج أمثلة
+  وبراهين Lottie وAndroidX وGeckoView وNative وMCP
+- `tests/` — 35 مجموعة اختبار؛ العدد النهائي فوق
+- `docs/` — دليل 30 دقيقة ومقارنة وتغطية وخارطة طريق وقياسات
+  وبرهان محاكي وأدلة متصفح ولعبة وموقع وترجمة ومكتبات
+- `dist/` — APKs جاهزة، و`dist/release/` نسخ R8 موقعة
+- `AGENTS.md` — دليل أي وكيل يبني بسهل من غير أخطاء متكررة
+- `SPEC.md` — المواصفة الكاملة، و`CHANGELOG.md` سجل الإصدارات
 
 ## حدود صريحة وخطوات جاية
 
-- دي نسخة 0.4 (اللي قبلها 0.3 كانت: فيها أصناف (`صنف`) ومعالجة أخطاء (`حاول/امسك/اخيرا`) ومكتبات (`استورد رياضيات/نصوص/قوائم/وقت`) ودوال مجهولة وتلميحات أنواع وشغل غير متزامن (`بعد/خلفية`) وشريط تقدم ومفتاح. لسه مفيش وراثة ولا generics كاملة ولا مكتبات خارجية من الإنترنت. المواصفة الكاملة في `SPEC.md`.
-- مكوّن `متحرك` مشغّل Lottie مبسط مدمج (حركة هادية جاهزة)،
-  مش مكتبة Lottie الكاملة — دمجها خطوة جاية.
-- التوقيع بمفتاح تجريبي؛ للنشر على المتجر محتاج مفتاحك الخاص.
-- الخطة: JNI/Native للأداء الأقصى، كلاسات، مكتبات، وضع ليلي،
-  ومحرر أذكى في الاستوديو (تلوين كود وإكمال تلقائي).
+- مفيش VPN (البروكسي مش VPN)، ومفيش محرك 3D ولا فيزياء ولا
+  لمس متعدد (Canvas 2D بس)، ومفيش بوابة دفع حقيقية ولا سجل
+  حزم شبكي ولا مصمم واجهة بصري، وgRPC مش مدعوم.
+- ربط Maven من POM بس: مفيش annotation processing (Hilt
+  وDAO Room المولّد) ولا Gradle metadata، و`release` لسه
+  مش بيربط تبعيات خارجية.
+- براهين المكتبات الكبيرة (Lottie وAndroidX وGeckoView)
+  بناء وفحص dex، مش تشغيل على هاتف حقيقي؛ وبرهان المحاكي
+  على أندرويد 28 بمحاكاة برمجية مش بديل عن تجربة موبايلك.
+- المفسر بطيء (للمعاينة والتعلم والاختبار)؛ الأداء الحقيقي
+  في APK المترجم. المصحح والمحلل والتغطية على المفسر بس.
+- التوقيع الافتراضي بمفتاح تجريبي؛ للنشر على المتجر استخدم
+  `release` بمفتاحك الخاص.
+- القائمة الكاملة وترتيب الشغل المقترح: `docs/roadmap.md`.
 
 ## English summary
 
-**Sahl** is an Egyptian-Arabic programming language that builds real
-Android APKs. Write apps with Arabic keywords, get a calm Material 3 UI
-with official Material Symbols icons, motion and a Lottie-style
-component by default, plus deep Android APIs (vibration, notifications,
-device info, storage, sharing, runtime permissions) — all through
-official Android APIs and permissions. Run instantly in **Sahl Studio**
-on your phone, export a project, and build a signed APK on GitHub
-Actions without a computer, or use the `sahlc.py` compiler CLI locally.
-Sample APKs are 61-68KB; Studio is 85KB. v0.4 adds multi-file projects, navigation/dialogs/components DSL, themes, scaffolder, stdlib modules, integrations and a large multi-page sample app; v0.3 added classes, try/catch/finally, throw, imports (math/strings/lists/time stdlib), lambdas, type hints, async (after/background), progress bar and switch UI. Full spec in SPEC.md. Honest limits: no language can
-exceed Android OS limits or bypass user permission consent; JNI/native
-bridges, classes and full Lottie are on the roadmap.
+**Sahl 1.0** is an Egyptian-Arabic programming language that builds
+real Android APKs. Write apps with Arabic keywords, get a calm
+Material 3 UI with official Material Symbols icons, motion, RTL and
+ar/en localization by default, plus deep Android APIs (full WebView
+browser with optional GeckoView proof, GPS, widget, foreground
+service, scheduled work, rich notifications, deep links, share
+target, biometrics, SAF, 2D game canvas, secure KeyStore storage,
+certificate pinning) — all through official Android APIs and user
+permission consent. The language has default/named parameters, null
+safety, ranges, string interpolation, collection operations, sealed
+classes, extensions, annotations, generics with bounds and variance,
+match expressions, structured concurrency with channels and flow, and
+a strict mode. Maven/AAR dependencies really link (transitive POM
+resolution, lockfile hashes, offline cache) with CameraX/Media3/Room/
+WorkManager bridges; proof APKs run 62–267KB without heavy
+dependencies (Noor 501KB with font/assets; official Lottie proof
+7.62MB). Tools include REPL, LSP, VS Code extension, interpreter
+debugger/profiler/coverage, local packages, R8 release signing with
+real AAB when bundletool is present, and an SBOM command. Honest
+limits: no language exceeds Android OS limits or bypasses permission
+consent; no VPN, no 3D/physics, no annotation processing or Gradle
+metadata, no gRPC, Android only, and the interpreter is slow by
+design admission — compiled Java is the performance path. Full spec
+in SPEC.md, coverage in docs/coverage.md, roadmap in docs/roadmap.md.
 
 ## التراخيص
 أيقونات Material Symbols من Google بترخيص Apache-2.0.
