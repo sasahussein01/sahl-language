@@ -71,3 +71,6 @@ Bank (secure+biometric), music, maps apps APK 149-157KB + MCP server example ver
 
 ## 02:31 wave4 android-plus done
 Widget, foreground service, JobScheduler, rich notifications, deep links, share target, biometric, clipboard/SAF. APK manifest verified. +31 tests, 23 suites pass.
+
+## 02:39 wave4 perf/fuzz done
+Interpreter 2.14x fib, 2.5x loop; 5000 fuzz zero crashes; differential 270/270; 4 bugs fixed. >=1030 checks 25 suites.

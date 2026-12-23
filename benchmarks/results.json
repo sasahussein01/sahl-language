@@ -1,12 +1,12 @@
 {
-  "date": "2026-12-23 00:14 UTC",
+  "date": "2026-12-23 00:36 UTC",
   "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
   "python": "3.12.3",
   "cpus": 4,
   "loadavg": [
-    1.53564453125,
-    2.96875,
-    2.16015625
+    1.67138671875,
+    2.16943359375,
+    2.32470703125
   ],
   "quick": false,
   "reps_median_of": 5,
@@ -15,43 +15,43 @@
       "key": "fib",
       "label": "فيبوناتشي تكراري",
       "size": 25,
-      "sahl_interp_ms": 4072.23415999988,
-      "python_ms": 12.819353000168121,
+      "sahl_interp_ms": 1902.072230000158,
+      "python_ms": 12.405000000399014,
       "result": 75025,
-      "java_generated_ms": 5.921007
+      "java_generated_ms": 6.1754
     },
     {
       "key": "loop",
       "label": "حلقة حسابية",
       "size": 1000000,
-      "sahl_interp_ms": 6075.176223999961,
-      "python_ms": 95.25279299987233,
+      "sahl_interp_ms": 2429.0351399999963,
+      "python_ms": 97.15305800000351,
       "result": 999998,
-      "java_generated_ms": 92.199114
+      "java_generated_ms": 84.492975
     },
     {
       "key": "sort",
       "label": "توليد وفرز قائمة",
       "size": 20000,
-      "sahl_interp_ms": 227.0402159999776,
-      "python_ms": 8.632422000118822,
+      "sahl_interp_ms": 117.99192299986316,
+      "python_ms": 8.479221000015968,
       "result": 149774,
-      "java_generated_ms": 17.48888
+      "java_generated_ms": 20.755048
     },
     {
       "key": "string",
       "label": "بناء نص بالتجميع",
       "size": 20000,
-      "sahl_interp_ms": 156.19873399987227,
-      "python_ms": 1.0488759999134345,
+      "sahl_interp_ms": 56.11886799988497,
+      "python_ms": 1.2076349999006197,
       "result": 60000,
-      "java_generated_ms": 1.664852
+      "java_generated_ms": 2.344022
     }
   ],
   "startup_proxy": {
-    "python_empty_ms": 27.056646999881195,
-    "sahl_hello_ms": 164.22893099979774,
-    "java_hello_ms": 37.989174999893294,
+    "python_empty_ms": 48.225887999706174,
+    "sahl_hello_ms": 162.67123099987657,
+    "java_hello_ms": 37.32566799999404,
     "apks": {
       "Showcase.apk": {
         "apk_bytes": 180963,

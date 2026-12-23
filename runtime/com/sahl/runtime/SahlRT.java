@@ -112,8 +112,11 @@ public final class SahlRT {
         return (long) Math.floor(num(a) / num(b));
     }
     public static Object mod(Object a, Object b) {
-        if (num(b) == 0) throw new RuntimeException("قسمة على صفر!");
-        return norm(num(a) % num(b));
+        // باقي أرضي (floor-mod) زي المفسر و// بالضبط: إشارة الناتج
+        // من إشارة المقسوم عليه، مش باقي Java الخام (-7 % 3 = 2)
+        double x = num(a), y = num(b);
+        if (y == 0) throw new RuntimeException("قسمة على صفر!");
+        return norm(x - Math.floor(x / y) * y);
     }
     public static Object neg(Object a) { return norm(-num(a)); }
 

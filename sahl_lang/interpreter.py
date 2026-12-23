@@ -21,6 +21,7 @@ INIT_NAMES = ("انشئ", "بناء")
 _MISSING = object()  # علامة «مش موجود» لبحث القاموس من غير استثناء
 # أنواع عقد تمنع إعادة استخدام نطاق الحلقة بين اللفات: تعريف جديد في
 # النطاق (let) أو التقاط النطاق في إغلاق/مهمة (lambda/fun/class/launch)
+_MAX_SEQUENCE = 10_000_000  # سقف طول نص/قائمة من تجميع/تكرار (حماية ذاكرة)
 _NO_REUSE_KINDS = frozenset(
     ("let", "fun", "class", "lambda", "scope", "scope_expr", "launch",
      "await"))
@@ -2019,6 +2020,10 @@ class Interpreter:
                                 val = self._binop(op[:-1], cur, val, line)
                         elif op == "+=" and type(cur) is str and \
                                 type(val) is str:
+                            if len(cur) + len(val) > _MAX_SEQUENCE:
+                                raise SahlError(
+                                    "النص الناتج كبير قوي "
+                                    "(أكتر من 10 مليون حرف)", line)
                             val = cur + val
                         else:
                             val = self._binop(op[:-1], cur, val, line)
@@ -2622,6 +2627,9 @@ class Interpreter:
                     return int(r) if type(r) is float and r.is_integer() \
                         else r
             elif op == "+" and type(lv) is str and type(rv) is str:
+                if len(lv) + len(rv) > _MAX_SEQUENCE:
+                    raise SahlError(
+                        "النص الناتج كبير قوي (أكتر من 10 مليون حرف)", line)
                 return lv + rv
             return self._binop(op, lv, rv, line)
         if kind in ("call", "safe_call"):
@@ -3113,10 +3121,29 @@ class Interpreter:
         try:
             if op == "+":
                 if isinstance(a, str) or isinstance(b, str):
-                    return self.fmt(a) + self.fmt(b)
+                    left, right = self.fmt(a), self.fmt(b)
+                    if len(left) + len(right) > _MAX_SEQUENCE:
+                        raise SahlError(
+                            "النص الناتج كبير قوي (أكتر من 10 مليون حرف)",
+                            line)
+                    return left + right
+                if type(a) is list and type(b) is list and \
+                        len(a) + len(b) > _MAX_SEQUENCE:
+                    raise SahlError(
+                        "القائمة الناتجة كبيرة قوي (أكتر من 10 مليون عنصر)",
+                        line)
                 return a + b
             if op == "-": return a - b
-            if op == "*": return a * b
+            if op == "*":
+                # تكرار نص/قائمة بسقف ذاكرة، زي سقف المدى بالضبط
+                for seq, count in ((a, b), (b, a)):
+                    if type(seq) in (str, list) and type(count) is int \
+                            and count > 0 and \
+                            len(seq) * count > _MAX_SEQUENCE:
+                        raise SahlError(
+                            "الناتج كبير قوي (أكتر من 10 مليون عنصر/حرف)",
+                            line)
+                return a * b
             if op == "**":
                 if isinstance(a, bool) or isinstance(b, bool) or \
                         not isinstance(a, (int, float)) or \
