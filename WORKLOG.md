@@ -74,3 +74,6 @@ Widget, foreground service, JobScheduler, rich notifications, deep links, share 
 
 ## 02:39 wave4 perf/fuzz done
 Interpreter 2.14x fib, 2.5x loop; 5000 fuzz zero crashes; differential 270/270; 4 bugs fixed. >=1030 checks 25 suites.
+
+## 02:41 wave5 started
+Browser completeness+WebExtension attempt, CameraX/Media3 bridges, AI client+WebSocket, grammar/release audit.
