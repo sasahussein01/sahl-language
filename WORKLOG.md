@@ -208,3 +208,6 @@ rebuild may re-sign). Emulator sahl AVD TCG: fixed dist installed
 (uninstall old first: signature mismatch), launched, pid alive, Displayed
 +12s, no FATAL, screenshot assets/emulator-music-wave8.png showing
 «1 من 6 — مقطع تجريبي 1 — SoundHelix». Emulator proof, not A72 proof.
+
+## 06:38 wave9 final started
+Uniform rebuild+count fill, differential bug hunt 500.
