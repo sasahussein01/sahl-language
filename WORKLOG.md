@@ -65,3 +65,6 @@ Android completeness (widget/service/deeplink/biometric), debugger/profiler/cove
 
 ## 02:26 wave4 debugger/tools done
 Debugger breakpoints/step/vars, profiler, coverage, local package publish/add, formatter idempotent 159 files. +12 tests.
+
+## 02:28 wave4 proof apps done
+Bank (secure+biometric), music, maps apps APK 149-157KB + MCP server example verified JSON-RPC. +85 tests.

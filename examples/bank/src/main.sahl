@@ -1,0 +1,29 @@
+# بنك سهل — نقطة الدخول الوحيدة
+استورد تشفير
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/account.sahl"
+استورد "services/storage.sahl"
+استورد "services/security.sahl"
+استورد "services/banking.sahl"
+استورد "components/account_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/transfer.sahl"
+استورد "screens/history.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "بنك سهل" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صلاحية "بصمة"
+    صفحة "الحساب" ايقونة "security" { شاشة_الحساب() }
+    صفحة "تحويل" ايقونة "send" { شاشة_التحويل() }
+    صفحة "الحركات" ايقونة "history" { شاشة_الحركات() }
+    صفحة "الإعدادات" ايقونة "settings" { شاشة_اعدادات_البنك() }
+    شريط_تنقل {
+        عنصر_تنقل "الحساب" ايقونة "security"
+        عنصر_تنقل "تحويل" ايقونة "send"
+        عنصر_تنقل "الحركات" ايقونة "history"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

@@ -1,0 +1,28 @@
+# خرائط سهل — نقطة الدخول الوحيدة
+استورد رياضيات
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/place.sahl"
+استورد "services/storage.sahl"
+استورد "services/places.sahl"
+استورد "components/place_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/places.sahl"
+استورد "screens/saved.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "خرائط سهل" {
+    صلاحية "موقع"
+    صلاحية "انترنت"
+    صلاحية "اهتزاز"
+    صفحة "الخريطة" ايقونة "map" { شاشة_الخريطة() }
+    صفحة "الأماكن" ايقونة "location_on" { شاشة_الأماكن() }
+    صفحة "المحفوظة" ايقونة "favorite" { شاشة_المحفوظة() }
+    صفحة "الإعدادات" ايقونة "settings" { شاشة_اعدادات_الخرائط() }
+    شريط_تنقل {
+        عنصر_تنقل "الخريطة" ايقونة "map"
+        عنصر_تنقل "الأماكن" ايقونة "location_on"
+        عنصر_تنقل "المحفوظة" ايقونة "favorite"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

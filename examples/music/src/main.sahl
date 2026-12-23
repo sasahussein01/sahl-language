@@ -1,0 +1,27 @@
+# موسيقى سهل — نقطة الدخول الوحيدة
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/track.sahl"
+استورد "services/storage.sahl"
+استورد "services/playlist.sahl"
+استورد "services/player.sahl"
+استورد "components/player.sahl"
+استورد "screens/home.sahl"
+استورد "screens/playlist.sahl"
+استورد "screens/favorites.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "موسيقى سهل" {
+    صلاحية "انترنت"
+    صلاحية "اهتزاز"
+    صفحة "المشغل" ايقونة "volume_up" { شاشة_المشغل() }
+    صفحة "القائمة" ايقونة "list" { شاشة_القائمة() }
+    صفحة "المفضلة" ايقونة "favorite" { شاشة_المفضلة() }
+    صفحة "الإعدادات" ايقونة "settings" { شاشة_اعدادات_الموسيقى() }
+    شريط_تنقل {
+        عنصر_تنقل "المشغل" ايقونة "volume_up"
+        عنصر_تنقل "القائمة" ايقونة "list"
+        عنصر_تنقل "المفضلة" ايقونة "favorite"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}
