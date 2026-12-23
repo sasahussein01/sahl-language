@@ -466,6 +466,35 @@ def find_toolchain():
     return javac, keytool, sdk
 
 
+def find_r8_jar():
+    """r8.jar حديث: $SAHL_R8_JAR أو .toolchain/r8*.jar؛ None لو مفيش.
+
+    d8 بتاع build-tools 34 (R8 8.2) بيقع NPE على classfiles مكتبات
+    حديثة (GeckoView 162 وAndroidX core 1.19 وmedia3 1.11 — اتثبت
+    بالتجربة)، فلو فيه r8.jar أحدث في .toolchain بنفضله لـd8/R8."""
+    cand = os.environ.get("SAHL_R8_JAR")
+    if cand and os.path.isfile(cand):
+        return cand
+    toolchain = os.path.join(REPO_ROOT, ".toolchain")
+    if os.path.isdir(toolchain):
+        jars = sorted(fn for fn in os.listdir(toolchain)
+                      if fn.startswith("r8") and fn.endswith(".jar"))
+        if jars:
+            return os.path.join(toolchain, jars[-1])
+    return None
+
+
+def d8_command(build_tools, javac=None):
+    """أمر d8: r8.jar الحديث لو موجود، وإلا d8 بتاع build-tools."""
+    r8_jar = find_r8_jar()
+    if r8_jar:
+        if not javac:
+            javac, _kt, _sdk = find_toolchain()
+        java = os.path.join(os.path.dirname(javac), "java")
+        return [java, "-cp", r8_jar, "com.android.tools.r8.D8"]
+    return [os.path.join(build_tools, "d8")]
+
+
 def _run_tool(cmd):
     print("+", " ".join(cmd))
     env = dict(os.environ)
@@ -1141,7 +1170,7 @@ def build_apk(source_path, out_apk, package=None, extra_java_dirs=None,
                    for root, _d, files in os.walk(classes)
                    for fn in files if fn.endswith(".class")]
     # d8 بياخد classes التطبيق + jars المكتبات (classes.jar من الـAAR)
-    _run_tool([os.path.join(build_tools, "d8"), "--lib", android_jar,
+    _run_tool(d8_command(build_tools, javac) + ["--lib", android_jar,
                "--min-api", "26", "--output", dex_dir]
               + class_files + runtime_jars)
     dex_files = sorted(fn for fn in os.listdir(dex_dir)
@@ -1152,8 +1181,12 @@ def build_apk(source_path, out_apk, package=None, extra_java_dirs=None,
                     for fn in dex_files)
     written = set()
     with zipfile.ZipFile(unsigned, "a") as z:
+        # ضغط حقيقي للـdex والأصول والمكتبات native: من غيره .so بتاعة
+        # GeckoView بتتخزن خام والـAPK بيعدي 200MB (اتقاس) بدل ~100MB.
+        # (resources.arsc بتاعة aapt2 بره الجزء ده وبتفضل زي ما هي.)
         for fn in dex_files:
-            z.write(os.path.join(dex_dir, fn), fn)
+            z.write(os.path.join(dex_dir, fn), fn,
+                    compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
             written.add(fn)
         # أصول المشروع تكسب أي تعارض مع أصول المكتبات
         for full, arc in _project_assets(target.project_dir, cfg) \
@@ -1161,7 +1194,8 @@ def build_apk(source_path, out_apk, package=None, extra_java_dirs=None,
             if arc in written:
                 print(f"تحذير: {arc} مكرر — اتساب الأول واتخطى التاني")
                 continue
-            z.write(full, arc)
+            z.write(full, arc, compress_type=zipfile.ZIP_DEFLATED,
+                    compresslevel=6)
             written.add(arc)
     native_bytes = sum(os.path.getsize(full) for full, _a in native_libs)
 

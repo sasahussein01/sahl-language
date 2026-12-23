@@ -390,6 +390,37 @@ def make_builtins(out, after, background):
         "احفظ_في_قاعدة": lambda a, line: _db.__setitem__(to_text(a[0]), a[1]) or a[1],
         "اقرا_من_قاعدة": lambda a, line: _db.get(to_text(a[0]), a[1] if len(a) > 1 else ""),
     })
+    # ---- ناتيف + تخزين آمن (1.0) ----
+    _secure = {}
+
+    def b_native(a, line):
+        name = to_text(a[0]) if a else "؟"
+        raise SahlError(
+            f"الدالة الناتيف «{name}» بتشتغل في الـAPK بس (كود C عبر "
+            "JNI) — المفسر مش بيقدر يناديها. ابنِ APK بـ sahlc build "
+            "واتأكد إن sahl.json فيه قسم native", line)
+
+    def b_native_lib(a, line):
+        raise SahlError(
+            "«مكتبة_ناتيف» بتشتغل في الـAPK بس — المفسر مفيهوش مكتبة "
+            "ناتيف محملة", line)
+
+    builtins.update({
+        "ناتيف": b_native, "native_call": b_native,
+        "مكتبة_ناتيف": b_native_lib, "native_library": b_native_lib,
+        # المفسر: ذاكرة مؤقتة بس (مش مشفرة) — التشفير الحقيقي في APK
+        "احفظ_آمن": lambda a, line: _secure.__setitem__(
+            to_text(a[0]), a[1]) or a[1],
+        "secure_save": lambda a, line: _secure.__setitem__(
+            to_text(a[0]), a[1]) or a[1],
+        "اقرا_آمن": lambda a, line: _secure.get(
+            to_text(a[0]), a[1] if len(a) > 1 else ""),
+        "secure_load": lambda a, line: _secure.get(
+            to_text(a[0]), a[1] if len(a) > 1 else ""),
+        "امسح_آمن": lambda a, line: _secure.pop(to_text(a[0]), None) is not None,
+        "secure_remove": lambda a, line: _secure.pop(
+            to_text(a[0]), None) is not None,
+    })
     # ---- متصفح وميديا (0.7) — المفسر: قيم رمزية ----
     _web = {"__browser": "", "__tabs": 1, "__history": [], "__bookmarks": [],
             "__extensions": []}
@@ -400,6 +431,12 @@ def make_builtins(out, after, background):
     builtins.update({
         "متصفح": _browser, "عارض_ويب": _browser, "webview": _browser,
         "browser": _browser,
+        # جيكو في المفسر: قيمة رمزية (التشغيل الحقيقي في الـAPK بس)
+        "متصفح_جيكو": lambda a, line: {"__gecko": a[0] if a else ""},
+        "geckoview": lambda a, line: {"__gecko": a[0] if a else ""},
+        "افتح_في_جيكو": lambda a, line: a[0].__setitem__("__gecko", a[1]) or a[1] if isinstance(a[0], dict) else a[1],
+        "رجوع_جيكو": lambda a, line: True, "تقدم_جيكو": lambda a, line: True,
+        "حدث_جيكو": lambda a, line: True,
         "افتح_في_المتصفح": lambda a, line: a[0].__setitem__("__browser", a[1]) or a[1] if isinstance(a[0], dict) else a[1],
         "رجوع_متصفح": lambda a, line: True, "تقدم_متصفح": lambda a, line: True,
         "حدث_المتصفح": lambda a, line: True, "اوقف_المتصفح": lambda a, line: True,

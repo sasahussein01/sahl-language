@@ -53,3 +53,6 @@ Learn-in-30-min (14/14 snippets verified), honest comparison, CHANGELOG, coverag
 
 ## 01:58 wave3 native/security done
 JNI pipeline (no NDK: freestanding arm64 .so proof, libc needs NDK honest), secure storage AES-GCM KeyStore, cert pinning, SBOM CycloneDX. +16 tests.
+
+## 02:11 wave3 Gecko/AAB done
+GeckoView arm64 real fetch+link APK 94.4MiB (build/ only, NOT sent to Mostafa, not device-run), bridge متصفح_جيكو, R8 9.6.3 d8 fix, deflate fix. AAB real Showcase 45,686B bundletool validate ok. +13 tests.

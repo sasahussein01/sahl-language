@@ -1,0 +1,17 @@
+{
+  "name": "برهان جيكو",
+  "package": "com.mostafa.geckoproof",
+  "entry": "src/main.sahl",
+  "version": "1.0.0",
+  "theme": "calm-light",
+  "permissions": ["انترنت"],
+  "abiFilters": ["arm64-v8a"],
+  "dependencies": [
+    "org.mozilla.geckoview:geckoview-arm64-v8a:162.0.20261218144139"
+  ],
+  "repositories": [
+    "https://maven.mozilla.org/maven2",
+    "google()",
+    "mavenCentral()"
+  ]
+}

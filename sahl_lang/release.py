@@ -26,7 +26,8 @@ from . import __version__
 from .ast_utils import component_functions, icon_names, walk_stmts
 from .codegen import transpile
 from .errors import SahlError
-from .project import (REPO_ROOT, _project_assets, find_toolchain,
+from .project import (REPO_ROOT, _project_assets, d8_command,
+                      find_r8_jar, find_toolchain,
                       generate_app_icon, integration_permissions, load_program,
                       manifest_xml, normalize_permissions, resolve_target,
                       slugify)
@@ -70,7 +71,19 @@ def _run(cmd, what):
     if os.path.isdir(jdk):
         env["JAVA_HOME"] = jdk
         env["PATH"] = os.path.join(jdk, "bin") + os.pathsep + env.get("PATH", "")
-    print("+", " ".join(c if "pass:" not in c else "pass:***" for c in cmd))
+    masked, hide_next = [], False
+    for c in cmd:
+        if hide_next:
+            masked.append("***")
+            hide_next = False
+        elif c in ("-storepass", "-keypass", "--ks-pass", "--key-pass"):
+            masked.append(c)
+            hide_next = True
+        elif "pass:" in c:
+            masked.append(c.split("pass:")[0] + "pass:***")
+        else:
+            masked.append(c)
+    print("+", " ".join(masked))
     r = subprocess.run(cmd, capture_output=True, text=True, env=env)
     if r.returncode != 0:
         tail = (r.stderr or r.stdout or "").strip()[-1500:]
@@ -120,7 +133,7 @@ def ensure_keystore(keystore, alias=DEFAULT_ALIAS, store_password=None,
 def find_r8(sdk):
     """r8.jar من cmdline-tools أو build-tools؛ None لو مش موجود."""
     candidates = [
-        os.environ.get("SAHL_R8_JAR"),
+        find_r8_jar(),  # .toolchain/r8*.jar الحديث بيكسب القديم
         os.path.join(sdk, "cmdline-tools", "latest", "lib", "r8.jar"),
         os.path.join(sdk, "build-tools", "34.0.0", "lib", "r8.jar"),
     ]
@@ -131,11 +144,54 @@ def find_r8(sdk):
 
 
 def find_bundletool():
-    """bundletool من SAHL_BUNDLETOOL أو PATH؛ None لو مش موجود."""
+    """bundletool من SAHL_BUNDLETOOL أو PATH أو .toolchain/bundletool*.jar.
+
+    الـjar الرسمي من GitHub releases (google/bundletool) بيتحط في
+    .toolchain/ جنب JDK/SDK وبيتلقط لوحده من غير متغيرات بيئة."""
     cand = os.environ.get("SAHL_BUNDLETOOL")
     if cand and os.path.isfile(cand):
         return cand
-    return shutil.which("bundletool")
+    found = shutil.which("bundletool")
+    if found:
+        return found
+    toolchain = os.path.join(REPO_ROOT, ".toolchain")
+    if os.path.isdir(toolchain):
+        jars = sorted(fn for fn in os.listdir(toolchain)
+                      if fn.startswith("bundletool") and fn.endswith(".jar"))
+        if jars:
+            return os.path.join(toolchain, jars[-1])
+    return None
+
+
+def _bundletool_cmd(bundletool):
+    if bundletool.endswith(".jar"):
+        javac, _kt, _sdk = find_toolchain()
+        java = os.path.join(os.path.dirname(javac), "java")
+        return [java, "-jar", bundletool]
+    return [bundletool]
+
+
+def verify_aab(bundletool, aab_path):
+    """تحقق حقيقي من AAB: مدخلات zip الأساسية + bundletool validate.
+    يرجع dict بالتقرير؛ الفشل بيتسجل صريح مش بيعدي ساكت."""
+    report = {"entries": [], "has_manifest": False, "has_dex": False,
+              "has_resources_pb": False, "bundletool_validate": None}
+    with zipfile.ZipFile(aab_path) as z:
+        names = z.namelist()
+    report["entries"] = names
+    report["has_manifest"] = "base/manifest/AndroidManifest.xml" in names
+    report["has_dex"] = any(re.match(r"base/dex/classes\d*\.dex$", n)
+                            for n in names)
+    report["has_resources_pb"] = "base/resources.pb" in names
+    if bundletool:
+        try:
+            _run(_bundletool_cmd(bundletool) +
+                 ["validate", f"--bundle={aab_path}"],
+                 "bundletool validate")
+            report["bundletool_validate"] = "ok"
+        except SahlError as e:
+            report["bundletool_validate"] = f"failed: {e}"
+    return report
 
 
 def r8_keep_rules(package):
@@ -225,8 +281,13 @@ def _attempt_aab(bundletool, work, manifest, res_dir, android_jar,
                 os.makedirs(os.path.dirname(dest), exist_ok=True)
                 with open(dest, "wb") as f:
                     f.write(z.read(name))
-        shutil.copy(os.path.join(dex_dir, "classes.dex"),
-                    os.path.join(module_dir, "dex", "classes.dex"))
+        dex_files = sorted(fn for fn in os.listdir(dex_dir)
+                           if re.match(r"classes\d*\.dex$", fn))
+        if not dex_files:
+            return None, "مفيش dex في مجلد البناء — AAB مستحيل"
+        for fn in dex_files:
+            shutil.copy(os.path.join(dex_dir, fn),
+                        os.path.join(module_dir, "dex", fn))
         for full, arc in assets:
             dest = os.path.join(module_dir, arc)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -237,15 +298,19 @@ def _attempt_aab(bundletool, work, manifest, res_dir, android_jar,
                 for fn in files:
                     full = os.path.join(root, fn)
                     z.write(full, os.path.relpath(full, module_dir))
-        cmd = [bundletool, "build-bundle", f"--modules={module_zip}",
-               f"--output={out_aab}", f"--ks={keystore}",
-               f"--ks-pass=pass:{store}", f"--ks-key-alias={alias}",
-               f"--key-pass=pass:{key}"]
-        if bundletool.endswith(".jar"):
-            javac, _kt, _sdk = find_toolchain()
-            java = os.path.join(os.path.dirname(javac), "java")
-            cmd = [java, "-jar", bundletool] + cmd[1:]
+        cmd = _bundletool_cmd(bundletool) + [
+            "build-bundle", f"--modules={module_zip}",
+            f"--output={out_aab}"]
+        if os.path.exists(out_aab):
+            os.remove(out_aab)  # bundletool بيرفض يكتب فوق موجود
         _run(cmd, "bundletool build-bundle")
+        # build-bundle بيطلع AAB غير موقّع؛ توقيع AAB الرسمي jarsigner
+        javac, _kt, _sdk = find_toolchain()
+        jarsigner = os.path.join(os.path.dirname(javac), "jarsigner")
+        _run([jarsigner, "-keystore", keystore,
+              "-storepass", store, "-keypass", key,
+              "-sigalg", "SHA256withRSA", "-digestalg", "SHA-256",
+              out_aab, alias], "jarsigner sign (AAB)")
         return out_aab, None
     except (SahlError, OSError, zipfile.BadZipFile) as e:
         return None, f"محاولة AAB فشلت: {e}"
@@ -356,7 +421,7 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
                      "r8_jar": r8_jar, "note": None}
     plain_dex_dir = os.path.join(work, "dex-plain")
     os.makedirs(plain_dex_dir)
-    _run([os.path.join(build_tools, "d8"), "--lib", android_jar,
+    _run(d8_command(build_tools, javac) + ["--lib", android_jar,
           "--min-api", "26", "--output", plain_dex_dir] + class_files, "d8")
     plain_dex = os.path.getsize(os.path.join(plain_dex_dir, "classes.dex"))
     if r8_jar:
@@ -422,7 +487,10 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
                                   android_jar, dex_dir, assets, keystore,
                                   alias, store, key, aab_path)
         aab_report.update({"path": made, "note": note,
+                           "bundletool": find_bundletool(),
                            "size_bytes": os.path.getsize(made) if made else None})
+        if made:
+            aab_report["verify"] = verify_aab(find_bundletool(), made)
 
     report = {
         "app_name": app_name, "package": package,

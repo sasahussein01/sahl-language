@@ -7,8 +7,9 @@ from .errors import SahlError, did_you_mean, suggest_name
 from .lexer import tokenize
 from .parser import Parser
 from .ast_utils import (COLLECTION_BUILTINS, COLLECTION_METHODS, child_blocks,
-                        split_type, stmt_exprs, stmt_extras, stmt_line,
-                        walk_exprs, walk_stmts)
+                        is_const_decl, split_type, stmt_exprs, stmt_extras,
+                        stmt_line, walk_exprs, walk_stmts)
+from .semantic import _ConstFrame
 from .semantic import check as semantic_check
 
 
@@ -324,6 +325,12 @@ class Codegen:
         self.fn_var_params = {}      # متغير لامبدا -> عقدة اللامبدا
         self.extension_receiver = None  # نوع مستقبل الامتداد الحالي
         self.scope_stack = []  # أسماء متغيرات Java لنطاقات متزامنة مفتوحة
+        self.const_frames = []  # نطاقات ثابت أثناء التوليد (زي الدلالة)
+        self.deferred_level = 0  # جوه دالة/لامبدا/زر مؤجل التنفيذ؟
+        self.const_obj_types = {}  # متغير -> صنف (لفحص حقول ثابت)
+        self.string_vars = set()  # متغيرات معروفة نص (لتحسين التجميع)
+        self.global_string_vars = set()
+        self.active_string_builders = {}  # id(جملة تجميع) -> (متغير، باني)
 
     def ident(self, name):
         return java_ident(name, self.idents)
@@ -334,6 +341,304 @@ class Codegen:
     def fresh(self, prefix):
         self.counter += 1
         return f"{prefix}{self.counter}"
+
+    # ---------- ثابت: فرض أثناء التوليد (حتى من غير فحص دلالي قبله) ----------
+    def _const_lookup(self, name):
+        for frame in reversed(self.const_frames):
+            if name in frame.declared:
+                return frame.declared[name]
+            if self.deferred_level > frame.level \
+                    and name in frame.all_decls:
+                return frame.all_decls[name]
+        return None
+
+    def _const_declare(self, name, is_const, line):
+        if not self.const_frames:
+            return
+        frame = self.const_frames[-1]
+        if name in frame.declared and (frame.declared[name] or is_const):
+            raise SahlError(
+                f"«{name}» معرف قبل كده في نفس النطاق"
+                + (" وهو ثابت ماينفعش يتعاد تعريفه"
+                   if frame.declared[name]
+                   else " — الثابت ماينفعش يعيد تعريف اسم موجود"), line)
+        frame.declared[name] = is_const
+
+    def _check_const_assign(self, target, line):
+        if target[0] == "var":
+            if self._const_lookup(target[1]):
+                raise SahlError(
+                    f"«{target[1]}» ثابت ماينفعش يتغير — عرفه بـ "
+                    f"«متغير» لو عايز تغير قيمته", line)
+            return
+        if target[0] in ("index", "safe_index") \
+                and target[2][0] == "str":
+            obj, key = target[1], target[2][1]
+            owner = None
+            if obj[0] == "var" and obj[1] in ("نفسه", "this", "الأب",
+                                              "فوق", "super"):
+                if self.current_class is not None:
+                    owner = next(
+                        (n for n, info in self.classes.items()
+                         if info is self.current_class), None)
+            elif obj[0] == "var" and obj[1] in self.classes:
+                owner = obj[1]
+            elif obj[0] == "var":
+                owner = self.var_types.get(obj[1]) or \
+                    self.const_obj_types.get(obj[1])
+            if owner and key in self._const_fields_of(owner):
+                raise SahlError(
+                    f"الحقل «{key}» ثابت في «{owner}» ماينفعش يتغير "
+                    f"— عرفه بـ «متغير» لو عايز تغيره", line)
+
+    def _const_fields_of(self, name, seen=None):
+        seen = seen or set()
+        if name in seen or name not in self.classes:
+            return set()
+        seen.add(name)
+        info = self.classes[name]
+        out = set(info.get("const_fields", ()))
+        if info["kind"] == "interface":
+            out |= {m[1] for m in info["constants"]}
+        if info.get("parent"):
+            out |= self._const_fields_of(info["parent"], seen)
+        for iface in info.get("interfaces", []):
+            out |= self._const_fields_of(iface, seen)
+        return out
+
+    def _is_string_expr(self, node):
+        if not isinstance(node, tuple) or not node:
+            return False
+        if node[0] in ("str", "interp"):
+            return True
+        if node[0] == "var":
+            return node[1] in self.string_vars
+        if node[0] == "bin" and node[1] == "+":
+            return self._is_string_expr(node[2]) or \
+                self._is_string_expr(node[3])
+        if node[0] == "ternary":
+            return self._is_string_expr(node[2]) and \
+                self._is_string_expr(node[3])
+        if node[0] == "elvis":
+            return self._is_string_expr(node[2]) and (
+                self._is_string_expr(node[1]) or node[1][0] == "null")
+        if node[0] in ("slice", "safe_slice"):
+            return self._is_string_expr(node[1])
+        if node[0] == "call" and node[1][0] == "var" \
+                and node[1][1] in ("نص", "str"):
+            return True
+        return False
+
+    def _note_string_var(self, name, value_node, type_hint=None):
+        base = split_type(self.resolve_hint(type_hint))[0] \
+            if type_hint else None
+        if base in ("نص", "string") or (
+                value_node is not None
+                and self._is_string_expr(value_node)):
+            self.string_vars.add(name)
+        elif value_node is not None:
+            self.string_vars.discard(name)
+
+    # ---------- تحسين تجميع النصوص في الحلقات (StringBuilder) ----------
+    @staticmethod
+    def _accumulation_parts(stmt):
+        """«س += أ» أو «س = س + أ + ب» -> [أ، ب]، وغير كده None."""
+        if stmt[0] != "assign" or stmt[1][0] != "var":
+            return None
+        _kind, target, op, value, _line = stmt
+        if op == "+=":
+            return [value]
+        if op != "=":
+            return None
+        parts = []
+        node = value
+        while node[0] == "bin" and node[1] == "+":
+            parts.append(node[3])
+            node = node[2]
+        if parts and node[0] == "var" and node[1] == target[1]:
+            return list(reversed(parts))
+        return None
+
+    def _append_java(self, part, container):
+        if part[0] == "str":
+            return self.expr(part, container)
+        return f"SahlRT.text({self.expr(part, container)})"
+
+    def _string_proof(self, node, assigned, has_call):
+        """دليل إن التعبير نص فعلاً وقت الحلقة (مش مجرد تتبع قديم)."""
+        if not isinstance(node, tuple) or not node:
+            return False
+        if node[0] in ("str", "interp"):
+            return True
+        if node[0] == "var":
+            return node[1] in self.string_vars \
+                and node[1] not in assigned \
+                and ((self.is_local(node[1])
+                      and not self._is_promoted(node[1]))
+                     or not has_call)
+        if node[0] == "bin" and node[1] == "+":
+            return self._string_proof(node[2], assigned, has_call) or \
+                self._string_proof(node[3], assigned, has_call)
+        if node[0] == "ternary":
+            return self._string_proof(node[2], assigned, has_call) and \
+                self._string_proof(node[3], assigned, has_call)
+        if node[0] == "elvis":
+            return self._string_proof(node[2], assigned, has_call) and (
+                self._string_proof(node[1], assigned, has_call)
+                or node[1][0] == "null")
+        if node[0] == "slice":
+            return self._string_proof(node[1], assigned, has_call)
+        return False
+
+    def _string_accumulators(self, body, header_exprs, loop_var=None,
+                             channel=False):
+        """متغيرات نصية بتتجمع في أعلى جسم الحلقة وينفع تتحول لباني.
+
+        التحويل آمن بس لو المتغير مايتقراش ولا يتكتب في أي حتة تانية
+        في الحلقة (القيمة هتفضل جوه الباني لحد آخر الحلقة)، وأجزاء
+        التجميع نفسها من غير نداءات ممكن تقرا القيمة القديمة.
+        """
+        declared, assigned = set(), set()
+        if loop_var:
+            declared.add(loop_var)
+            assigned.add(loop_var)
+        has_call = False
+        for stmt in walk_stmts(body):
+            kind = stmt[0]
+            if kind in ("let", "fun", "class", "type_alias",
+                        "for_range", "for_in"):
+                declared.add(stmt[1])
+                assigned.add(stmt[1])
+            if kind == "fun":
+                declared.update(stmt[2])
+                assigned.update(stmt[2])
+            if kind == "try" and stmt[2]:
+                declared.add(stmt[2])
+                assigned.add(stmt[2])
+            if kind == "match":
+                for patterns, _guard, _body in stmt[2]:
+                    for pattern in patterns:
+                        if pattern[0] == "var":
+                            declared.add(pattern[1])
+                            assigned.add(pattern[1])
+                        elif pattern[0] == "type" and pattern[2] != "_":
+                            declared.add(pattern[2])
+                            assigned.add(pattern[2])
+            if kind == "assign" and stmt[1][0] == "var":
+                assigned.add(stmt[1][1])
+            for expr in stmt_exprs(stmt):
+                for sub in walk_exprs(expr):
+                    if sub[0] in ("call", "safe_call", "await", "launch",
+                                  "cancel_expr"):
+                        has_call = True
+                    if sub[0] == "lambda":
+                        declared.update(sub[1])
+                        assigned.update(sub[1])
+        header_has_call = any(
+            sub[0] in ("call", "safe_call", "await", "launch",
+                       "cancel_expr", "lambda")
+            for expr in header_exprs if expr is not None
+            for sub in walk_exprs(expr))
+        groups = {}
+        for stmt in body:
+            parts = self._accumulation_parts(stmt)
+            if parts is not None:
+                groups.setdefault(stmt[1][1], []).append((stmt, parts))
+        candidates = []
+        for var, items in groups.items():
+            if var == loop_var or var in declared \
+                    or var in self.functions or var in self.classes \
+                    or var in BUILTINS or var in self.var_types:
+                continue
+            hint = self.var_hints.get(var)
+            if hint:
+                base = split_type(self.resolve_hint(hint))[0]
+                if base not in ("نص", "string", "اي", "أي", "عنصر",
+                                "any"):
+                    continue
+            local = self.is_local(var) and not self._is_promoted(var)
+            if not local and var not in self.fields \
+                    and var not in self.global_string_vars \
+                    and var not in self.var_hints \
+                    and self._const_lookup(var) is None:
+                continue
+            if not local and (has_call or header_has_call or channel):
+                continue
+            var_string = var in self.string_vars
+            ok = True
+            for _stmt, parts in items:
+                for part in parts:
+                    if any(sub[0] in ("call", "safe_call", "await",
+                                      "launch", "lambda", "match_expr",
+                                      "scope_expr", "cancel_expr")
+                           or (sub[0] == "var" and sub[1] == var)
+                           for sub in walk_exprs(part)):
+                        ok = False
+                if not var_string and not any(
+                        self._string_proof(part, assigned, has_call)
+                        for part in parts):
+                    ok = False
+            if not ok:
+                continue
+            if any(sub[0] == "var" and sub[1] == var
+                   for expr in header_exprs if expr is not None
+                   for sub in walk_exprs(expr)):
+                continue
+            candidate_ids = {id(stmt) for stmt, _parts in items}
+            referenced_elsewhere = False
+            for stmt in body:
+                if id(stmt) in candidate_ids:
+                    continue
+                for inner in walk_stmts([stmt]):
+                    for expr in stmt_exprs(inner):
+                        if any(sub[0] == "var" and sub[1] == var
+                               for sub in walk_exprs(expr)):
+                            referenced_elsewhere = True
+            if referenced_elsewhere:
+                continue
+            candidates.append((var, items))
+        return candidates
+
+    def _with_string_builders(self, body, header_exprs, indent, make_loop,
+                              loop_var=None, channel=False):
+        """يلف الحلقة بـ StringBuilder لكل متغير تجميع نصي آمن.
+
+        التفريغ في finally (break/return/throw بيوصلوا القيمة)، وبعلم
+        «اتلمس» عشان حلقة صفر لفات ماتغيرش قيمة المتغير ولا نوعها.
+        """
+        candidates = self._string_accumulators(
+            body, header_exprs, loop_var=loop_var, channel=channel)
+        if not candidates:
+            return make_loop(indent)
+        pad = "    " * indent
+        builders = []
+        for var, items in candidates:
+            builder = self.fresh("__sb")
+            flag = self.fresh("__sbTouched")
+            builders.append((var, builder, flag))
+            for stmt, _parts in items:
+                self.active_string_builders[id(stmt)] = (var, builder, flag)
+        lines = [f"{pad}{{"]
+        for var, builder, flag in builders:
+            lines.append(
+                f"{pad}    StringBuilder {builder} = new StringBuilder("
+                f"SahlRT.text({self.ident(var)})); // تجميع {var}")
+            lines.append(f"{pad}    boolean {flag} = false;")
+        lines.append(f"{pad}    try {{")
+        try:
+            lines += make_loop(indent + 2)
+        finally:
+            for _var, items in candidates:
+                for stmt, _parts in items:
+                    self.active_string_builders.pop(id(stmt), None)
+        lines.append(f"{pad}    }} finally {{")
+        for var, builder, flag in builders:
+            lines.append(
+                f"{pad}        if ({flag}) "
+                f"{self.ident(var)} = {builder}.toString();")
+        lines.append(f"{pad}    }}")
+        lines.append(f"{pad}}}")
+        return lines
 
     # ---------- أنواع (0.7): اسم_نوع/قابل للفراغ/عام/أصناف ----------
     def resolve_hint(self, hint, bindings=None):
@@ -493,6 +798,12 @@ class Codegen:
                     for cname, info in self.classes.items():
                         if info is self.current_class:
                             return cname
+        if obj_node[0] in ("slice", "safe_slice"):
+            return self._receiver_hint(obj_node[1])
+        if obj_node[0] == "ternary":
+            then_hint = self._receiver_hint(obj_node[2])
+            return then_hint if then_hint == self._receiver_hint(
+                obj_node[3]) else None
         return {"str": "نص", "interp": "نص", "num": "رقم", "bool": "منطقي",
                 "list": "قائمة", "dict": "قاموس", "range": "مدى"}.get(
                     obj_node[0])
@@ -584,6 +895,17 @@ class Codegen:
             left = self.expr(node[1], container)
             right = self.expr(node[2], container)
             return f"({left} != null ? {left} : {right})"
+        if kind == "ternary":
+            # شرط ? أ : ب — Java ternary بيقيم الفرع المختار بس
+            return (f"(SahlRT.truthy({self.expr(node[1], container)}) ? "
+                    f"{self.expr(node[2], container)} : "
+                    f"{self.expr(node[3], container)})")
+        if kind in ("slice", "safe_slice"):
+            bounds = ", ".join(
+                self.expr(part, container) if part is not None else "null"
+                for part in node[2:5])
+            fn = "safeSlice" if kind == "safe_slice" else "slice"
+            return f"SahlRT.{fn}({self.expr(node[1], container)}, {bounds})"
         if kind == "range":
             step = self.expr(node[4], container) if node[4] is not None \
                 else "null"
@@ -630,7 +952,18 @@ class Codegen:
             self.return_type_stack.append((extras.get("return_type"),
                                           extras.get("type_params", []),
                                           extras.get("type_bounds", {})))
-            body_lines = self.block(body, container, 3)
+            saved_strings = self.string_vars
+            self.string_vars = (set(saved_strings) - set(params)) | {
+                p for p, hint in extras.get("param_types", {}).items()
+                if split_type(self.resolve_hint(hint))[0]
+                in ("نص", "string")}
+            self.deferred_level += 1
+            try:
+                body_lines = self.block(
+                    body, container, 3,
+                    seed={p: False for p in params})
+            finally:
+                self.deferred_level -= 1
             self.scope_stack = saved_scopes
             self.return_type_stack.pop()
             self.promoted_stack.pop()
@@ -641,8 +974,12 @@ class Codegen:
                 hint = extras.get("param_types", {}).get(p)
                 raw = f"{args_name}[{i}]"
                 if p in extras.get("param_defaults", {}):
-                    default_java = self.expr(
-                        extras["param_defaults"][p], container)
+                    self.deferred_level += 1
+                    try:
+                        default_java = self.expr(
+                            extras["param_defaults"][p], container)
+                    finally:
+                        self.deferred_level -= 1
                     raw = (f"({args_name}.length > {i} ? {args_name}[{i}] "
                            f": {default_java})")
                 value = self.check_expr(raw, hint)
@@ -650,6 +987,7 @@ class Codegen:
                     binds.append(f"                {self.ident(p)} = {value}; // {p}")
                 else:
                     binds.append(f"                Object {self.ident(p)} = {value}; // {p}")
+            self.string_vars = saved_strings
             inner = "\n".join(binds + body_lines)
             tail = "\n                return null;" if self._needs_return(body) else ""
             fn_java = f"(SahlRT.SahlFn) ({args_name}) -> {{\n" + inner + tail + "\n            }"
@@ -761,8 +1099,9 @@ class Codegen:
                     return f"(({cls}) {self.ident(obj[1])}).{member}"
             if key[0] == "str" and obj[0] in ("call", "index", "await",
                                               "safe_index", "match_expr",
-                                              "elvis", "interp", "list",
-                                              "dict", "range"):
+                                              "elvis", "ternary", "slice",
+                                              "safe_slice", "interp",
+                                              "list", "dict", "range"):
                 return (f"__sahlGetMember({self.expr(obj, container)}, "
                         f"{java_string(self.ident(key[1]))}, "
                         f"{java_string(key[1])})")
@@ -783,6 +1122,7 @@ class Codegen:
                 "+": f"SahlRT.add({l}, {r})",
                 "-": f"SahlRT.sub({l}, {r})",
                 "*": f"SahlRT.mul({l}, {r})",
+                "**": f"SahlRT.pow({l}, {r})",
                 "/": f"SahlRT.div({l}, {r})",
                 "//": f"SahlRT.idiv({l}, {r})",
                 "%": f"SahlRT.mod({l}, {r})",
@@ -861,9 +1201,11 @@ class Codegen:
                             f"{self.expr(target, container)}, {wanted_java})")
                 if name in COLLECTION_BUILTINS and name not in self.functions \
                         and name not in self.classes:
-                    params = ["مجموعة", "دالة", "ابتدائية"]
+                    second = "تنازلي" if COLLECTION_BUILTINS[name] == \
+                        "sorted" else "ابتدائية"
+                    params = ["مجموعة", "دالة", second]
                     defaults = {"دالة": ("null", line),
-                                "ابتدائية": ("null", line)}
+                                second: ("null", line)}
                     nodes = self._bind_call_nodes(name, params, defaults,
                                                   args, kwargs, line)
                     while len(nodes) > 1 and nodes[-1][0] == "null" \
@@ -1147,8 +1489,10 @@ class Codegen:
             return self._extension_call_java(ext, obj, args, kwargs, line,
                                              container)
         if key in COLLECTION_METHODS and hint not in self.classes:
-            params = ["دالة", "ابتدائية"]
-            defaults = {"دالة": ("null", line), "ابتدائية": ("null", line)}
+            second = "تنازلي" if COLLECTION_METHODS[key] == "sorted" \
+                else "ابتدائية"
+            params = ["دالة", second]
+            defaults = {"دالة": ("null", line), second: ("null", line)}
             if kwargs:
                 nodes = self._bind_call_nodes(key, params, defaults, args,
                                               kwargs, line)
@@ -1284,16 +1628,22 @@ class Codegen:
             for bname, value in case_binds:
                 lines.append(
                     f"            Object {self.ident(bname)} = {value}; // {bname}")
-            if guard is not None:
-                lines.append(
-                    f"            if (SahlRT.truthy("
-                    f"{self.expr(guard, 'SahlUI.currentRoot()')})) {{")
-                lines.append(
-                    f"                return {self.expr(result, 'SahlUI.currentRoot()')};")
-                lines.append("            }")
-            else:
-                lines.append(
-                    f"            return {self.expr(result, 'SahlUI.currentRoot()')};")
+            self.const_frames.append(_ConstFrame(
+                [], self.deferred_level,
+                {bname: False for bname, _value in case_binds}))
+            try:
+                if guard is not None:
+                    lines.append(
+                        f"            if (SahlRT.truthy("
+                        f"{self.expr(guard, 'SahlUI.currentRoot()')})) {{")
+                    lines.append(
+                        f"                return {self.expr(result, 'SahlUI.currentRoot()')};")
+                    lines.append("            }")
+                else:
+                    lines.append(
+                        f"            return {self.expr(result, 'SahlUI.currentRoot()')};")
+            finally:
+                self.const_frames.pop()
             lines.append("        }")
         lines.append(
             '        throw new RuntimeException("طابق مالقاش حالة تناسب «" '
@@ -1418,15 +1768,28 @@ class Codegen:
         return [merged[n] for n in order]
 
     # ---------- statements ----------
-    def block(self, stmts, container, indent):
+    def block(self, stmts, container, indent, seed=None):
         lines = []
         pad = "    " * indent
-        for stmt in stmts:
-            line = stmt_line(stmt)
-            if line:
-                lines.append(f"{pad}// سطر {line}")
-            lines.extend(self.stmt(stmt, container, indent))
+        self.const_frames.append(
+            _ConstFrame(stmts, self.deferred_level, seed))
+        try:
+            for stmt in stmts:
+                line = stmt_line(stmt)
+                if line:
+                    lines.append(f"{pad}// سطر {line}")
+                lines.extend(self.stmt(stmt, container, indent))
+        finally:
+            self.const_frames.pop()
         return lines
+
+    def _deferred_block(self, stmts, container, indent, seed=None):
+        """جسم مؤجل التنفيذ (زر/حوار): ثابت خارجي يتشاف بتعريفاته كلها."""
+        self.deferred_level += 1
+        try:
+            return self.block(stmts, container, indent, seed=seed)
+        finally:
+            self.deferred_level -= 1
 
     def _container_lines(self, var, creation, body, pad, indent):
         """كتلة حاوية مع دفعها على مكدس الحاويات عشان دوال المكونات تضيف جواها."""
@@ -1492,10 +1855,13 @@ class Codegen:
             val = self.expr(value, container) if value is not None else "null"
             if type_hint and value is not None:
                 val = self.check_expr(val, type_hint)
+            self._const_declare(name, is_const_decl(stmt), stmt[3])
+            self._note_string_var(name, value, type_hint)
             lines = []
             if self.locals_stack and not self._is_promoted(name):
                 self.locals_stack[-1].add(name)
-                lines.append(f"{pad}Object {jname} = {val}; // {name}")
+                final = "final " if is_const_decl(stmt) else ""
+                lines.append(f"{pad}{final}Object {jname} = {val}; // {name}")
             else:
                 if self.class_field_sink is not None and self._is_promoted(name):
                     if name not in self.class_field_sink:
@@ -1510,11 +1876,41 @@ class Codegen:
             return [f"{pad}SahlRT.print({args});"]
         if kind == "assign":
             _, target, op, value, _ = stmt
+            self._check_const_assign(target, stmt[4])
+            if id(stmt) in self.active_string_builders:
+                # تجميع نص في حلقة: append على StringBuilder بدل نسخ
+                # النص كله كل لفة (التحويل في _string_accumulators).
+                # الأجزاء بتتقيم في مؤقتات الأول: لو جزء رمى خطأ،
+                # المتغير يفضل زي ما كان قبل الجملة بالظبط.
+                _var, builder, flag = self.active_string_builders[id(stmt)]
+                lines = []
+                appends = []
+                for part in self._accumulation_parts(stmt):
+                    if part[0] == "str":
+                        appends.append(self._append_java(part, container))
+                    else:
+                        temp = self.fresh("__sbPart")
+                        lines.append(
+                            f"{pad}Object {temp} = "
+                            f"{self.expr(part, container)};")
+                        appends.append(f"SahlRT.text({temp})")
+                lines.append(f"{pad}{flag} = true;")
+                lines += [f"{pad}{builder}.append({append});"
+                          for append in appends]
+                return lines
             val = self.expr(value, container)
             if op != "=":
                 cur = self.expr(target, container)
-                fn = {"+": "add", "-": "sub", "*": "mul", "/": "div"}[op[0]]
+                fn = {"+": "add", "-": "sub", "*": "mul", "/": "div",
+                      "**": "pow"}[op[:-1]]
                 val = f"SahlRT.{fn}({cur}, {val})"
+            if target[0] == "var":
+                if op == "+=" and self._is_string_expr(value):
+                    self.string_vars.add(target[1])
+                elif op == "=":
+                    self._note_string_var(target[1], value)
+                elif op != "+=" or target[1] not in self.string_vars:
+                    self.string_vars.discard(target[1])
             if target[0] == "var":
                 if value[0] == "call" and value[1][0] == "var" and value[1][1] in self.classes:
                     self.var_types[target[1]] = value[1][1]
@@ -1576,25 +1972,46 @@ class Codegen:
             return lines
         if kind == "while":
             _, cond, body, _ = stmt
-            lines = [f"{pad}while (SahlRT.truthy({self.expr(cond, container)})) {{",
-                     f"{pad}    __sahlCheckpoint();"]
-            lines += self.block(body, container, indent + 1)
-            lines.append(f"{pad}}}")
-            return lines
+
+            def make_while(loop_indent):
+                lpad = "    " * loop_indent
+                lines = [
+                    f"{lpad}while (SahlRT.truthy("
+                    f"{self.expr(cond, container)})) {{",
+                    f"{lpad}    __sahlCheckpoint();"]
+                lines += self.block(body, container, loop_indent + 1)
+                lines.append(f"{lpad}}}")
+                return lines
+
+            return self._with_string_builders(
+                body, [cond], indent, make_while)
         if kind == "for_range":
             _, name, start, end, step, body, _ = stmt
             jname = self.ident(name)
-            self.locals_stack.append({name})
-            decl = "" if self._is_promoted(name) else "Object "
-            lines = [
-                f"{pad}for ({decl}{jname} = {self.expr(start, container)}; "
-                f"SahlRT.cmp({jname}, {self.expr(end, container)}) <= 0; "
-                f"{jname} = SahlRT.add({jname}, {self.expr(step, container) if step else '1L'})) {{"
-            ]
-            lines += self.block(body, container, indent + 1)
-            lines.append(f"{pad}}}")
-            self.locals_stack.pop()
-            return lines
+
+            def make_for_range(loop_indent):
+                lpad = "    " * loop_indent
+                self.locals_stack.append({name})
+                try:
+                    decl = "" if self._is_promoted(name) else "Object "
+                    lines = [
+                        f"{lpad}for ({decl}{jname} = "
+                        f"{self.expr(start, container)}; "
+                        f"SahlRT.cmp({jname}, "
+                        f"{self.expr(end, container)}) <= 0; "
+                        f"{jname} = SahlRT.add({jname}, "
+                        f"{self.expr(step, container) if step else '1L'})) {{"]
+                    lines += self.block(
+                        body, container, loop_indent + 1,
+                        seed={name: False})
+                    lines.append(f"{lpad}}}")
+                    return lines
+                finally:
+                    self.locals_stack.pop()
+
+            return self._with_string_builders(
+                body, [start, end, step], indent, make_for_range,
+                loop_var=name)
         if kind == "for_in":
             _, name, iterable, body, _ = stmt
             jname = self.ident(name)
@@ -1602,36 +2019,64 @@ class Codegen:
             is_channel = hint in ("قناة", "channel") or (
                 iterable[0] == "call" and iterable[1][0] == "var"
                 and iterable[1][1] in ("قناة", "channel"))
-            if is_channel:
-                chan = self.fresh("__chan")
-                item = self.fresh("__chanItem")
+
+            def make_for_in(loop_indent):
+                lpad = "    " * loop_indent
+                if is_channel:
+                    chan = self.fresh("__chan")
+                    item = self.fresh("__chanItem")
+                    self.locals_stack.append({name})
+                    try:
+                        lines = [
+                            f"{lpad}{{",
+                            f"{lpad}    Object {chan} = "
+                            f"{self.expr(iterable, container)};",
+                            f"{lpad}    while (true) {{",
+                            f"{lpad}        Object {item} = "
+                            f"__sahlChannelNext({chan});",
+                            f"{lpad}        if ({item} == __SAHL_CLOSED) "
+                            f"break;",
+                            f"{lpad}        Object {jname} = {item}; "
+                            f"// {name}"]
+                        lines += self.block(
+                            body, container, loop_indent + 2,
+                            seed={name: False})
+                        lines += [f"{lpad}    }}", f"{lpad}}}"]
+                        return lines
+                    finally:
+                        self.locals_stack.pop()
                 self.locals_stack.append({name})
-                lines = [f"{pad}{{",
-                         f"{pad}    Object {chan} = {self.expr(iterable, container)};",
-                         f"{pad}    while (true) {{",
-                         f"{pad}        Object {item} = __sahlChannelNext({chan});",
-                         f"{pad}        if ({item} == __SAHL_CLOSED) break;",
-                         f"{pad}        Object {jname} = {item}; // {name}"]
-                lines += self.block(body, container, indent + 2)
-                lines += [f"{pad}    }}", f"{pad}}}"]
-                self.locals_stack.pop()
-                return lines
-            self.locals_stack.append({name})
-            iter_java = self.expr(iterable, container)
-            if hint in ("تدفق", "flow") or (
-                    iterable[0] == "call" and iterable[1][0] == "var"
-                    and iterable[1][1] in ("تدفق", "flow", "تدفق_من", "flow_of")):
-                iter_java = f"__sahlFlowList({iter_java})"
-            if self._is_promoted(name):
-                lines = [f"{pad}for (Object __item_{jname} : (java.util.List<Object>) {iter_java}) {{",
-                         f"{pad}    {jname} = __item_{jname};"]
-            else:
-                lines = [f"{pad}for (Object {jname} : (java.util.List<Object>) {iter_java}) {{"]
-            lines += self.block(body, container, indent + 1)
-            lines.append(f"{pad}}}")
-            self.locals_stack.pop()
-            return lines
+                try:
+                    iter_java = self.expr(iterable, container)
+                    if hint in ("تدفق", "flow") or (
+                            iterable[0] == "call"
+                            and iterable[1][0] == "var"
+                            and iterable[1][1] in (
+                                "تدفق", "flow", "تدفق_من", "flow_of")):
+                        iter_java = f"__sahlFlowList({iter_java})"
+                    if self._is_promoted(name):
+                        lines = [
+                            f"{lpad}for (Object __item_{jname} : "
+                            f"(java.util.List<Object>) {iter_java}) {{",
+                            f"{lpad}    {jname} = __item_{jname};"]
+                    else:
+                        lines = [
+                            f"{lpad}for (Object {jname} : "
+                            f"(java.util.List<Object>) {iter_java}) {{"]
+                    lines += self.block(
+                        body, container, loop_indent + 1,
+                        seed={name: False})
+                    lines.append(f"{lpad}}}")
+                    return lines
+                finally:
+                    self.locals_stack.pop()
+
+            return self._with_string_builders(
+                body, [iterable], indent, make_for_in, loop_var=name,
+                channel=is_channel)
         if kind == "fun":
+            if not stmt_extras(stmt).get("receiver_type"):
+                self._const_declare(stmt[1], False, stmt[4])
             if stmt[3] is None:
                 return [f"{pad}// دالة مجردة {stmt[1]}"]
             promoted_sink = []
@@ -1642,6 +2087,7 @@ class Codegen:
             self.methods.append("\n".join(method))
             return self._annotation_registration_lines(stmt, pad, container)
         if kind == "type_alias":
+            self._const_declare(stmt[1], False, stmt[3])
             self.aliases[stmt[1]] = stmt[2]
             return [f"{pad}// اسم_نوع {stmt[1]} = {stmt[2]}"]
         if kind == "match":
@@ -1683,7 +2129,8 @@ class Codegen:
                 if catch_name:
                     self.locals_stack.append({catch_name})
                     lines.append(f"{pad}    Object {self.ident(catch_name)} = __err.getMessage(); // {catch_name}")
-                    lines += self.block(catch_body, container, indent + 1)
+                    lines += self.block(catch_body, container, indent + 1,
+                                        seed={catch_name: False})
                     self.locals_stack.pop()
                 else:
                     lines += self.block(catch_body, container, indent + 1)
@@ -1694,6 +2141,7 @@ class Codegen:
             return lines
         if kind == "class":
             # generated as inner class in generate()
+            self._const_declare(stmt[1], False, stmt[3])
             return self._annotation_registration_lines(stmt, pad, container)
         # ---- UI DSL ----
         if kind == "heading":
@@ -1720,7 +2168,7 @@ class Codegen:
             _, label, icon, body, _ = stmt
             icon_java = self.expr(icon, container) if icon is not None else "null"
             lines = [f"{pad}SahlUI.button({container}, {self.expr(label, container)}, {icon_java}, () -> {{"]
-            lines += self.block(body, container, indent + 1)
+            lines += self._deferred_block(body, container, indent + 1)
             lines.append(f"{pad}}});")
             return lines
         if kind == "theme":
@@ -1774,7 +2222,8 @@ class Codegen:
             labels = ", ".join(self.expr(b[1], container) for b in buttons)
             actions = []
             for b in buttons:
-                inner = "\n".join(self.block(b[3], container, indent + 2))
+                inner = "\n".join(
+                    self._deferred_block(b[3], container, indent + 2))
                 actions.append(f"() -> {{\n{inner}\n{pad}    }}")
             fn = "dialog" if kind == "dialog" else "confirm"
             lines.append(
@@ -1795,7 +2244,7 @@ class Codegen:
             fn = "listItem" if kind == "listitem" else "chip"
             lines = [f"{pad}SahlUI.{fn}({container}, {self.expr(label, container)}, "
                      f"{icon_java}, () -> {{"]
-            lines += self.block(body, container, indent + 1)
+            lines += self._deferred_block(body, container, indent + 1)
             lines.append(f"{pad}}});")
             return lines
         if kind == "search":
@@ -1835,8 +2284,20 @@ class Codegen:
         saved_receiver = self.extension_receiver
         if extras.get("receiver_type"):
             self.extension_receiver = extras["receiver_type"]
-        body_lines = self.block(body, "SahlUI.currentRoot()", indent + 2
-                                if extras.get("is_async") else indent + 1)
+        saved_strings = self.string_vars
+        self.string_vars = (
+            (set(saved_strings) | self.global_string_vars) - set(params)
+        ) | {p for p, hint in extras.get("param_types", {}).items()
+             if split_type(self.resolve_hint(hint))[0] in ("نص", "string")}
+        self.deferred_level += 1
+        try:
+            body_lines = self.block(
+                body, "SahlUI.currentRoot()",
+                indent + 2 if extras.get("is_async") else indent + 1,
+                seed={p: False for p in params})
+        finally:
+            self.deferred_level -= 1
+            self.string_vars = saved_strings
         self.scope_stack = saved_scopes
         self.extension_receiver = saved_receiver
         self.return_type_stack.pop()
@@ -1953,15 +2414,22 @@ class Codegen:
                     self.locals_stack[-1].add(bname)
             out += [f"{ipad}    Object {self.ident(bname)} = {value}; // {bname}"
                     for bname, value in binds]
+            self.const_frames.append(_ConstFrame(
+                body, self.deferred_level,
+                {bname: False for bname, _value in binds}))
+            try:
+                if guard is not None:
+                    out.append(f"{ipad}    if (SahlRT.truthy("
+                               f"{self.expr(guard, container)})) {{")
+                    out += self.block(body, container, level + 2)
+                    out.append(f"{ipad}    }} else {{")
+                else:
+                    out += self.block(body, container, level + 1)
+            finally:
+                self.const_frames.pop()
             if guard is not None:
-                out.append(f"{ipad}    if (SahlRT.truthy("
-                           f"{self.expr(guard, container)})) {{")
-                out += self.block(body, container, level + 2)
-                out.append(f"{ipad}    }} else {{")
                 out += gen_case(index + 1, level + 2)
                 out.append(f"{ipad}    }}")
-            else:
-                out += self.block(body, container, level + 1)
             out.append(f"{ipad}}} else {{")
             out += gen_case(index + 1, level + 1)
             out.append(f"{ipad}}}")
@@ -2055,6 +2523,9 @@ class Codegen:
                     "data_fields": extras.get("data_fields", []),
                     "constants": [m for m in body if m[0] == "let"]
                     if kind == "interface" else [],
+                    "const_fields": {m[1] for m in body
+                                     if m[0] == "let" and is_const_decl(m)},
+                    "line": stmt[3],
                 }
             elif stmt[0] == "type_alias":
                 self.aliases[stmt[1]] = stmt[2]
@@ -2257,7 +2728,10 @@ class Codegen:
         lines = [f"    {decl} {java}{extends}{implements} {{ // صنف {name}"]
         for fname, _default, _ftype in info["fields"]:
             if fname not in ancestor_field_names:
-                lines.append(f"        Object {self.ident(fname)}; // {fname}")
+                final = "final " if fname in info.get(
+                    "const_fields", ()) else ""
+                lines.append(
+                    f"        {final}Object {self.ident(fname)}; // {fname}")
         if info["type_params"] and not any(a["type_params"] for a in ancestors):
             lines.append("        public Object __sahlTypeArgs;")
         field_names = {f[0] for f in self._all_fields(info)}
@@ -2863,16 +3337,44 @@ __CASES__
                 return n;
             }
             case "sorted": {
-                java.util.List<Object> out = new java.util.ArrayList<>(items);
-                final Object keyFn = fn instanceof Boolean ? null : fn;
-                out.sort((a, b) -> {
-                    Object ka = keyFn == null ? a : SahlRT.callFn(keyFn, a);
-                    Object kb = keyFn == null ? b : SahlRT.callFn(keyFn, b);
-                    return SahlRT.cmp(ka, kb);
-                });
-                if (Boolean.TRUE.equals(fn)) {
-                    java.util.Collections.reverse(out);
+                // مرتبة(مفتاح، صح) تنازلي بالمفتاح؛ المفتاح بيتحسب مرة
+                // لكل عنصر (decorate-sort) مش مع كل مقارنة، والتنازلي
+                // بعكس المقارنة فالمتساويين يفضلوا بترتيبهم الأصلي.
+                Object keyFn = null;
+                Boolean reverse = null;
+                for (Object arg : args) {
+                    if (arg == null) continue;
+                    if (arg instanceof Boolean) {
+                        if (reverse != null) {
+                            throw new RuntimeException(
+                                "«مرتبة» بتاخد قيمة تنازلي واحدة بس: مرتبة(مفتاح، صح)");
+                        }
+                        reverse = (Boolean) arg;
+                    } else if (__sahlCallable(arg)) {
+                        if (keyFn != null) {
+                            throw new RuntimeException(
+                                "«مرتبة» بتاخد دالة مفتاح واحدة بس: مرتبة(مفتاح، صح)");
+                        }
+                        keyFn = arg;
+                    } else {
+                        throw new RuntimeException(
+                            "«مرتبة» بتاخد دالة مفتاح و/أو صح للتنازلي: ق.مرتبة(مفتاح، صح)");
+                    }
                 }
+                final boolean desc = Boolean.TRUE.equals(reverse);
+                final Object sortKeyFn = keyFn;
+                java.util.List<Object> keys = new java.util.ArrayList<>();
+                for (Object item : items) {
+                    keys.add(sortKeyFn == null ? item
+                            : SahlRT.callFn(sortKeyFn, item));
+                }
+                java.util.List<Integer> order = new java.util.ArrayList<>();
+                for (int i = 0; i < items.size(); i++) order.add(i);
+                order.sort((a, b) -> desc
+                        ? SahlRT.cmp(keys.get(b), keys.get(a))
+                        : SahlRT.cmp(keys.get(a), keys.get(b)));
+                java.util.List<Object> out = new java.util.ArrayList<>();
+                for (int i : order) out.add(items.get(i));
                 return out;
             }
             case "reversed": {
@@ -3595,14 +4097,70 @@ __SUBTYPE_CASES__
                         if "android.permission.INTERNET" not in self.permissions:
                             self.permissions.append("android.permission.INTERNET")
         theme_arg = self._setup_theme_arg(ast)
-        # تعريفات المستوى الأعلى (من ملفات مستوردة) + جسم تطبيق، بنفس الترتيب
-        body_lines = []
-        for stmt in ast:
-            if stmt[0] == "app":
-                body_lines += self.block(stmt[2], "root", 2)
-            else:
-                body_lines += self.stmt(stmt, "root", 2)
-        classes_java = self._class_java()
+        # ثابت: حقل ثابت موروث مايتعرّفش تاني في الصنف الفرعي
+        for _cname, _info in self.classes.items():
+            _inherited = set()
+            for _anc in self._ancestor_infos(_info):
+                _inherited |= _anc.get("const_fields", set())
+            _clash = _inherited & {f[0] for f in _info["fields"]}
+            if _clash:
+                raise SahlError(
+                    f"الحقل «{sorted(_clash)[0]}» ثابت في الصنف الأب، "
+                    f"ماينفعش يتعرف تاني في «{_cname}»",
+                    _info.get("line"))
+        # مسح مسبق: أنواع كائنات معروفة (لحقول ثابتة) ومتغيرات نصية
+        # عالمية (لتحسين تجميع النصوص جوه الدوال)
+        for _st in walk_stmts(ast):
+            if _st[0] == "let":
+                _hint = _st[4] if len(_st) > 4 else None
+                if _hint:
+                    _base = split_type(self.resolve_hint(_hint))[0]
+                    if _base in self.classes:
+                        self.const_obj_types[_st[1]] = _base
+                _value = _st[2]
+                if _value is not None and _value[0] == "call" \
+                        and _value[1][0] == "var" \
+                        and _value[1][1] in self.classes:
+                    self.const_obj_types[_st[1]] = _value[1][1]
+        for _st in ast:
+            _scope = _st[2] if _st[0] == "app" else [_st]
+            for _decl in _scope:
+                if _decl[0] == "let":
+                    _hint = _decl[4] if len(_decl) > 4 else None
+                    if (_hint and split_type(
+                            self.resolve_hint(_hint))[0]
+                            in ("نص", "string")) or \
+                            self._is_string_expr(_decl[2]):
+                        self.global_string_vars.add(_decl[1])
+        self.string_vars |= self.global_string_vars
+        # إطار ثابت للمستوى الأعلى: جسم التطبيق نفس النطاق، ويفضل
+        # عايش أثناء توليد الأصناف (طرقها أجسام مؤجلة)
+        _top_frame = _ConstFrame(ast, 0)
+        for _st in ast:
+            if _st[0] == "app":
+                for _decl in _st[2]:
+                    _top_frame.all_decls.setdefault(
+                        _decl[1], _decl[0] == "let"
+                        and is_const_decl(_decl)) \
+                        if _decl[0] in ("let", "fun", "class") else None
+        self.const_frames.append(_top_frame)
+        try:
+            # تعريفات المستوى الأعلى (من ملفات مستوردة) + جسم تطبيق، بنفس الترتيب
+            body_lines = []
+            for stmt in ast:
+                if stmt[0] == "app":
+                    # جسم التطبيق نفس نطاق المستوى الأعلى (ثابت بره
+                    # مايتعرفش تاني جوه)، فمن غير إطار ابن
+                    for inner in stmt[2]:
+                        line = stmt_line(inner)
+                        if line:
+                            body_lines.append(f"        // سطر {line}")
+                        body_lines += self.stmt(inner, "root", 2)
+                else:
+                    body_lines += self.stmt(stmt, "root", 2)
+            classes_java = self._class_java()
+        finally:
+            self.const_frames.pop()
         helpers_java = (self._helpers_java() + self._helpers_v10_java()
                         + self._helpers_concurrency_java())
         dispatchers = self._extension_dispatchers_java()

@@ -189,23 +189,34 @@ Maven، ومكوّن `متحرك "success"` بيشتغل بيها هي (جسر �
 الملف الواحد وقت التنزيل `SAHL_MAX_DEP_MB` (افتراضي 200MB) —
 بيحميك من تنزيل مكتبة عملاقة بالغلط.
 
-## GeckoView: تقييم حجم/جدوى (من غير تنزيل)
+## GeckoView: برهان حقيقي (اتنزل واتبنى، 2026-12-23)
 
-اتقاس بـHEAD بس على `maven.mozilla.org` (من غير تنزيل الـAAR):
-أحدث إصدار وقت القياس `162.0.20261218144139`، والـAAR الكامل
-`org.mozilla.geckoview:geckoview` حجمه 251MB (كل الـABIs)،
-ونسخة معمارية واحدة `geckoview-arm64-v8a` حجمها 94MB
-(و`armeabi-v7a` 91MB و`x86_64` 99MB). يعني حتى بأنحف نسخة،
-الـAPK هيكبر حوالي 90MB فوق حجمه، غير تبعيات متعدية
-(Kotlin stdlib وAndroidX وplay-services-fido وغيرهم من POM).
-الربط نفسه ممكن نظرياً بالأدوات الحالية: مستودع
-`https://maven.mozilla.org/maven2` في `repositories`، وإحداثيات
-الـvariant الصريحة (`geckoview-arm64-v8a`)، و
-`"abiFilters": ["arm64-v8a"]`، والـ`.so` والموارد والمانيفست
-هيندمجوا زي أي AAR. اللي ناقص فعلاً: جسر تشغيل (GeckoRuntime/
-GeckoSession) زي جسر Lottie، واختبار حقيقي على جهاز، ومراجعة
-ترخيص MPL-2.0. وعملياً حجم 90MB+ على حصة نت محدودة قرار تقيل —
-WebView المدمج في سهل بيكفي أغلب الحالات من غير أي زيادة.
+`examples/gecko-proof` برهان كامل: تبعية
+`org.mozilla.geckoview:geckoview-arm64-v8a:162.0.20261218144139`
+مثبّتة من `https://maven.mozilla.org/maven2` (+ تبعياتها المتعدية من
+Google Maven/Maven Central)، مع `"abiFilters": ["arm64-v8a"]`.
+الـAAR الكامل `geckoview` حجمه 251MB (كل الـABIs) ونسخة arm64
+لوحدها 89.66MB؛ الحل الكلي 54 مكتبة / 104.99MB وبصماتهم مقفولة في
+`examples/gecko-proof/sahl.lock.json`. مكوّن
+`متصفح_جيكو("https://example.com")` بيولد جسر
+`com.sahl.deps.SahlGecko` (GeckoRuntime مشترك + GeckoSession +
+GeckoView + `loadUri`، و`افتح_في_جيكو`/`رجوع_جيكو`/`تقدم_جيكو`/
+`حدث_جيكو`)؛ استخدامه من غير التبعية بيوقف البناء برسالة عربية
+واضحة. الـAPK الناتج 99,026,519 بايت (94.4MiB) في
+`examples/gecko-proof/build/GeckoProof.apk` — مش في `dist` ومش
+للتسليم على حصة محدودة — فيه dexين (15.83MB) و15 ملف `.so`
+arm64 بس (منهم `libxul.so`) و`assets/omni.ja`، و`apksigner verify`
+عدى (v2+v3). اللي لسه مش متثبت: تشغيله على جهاز حقيقي (البرهان
+بناء وفحص dex/native/توقيع، مش فتح صفحة على موبايل).
+
+ملحوظتين اتعلموا بالتجربة: (1) d8 بتاع build-tools 34 (R8 8.2)
+بيقع NPE على classfiles GeckoView 162 وAndroidX core 1.19 وmedia3
+1.11، فحط `r8.jar` حديث (اتجرب 9.6.3 من Google Maven) في
+`.toolchain/r8-<version>.jar` أو `$SAHL_R8_JAR` والمترجم بيفضله
+لـd8/R8 تلقائياً. (2) الـdex والأصول والـ`.so` بيتحزموا مضغوطين
+(DEFLATED)؛ من غير الضغط الـAPK ده كان 206MB بدل 94.4MiB.
+الترخيص MPL-2.0 — راجع التزاماته قبل النشر. والمتصفح الخفيف
+الافتراضي لسه `متصفح` (WebView مدمج من غير أي زيادة حجم).
 
 ## حدود صريحة
 

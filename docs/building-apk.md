@@ -66,12 +66,18 @@ SAHL_KEYSTORE_PASSWORD='كلمة-سر-قوية' \
   ومبيكتبش فوقه أبداً. كلمة سر مختلفة للمفتاح: `SAHL_KEY_PASSWORD`.
 - المانيفست بياخد `versionCode` من إصدار `sahl.json` (1.2.3 ← 10203،
   أو `--version-code`) و`debuggable=false` صريح.
-- **R8**: لو `r8.jar` موجود في SDK بيحصل تصغير/إزالة كود ميت حقيقي
+- **R8**: لو `r8.jar` موجود (`.toolchain/r8-<version>.jar` الحديث
+  بيكسب، أو `$SAHL_R8_JAR`، أو بتاع SDK) بيحصل تصغير/إزالة كود ميت حقيقي
   (مع قواعد keep للأصناف اللي بتتنادى بالانعكاس أو من المانيفست).
   `--no-minify` بيقفله. لو R8 مش موجود أو فشل: dex عادي من d8
   والتقرير بيقول كده بصراحة مع توزيع أحجام الـAPK.
-- **AAB**: `--aab` بيحاول بـbundletool لو موجود (`SAHL_BUNDLETOOL`
-  أو في PATH). لو مش موجود بيتسلم APK موقّع وبيتسجل السبب في
+- **AAB**: `--aab` بيبني بـbundletool لو موجود (`SAHL_BUNDLETOOL`
+  أو في PATH أو `.toolchain/bundletool*.jar` — الـjar الرسمي من
+  GitHub releases بتاع google/bundletool، اتجرب 1.18.3) وبيوقّع
+  الـAAB بـjarsigner (bundletool نفسه مبيوقّعش) وبيتحقق منه
+  بـ`bundletool validate` وبيسجل النتيجة ومدخلاته في التقرير.
+  اتثبت على Showcase: AAB حجمه 45,686 بايت وvalidate عدت.
+  لو bundletool مش موجود بيتسلم APK موقّع وبيتسجل السبب في
   التقرير — مفيش AAB مزيف.
 - التوقيع بيتحقق منه بـ`apksigner verify`، والتقرير
   (`<name>-release-report.json`) فيه الحجم وبصمة شهادة التوقيع
