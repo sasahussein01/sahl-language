@@ -121,3 +121,6 @@ tokens/honest updated to GPS reality). No git push.
 
 ## 03:43 wave6 location/i18n/hardening done
 Real GPS, ar/en strings.xml i18n, allowBackup/cleartext/WebView hardening. Maps APK 201KB manifest verified. +24 tests, 32 suites pass.
+
+## 03:46 wave6 quality done
+Mutation 52/52 killed, property 2000, concurrency stress 1000s, leak checks, 10 bugs fixed. +16 tests, 32 suites pass.
