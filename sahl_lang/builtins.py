@@ -8,6 +8,8 @@ import datetime
 import queue
 import threading
 
+from .ai_network import (SECURE_STORE, open_websocket, ws_close,
+                         ws_receive, ws_send, ws_status)
 from .errors import SahlError
 
 
@@ -36,6 +38,8 @@ def to_text(v):
         return f"<{v.cls.name} {inner}>"
     if type(v).__name__ == "SahlClass":
         return f"<صنف {v.name}>"
+    if type(v).__name__ == "SahlWebSocket":
+        return repr(v)
     if type(v).__name__ in ("SahlChannel", "SahlFlow", "SahlTask",
                             "SahlFuture"):
         return {"SahlChannel": "<قناة>", "SahlFlow": "<تدفق>",
@@ -228,7 +232,7 @@ class SahlFlow:
         return out
 
 
-def make_builtins(out, after, background):
+def make_builtins(out, after, background, call_value=None):
     """يبني قاموس الدوال المدمجة؛ after/background من المفسر (خيوط)."""
     def b_len(a, line):
         check_arity(a, 1, "طول", line)
@@ -292,6 +296,9 @@ def make_builtins(out, after, background):
         "بحث": lambda a, line: {"__text": "", "__hint": a[0] if a else ""},
         "search": lambda a, line: {"__text": "", "__hint": a[0] if a else ""},
         "قيمة_الحقل": lambda a, line: a[0].get("__text", "") if isinstance(a[0], dict) else "",
+        "حقل_سري": lambda a, line: {"__text": ""},
+        "secret_input": lambda a, line: {"__text": ""},
+        "عين_قيمة_حقل": lambda a, line: a[0].__setitem__("__text", a[1]) or a[1] if isinstance(a[0], dict) and len(a) > 1 else (a[1] if len(a) > 1 else ""),
         "اهتز": b_noop("اهتزاز"), "اشعار": b_noop("إشعار"),
         "معلومات_الجهاز": lambda a, line: "جهاز تجريبي (المفسر)",
         "اطلب_اذن": lambda a, line: True,
@@ -403,7 +410,7 @@ def make_builtins(out, after, background):
         "اقرا_من_قاعدة": lambda a, line: _db.get(to_text(a[0]), a[1] if len(a) > 1 else ""),
     })
     # ---- ناتيف + تخزين آمن (1.0) ----
-    _secure = {}
+    _secure = SECURE_STORE  # مشترك مع عميل الذكاء (ai_network)
 
     def b_native(a, line):
         name = to_text(a[0]) if a else "؟"
@@ -433,39 +440,308 @@ def make_builtins(out, after, background):
         "secure_remove": lambda a, line: _secure.pop(
             to_text(a[0]), None) is not None,
     })
-    # ---- متصفح وميديا (0.7) — المفسر: قيم رمزية ----
-    _web = {"__browser": "", "__tabs": 1, "__history": [], "__bookmarks": [],
-            "__extensions": []}
+    # ---- مقبس ويب WebSocket (wave5) — عميل حقيقي في المفسر وAPK ----
+    def b_websocket(a, line):
+        if not 1 <= len(a) <= 3:
+            raise SahlError(
+                "مقبس_ويب بتاخد رابط وخيارات/دالة رسالة اختيارية: "
+                "مقبس_ويب(\"wss://...\"، دالة(رسالة) { ... })", line)
+        options = a[1] if len(a) > 1 else None
+        callback = a[2] if len(a) > 2 else None
+        return open_websocket(a[0], options, callback, line, call_value)
+
+    builtins.update({
+        "مقبس_ويب": b_websocket, "websocket": b_websocket,
+        "ابعت_مقبس": ws_send, "websocket_send": ws_send,
+        "استقبل_مقبس": ws_receive, "websocket_receive": ws_receive,
+        "اقفل_مقبس": ws_close, "websocket_close": ws_close,
+        "حالة_مقبس": ws_status, "websocket_status": ws_status,
+    })
+    # ---- متصفح وميديا (0.7 + wave5) — المفسر: نموذج حالة رمزي ----
+    # نفس دلالات SahlWeb في الـAPK: تبويبات/مجموعات/متخفي (من غير
+    # سجل)/سجل قابل للبحث/مفضلة بمجلدات/تنزيلات/بروكسي/سطح مكتب.
+    # الشبكة الحقيقية والكوكيز والتنزيل الفعلي في الـAPK بس.
+    def _tab(url="", incognito=False, group=""):
+        return {"url": url, "incognito": incognito, "group": group,
+                "desktop": False}
     def _browser(a, line):
-        b = dict(_web); b["__browser"] = a[0] if a else ""
-        b["__history"] = []; b["__bookmarks"] = []; b["__extensions"] = []
+        home = a[0] if a else ""
+        b = {"__browser": home, "__tabs_list": [_tab(home)],
+                "__current": 0, "__history": [], "__bookmarks": [],
+                "__downloads": [], "__extensions": [], "__proxy": "",
+                "__find": ""}
+        if home:
+            b["__history"] = [f"{home}\t{home}"]
         return b
+    def _is_browser(v):
+        return isinstance(v, dict) and "__tabs_list" in v
+    def _cur(b):
+        return b["__tabs_list"][b["__current"]] if _is_browser(b) else None
+    def _record_history(b, url):
+        t = _cur(b)
+        if t is None or t["incognito"] or not url:
+            return
+        b["__history"] = [h for h in b["__history"]
+                          if not h.endswith("\t" + str(url))]
+        b["__history"].insert(0, f"{url}\t{url}")
+    def b_load(a, line):
+        if _is_browser(a[0]):
+            _cur(a[0])["url"] = a[1]
+            a[0]["__browser"] = a[1]
+            _record_history(a[0], a[1])
+        return a[1]
+    def b_new_tab(incognito=False):
+        def fn(a, line):
+            if not _is_browser(a[0]):
+                return 1
+            url = a[1] if len(a) > 1 else ""
+            a[0]["__tabs_list"].append(_tab(url, incognito))
+            a[0]["__current"] = len(a[0]["__tabs_list"]) - 1
+            a[0]["__browser"] = url
+            _record_history(a[0], url)
+            return len(a[0]["__tabs_list"])
+        return fn
+    def b_close_tab(a, line):
+        if _is_browser(a[0]) and len(a[0]["__tabs_list"]) > 1:
+            del a[0]["__tabs_list"][a[0]["__current"]]
+            a[0]["__current"] = max(0, a[0]["__current"] - 1)
+            a[0]["__browser"] = _cur(a[0])["url"]
+        return len(a[0]["__tabs_list"]) if _is_browser(a[0]) else 1
+    def b_switch_tab(a, line):
+        if _is_browser(a[0]):
+            i = int(a[1])
+            if 0 <= i < len(a[0]["__tabs_list"]):
+                a[0]["__current"] = i
+                a[0]["__browser"] = _cur(a[0])["url"]
+            return a[0]["__current"]
+        return 0
+    def _ensure_tab(b):
+        if not b["__tabs_list"]:
+            b["__tabs_list"].append(_tab(""))
+        b["__current"] = max(0, min(b["__current"],
+                                    len(b["__tabs_list"]) - 1))
+        b["__browser"] = _cur(b)["url"]
+    def b_close_incognito(a, line):
+        if not _is_browser(a[0]):
+            return 0
+        before = len(a[0]["__tabs_list"])
+        a[0]["__tabs_list"] = [t for t in a[0]["__tabs_list"]
+                               if not t["incognito"]]
+        _ensure_tab(a[0])
+        return before - len(a[0]["__tabs_list"])
+    def b_set_group(a, line):
+        if _is_browser(a[0]):
+            _cur(a[0])["group"] = str(a[1]).strip()
+            return _cur(a[0])["group"]
+        return ""
+    def b_move_group(a, line):
+        if _is_browser(a[0]):
+            i = int(a[1])
+            if 0 <= i < len(a[0]["__tabs_list"]):
+                a[0]["__tabs_list"][i]["group"] = str(a[2]).strip()
+                return a[0]["__tabs_list"][i]["group"]
+        return ""
+    def b_groups(a, line):
+        if not _is_browser(a[0]):
+            return []
+        by = {}
+        for i, t in enumerate(a[0]["__tabs_list"]):
+            if t["group"]:
+                by.setdefault(t["group"], []).append(i)
+        return [f"{g}\t{len(v)}\t{','.join(str(i) for i in v)}"
+                for g, v in by.items()]
+    def b_close_group(a, line):
+        if _is_browser(a[0]):
+            g = str(a[1]).strip()
+            a[0]["__tabs_list"] = [t for t in a[0]["__tabs_list"]
+                                   if t["group"] != g]
+            _ensure_tab(a[0])
+            return len(a[0]["__tabs_list"])
+        return 0
+    def b_search_history(a, line):
+        if not _is_browser(a[0]):
+            return []
+        q = str(a[1]).strip().lower() if len(a) > 1 else ""
+        return [h for h in a[0]["__history"] if q in h.lower()]
+    def _bookmark_rows(b):
+        rows = []
+        for line_ in b["__bookmarks"]:
+            p = line_.split("\t")
+            rows.append(p if len(p) >= 3 else ["", p[0],
+                                                p[1] if len(p) > 1 else ""])
+        return rows
+    def b_add_bookmark(folder_arg=False):
+        def fn(a, line):
+            if not _is_browser(a[0]):
+                return True
+            folder = str(a[3]).strip() if folder_arg and len(a) > 3 else ""
+            rows = [r for r in _bookmark_rows(a[0]) if r[2] != str(a[2])]
+            rows.insert(0, [folder, str(a[1]), str(a[2])])
+            a[0]["__bookmarks"] = ["\t".join(r) for r in rows]
+            return True
+        return fn
+    def b_bookmark_folders(a, line):
+        if not _is_browser(a[0]):
+            return []
+        counts = {}
+        for r in _bookmark_rows(a[0]):
+            counts[r[0]] = counts.get(r[0], 0) + 1
+        return [f"{f}\t{n}" for f, n in counts.items()]
+    def b_bookmarks_in_folder(a, line):
+        if not _is_browser(a[0]):
+            return []
+        folder = str(a[1]).strip() if len(a) > 1 else ""
+        return [f"{r[1]}\t{r[2]}" for r in _bookmark_rows(a[0])
+                if r[0] == folder]
+    def b_clear_folder(a, line):
+        if not _is_browser(a[0]):
+            return 0
+        folder = str(a[1]).strip() if len(a) > 1 else ""
+        rows = _bookmark_rows(a[0])
+        kept = [r for r in rows if r[0] != folder]
+        a[0]["__bookmarks"] = ["\t".join(r) for r in kept]
+        return len(rows) - len(kept)
+    def b_download(a, line):
+        # المفسر مبيزّلش فعلاً؛ بيسجل في قائمة التنزيلات الرمزية
+        # (المتخفي مش بيتسجل، زي الـAPK) والحالة «مسجل».
+        if _is_browser(a[0]) and len(a) > 1:
+            if not _cur(a[0])["incognito"]:
+                name = str(a[1]).rstrip("/").rsplit("/", 1)[-1] or str(a[1])
+                a[0]["__downloads"].insert(
+                    0, f"{name}\t{a[1]}\tمسجل")
+        return True
+    def b_desktop(a, line):
+        if _is_browser(a[0]):
+            _cur(a[0])["desktop"] = bool(a[1])
+            return _cur(a[0])["desktop"]
+        return False
+    def b_browser_setting(a, line):
+        if _is_browser(a[0]) and str(a[1]) in ("سطح_مكتب", "desktop"):
+            return b_desktop([a[0], a[2]], line)
+        return True
+    def _valid_proxy(hp):
+        p = str(hp).strip().split(":", 1)
+        if len(p) != 2 or not p[0] or " " in p[0] or "/" in p[0]:
+            return False
+        try:
+            return 1 <= int(p[1]) <= 65535
+        except ValueError:
+            return False
+    def b_set_proxy(a, line):
+        # المفسر: حفظ الإعداد بس؛ التطبيق الفعلي في الـAPK عبر
+        # androidx.webkit ProxyController (بيرجع غلط لو مش مربوطة).
+        if _is_browser(a[0]) and _valid_proxy(a[1]):
+            a[0]["__proxy"] = str(a[1]).strip()
+            return True
+        return False
+    def b_gecko_install(a, line):
+        # تثبيت WebExtension الحقيقي في APK جيكو بس (compile proof)
+        if isinstance(a[0], dict):
+            a[0]["__gecko_extension"] = (
+                a[1] if len(a) > 1 and a[1] else "ublock-origin")
+        return True
     builtins.update({
         "متصفح": _browser, "عارض_ويب": _browser, "webview": _browser,
         "browser": _browser,
         # جيكو في المفسر: قيمة رمزية (التشغيل الحقيقي في الـAPK بس)
         "متصفح_جيكو": lambda a, line: {"__gecko": a[0] if a else ""},
         "geckoview": lambda a, line: {"__gecko": a[0] if a else ""},
+        "متصفح_جيكو_متخفي": lambda a, line: {
+            "__gecko": a[0] if a else "", "__private": True},
+        "gecko_private": lambda a, line: {
+            "__gecko": a[0] if a else "", "__private": True},
         "افتح_في_جيكو": lambda a, line: a[0].__setitem__("__gecko", a[1]) or a[1] if isinstance(a[0], dict) else a[1],
         "رجوع_جيكو": lambda a, line: True, "تقدم_جيكو": lambda a, line: True,
         "حدث_جيكو": lambda a, line: True,
-        "افتح_في_المتصفح": lambda a, line: a[0].__setitem__("__browser", a[1]) or a[1] if isinstance(a[0], dict) else a[1],
+        "سطح_مكتب_جيكو": lambda a, line: a[0].__setitem__(
+            "__gecko_desktop", bool(a[1])) or bool(a[1])
+            if isinstance(a[0], dict) else False,
+        "ثبت_اضافة_جيكو": b_gecko_install,
+        "install_gecko_extension": b_gecko_install,
+        "اضافات_جيكو": lambda a, line: (
+            [a[0]["__gecko_extension"]]
+            if isinstance(a[0], dict) and "__gecko_extension" in a[0]
+            else []),
+        "بروكسي_جيكو": lambda a, line: a[0].__setitem__(
+            "__gecko_proxy", str(a[1])) or _valid_proxy(a[1])
+            if isinstance(a[0], dict) else False,
+        "افتح_في_المتصفح": b_load, "web_load": b_load,
         "رجوع_متصفح": lambda a, line: True, "تقدم_متصفح": lambda a, line: True,
         "حدث_المتصفح": lambda a, line: True, "اوقف_المتصفح": lambda a, line: True,
-        "رابط_الحالي": lambda a, line: a[0].get("__browser", "") if isinstance(a[0], dict) else "",
+        "رابط_الحالي": lambda a, line: _cur(a[0])["url"] if _is_browser(a[0]) else "",
         "عنوان_الصفحة": lambda a, line: "",
-        "تبويب_جديد": lambda a, line: a[0].__setitem__("__tabs", a[0].get("__tabs", 1) + 1) or a[0]["__tabs"] if isinstance(a[0], dict) else 1,
-        "اقفل_تبويب": lambda a, line: 1, "بدل_تبويب": lambda a, line: a[1] if len(a) > 1 else 0,
-        "عدد_التبويبات": lambda a, line: a[0].get("__tabs", 1) if isinstance(a[0], dict) else 1,
-        "سجل_المتصفح": lambda a, line: a[0].get("__history", []) if isinstance(a[0], dict) else [],
-        "امسح_السجل": lambda a, line: True,
-        "ضيف_مفضلة": lambda a, line: a[0]["__bookmarks"].append(f"{a[1]}\t{a[2]}") or True if isinstance(a[0], dict) else True,
-        "المفضلة": lambda a, line: a[0].get("__bookmarks", []) if isinstance(a[0], dict) else [],
-        "نزل_رابط": b_noop("تنزيل"), "اعداد_متصفح": lambda a, line: True,
-        "ابحث_في_الصفحة": lambda a, line: True,
-        "امسح_بيانات_المتصفح": lambda a, line: True,
+        "تبويب_جديد": b_new_tab(False), "new_tab": b_new_tab(False),
+        "تبويب_متخفي": b_new_tab(True), "incognito_tab": b_new_tab(True),
+        "هل_متخفي": lambda a, line: bool(
+            _cur(a[0])["incognito"]) if _is_browser(a[0]) else False,
+        "اقفل_المتخفي": b_close_incognito,
+        "close_incognito": b_close_incognito,
+        "اقفل_تبويب": b_close_tab, "بدل_تبويب": b_switch_tab,
+        "عدد_التبويبات": lambda a, line: len(
+            a[0]["__tabs_list"]) if _is_browser(a[0]) else 1,
+        "مجموعة_تبويب": b_set_group, "tab_group": b_set_group,
+        "انقل_تبويب_لمجموعة": b_move_group,
+        "مجموعة_التبويب_الحالي": lambda a, line: (
+            _cur(a[0])["group"] if _is_browser(a[0]) else ""),
+        "مجموعات_التبويبات": b_groups, "tab_groups": b_groups,
+        "اقفل_مجموعة": b_close_group, "close_tab_group": b_close_group,
+        "سجل_المتصفح": lambda a, line: list(
+            a[0]["__history"]) if _is_browser(a[0]) else [],
+        "ابحث_في_السجل": b_search_history,
+        "search_history": b_search_history,
+        "امسح_السجل": lambda a, line: (
+            a[0].__setitem__("__history", []) or True
+            if _is_browser(a[0]) else True),
+        "ضيف_مفضلة": b_add_bookmark(False),
+        "ضيف_مفضلة_في_مجلد": b_add_bookmark(True),
+        "المفضلة": lambda a, line: [
+            f"{r[1]}\t{r[2]}" for r in _bookmark_rows(a[0])]
+            if _is_browser(a[0]) else [],
+        "مجلدات_المفضلة": b_bookmark_folders,
+        "bookmark_folders": b_bookmark_folders,
+        "مفضلة_مجلد": b_bookmarks_in_folder,
+        "bookmarks_in_folder": b_bookmarks_in_folder,
+        "امسح_مجلد_مفضلة": b_clear_folder,
+        "نزل_رابط": b_download, "download_url": b_download,
+        "التنزيلات": lambda a, line: list(
+            a[0]["__downloads"]) if _is_browser(a[0]) else [],
+        "downloads": lambda a, line: list(
+            a[0]["__downloads"]) if _is_browser(a[0]) else [],
+        "امسح_التنزيلات": lambda a, line: (
+            a[0].__setitem__("__downloads", []) or True
+            if _is_browser(a[0]) else True),
+        "افتح_التنزيلات": lambda a, line: True,
+        "open_downloads": lambda a, line: True,
+        "اعداد_متصفح": b_browser_setting,
+        "وضع_سطح_المكتب": b_desktop, "desktop_mode": b_desktop,
+        "هل_سطح_مكتب": lambda a, line: bool(
+            _cur(a[0])["desktop"]) if _is_browser(a[0]) else False,
+        "ابحث_في_الصفحة": lambda a, line: (
+            a[0].__setitem__("__find", str(a[1])) or True
+            if _is_browser(a[0]) and len(a) > 1 else True),
+        "التالي_في_الصفحة": lambda a, line: True,
+        "السابق_في_الصفحة": lambda a, line: True,
+        "اقفل_بحث_الصفحة": lambda a, line: True,
+        "اعداد_بروكسي": b_set_proxy, "set_proxy": b_set_proxy,
+        "امسح_بروكسي": lambda a, line: (
+            a[0].__setitem__("__proxy", "") or True
+            if _is_browser(a[0]) else True),
+        "البروكسي": lambda a, line: (
+            a[0].get("__proxy", "") if _is_browser(a[0]) else ""),
+        # المفسر بيفرض شبكة موجودة للمعاينة؛ الكشف الحقيقي في APK
+        "هل_متصل": lambda a, line: True,
+        "متصل_بالشبكة": lambda a, line: True,
+        "is_online": lambda a, line: True,
+        # كشف VPN بس — سهل مفيهاش VpnService (docs/browser.md)
+        "في_بي_ان_شغال": lambda a, line: False,
+        "vpn_active": lambda a, line: False,
+        "لعبة_اوفلاين": lambda a, line: True,
+        "offline_game": lambda a, line: True,
+        "امسح_بيانات_المتصفح": lambda a, line: (
+            a[0].__setitem__("__history", []) or True
+            if _is_browser(a[0]) else True),
         "عند_تحميل_صفحة": lambda a, line: a[1] if len(a) > 1 else None,
-        "اضافة_متصفح": lambda a, line: a[0]["__extensions"].append(a[1]) or True if isinstance(a[0], dict) else True,
+        "اضافة_متصفح": lambda a, line: a[0]["__extensions"].append(a[1]) or True if _is_browser(a[0]) else True,
         "بدل_اضافة": lambda a, line: True,
         "اضافات_المتصفح": lambda a, line: a[0].get("__extensions", []) if isinstance(a[0], dict) else [],
         "شغل_جافاسكربت": b_noop("جافاسكربت"),
@@ -485,6 +761,156 @@ def make_builtins(out, after, background):
         "بطارية": lambda a, line: 100, "انسخ": b_noop("نسخ"),
         "اتصل": b_noop("اتصال"), "ابعت_رسالة": b_noop("رسالة"),
         "ابعت_ايميل": b_noop("إيميل"),
+    })
+    # ---- جسور AndroidX (wave5) — المفسر: حالة رمزية بنفس الدلالات ----
+    # الحقيقي في الـAPK بس (CameraX/Media3/Room/WorkManager مربوطة
+    # من Maven). هنا: كاميرا/مشغل قيم رمزية، روم قاموس في الذاكرة
+    # (مش دائم)، وورك تسجيل + نفس فحص حدود WorkManager.
+    _room_dbs = {}
+    _work_jobs = {}
+
+    def _is_fn_value(v):
+        return type(v).__name__ == "SahlFunction" or (
+            isinstance(v, tuple) and bool(v) and v[0] == "builtin")
+
+    def b_camerax(a, line):
+        lens = to_text(a[0]) if a else "خلفية"
+        return {"__camerax": lens, "__torch": False}
+
+    def b_capture(a, line):
+        path = "Pictures/sahl-capture.jpg"
+        if len(a) > 1 and _is_fn_value(a[1]):
+            return ("__sahl_call__", a[1], [path], line)
+        if a and _is_fn_value(a[0]):
+            return ("__sahl_call__", a[0], [path], line)
+        return path
+
+    def b_switch_camera(a, line):
+        cam = a[0] if a and isinstance(a[0], dict) else {}
+        cam["__camerax"] = ("خلفية" if cam.get("__camerax") == "أمامية"
+                            else "أمامية")
+        return cam["__camerax"]
+
+    def b_torch(a, line):
+        if a and isinstance(a[0], dict):
+            a[0]["__torch"] = truthy(a[1]) if len(a) > 1 else True
+        return True
+
+    def b_media3(a, line):
+        return {"__media3": a[0] if a else "", "__playing": True,
+                "__position": 0, "__rate": 1}
+
+    def b_player_load(a, line):
+        if a and isinstance(a[0], dict) and len(a) > 1:
+            a[0]["__media3"] = a[1]
+            a[0]["__position"] = 0
+            a[0]["__playing"] = True
+            return a[1]
+        return False
+
+    def b_player_seek(a, line):
+        if a and isinstance(a[0], dict) and len(a) > 1:
+            a[0]["__position"] = max(0, a[1])
+            return a[0]["__position"]
+        return 0
+
+    def b_room_open(a, line):
+        name = to_text(a[0]) if a else "sahl"
+        return _room_dbs.setdefault(
+            name, {"__room": name, "__kv": {}})
+
+    def _room_kv(db):
+        return db["__kv"] if isinstance(db, dict) and "__kv" in db else {}
+
+    def b_room_put(a, line):
+        if len(a) < 3:
+            raise SahlError("روم_احفظ(قاعدة، مفتاح، قيمة)", line)
+        _room_kv(a[0])[to_text(a[1])] = (
+            None if a[2] is None else to_text(a[2]))
+        return a[2]
+
+    def b_room_get(a, line):
+        if len(a) < 2:
+            raise SahlError("روم_اقرا(قاعدة، مفتاح، بديل?)", line)
+        fallback = a[2] if len(a) > 2 else ""
+        value = _room_kv(a[0]).get(to_text(a[1]), fallback)
+        return fallback if value is None else value
+
+    def b_room_remove(a, line):
+        if len(a) < 2:
+            raise SahlError("روم_امسح(قاعدة، مفتاح)", line)
+        return _room_kv(a[0]).pop(to_text(a[1]), None) is not None
+
+    def b_work_enqueue(a, line):
+        if len(a) < 3:
+            raise SahlError(
+                "عمل_وورك(اسم، تأخير_ثواني، عنوان، نص) أو "
+                "عمل_وورك(اسم، عنوان، نص)", line)
+        name = to_text(a[0])
+        delay = a[1] if len(a) > 3 else 0
+        if not isinstance(delay, (int, float)) or isinstance(delay, bool) \
+                or delay < 0:
+            raise SahlError("تأخير عمل_وورك مايكونش سالب", line)
+        _work_jobs[name] = {"اسم": name, "دوري": False,
+                            "تأخير": delay}
+        print(f"[عمل وورك: {name}]", file=out)
+        return name
+
+    def b_work_periodic(a, line):
+        if len(a) < 4:
+            raise SahlError(
+                "عمل_وورك_دوري(اسم، كل_دقائق، عنوان، نص)", line)
+        if not isinstance(a[1], (int, float)) or isinstance(a[1], bool) \
+                or a[1] < 15:
+            raise SahlError(
+                "عمل_وورك_دوري أقل فترة له 15 دقيقة (حد WorkManager "
+                f"نفسه) — جاله {a[1]!r}", line)
+        name = to_text(a[0])
+        _work_jobs[name] = {"اسم": name, "دوري": True,
+                            "كل_دقائق": a[1]}
+        print(f"[عمل وورك دوري: {name}]", file=out)
+        return name
+
+    builtins.update({
+        "كاميرا_احترافية": b_camerax, "camerax": b_camerax,
+        "التقط_صورة": b_capture, "capture_photo": b_capture,
+        "بدل_كاميرا": b_switch_camera, "switch_camera": b_switch_camera,
+        "كشاف_كاميرا": b_torch, "camera_torch": b_torch,
+        "اقفل_كاميرا": lambda a, line: True,
+        "close_camera": lambda a, line: True,
+        "مشغل_احترافي": b_media3, "media3_player": b_media3,
+        "شغل_مشغل": lambda a, line: a[0].__setitem__(
+            "__playing", True) or True if a and isinstance(a[0], dict)
+            else True,
+        "play_player": lambda a, line: True,
+        "اوقف_مشغل": lambda a, line: a[0].__setitem__(
+            "__playing", False) or True if a and isinstance(a[0], dict)
+            else True,
+        "pause_player": lambda a, line: True,
+        "حمل_مشغل": b_player_load, "load_player": b_player_load,
+        "قدم_مشغل": b_player_seek, "seek_player": b_player_seek,
+        "موضع_مشغل": lambda a, line: a[0].get("__position", 0)
+            if a and isinstance(a[0], dict) else 0,
+        "player_position": lambda a, line: 0,
+        "مدة_مشغل": lambda a, line: 0, "player_duration": lambda a, line: 0,
+        "سرعة_مشغل": lambda a, line: a[1] if len(a) > 1 else False,
+        "player_rate": lambda a, line: a[1] if len(a) > 1 else False,
+        "اقفل_مشغل": lambda a, line: True,
+        "release_player": lambda a, line: True,
+        "قاعدة_روم": b_room_open, "room_db": b_room_open,
+        "روم_احفظ": b_room_put, "room_put": b_room_put,
+        "روم_اقرا": b_room_get, "room_get": b_room_get,
+        "روم_امسح": b_room_remove, "room_remove": b_room_remove,
+        "روم_الكل": lambda a, line: dict(_room_kv(a[0])) if a else {},
+        "room_all": lambda a, line: dict(_room_kv(a[0])) if a else {},
+        "اقفل_روم": lambda a, line: True,
+        "close_room": lambda a, line: True,
+        "عمل_وورك": b_work_enqueue, "enqueue_work": b_work_enqueue,
+        "عمل_وورك_دوري": b_work_periodic,
+        "periodic_workmanager": b_work_periodic,
+        "الغ_وورك": lambda a, line: _work_jobs.pop(
+            to_text(a[0]), None) is not None if a else False,
+        "cancel_workmanager": lambda a, line: True,
     })
     # ---- أندرويد متقدم (wave4) — المفسر: حالة رمزية + فحص حدود ----
     # الحقيقي في الـAPK (SahlAndroid): خدمة أمامية/JobScheduler/

@@ -304,13 +304,39 @@ public final class SahlUI {
         return g;
     }
 
+    /** هل المستخدم قافل الحركة من إعدادات الوصول؟ (مقياس مدة الأنيميشن صفر) */
+    static boolean reducedMotion(Context c) {
+        try {
+            return android.provider.Settings.Global.getFloat(
+                    c.getContentResolver(),
+                    android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1f) == 0f;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     /** Entrance motion: fade + 12dp rise, staggered by child order. */
     public static void enter(View v, int index) {
+        if (reducedMotion(v.getContext())) return;  // احترام تقليل الحركة
         v.setAlpha(0f);
         v.setTranslationY(dp(v.getContext(), 12));
         v.animate().alpha(1f).translationY(0f)
                 .setDuration(260).setStartDelay(Math.min(index * 40L, 320))
                 .setInterpolator(new DecelerateInterpolator()).start();
+    }
+
+    /** عنوان فيه عربي أو فاضي = RTL؛ لاتيني بس = LTR. */
+    static boolean isRtlTitle(String title) {
+        if (title == null) return true;
+        boolean latin = false;
+        for (int i = 0; i < title.length(); i++) {
+            char ch = title.charAt(i);
+            if (ch >= 0x0590 && ch <= 0x08FF) return true;  // عربي/عبري
+            if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z'))
+                latin = true;
+        }
+        return !latin;
     }
 
     public static LinearLayout setup(Activity activity, Object title) {
@@ -325,7 +351,11 @@ public final class SahlUI {
         SahlRT.activity = activity;
         appTitle = title == null ? "" : SahlRT.text(title);
         if (Build.VERSION.SDK_INT >= 17)
-            activity.getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            // RTL للعربي (الافتراضي) وLTR لو العنوان إنجليزي صريح من غير
+            // عربي — تطبيق إنجليزي ميتفرضش عليه اتجاه عربي
+            activity.getWindow().getDecorView().setLayoutDirection(
+                    isRtlTitle(appTitle) ? View.LAYOUT_DIRECTION_RTL
+                                         : View.LAYOUT_DIRECTION_LTR);
         activity.getWindow().setStatusBarColor(BG);
         activity.getWindow().setNavigationBarColor(BG);
         if (Build.VERSION.SDK_INT >= 23) {
@@ -541,6 +571,26 @@ public final class SahlUI {
 
     public static Object inputValue(Object view) {
         return view instanceof EditText ? ((EditText) view).getText().toString() : "";
+    }
+
+    /** حقل_سري: حقل إدخال مقنّع لكلمات السر ومفاتيح API. */
+    public static EditText secretInput(ViewGroup parent, Object hint) {
+        EditText e = input(parent, hint);
+        e.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        e.setTransformationMethod(
+                android.text.method.PasswordTransformationMethod
+                        .getInstance());
+        return e;
+    }
+
+    /** عين_قيمة_حقل(حقل، نص): تعيين/مسح قيمة حقل إدخال. */
+    public static Object setInputValue(Object view, Object value) {
+        if (view instanceof EditText) {
+            EditText e = (EditText) view;
+            e.post(() -> e.setText(SahlRT.text(value)));
+        }
+        return value;
     }
 
     public static View icon(ViewGroup parent, Object name, Object sizeDp) {

@@ -20,6 +20,8 @@ import urllib.parse
 import urllib.request
 import uuid
 
+from .ai_network import (ai_chat, ai_chat_stream, ai_ready,
+                         normalize_ai_config)
 from .builtins import to_text
 from .errors import SahlError
 
@@ -28,9 +30,10 @@ MODULE_ALIASES = {"math": "رياضيات", "strings": "نصوص",
                   "design": "تصميم", "chat": "محادثة",
                   "json": "جيسون", "regex": "تعبيرات",
                   "crypto": "تشفير", "http": "شبكة",
-                  "network": "شبكة", "datetime": "وقت", "date": "وقت"}
+                  "network": "شبكة", "datetime": "وقت", "date": "وقت",
+                  "ai": "ذكاء_اصطناعي", "ذكاء": "ذكاء_اصطناعي"}
 STDLIB_MODULES = ("رياضيات", "نصوص", "قوائم", "وقت", "تصميم", "محادثة",
-                  "جيسون", "تعبيرات", "تشفير", "شبكة")
+                  "جيسون", "تعبيرات", "تشفير", "شبكة", "ذكاء_اصطناعي")
 
 
 def canonical_module(name):
@@ -448,6 +451,8 @@ MODULE_DOCS = {
     "تعبيرات": "تعبيرات نمطية (regex): ابحث_بنمط، طابق_نمط، كل_المطابقات…",
     "تشفير": "بصمات وتوقيع: بصمة، توقيع، الى_اساس64، رمز_عشوائي، معرف_فريد",
     "شبكة": "HTTP: طلب_ويب، اجلب_جيسون، ارسل_جيسون، حلل_رابط، ابن_رابط…",
+    "ذكاء_اصطناعي": "عميل OpenAI-compatible: اعداد_ذكاء، محادثة_ذكاء، "
+                    "محادثة_ذكاء_متدفقة (المفتاح من تخزين آمن/بيئة بس)",
 }
 
 FUNCTION_DOCS = {
@@ -482,10 +487,24 @@ FUNCTION_DOCS = {
     "ابن_رابط": "ابن_رابط(أساس، معاملات؟) — رابط كامل بسلسلة استعلام",
     "شفر_رابط": "شفر_رابط(نص) — ترميز URL",
     "فك_رابط": "فك_رابط(نص) — فك ترميز URL",
+    "اعداد_ذكاء": "اعداد_ذكاء({رابط_أساسي، نموذج، مفتاح_آمن؟، متغير_بيئة؟}) "
+                   "— إعدادات مطبعة من غير المفتاح نفسه",
+    "ai_config": "ai_config({base_url, model, secure_key?, env_var?}) — "
+                 "normalized config, never contains the key",
+    "محادثة_ذكاء": "محادثة_ذكاء(اعداد، رسائل) — رد كامل + استخدام رموز، "
+                   "مع إعادة محاولة وتراجع أسي",
+    "ai_chat": "ai_chat(config, messages) — completion + token usage",
+    "محادثة_ذكاء_متدفقة": "محادثة_ذكاء_متدفقة(اعداد، رسائل، دالة(جزء)?) "
+                          "— تدفق SSE جزء جزء",
+    "ai_chat_stream": "ai_chat_stream(config, messages, on_chunk?) — SSE",
+    "هل_ذكاء_جاهز": "هل_ذكاء_جاهز(اعداد?) — صح لو فيه نموذج ومفتاح محفوظ",
+    "مقبس_ويب": "مقبس_ويب(رابط، خيارات/دالة_رسالة?) — عميل WebSocket "
+                "(ابعت_مقبس/استقبل_مقبس/اقفل_مقبس/حالة_مقبس)",
+    "websocket": "websocket(url, options/on_message?) — WebSocket client",
 }
 
 
-def make_modules():
+def make_modules(call_value=None):
     """قاموس {اسم المكتبة: {اسم الدالة: callable(args, line)}}."""
     def num1(f):
         return lambda a, line: f(float(a[0]))
@@ -599,6 +618,26 @@ def make_modules():
             **_both(_query_string, "سلسلة_استعلام", "query_string"),
             **_both(_url_encode, "شفر_رابط", "url_encode"),
             **_both(_url_decode, "فك_رابط", "url_decode"),
+        },
+        "ذكاء_اصطناعي": {
+            **_both(lambda a, line: normalize_ai_config(
+                        a[0] if a else None, line)
+                    if len(a) <= 1 else _need(a, 0, 1, "اعداد_ذكاء", line),
+                    "اعداد_ذكاء", "ai_config"),
+            **_both(lambda a, line: ai_chat(
+                        a[0], a[1], line) if len(a) == 2
+                    else ai_chat(None, a[0], line) if len(a) == 1
+                    else _need(a, 1, 2, "محادثة_ذكاء", line),
+                    "محادثة_ذكاء", "ai_chat"),
+            **_both(lambda a, line: ai_chat_stream(
+                        a[0], a[1], a[2] if len(a) > 2 else None,
+                        line, call_value) if 2 <= len(a) <= 3
+                    else _need(a, 2, 3, "محادثة_ذكاء_متدفقة", line),
+                    "محادثة_ذكاء_متدفقة", "ai_chat_stream"),
+            **_both(lambda a, line: ai_ready(a[0] if a else None, line)
+                    if len(a) <= 1
+                    else _need(a, 0, 1, "هل_ذكاء_جاهز", line),
+                    "هل_ذكاء_جاهز", "ai_ready"),
         },
     }
     return modules

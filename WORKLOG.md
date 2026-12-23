@@ -80,3 +80,6 @@ Browser completeness+WebExtension attempt, CameraX/Media3 bridges, AI client+Web
 
 ## 03:09 wave5 AndroidX bridges done
 CameraX/Media3/Room/WorkManager bridges, proof APK 8.71MiB build-only dex verified. +9 tests.
+
+## 03:10 wave5 AI/network done
+OpenAI-compatible AI client streaming+retry, key secure-only, WebSocket RFC6455, Noor optional real API honest local default, gRPC not supported documented. +15 tests.

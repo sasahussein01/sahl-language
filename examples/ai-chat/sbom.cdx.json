@@ -1,0 +1,80 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:2c4f6da5-0921-4b16-b5b1-c4dea04ab40a",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-23T00:44:48Z",
+    "tools": [
+      {
+        "vendor": "Sahl",
+        "name": "sahlc",
+        "version": "0.7.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "name": "نور",
+      "version": "1.1.0",
+      "bom-ref": "app:com.mostafa.noor"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "sahl-runtime",
+      "bom-ref": "sahl-runtime:0.7.0",
+      "version": "0.7.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "true"
+        },
+        {
+          "name": "sahl:scope",
+          "value": "runtime"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "bundled-fonts",
+      "bom-ref": "assets:fonts",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+        }
+      ],
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "true"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "app:com.mostafa.noor",
+      "dependsOn": [
+        "sahl-runtime:0.7.0",
+        "assets:fonts"
+      ]
+    }
+  ]
+}
