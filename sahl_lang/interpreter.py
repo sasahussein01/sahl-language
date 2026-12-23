@@ -835,6 +835,14 @@ class Interpreter:
                     "__listeners": {}, "__next_listener": 1,
                     "__dependents": []}
 
+        def b_counter_state(args, line):
+            # عداد_حالة() من غير قيمة بيبدأ من صفر (مش فاضي)
+            need_range(args, 0, 1, "عداد_حالة", line)
+            return {"__state": True,
+                    "__value": args[0] if args else 0,
+                    "__listeners": {}, "__next_listener": 1,
+                    "__dependents": []}
+
         def b_state_value(args, line):
             check_arity(args, 1, "قيمة_الحالة", line)
             state = self._as_state(args[0], "قيمة_الحالة", line)
@@ -1093,7 +1101,7 @@ class Interpreter:
             return to_text(self.theme) if self.theme else "mono-light"
 
         ui = {
-            "تفاعلي": b_state, "عداد_حالة": b_state, "state": b_state,
+            "تفاعلي": b_state, "عداد_حالة": b_counter_state, "state": b_state,
             "قيمة_الحالة": b_state_value,
             "عين_الحالة": b_set_state,
             "زود_الحالة": b_inc_state,

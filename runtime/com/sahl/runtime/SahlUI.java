@@ -1386,8 +1386,16 @@ public final class SahlUI {
     /** زود_الحالة(ح, مقدار): عدّاد — مقدار افتراضي 1 (بيتظبط في المترجم). */
     public static Object incState(Object o, Object amount) {
         State st = asState(o, "زود_الحالة");
-        double by = amount instanceof Number ? SahlRT.num(amount) : 1;
-        double cur = st.value instanceof Number ? SahlRT.num(st.value) : 0;
+        if (!(st.value instanceof Number)) {
+            throw new RuntimeException("الدالة «زود_الحالة» قيمة الحالة "
+                    + "لازم يكون رقم، جاله «" + SahlRT.text(st.value) + "»");
+        }
+        if (!(amount instanceof Number)) {
+            throw new RuntimeException("الدالة «زود_الحالة» مقدار الزيادة "
+                    + "لازم يكون رقم، جاله «" + SahlRT.text(amount) + "»");
+        }
+        double by = SahlRT.num(amount);
+        double cur = SahlRT.num(st.value);
         double next = cur + by;
         Object boxed = next == Math.floor(next) ? (Object) (long) next : (Object) next;
         return setState(st, boxed);

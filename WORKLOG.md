@@ -211,3 +211,24 @@ rebuild may re-sign). Emulator sahl AVD TCG: fixed dist installed
 
 ## 06:38 wave9 final started
 Uniform rebuild+count fill, differential bug hunt 500.
+
+## 07:32 wave9 differential bug hunt done
+500 programs (member 150/class 100/dict 100/async 75/UI-state 75),
+interpreter vs generated Java compiled+run on JVM in 20 batches:
+final 500/500 match (error text normalized: interp stack trace vs
+Java message). Bugs fixed: bound class method as value invalid
+Java; var_types/var_hints leaking across functions (wrong cast);
+dict key shadowing collection-op call; async-fn منتهية/ملغاة +
+channel طول; channel-in-variable iteration cast crash; نوع()
+instance/state/task/channel/flow; عداد_حالة() default 0 + strict
+incState; parent انشئ never ran when subclass defines انشئ with
+الأب(...) (virtual dispatch from ctor -> per-class init name);
+missing field on typed var broke javac + dynamic attrs parity;
+reflective call/bound method omitted-default filling via class
+meta defaults + static meta registration (نوع before onCreate).
+Regression tests/test_member_access_wave9.py (2 checks interp+JVM
+exact). Suites rerun green: member_wave8 3, core_v07 60,
+concurrency 65, wave8_lang 9, parity 13. Emulator NOT free
+(load 7.6, sibling rebuild javac running) so 3-app install
+skipped; dist APKs predate these fixes, uniform rebuild must
+include them. No git push.

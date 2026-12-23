@@ -277,9 +277,36 @@ public final class SahlRT {
             if (f != null) {
                 try { return f.get(obj); } catch (Exception ignored) { }
             }
+            Object dyn = dynGet(obj, (String) key);
+            if (dyn != DYN_MISSING) return dyn;
         }
         throw new RuntimeException("مفيش عنصر «" + text(key) + "» هنا");
     }
+    // سمات ديناميكية: المفسر بيقبل ع.جديد = 5 على نسخة صنف حتى
+    // لو الحقل مش معلن، فبنخزنها بره النسخة بمفتاح ضعيف
+    private static final Object DYN_MISSING = new Object();
+    private static final java.util.Map<Object, java.util.Map<String, Object>>
+            DYN_ATTRS = java.util.Collections.synchronizedMap(
+                    new java.util.WeakHashMap<>());
+
+    public static Object dynGet(Object obj, String name) {
+        java.util.Map<String, Object> attrs = DYN_ATTRS.get(obj);
+        if (attrs != null && attrs.containsKey(name)) {
+            return attrs.get(name);
+        }
+        return DYN_MISSING;
+    }
+
+    public static boolean dynHas(Object obj, String name) {
+        return dynGet(obj, name) != DYN_MISSING;
+    }
+
+    public static Object dynPut(Object obj, String name, Object value) {
+        DYN_ATTRS.computeIfAbsent(obj,
+                k -> new java.util.HashMap<>()).put(name, value);
+        return value;
+    }
+
     // حقل عضو بالاسم العربي: الاسم نفسه (إنجليزي) أو v_<أول 6 من md5>
     private static java.lang.reflect.Field memberField(Object obj,
                                                        String name) {
@@ -330,6 +357,9 @@ public final class SahlRT {
             } catch (Exception e) {
                 throw new RuntimeException("مش قادر أعين العنصر ده");
             }
+        } else if (obj != null && key instanceof String
+                && !(obj instanceof String)) {
+            dynPut(obj, (String) key, val);
         } else throw new RuntimeException("مش قادر أعين العنصر ده");
     }
     public static Object len(Object v) {
