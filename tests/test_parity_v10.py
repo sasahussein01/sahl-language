@@ -305,7 +305,7 @@ def _stdlib_codegen():
                    "SahlStd.jsonIs(", "SahlStd.jsonGet(",
                    "SahlStd.regexSearch(", "SahlStd.regexMatch(",
                    "SahlStd.regexFindall(", "SahlStd.regexReplace(",
-                   "SahlStd.regexSplit(", "SahlStd.hashText(",
+                   "SahlStd.regexSplit(", "SahlAndroid.biometricOrHash(",
                    "SahlStd.hmacSign(", "SahlStd.hashEquals(",
                    "SahlStd.base64Encode(", "SahlStd.base64Decode(",
                    "SahlStd.randomToken(", "SahlStd.uuid(",
@@ -324,7 +324,7 @@ def _stdlib_codegen_errors():
     for src, needle in (
             ('تطبيق "ت" { متغير س = حلل_جيسون() }', "حلل_جيسون"),
             ('تطبيق "ت" { متغير س = الى_جيسون(1, 2, 3) }', "الى_جيسون"),
-            ('تطبيق "ت" { متغير س = بصمة() }', "بصمة"),
+            ('تطبيق "ت" { متغير س = بصمة("أ", "ب", "ج", "د") }', "بصمة"),
             ('تطبيق "ت" { متغير س = معرف_فريد(1) }', "معرف_فريد"),
             ('تطبيق "ت" { متغير س = طلب_ويب("GET") }', "طلب_ويب"),
             ('تطبيق "ت" { متغير س = ابحث_بنمط("[0-9]") }', "ابحث_بنمط")):

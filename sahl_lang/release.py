@@ -24,6 +24,8 @@ import zipfile
 
 from . import __version__
 from .ast_utils import component_functions, icon_names, walk_stmts
+from .android_plus import (activity_filters_xml, app_children_xml,
+                           collect_components, generated_files)
 from .codegen import transpile
 from .errors import SahlError
 from .project import (REPO_ROOT, _project_assets, d8_command,
@@ -205,15 +207,19 @@ def r8_keep_rules(package):
     return f"""-keep class {package}.MainActivity {{ *; }}
 -keep class {package}.** {{ *; }}
 -keep class com.sahl.runtime.SahlMedia$NotifyReceiver {{ *; }}
+-keep class com.sahl.runtime.SahlAndroid$* {{ *; }}
 -keepattributes Signature,Exceptions,InnerClasses,EnclosingMethod
 -dontwarn android.**
 """
 
 
 def release_manifest(package, app_name, permissions, icon, version_name,
-                     version_code):
+                     version_code, components=None):
     """مانيفست إنتاجي: versionCode/Name + debuggable=false صريح."""
-    xml = manifest_xml(package, app_name, permissions, icon=icon)
+    xml = manifest_xml(
+        package, app_name, permissions, icon=icon,
+        extra_app_children=app_children_xml(components or {}),
+        activity_filters=activity_filters_xml(components or {}))
     xml = xml.replace(
         f'package="{package}">',
         f'package="{package}"\n    android:versionCode="{version_code}"\n'
@@ -361,6 +367,11 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
             integration_permissions(cfg.integrations if cfg else []):
         if perm not in permissions:
             permissions.append(perm)
+    android_components = collect_components(
+        cfg.raw if cfg else {}, program.stmts, app_name)
+    for perm in android_components["permissions"]:
+        if perm not in permissions:
+            permissions.append(perm)
 
     build_base = target.project_dir or REPO_ROOT
     # مجلد عمل فريد لكل عملية: بناءان متوازيان ميدوسوش على بعض
@@ -374,6 +385,12 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
     with open(os.path.join(pkg_dir, "MainActivity.java"), "w",
               encoding="utf-8") as f:
         f.write(java_code)
+    _widget_java, _widget_res = generated_files(android_components, package)
+    for _rel, _content in _widget_java.items():
+        _dest = os.path.join(src_dir, _rel)
+        os.makedirs(os.path.dirname(_dest), exist_ok=True)
+        with open(_dest, "w", encoding="utf-8") as f:
+            f.write(_content)
     java_dirs = [os.path.join(REPO_ROOT, "runtime")]
     if cfg and cfg.integrations:
         for cand in (os.path.join(target.project_dir, "integrations", "android"),
@@ -398,10 +415,16 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
         f.write(ICON_XML)
     icon_ref = generate_app_icon(target.project_dir, cfg, drawable) \
         or "@drawable/ic_launcher"
+    for _rel, _content in _widget_res.items():
+        _dest = os.path.join(res_dir, _rel)
+        os.makedirs(os.path.dirname(_dest), exist_ok=True)
+        with open(_dest, "w", encoding="utf-8") as f:
+            f.write(_content)
     manifest = os.path.join(work, "AndroidManifest.xml")
     with open(manifest, "w", encoding="utf-8") as f:
         f.write(release_manifest(package, app_name, permissions, icon_ref,
-                                 version_name, vcode))
+                                 version_name, vcode,
+                                 components=android_components))
 
     classes = os.path.join(work, "classes")
     os.makedirs(classes)

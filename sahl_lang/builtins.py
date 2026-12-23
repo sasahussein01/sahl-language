@@ -44,7 +44,19 @@ def to_text(v):
 
 
 def truthy(v):
-    return not (v is None or v is False or v == 0 or v == "" or v == [])
+    # نفس الدلالات بالضبط: فاضي/غلط/صفر/نص فاضي/قائمة فاضية = غلط،
+    # وأي حاجة تانية (قاموس فاضي، كائن، مدى) = صح. التفريع بالنوع
+    # بيجنب مقارنات == المتسلسلة في المسار الساخن.
+    if v is True:
+        return True
+    if v is None or v is False:
+        return False
+    t = type(v)
+    if t is int or t is float:
+        return v != 0
+    if t is str or t is list:
+        return len(v) != 0
+    return not (v == 0 or v == "" or v == [])
 
 
 class SahlCancelled(Exception):
@@ -474,6 +486,193 @@ def make_builtins(out, after, background):
         "اتصل": b_noop("اتصال"), "ابعت_رسالة": b_noop("رسالة"),
         "ابعت_ايميل": b_noop("إيميل"),
     })
+    # ---- أندرويد متقدم (wave4) — المفسر: حالة رمزية + فحص حدود ----
+    # الحقيقي في الـAPK (SahlAndroid): خدمة أمامية/JobScheduler/
+    # إشعارات غنية/روابط عميقة/بصمة/SAF. هنا نفس الدلالات والحدود.
+    _android = {"clipboard": "", "work": {}, "service": False,
+                "notify_id": 0, "widget": {}}
+
+    def _is_fn(v):
+        return type(v).__name__ == "SahlFunction" or (
+            isinstance(v, tuple) and bool(v) and v[0] == "builtin")
+
+    def _call_marker(fn, args, line):
+        return ("__sahl_call__", fn, args, line)
+
+    def b_foreground(a, line):
+        _android["service"] = True
+        title = to_text(a[0]) if a and not isinstance(a[0], dict) else \
+            to_text(a[0].get("عنوان", "سهل شغال")) if a else "سهل شغال"
+        print(f"[خدمة خلفية: {title}]", file=out)
+        fn = a[-1] if a and _is_fn(a[-1]) else None
+        if fn is not None:
+            return _call_marker(fn, [{"عنوان": title, "نص": ""}], line)
+        return True
+
+    def b_schedule_work(a, line):
+        if not a:
+            raise SahlError("عمل_مجدول(اسم، تأخير_ثواني، عنوان، نص)", line)
+        name = to_text(a[0])
+        delay, period = 0, 0
+        title, body = name, ""
+        if len(a) > 1 and isinstance(a[1], dict):
+            o = a[1]
+            delay = o.get("تأخير", o.get("delay", 0))
+            period = o.get("تكرار_دقائق", o.get("period_minutes", 0))
+            title = to_text(o.get("عنوان", name))
+            body = to_text(o.get("نص", ""))
+        else:
+            if len(a) > 1 and not _is_fn(a[1]):
+                delay = a[1]
+            if len(a) > 2 and not _is_fn(a[2]):
+                title = to_text(a[2])
+            if len(a) > 3 and not _is_fn(a[3]):
+                body = to_text(a[3])
+        if not isinstance(delay, (int, float)) or isinstance(delay, bool) \
+                or delay < 0:
+            raise SahlError("تأخير العمل المجدول مايكونش سالب", line)
+        if period and period < 15:
+            raise SahlError(
+                "العمل الدوري أقل فترة له 15 دقيقة (حد JobScheduler "
+                f"نفسه) — جاله {period}", line)
+        _android["work"][name] = {"اسم": name, "عنوان": title, "نص": body,
+                                  "دوري": bool(period)}
+        print(f"[عمل مجدول: {name}]", file=out)
+        return {"اسم": name, "نجح": True, "دوري": bool(period),
+                "name": name, "ok": True}
+
+    def b_periodic_work(a, line):
+        if len(a) < 2:
+            raise SahlError("عمل_دوري(اسم، كل_دقائق، عنوان، نص)", line)
+        if not isinstance(a[1], (int, float)) or isinstance(a[1], bool) \
+                or a[1] < 15:
+            raise SahlError(
+                "العمل الدوري أقل فترة له 15 دقيقة (حد JobScheduler "
+                f"نفسه، وWorkManager زيه) — جاله {a[1]!r}", line)
+        return b_schedule_work(
+            [a[0], {"تكرار_دقائق": a[1],
+                    "عنوان": a[2] if len(a) > 2 else a[0],
+                    "نص": a[3] if len(a) > 3 and not _is_fn(a[3]) else ""}],
+            line)
+
+    def b_rich_notify(a, line):
+        if not a:
+            raise SahlError("اشعار_غني(عنوان، نص، خيارات?)", line)
+        o = a[1] if len(a) > 1 and isinstance(a[1], dict) else \
+            a[2] if len(a) > 2 and isinstance(a[2], dict) else {}
+        progress = o.get("تقدم", o.get("progress"))
+        if progress is not None and (
+                not isinstance(progress, (int, float))
+                or isinstance(progress, bool)
+                or progress < -1 or progress > 100):
+            raise SahlError(
+                "تقدم الإشعار من 0 لـ 100 (أو -1 لغير محدد)، "
+                f"جاله {progress!r}", line)
+        _android["notify_id"] += 1
+        nid = o.get("معرف", o.get("id", _android["notify_id"]))
+        print(f"[إشعار غني: {to_text(a[0])}]", file=out)
+        return nid
+
+    def b_biometric(a, line):
+        fn = a[-1] if a and _is_fn(a[-1]) else None
+        if fn is not None:
+            return _call_marker(
+                fn, [False, "البصمة الحيوية بتشتغل في الـAPK بس "
+                            "(المفسر مفيهوش بصمة جهاز)"], line)
+        return False
+
+    def b_basma(a, line):
+        # بصمة(نص) هاش / بصمة(عنوان، دالة) حيوية — من غير استورد تشفير
+        if not a or _is_fn(a[-1]):
+            return b_biometric(a, line)
+        import hashlib
+        algo = to_text(a[1]).lower() if len(a) > 1 else "sha256"
+        if algo not in ("sha256", "sha512", "sha1", "md5"):
+            raise SahlError(
+                f"خوارزمية بصمة مش مدعومة «{algo}» — "
+                "المتاح: sha256، sha512، sha1، md5", line)
+        return hashlib.new(algo, to_text(a[0]).encode("utf-8")).hexdigest()
+
+    def b_deep_link(a, line):
+        if not a:
+            raise SahlError(
+                "رابط_عميق(مخطط، مضيف، مسار?) أو رابط_عميق(رابط_كامل)", line)
+        first = to_text(a[0])
+        if "://" in first:
+            return first
+        url = first + "://"
+        if len(a) > 1:
+            url += to_text(a[1])
+        if len(a) > 2:
+            path = to_text(a[2])
+            url += path if path.startswith("/") else "/" + path
+        return url
+
+    def b_copy(a, line):
+        if not a:
+            raise SahlError("انسخ(نص)", line)
+        _android["clipboard"] = to_text(a[0])
+        return True
+
+    def b_pick(a, line):
+        fn = a[-1] if a and _is_fn(a[-1]) else None
+        if fn is not None:
+            return _call_marker(fn, [None], line)
+        print("[اختيار ملف]", file=out)
+        return True
+
+    builtins.update({
+        "خدمة_خلفية": b_foreground, "foreground_service": b_foreground,
+        "اوقف_خدمة_خلفية": lambda a, line: _android.update(
+            service=False) or True,
+        "اوقف_الخدمة": lambda a, line: _android.update(
+            service=False) or True,
+        "خدمة_شغالة": lambda a, line: _android["service"],
+        "عمل_مجدول": b_schedule_work, "schedule_work": b_schedule_work,
+        "عمل_دوري": b_periodic_work, "periodic_work": b_periodic_work,
+        "الغ_عمل": lambda a, line: _android["work"].pop(
+            to_text(a[0]), None) is not None,
+        "اعمال_مجدولة": lambda a, line: list(_android["work"].values()),
+        "اشعار_غني": b_rich_notify, "rich_notify": b_rich_notify,
+        "الغ_اشعار": lambda a, line: True,
+        "عند_اجراء_اشعار": lambda a, line: True,
+        "عند_رابط": lambda a, line: True,
+        "on_deep_link": lambda a, line: True,
+        "رابط_عميق": b_deep_link, "deep_link": b_deep_link,
+        "رابط_الوارد": lambda a, line: None,
+        "عند_مشاركة": lambda a, line: True,
+        "on_share": lambda a, line: True,
+        "مشاركة_واردة": lambda a, line: None,
+        "حدث_ويدجت": lambda a, line: _android["widget"].update(
+            {"عنوان": to_text(a[0]) if a else "",
+             "نص": to_text(a[1]) if len(a) > 1 else ""}) or True,
+        "update_widget": lambda a, line: True,
+        "بصمة_حيوية": b_biometric, "biometric": b_biometric,
+        "بصمة": b_basma,
+        "بصمة_متاحة": lambda a, line: False,
+        "حالة_البصمة": lambda a, line: {
+            "متاحة": False,
+            "سبب": "البصمة الحيوية بتشتغل في الـAPK بس",
+            "available": False},
+        "انسخ": b_copy,
+        "الصق": lambda a, line: _android["clipboard"],
+        "paste": lambda a, line: _android["clipboard"],
+        "حافظة": lambda a, line: _android["clipboard"],
+        "فيه_حافظة": lambda a, line: bool(_android["clipboard"]),
+        "اختر_ملف": b_pick, "اختر_صورة": b_pick,
+        "اختر_ملفات": lambda a, line: _call_marker(a[-1], [[]], line)
+            if a and _is_fn(a[-1]) else True,
+        "انشئ_ملف": b_pick, "احفظ_ملف_باسم": b_pick,
+        "اقرا_ملف_رابط": lambda a, line: _call_marker(a[1], [None], line)
+            if len(a) > 1 and _is_fn(a[1]) else None,
+        "اكتب_ملف_رابط": lambda a, line: True,
+        "معلومات_ملف": lambda a, line: {
+            "رابط": to_text(a[0]) if a else "", "اسم": "", "نوع": "",
+            "حجم": -1},
+        "اذن_ملف_دائم": lambda a, line: True,
+        "شارك_ملف": b_noop("مشاركة ملف"),
+    })
+
     def b_channel(a, line):
         if len(a) > 1:
             raise SahlError("«قناة» بتاخد سعة اختيارية واحدة: قناة() أو قناة(2)", line)

@@ -68,3 +68,6 @@ Debugger breakpoints/step/vars, profiler, coverage, local package publish/add, f
 
 ## 02:28 wave4 proof apps done
 Bank (secure+biometric), music, maps apps APK 149-157KB + MCP server example verified JSON-RPC. +85 tests.
+
+## 02:31 wave4 android-plus done
+Widget, foreground service, JobScheduler, rich notifications, deep links, share target, biometric, clipboard/SAF. APK manifest verified. +31 tests, 23 suites pass.

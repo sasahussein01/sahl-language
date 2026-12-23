@@ -197,6 +197,18 @@ _HASH_ALGOS = ("sha256", "sha512", "sha1", "md5")
 
 
 def _hash(a, line):
+    # بصمة(عنوان، دالة) / بصمة() = بصمة حيوية (wave4)؛
+    # بصمة(نص، خوارزمية?) = هاش تشفير — الدلالة القديمة محفوظة.
+    # المفسر مفيهوش بصمة جهاز: الدالة بتستلم (غلط، سبب) بصراحة.
+    _fn = a[-1] if a else None
+    if not a or type(_fn).__name__ == "SahlFunction" or \
+            (isinstance(_fn, tuple) and _fn and _fn[0] == "builtin"):
+        if _fn is not None and (type(_fn).__name__ == "SahlFunction" or
+                                isinstance(_fn, tuple)):
+            return ("__sahl_call__", _fn,
+                    [False, "البصمة الحيوية بتشتغل في الـAPK بس "
+                            "(المفسر مفيهوش بصمة جهاز)"], line)
+        return False
     _need(a, 1, 2, "بصمة", line)
     text = _text(a, 0, "بصمة", line)
     algo = _text(a, 1, "بصمة", line).lower() if len(a) > 1 else "sha256"

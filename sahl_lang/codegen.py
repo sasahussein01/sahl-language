@@ -269,6 +269,54 @@ STD_ARITY = {
     "امسح_آمن": (1, 1, "SahlSecure.remove"), "secure_remove": (1, 1, "SahlSecure.remove"),
 }
 
+# دوال أندرويد متقدمة (wave4) بعدد قيم مضبوط — SahlAndroid
+ANDROID_ARITY = {
+    "خدمة_خلفية": (0, 3, "SahlAndroid.foregroundService"),
+    "foreground_service": (0, 3, "SahlAndroid.foregroundService"),
+    "اوقف_خدمة_خلفية": (0, 0, "SahlAndroid.stopForegroundService"),
+    "اوقف_الخدمة": (0, 0, "SahlAndroid.stopForegroundService"),
+    "خدمة_شغالة": (0, 0, "SahlAndroid.foregroundRunning"),
+    "عمل_مجدول": (1, 5, "SahlAndroid.scheduleWork"),
+    "schedule_work": (1, 5, "SahlAndroid.scheduleWork"),
+    "عمل_دوري": (2, 5, "SahlAndroid.periodicWork"),
+    "periodic_work": (2, 5, "SahlAndroid.periodicWork"),
+    "الغ_عمل": (1, 1, "SahlAndroid.cancelWork"),
+    "اعمال_مجدولة": (0, 0, "SahlAndroid.scheduledWork"),
+    "اشعار_غني": (1, 3, "SahlAndroid.richNotify"),
+    "rich_notify": (1, 3, "SahlAndroid.richNotify"),
+    "الغ_اشعار": (1, 1, "SahlAndroid.cancelNotify"),
+    "عند_اجراء_اشعار": (1, 1, "SahlAndroid.onNotifyAction"),
+    "عند_رابط": (1, 1, "SahlAndroid.onDeepLink"),
+    "on_deep_link": (1, 1, "SahlAndroid.onDeepLink"),
+    "رابط_عميق": (1, 4, "SahlAndroid.deepLink"),
+    "deep_link": (1, 4, "SahlAndroid.deepLink"),
+    "رابط_الوارد": (0, 0, "SahlAndroid.incomingLink"),
+    "عند_مشاركة": (1, 1, "SahlAndroid.onShare"),
+    "on_share": (1, 1, "SahlAndroid.onShare"),
+    "مشاركة_واردة": (0, 0, "SahlAndroid.incomingShare"),
+    "حدث_ويدجت": (1, 2, "SahlAndroid.updateWidget"),
+    "update_widget": (1, 2, "SahlAndroid.updateWidget"),
+    "بصمة_حيوية": (0, 3, "SahlAndroid.biometric"),
+    "biometric": (0, 3, "SahlAndroid.biometric"),
+    "بصمة_متاحة": (0, 0, "SahlAndroid.biometricAvailable"),
+    "حالة_البصمة": (0, 0, "SahlAndroid.biometricStatus"),
+    "انسخ": (1, 2, "SahlAndroid.copy"),
+    "الصق": (0, 0, "SahlAndroid.paste"),
+    "paste": (0, 0, "SahlAndroid.paste"),
+    "حافظة": (0, 0, "SahlAndroid.paste"),
+    "فيه_حافظة": (0, 0, "SahlAndroid.hasClipboard"),
+    "اختر_ملف": (0, 2, "SahlAndroid.pickFile"),
+    "اختر_ملفات": (0, 2, "SahlAndroid.pickFiles"),
+    "اختر_صورة": (0, 1, "SahlAndroid.pickImage"),
+    "انشئ_ملف": (1, 4, "SahlAndroid.createFile"),
+    "احفظ_ملف_باسم": (1, 4, "SahlAndroid.createFile"),
+    "اقرا_ملف_رابط": (1, 2, "SahlAndroid.readUri"),
+    "اكتب_ملف_رابط": (2, 2, "SahlAndroid.writeUri"),
+    "معلومات_ملف": (1, 1, "SahlAndroid.fileInfo"),
+    "اذن_ملف_دائم": (1, 1, "SahlAndroid.persistUri"),
+    "شارك_ملف": (1, 2, "SahlAndroid.shareFile"),
+}
+
 PERMISSION_MAP = {
     "اهتزاز": "android.permission.VIBRATE", "vibration": "android.permission.VIBRATE",
     "اشعارات": "android.permission.POST_NOTIFICATIONS",
@@ -280,6 +328,9 @@ PERMISSION_MAP = {
     "ميكروفون": "android.permission.RECORD_AUDIO", "microphone": "android.permission.RECORD_AUDIO",
     "جهات": "android.permission.READ_CONTACTS", "contacts": "android.permission.READ_CONTACTS",
     "صور": "android.permission.READ_MEDIA_IMAGES", "photos": "android.permission.READ_MEDIA_IMAGES",
+    "بصمة": "android.permission.USE_BIOMETRIC", "biometric": "android.permission.USE_BIOMETRIC",
+    "خدمة_أمامية": "android.permission.FOREGROUND_SERVICE",
+    "تشغيل_تلقائي": "android.permission.RECEIVE_BOOT_COMPLETED",
 }
 
 
@@ -900,19 +951,46 @@ class Codegen:
         return any(name in s for s in self.promoted_stack)
 
     @staticmethod
-    def _needs_return(body):
-        # آخر جملة ممكن تكون كتلة (بطاقة/صف/عمود/حرك) آخرها رجع
-        if not body:
+    def _always_exits(stmt):
+        """هل الجملة دي بتخرج دايماً (رجع/ارمي/اقطع/كمل) ومفيش سقوط
+        بعدها؟ javac بيرفض أي كود بعد خروج مؤكد (unreachable)، فالتحليل
+        ده بيمنع توليد return null أو جمل ميتة بعدها."""
+        kind = stmt[0]
+        if kind in ("return", "throw", "break", "continue"):
             return True
-        last = body[-1]
-        if last[0] == "return":
+        if kind == "if":
+            return (bool(stmt[3])
+                    and Codegen._block_always_exits(stmt[2])
+                    and Codegen._block_always_exits(stmt[3]))
+        if kind == "match":
+            for patterns, guard, body in stmt[2]:
+                if not Codegen._block_always_exits(body):
+                    return False
+                if guard is None and any(
+                        pattern[0] in ("wildcard", "var")
+                        for pattern in patterns):
+                    return True  # حالة شاملة: اللي بعدها ميت أصلاً
             return False
-        if last[0] in ("card", "row", "column", "animated", "page", "drawer"):
-            for part in last[1:]:
-                if isinstance(part, list) and part and isinstance(part[-1], tuple):
-                    if not Codegen._needs_return(part):
-                        return False
-        return True
+        if kind == "try":
+            _, body, _catch_name, catch_body, finally_body, _ = stmt
+            if finally_body and Codegen._block_always_exits(finally_body):
+                return True
+            return (Codegen._block_always_exits(body)
+                    and (catch_body is None
+                         or Codegen._block_always_exits(catch_body)))
+        if kind in ("card", "row", "column", "animated", "page", "drawer"):
+            return any(isinstance(part, list)
+                       and Codegen._block_always_exits(part)
+                       for part in stmt[1:])
+        return False
+
+    @staticmethod
+    def _block_always_exits(body):
+        return any(Codegen._always_exits(stmt) for stmt in body or ())
+
+    @staticmethod
+    def _needs_return(body):
+        return not Codegen._block_always_exits(body)
 
     # ---------- expressions ----------
     def expr(self, node, container="root"):
@@ -934,7 +1012,9 @@ class Codegen:
         if kind == "elvis":
             left = self.expr(node[1], container)
             right = self.expr(node[2], container)
-            return f"({left} != null ? {left} : {right})"
+            # (Object) عشان حرفي رقمي/منطقي مايبقاش `5L != null` غير صالح
+            return (f"((Object) ({left}) != null ? (Object) ({left})"
+                    f" : (Object) ({right}))")
         if kind == "ternary":
             # شرط ? أ : ب — Java ternary بيقيم الفرع المختار بس
             return (f"(SahlRT.truthy({self.expr(node[1], container)}) ? "
@@ -1335,6 +1415,33 @@ class Codegen:
                     height = self.expr(args[2], container) if len(args) == 3 else "null"
                     return (f"SahlUI.recyclingList({container}, {items}, "
                             f"{builder}, {height})")
+                if name == "بصمة" and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    # بصمة(نص) هاش تشفير (قديم)؛ بصمة(عنوان، دالة)
+                    # أو بصمة() بصمة حيوية — التمييز بنوع القيمة
+                    if len(args) > 3:
+                        raise SahlError(
+                            "الدالة «بصمة» بتاخد لحد 3 قيم، جالها "
+                            f"{len(args)}", line)
+                    return f"SahlAndroid.biometricOrHash({arg_str})"
+                if name in ANDROID_ARITY and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    lo, hi, java_fn = ANDROID_ARITY[name]
+                    if not lo <= len(args) <= hi:
+                        want = str(lo) if lo == hi else f"{lo}..{hi}"
+                        raise SahlError(
+                            f"الدالة «{name}» بتاخد {want} قيمة، جالها {len(args)}",
+                            line)
+                    if name in ("عند_رابط", "on_deep_link", "عند_مشاركة",
+                                "on_share", "عند_اجراء_اشعار") and args \
+                            and args[0][0] in ("num", "str", "bool",
+                                               "list", "dict", "null"):
+                        raise SahlError(
+                            f"«{name}» محتاجة دالة رد: "
+                            f"{name}(دالة(بيانات) {{ ... }})", line)
+                    return f"{java_fn}({arg_str})"
                 if name in STD_ARITY and name not in self.functions \
                         and name not in self.classes \
                         and name not in self.fn_vars:
@@ -1403,7 +1510,7 @@ class Codegen:
                 if not self.is_local(name) and name not in self.fn_vars:
                     known = (set(self.functions) | set(self.classes)
                              | set(BUILTINS) | set(COLLECTION_BUILTINS)
-                             | set(UI_ARITY) | self.fn_vars)
+                             | set(UI_ARITY) | set(ANDROID_ARITY) | self.fn_vars)
                     try:
                         from .stdlib_registry import make_modules
                         for module in make_modules().values():
@@ -1827,11 +1934,20 @@ class Codegen:
             _ConstFrame(stmts, self.deferred_level, seed))
         self.ident_scopes.append({})
         try:
+            dead = False
             for stmt in stmts:
+                if dead:
+                    # كود ميت بعد خروج مؤكد: javac بيرفضه لو اتولد.
+                    # تعريفات دالة/صنف/نوع بتتعالج للتسجيل بس من غير سطور.
+                    if stmt[0] in ("fun", "class", "type_alias"):
+                        self.stmt(stmt, container, indent)
+                    continue
                 line = stmt_line(stmt)
                 if line:
                     lines.append(f"{pad}// سطر {line}")
                 lines.extend(self.stmt(stmt, container, indent))
+                if self._always_exits(stmt):
+                    dead = True
         finally:
             self.ident_scopes.pop()
             self.const_frames.pop()
@@ -1866,8 +1982,7 @@ class Codegen:
             self.scope_stack.pop()
             # رجع/اقطع/كمل في آخر الجسم بيستنوا/يلغوا الأولاد قبلهم،
             # فانتظار إضافي بعدهم يبقى كود مش هيتوصل (javac بيرفضه)
-            tail = [] if stmt[1] and stmt[1][-1][0] in (
-                "return", "break", "continue") else [
+            tail = [] if self._block_always_exits(stmt[1]) else [
                 f"{pad}        __sahlScopeAwait({var});"]
             # if (true) عشان كود بعد نطاق آخره رجع يفضل قابل للوصول عند javac
             return [f"{pad}if (true) {{ // نطاق_متزامن (سطر {stmt[2]})",
@@ -2533,7 +2648,17 @@ class Codegen:
                 out += gen_case(index + 1, level + 2)
                 out.append(f"{ipad}    }}")
             out.append(f"{ipad}}} else {{")
-            out += gen_case(index + 1, level + 1)
+            # حالة شاملة من غير حارس: شرطها true حرفياً، والحالات اللي
+            # بعدها ميتة في سهل وunreachable عند javac لو اتولدت
+            unconditional = guard is None and any(
+                pattern[0] in ("wildcard", "var") for pattern in patterns)
+            if unconditional:
+                # else دي مستحيلة في سهل، وthrow فيها بيخلي تحليل javac
+                # يوافق إن مفيش سقوط بعد طابق شامل كل حالاته بتخرج
+                out.append(f"{ipad}    throw new RuntimeException("
+                           f"{java_string('طابق مالقاش حالة تناسب')});")
+            else:
+                out += gen_case(index + 1, level + 1)
             out.append(f"{ipad}}}")
             return out
 
@@ -4198,6 +4323,14 @@ __SUBTYPE_CASES__
                     if _e[0] == "call" and _e[1][0] == "var" and _e[1][1] in _web_names:
                         if "android.permission.INTERNET" not in self.permissions:
                             self.permissions.append("android.permission.INTERNET")
+        # صلاحيات مكونات أندرويد المتقدمة (wave4) من الاستخدام الفعلي
+        from .android_plus import scan_program as _scan_android
+        _android_scan = _scan_android(ast)
+        from .android_plus import BUILTIN_PERMISSIONS as _BP
+        for _used in sorted(_android_scan["used"]):
+            for _perm in _BP.get(_used, []):
+                if _perm not in self.permissions:
+                    self.permissions.append(_perm)
         theme_arg = self._setup_theme_arg(ast)
         # ثابت: حقل ثابت موروث مايتعرّفش تاني في الصنف الفرعي
         for _cname, _info in self.classes.items():
@@ -4289,6 +4422,7 @@ __SUBTYPE_CASES__
 import android.app.Activity;
 import android.os.Bundle;
 import android.widget.LinearLayout;
+import com.sahl.runtime.SahlAndroid;
 import com.sahl.runtime.SahlChat;
 import com.sahl.runtime.SahlDesign;
 import com.sahl.runtime.SahlDev;
@@ -4309,6 +4443,23 @@ public class MainActivity extends Activity {{
         super.onCreate(savedInstanceState);
         LinearLayout root = SahlUI.setup(this, {java_string(self.app_name)}, {theme_arg});
 {chr(10).join(body_lines)}
+        // رابط عميق / مشاركة واردة / زر إشعار / ويدجت (wave4):
+        // بعد جسم التطبيق عشان عند_رابط/عند_مشاركة يكونوا اتسجلوا
+        SahlAndroid.handleIntent(this, getIntent());
+    }}
+
+    @Override
+    protected void onNewIntent(android.content.Intent intent) {{
+        super.onNewIntent(intent);
+        setIntent(intent);
+        SahlAndroid.handleIntent(this, intent);
+    }}
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode,
+                                    android.content.Intent data) {{
+        super.onActivityResult(requestCode, resultCode, data);
+        SahlAndroid.handleActivityResult(this, requestCode, resultCode, data);
     }}
 
     @Override
