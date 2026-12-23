@@ -78,8 +78,47 @@
 `assets/emulator-yawmy-wave6.png`، ولو نجح الضغط على التحليلات
 `assets/emulator-yawmy-analytics-wave6.png`.
 
-<!-- wave6-results: النتائج بتتكتب هنا بعد ما الجولة تخلص،
-     بالأزمنة الفعلية المقاسة وفحص logcat، أو بسبب الفشل لو فشل الإقلاع. -->
+<!-- wave6-results: الجولة دي ماكملتش (الوكيل وقف/اتعاد تشغيله)،
+     واتعملت إعادة المحاولة في wave7 تحت بنفس التطبيقات + game2. -->
+
+### 2026-12-23 04:03–05:08 (القاهرة) — wave7، إعادة محاولة
+
+الإقلاع بنفس وصفة TCG اللي فوق: `sys.boot_completed=1` بعد
+**188 ثانية** (بيانات مستخدم دافية من جولات قبلها، مش إقلاع
+بارد). بعد الإقلاع خدمة `package`/`activity` اختفت ورجعت كذا
+مرة (Watchdog قتل `system_server` تحت بطء المحاكاة، وتثبيت بنك
+فشل مرة بـ`Can't find service: package` ومرة بـ`Broken pipe`)؛
+بعد حوالي 6 دقائق هدوء من غير أوامر adb استقر النظام وكملت
+الجولة. التثبيتات والفتح والتصوير فعلياً على المحاكي، وكل لقطة
+اتفتحت واتشافت.
+
+| التطبيق | APK | التثبيت | الفتح | اللقطة | النتيجة |
+|---|---|---|---|---|---|
+| بنك سهل `com.mostafa.bank` | `dist/release/SahlBank-release.apk` 141KB | نجح 599ث | واجهة الحساب المقفل ظهرت | `assets/emulator-bank-wave7.png` | ✅ |
+| موسيقى سهل `com.mostafa.music` | `dist/release/SahlMusic-release.apk` 137KB | نجح 181ث | **انهار عند الفتح مرتين** | `assets/emulator-music-wave7.png` (اللانشر بعد الانهيار) | ❌ |
+| خرائط سهل `com.mostafa.mapsapp` | `dist/release/SahlMaps-release.apk` 173KB | نجح 68ث | Displayed +17.5ث | `assets/emulator-maps-wave7.png` | ✅ واجهة، الخريطة المدمجة على صفحة أوفلاين (المحاكي من غير شبكة) |
+| معرض سهل `com.mostafa.sahlshowcase` | `dist/release/Showcase-release.apk` 109KB | نجح 43ث بعد حذف النسخة القديمة | Displayed +8.6ث | `assets/emulator-showcase-wave7.png` | ✅ |
+| متصفح سهل `com.mostafa.sahlbrowser` | `dist/release/SahlBrowser-release.apk` 165KB | نجح 14ث بعد حذف النسخة القديمة | Displayed +18.2ث | `assets/emulator-browser-wave7.png` | ✅ واجهة وشريط عنوان، الصفحة فاضية لعدم وجود شبكة |
+| يومي `com.mostafa.yawmy` | `dist/release/Yawmy-release.apk` 161KB | نجح 17ث بعد حذف النسخة القديمة | Displayed +12.0ث | `assets/emulator-yawmy-wave7.png` | ✅ |
+| صياد النجوم 2 `com.mostafa.sahlgame2` | `examples/game2/build/StarCatcher2.apk` 201KB (موجود جاهز، المصادر أقدم منه فماتبناش من جديد) | نجح 56ث | Displayed +10.2ث | `assets/emulator-game2-wave7.png` (شاشة «خلصت الجولة»، النقاط 20) | ✅ |
+
+ملاحظات صريحة:
+
+- **موسيقى سهل بينهار**: `FATAL EXCEPTION: main` في
+  `com.mostafa.music` مرتين (فتحتين منفصلتين) برسالة
+  `مفيش عنصر «اسم_المقطع» هنا` من `MainActivity.onCreate`.
+  التثبيت نجح، الفتح لأ. دي علة حقيقية في نسخة release دي
+  محتاجة إصلاح وإعادة بناء وبرهان، مش علة محاكي.
+- معرض/متصفح/يومي كانوا متثبتين قبل كده بتوقيع مختلف، فأول
+  تثبيت release فشل `INSTALL_FAILED_UPDATE_INCOMPATIBLE`؛
+  اتحذفت النسخ القديمة واتثبتت نسخ release واتصورت هي، مش
+  القديمة.
+- خرائط أول لقطة كانت فاضية لأن التطبيق اتقفل قبل ما يرسم
+  (WebView بطيء تحت TCG)؛ اتفتح تاني واتصور بعد انتظار أطول.
+- فحص logcat على مرحلتين: `FATAL EXCEPTION` واحد في كل مرحلة،
+  والاتنين بتوع موسيقى سهل فوق. مفيش FATAL لأي تطبيق
+  `com.mostafa.*` تاني من السبعة.
+- المحاكي اتقفل بعد الجولة لتحرير المعالج والذاكرة.
 
 ## حدود البرهان ده
 

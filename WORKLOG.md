@@ -172,3 +172,6 @@ permissions + dex verified, not device-run. No git push.
 
 ## 04:21 wave7 stdlib done
 Calendar, file IO, CSV/XML/ZIP, images, PDF, charts, DI, store, typed nav. APK dex proof 201KB. +25 tests.
+
+## 05:08 wave7 emulator done
+7 apps installed/launched/screenshotted; 6 OK, Music CRASHES on launch (اسم_المقطع) reproducible - fix in wave8.
