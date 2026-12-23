@@ -1,13 +1,19 @@
 package com.sahl.runtime;
 
-import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.graphics.Bitmap;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Environment;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -16,43 +22,89 @@ import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.URLUtil;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
+import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 /**
- * متصفح سهل الكامل: عارض ويب (WebView) بتبويبات وشريط عنوان وسجل
- * ومفضلة وتنزيلات وإعدادات وإضافات محتوى (سكربتات تُحقن في الصفحات).
- * ملحوظة صريحة: WebView في أندرويد لا يدعم إضافات فايرفوكس/كروم؛
- * «إضافات سهل» هي سكربتات محتوى JavaScript يعرّفها المبرمج بلغة سهل
- * وتُحقن تلقائياً بعد تحميل كل صفحة (نفس فكرة content scripts).
+ * متصفح سهل الكامل (WebView): تبويبات ومجموعات تبويبات وتبويبات
+ * متخفية وشريط عنوان وبحث في الصفحة ووضع سطح مكتب وسجل قابل
+ * للبحث ومفضلة بمجلدات ومدير تنزيلات وإعدادات بروكسي ولعبة
+ * أوفلاين عند انقطاع الشبكة وإضافات محتوى.
+ *
+ * حدود صريحة (docs/browser.md):
+ * - WebView أندرويد لا يدعم إضافات فايرفوكس/كروم؛ «إضافات سهل»
+ *   سكربتات محتوى JavaScript تُحقن بعد تحميل كل صفحة.
+ * - التخفي في WebView: لا سجل ولا مفضلة ولا سجل تنزيلات ولا كاش
+ *   ولا DOM storage ولا كوكيز طرف تالت، وبيتمسح كاش/سجل التبويب
+ *   عند قفله. بس CookieManager في WebView مشترك على مستوى
+ *   العملية كلها، فكوكيز الطرف الأول مش معزولة لكل تبويب —
+ *   مسحها بيكون بـ«امسح_بيانات_المتصفح» وبيأثر على الكل. العزل
+ *   الحقيقي موجود في جلسة جيكو المتخفية (usePrivateMode).
+ * - البروكسي: WebView نفسه مفيهوش API عام؛ التطبيق الفعلي بيتم
+ *   بـandroidx.webkit ProxyController لو التبعية مربوطة، ولو مش
+ *   موجودة الدالة بترجع غلط وبتقول كده بدل ما تدّعي. البروكسي
+ *   مش VPN، ومفيش VpnService في سهل (docs/browser.md).
  */
 public final class SahlWeb {
     private SahlWeb() {}
 
     private static int dp(Context c, float v) { return SahlUI.dp(c, v); }
 
+    static final String DESKTOP_UA =
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+            + "(KHTML, like Gecko) Chrome/120 Safari/537.36";
+
+    /** تبويب واحد: العارض + حالته (متخفي/مجموعة/سطح مكتب). */
+    static final class Tab {
+        final WebView web;
+        boolean incognito;
+        String group = "";
+        boolean desktop;
+        boolean offlineShown;
+        Tab(WebView web, boolean incognito) {
+            this.web = web;
+            this.incognito = incognito;
+        }
+    }
+
     public static final class Browser extends LinearLayout {
         final FrameLayout holder;
         final EditText address;
         final ProgressBar progress;
         final TextView tabLabel;
-        final List<WebView> tabs = new ArrayList<>();
+        final TextView incognitoLabel;
+        final LinearLayout findBar;
+        final EditText findInput;
+        final TextView findCount;
+        final List<Tab> tabs = new ArrayList<>();
         final List<String> extensions = new ArrayList<>();      // "name\0js"
         final List<String> disabledExt = new ArrayList<>();
         int current = 0;
+        String home;
         Object onPage; // SahlFn(url, title)
 
         Browser(Context c, String home) {
             super(c);
+            this.home = home;
             setOrientation(VERTICAL);
             setBackgroundColor(SahlUI.BG);
             int screenH = c.getResources().getDisplayMetrics().heightPixels;
@@ -62,9 +114,9 @@ public final class SahlWeb {
             bar.setOrientation(HORIZONTAL);
             bar.setGravity(Gravity.CENTER_VERTICAL);
             bar.setPadding(dp(c, 8), dp(c, 8), dp(c, 8), dp(c, 4));
-            bar.addView(chip(c, "‹", v -> back(this)));
-            bar.addView(chip(c, "›", v -> forward(this)));
-            bar.addView(chip(c, "⟳", v -> reload(this)));
+            bar.addView(chip(c, "‹", "رجوع", v -> back(this)));
+            bar.addView(chip(c, "›", "تقدم", v -> forward(this)));
+            bar.addView(chip(c, "⟳", "تحديث", v -> reload(this)));
             address = new EditText(c);
             address.setSingleLine(true);
             address.setHint("ابحث أو اكتب عنوان موقع");
@@ -82,12 +134,49 @@ public final class SahlWeb {
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             alp.setMargins(dp(c, 4), 0, dp(c, 4), 0);
             bar.addView(address, alp);
-            tabLabel = chip(c, "1", v -> toastTabs());
+            incognitoLabel = chip(c, "متخفي", "تبويب متخفي", v ->
+                    SahlUI.toast("تبويب متخفي: من غير سجل ولا كاش"));
+            incognitoLabel.setVisibility(View.GONE);
+            bar.addView(incognitoLabel);
+            tabLabel = chip(c, "1", "التبويبات", v -> showTabsDialog());
             bar.addView(tabLabel);
-            bar.addView(chip(c, "+", v -> newTab(this, home)));
+            bar.addView(chip(c, "+", "تبويب جديد", v -> newTab(this, home)));
+            bar.addView(chip(c, "⋮", "قائمة المتصفح", v -> showMenu()));
             addView(bar);
 
-            progress = new ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal);
+            // شريط بحث في الصفحة (مخفي لحد ما يتفتح)
+            findBar = new LinearLayout(c);
+            findBar.setOrientation(HORIZONTAL);
+            findBar.setGravity(Gravity.CENTER_VERTICAL);
+            findBar.setPadding(dp(c, 8), dp(c, 2), dp(c, 8), dp(c, 6));
+            findBar.setVisibility(View.GONE);
+            findInput = new EditText(c);
+            findInput.setSingleLine(true);
+            findInput.setHint("ابحث في الصفحة");
+            findInput.setTextSize(14);
+            findInput.setTextColor(SahlUI.TEXT);
+            findInput.setHintTextColor(SahlUI.TEXT_DIM);
+            findInput.setBackground(SahlUI.rounded(SahlUI.SURFACE_HIGH, 22, c));
+            findInput.setPadding(dp(c, 16), dp(c, 8), dp(c, 16), dp(c, 8));
+            findInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+            findInput.setOnEditorActionListener((v, a, e) -> {
+                runFind(findInput.getText().toString());
+                return true;
+            });
+            findBar.addView(findInput, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            findCount = chip(c, "0/0", "عدد النتائج", v -> {});
+            findBar.addView(findCount);
+            findBar.addView(chip(c, "▲", "النتيجة السابقة",
+                    v -> findNext(this, false)));
+            findBar.addView(chip(c, "▼", "النتيجة التالية",
+                    v -> findNext(this, true)));
+            findBar.addView(chip(c, "✕", "قفل البحث",
+                    v -> closeFind(this)));
+            addView(findBar);
+
+            progress = new ProgressBar(c, null,
+                    android.R.attr.progressBarStyleHorizontal);
             progress.setMax(100);
             addView(progress, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 3)));
@@ -95,53 +184,78 @@ public final class SahlWeb {
             holder = new FrameLayout(c);
             addView(holder, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-            newTabInternal(home);
+            newTabInternal(home, false, "");
+            // بروكسي محفوظ من جلسة قبل كده: طبّقه لو androidx.webkit
+            // موجودة، من غير ما نزعج المستخدم برسالة عند الفتح.
+            String savedProxy = prefs().getString("proxy", "");
+            if (!savedProxy.isEmpty()) applyProxy(getContext(), savedProxy);
         }
 
-        TextView chip(Context c, String label, OnClickListener click) {
+        TextView chip(Context c, String label, String desc,
+                      OnClickListener click) {
             TextView t = new TextView(c);
             t.setText(label);
-            t.setTextSize(17);
+            t.setTextSize(label.length() > 2 ? 12 : 17);
             t.setGravity(Gravity.CENTER);
             t.setTextColor(SahlUI.TEXT);
+            t.setContentDescription(desc);
             t.setBackground(SahlUI.rounded(SahlUI.SURFACE, 18, c));
             t.setPadding(dp(c, 12), dp(c, 6), dp(c, 12), dp(c, 6));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
             p.setMargins(dp(c, 2), 0, dp(c, 2), 0);
             t.setLayoutParams(p);
             t.setOnClickListener(click);
             return t;
         }
 
-        void toastTabs() {
-            SahlUI.toast("التبويبات المفتوحة: " + tabs.size()
-                    + " — الحالي رقم " + (current + 1));
-        }
+        Tab tab() { return tabs.isEmpty() ? null : tabs.get(current); }
+        WebView web() { Tab t = tab(); return t == null ? null : t.web; }
 
-        WebView web() { return tabs.isEmpty() ? null : tabs.get(current); }
-
-        WebView makeWebView() {
+        WebView makeWebView(boolean incognito) {
             Context c = getContext();
             WebView w = new WebView(c);
             WebSettings s = w.getSettings();
             s.setJavaScriptEnabled(true);
-            s.setDomStorageEnabled(true);
-            s.setDatabaseEnabled(true);
             s.setBuiltInZoomControls(true);
             s.setDisplayZoomControls(false);
             s.setLoadWithOverviewMode(true);
             s.setUseWideViewPort(true);
             s.setMediaPlaybackRequiresUserGesture(false);
-            CookieManager.getInstance().setAcceptCookie(true);
-            CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
+            if (incognito) {
+                // تخفي WebView الصريح: من غير كاش ولا تخزين DOM
+                // ولا قاعدة بيانات ولا بيانات نماذج ولا كوكيز
+                // طرف تالت. كوكيز الطرف الأول مشتركة (حد WebView).
+                s.setDomStorageEnabled(false);
+                s.setDatabaseEnabled(false);
+                s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+                s.setSaveFormData(false);
+                CookieManager.getInstance().setAcceptThirdPartyCookies(w, false);
+            } else {
+                s.setDomStorageEnabled(true);
+                s.setDatabaseEnabled(true);
+                CookieManager.getInstance().setAcceptCookie(true);
+                CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
+            }
+            w.setFindListener((activeMatchOrdinal, numberOfMatches, isDone) -> {
+                if (w == web()) {
+                    findCount.setText(numberOfMatches == 0 ? "0/0"
+                            : (activeMatchOrdinal + 1) + "/" + numberOfMatches);
+                }
+            });
             w.setWebViewClient(new WebViewClient() {
-                @Override public void onPageStarted(WebView view, String url, Bitmap favicon) {
-                    if (view == web()) address.setText(url);
+                @Override public void onPageStarted(WebView view, String url,
+                                                    Bitmap favicon) {
+                    if (view == web() && !url.startsWith("data:"))
+                        address.setText(url);
                 }
                 @Override public void onPageFinished(WebView view, String url) {
-                    if (view == web()) address.setText(url);
-                    saveHistory(url, view.getTitle());
+                    Tab t = tabOf(view);
+                    if (view == web() && !url.startsWith("data:"))
+                        address.setText(url);
+                    if (t != null && !t.incognito && !t.offlineShown)
+                        saveHistory(url, view.getTitle());
                     injectExtensions(view);
                     if (onPage != null) {
                         try { SahlRT.callFn(onPage, url,
@@ -149,10 +263,24 @@ public final class SahlWeb {
                         catch (Exception ignored) {}
                     }
                 }
+                @Override public void onReceivedError(WebView view,
+                        WebResourceRequest request, WebResourceError error) {
+                    // مفيش شبكة: صفحة لعبة أوفلاين بدل صفحة خطأ فاضية
+                    Tab t = tabOf(view);
+                    if (request.isForMainFrame() && t != null
+                            && !t.offlineShown && !isOnline(getContext())) {
+                        t.offlineShown = true;
+                        view.loadDataWithBaseURL("about:offline-game",
+                                offlineGameHtml(), "text/html", "utf-8", null);
+                        if (view == web())
+                            SahlUI.toast("مفيش شبكة — دي لعبة أوفلاين لحد ما ترجع");
+                    }
+                }
                 @Override public boolean shouldOverrideUrlLoading(WebView view,
-                        android.webkit.WebResourceRequest request) {
+                        WebResourceRequest request) {
                     String url = request.getUrl().toString();
-                    if (url.startsWith("http://") || url.startsWith("https://")) return false;
+                    if (url.startsWith("http://") || url.startsWith("https://"))
+                        return false;
                     try {
                         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
                         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -169,36 +297,75 @@ public final class SahlWeb {
                     }
                 }
                 @Override public void onReceivedTitle(WebView view, String title) {
-                    if (view == web()) tabLabel.setText(String.valueOf(tabs.size()));
+                    if (view == web()) refreshChrome();
                 }
             });
             w.setDownloadListener(new DownloadListener() {
                 @Override public void onDownloadStart(String url, String userAgent,
-                        String contentDisposition, String mimeType, long contentLength) {
-                    download(getContext(), url, contentDisposition, mimeType);
+                        String contentDisposition, String mimeType,
+                        long contentLength) {
+                    Tab t = tabOf(w);
+                    download(getContext(), url, contentDisposition, mimeType,
+                            Browser.this, t == null || !t.incognito);
                 }
             });
             return w;
         }
 
-        void newTabInternal(String url) {
-            WebView w = makeWebView();
-            tabs.add(w);
+        Tab tabOf(WebView w) {
+            for (Tab t : tabs) if (t.web == w) return t;
+            return null;
+        }
+
+        void newTabInternal(String url, boolean incognito, String group) {
+            Tab t = new Tab(makeWebView(incognito), incognito);
+            t.group = group == null ? "" : group;
+            tabs.add(t);
             current = tabs.size() - 1;
             showCurrent();
-            w.loadUrl(normalize(url));
+            t.web.loadUrl(normalize(url));
         }
 
         void showCurrent() {
             holder.removeAllViews();
-            WebView w = web();
-            if (w != null) {
-                holder.addView(w, new FrameLayout.LayoutParams(
+            Tab t = tab();
+            if (t != null) {
+                holder.addView(t.web, new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT));
-                if (w.getUrl() != null) address.setText(w.getUrl());
+                if (t.web.getUrl() != null
+                        && !t.web.getUrl().startsWith("data:"))
+                    address.setText(t.web.getUrl());
             }
+            refreshChrome();
+        }
+
+        void refreshChrome() {
             tabLabel.setText(String.valueOf(tabs.size()));
+            Tab t = tab();
+            incognitoLabel.setVisibility(
+                    t != null && t.incognito ? View.VISIBLE : View.GONE);
+        }
+
+        /** قفل تبويب وتنضيفه؛ المتخفي بيتمسح كاشه وسجله ونماذجه. */
+        void destroyTab(Tab t) {
+            try {
+                if (t.incognito) {
+                    t.web.clearCache(true);
+                    t.web.clearHistory();
+                    t.web.clearFormData();
+                }
+                t.web.stopLoading();
+                t.web.destroy();
+            } catch (Exception ignored) {}
+        }
+
+        void ensureOneTab() {
+            if (tabs.isEmpty()) newTabInternal(home, false, "");
+            else {
+                current = Math.max(0, Math.min(current, tabs.size() - 1));
+                showCurrent();
+            }
         }
 
         void injectExtensions(WebView w) {
@@ -212,13 +379,16 @@ public final class SahlWeb {
         }
 
         SharedPreferences prefs() {
-            return getContext().getSharedPreferences("sahl_web", Context.MODE_PRIVATE);
+            return getContext().getSharedPreferences("sahl_web",
+                    Context.MODE_PRIVATE);
         }
 
         void saveHistory(String url, String title) {
-            if (url == null || url.startsWith("about:")) return;
+            if (url == null || url.startsWith("about:")
+                    || url.startsWith("data:")) return;
             String old = prefs().getString("history", "");
-            String entry = (title == null ? url : title) + "\t" + url;
+            String entry = (title == null || title.isEmpty() ? url : title)
+                    + "\t" + url;
             StringBuilder sb = new StringBuilder(entry);
             for (String line : old.split("\n")) {
                 if (!line.isEmpty() && !line.endsWith("\t" + url)) {
@@ -232,6 +402,294 @@ public final class SahlWeb {
                 trimmed.append(lines[i]);
             }
             prefs().edit().putString("history", trimmed.toString()).apply();
+        }
+
+        void runFind(String text) {
+            if (web() == null) return;
+            if (text == null || text.isEmpty()) {
+                web().clearMatches();
+                findCount.setText("0/0");
+                return;
+            }
+            web().findAllAsync(text);
+        }
+
+        // ---------- واجهات الحوارات (قائمة/تبويبات/سجل/مفضلة/تنزيلات) ----------
+        void showMenu() {
+            Tab t = tab();
+            final String[] items = {
+                "تبويب جديد",
+                "تبويب متخفي جديد",
+                "التبويبات والمجموعات",
+                "حط التبويب ده في مجموعة",
+                "بحث في الصفحة",
+                "وضع سطح المكتب: " + (t != null && t.desktop ? "شغال" : "مقفل"),
+                "السجل",
+                "المفضلة",
+                "التنزيلات",
+                "إعدادات البروكسي",
+                isOnline(getContext()) ? "لعبة الأوفلاين" : "لعبة الأوفلاين (مفيش شبكة)",
+                "اقفل كل التبويبات المتخفية",
+            };
+            try {
+                new AlertDialog.Builder(getContext())
+                        .setTitle("المتصفح")
+                        .setItems(items, (d, which) -> {
+                            switch (which) {
+                                case 0: newTab(this, home); break;
+                                case 1: newIncognitoTab(this, home); break;
+                                case 2: showTabsDialog(); break;
+                                case 3: showGroupNameDialog(); break;
+                                case 4: findInPage(this, ""); break;
+                                case 5: setDesktop(this,
+                                        !(tab() != null && tab().desktop)); break;
+                                case 6: showHistoryDialog(); break;
+                                case 7: showBookmarksDialog(); break;
+                                case 8: showDownloadsDialog(); break;
+                                case 9: showProxyDialog(); break;
+                                case 10: offlineGame(this); break;
+                                case 11: closeIncognito(this); break;
+                            }
+                        }).show();
+            } catch (Exception e) {
+                SahlUI.toast("التبويبات المفتوحة: " + tabs.size());
+            }
+        }
+
+        void showTabsDialog() {
+            List<String> labels = new ArrayList<>();
+            for (int i = 0; i < tabs.size(); i++) {
+                Tab t = tabs.get(i);
+                String title = t.web.getTitle();
+                String url = t.web.getUrl();
+                StringBuilder sb = new StringBuilder();
+                if (i == current) sb.append("● ");
+                sb.append(title == null || title.isEmpty()
+                        ? (url == null ? "تبويب " + (i + 1) : url) : title);
+                if (t.incognito) sb.append(" — متخفي");
+                if (!t.group.isEmpty()) sb.append(" — مجموعة: ").append(t.group);
+                labels.add(sb.toString());
+            }
+            // ملخص المجموعات تحت التبويبات
+            List<Object> groups = tabGroupList(this);
+            try {
+                new AlertDialog.Builder(getContext())
+                        .setTitle("التبويبات (" + tabs.size() + ")"
+                                + (groups.isEmpty() ? ""
+                                   : " — المجموعات: " + groups.size()))
+                        .setItems(labels.toArray(new String[0]), (d, which) -> {
+                            current = which;
+                            showCurrent();
+                        })
+                        .setNeutralButton("اقفل الحالي", (d, w) -> closeTab(this))
+                        .setPositiveButton("تبويب جديد",
+                                (d, w) -> newTab(this, home))
+                        .setNegativeButton("إلغاء", null)
+                        .show();
+            } catch (Exception e) {
+                SahlUI.toast("التبويبات المفتوحة: " + tabs.size()
+                        + " — الحالي رقم " + (current + 1));
+            }
+        }
+
+        void showGroupNameDialog() {
+            EditText input = new EditText(getContext());
+            input.setHint("اسم المجموعة (مثال: شغل)");
+            Tab t = tab();
+            if (t != null) input.setText(t.group);
+            try {
+                new AlertDialog.Builder(getContext())
+                        .setTitle("مجموعة التبويب")
+                        .setView(input)
+                        .setPositiveButton("حفظ", (d, w) ->
+                                setTabGroup(this, input.getText().toString()))
+                        .setNegativeButton("إلغاء", null)
+                        .show();
+            } catch (Exception ignored) {}
+        }
+
+        void showHistoryDialog() {
+            Context c = getContext();
+            LinearLayout box = new LinearLayout(c);
+            box.setOrientation(VERTICAL);
+            EditText search = new EditText(c);
+            search.setHint("ابحث في السجل");
+            search.setSingleLine(true);
+            box.addView(search);
+            ListView list = new ListView(c);
+            box.addView(list, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 360)));
+            List<String> entries = historyEntries(this, "");
+            ArrayAdapter<String> adapter = new ArrayAdapter<>(c,
+                    android.R.layout.simple_list_item_1,
+                    historyLabels(entries));
+            list.setAdapter(adapter);
+            final List<String>[] shown = new List[]{entries};
+            search.addTextChangedListener(new TextWatcher() {
+                public void beforeTextChanged(CharSequence s, int a, int b,
+                                              int count) {}
+                public void onTextChanged(CharSequence s, int a, int b,
+                                          int count) {
+                    shown[0] = historyEntries(Browser.this, s.toString());
+                    adapter.clear();
+                    adapter.addAll(historyLabels(shown[0]));
+                    adapter.notifyDataSetChanged();
+                }
+                public void afterTextChanged(Editable s) {}
+            });
+            try {
+                AlertDialog dialog = new AlertDialog.Builder(c)
+                        .setTitle("السجل")
+                        .setView(box)
+                        .setNegativeButton("إلغاء", null)
+                        .setNeutralButton("مسح السجل", (d, w) -> {
+                            clearHistory(this);
+                            SahlUI.toast("اتمسح السجل");
+                        }).create();
+                list.setOnItemClickListener((parent, view, pos, id) -> {
+                    String[] parts = shown[0].get(pos).split("\t", 2);
+                    if (parts.length == 2) load(this, parts[1]);
+                    dialog.dismiss();
+                });
+                dialog.show();
+            } catch (Exception e) {
+                SahlUI.toast("في السجل " + entries.size() + " صفحة");
+            }
+        }
+
+        void showBookmarksDialog() {
+            List<Object> folders = bookmarkFolderList(this);
+            List<String> labels = new ArrayList<>();
+            for (Object f : folders) {
+                String[] p = String.valueOf(f).split("\t", 2);
+                labels.add((p[0].isEmpty() ? "من غير مجلد" : p[0])
+                        + " (" + (p.length > 1 ? p[1] : "0") + ")");
+            }
+            if (labels.isEmpty()) {
+                SahlUI.toast("المفضلة فاضية");
+                return;
+            }
+            try {
+                new AlertDialog.Builder(getContext())
+                        .setTitle("المفضلة — اختر مجلد")
+                        .setItems(labels.toArray(new String[0]), (d, which) -> {
+                            String folder = String.valueOf(folders.get(which))
+                                    .split("\t", 2)[0];
+                            showBookmarkFolderDialog(folder);
+                        })
+                        .setNegativeButton("إلغاء", null)
+                        .show();
+            } catch (Exception ignored) {}
+        }
+
+        void showBookmarkFolderDialog(String folder) {
+            List<String> entries = bookmarkEntries(this, folder);
+            List<String> labels = new ArrayList<>();
+            for (String e : entries) labels.add(e.split("\t", 2)[0]);
+            try {
+                new AlertDialog.Builder(getContext())
+                        .setTitle(folder.isEmpty() ? "المفضلة" : folder)
+                        .setItems(labels.toArray(new String[0]), (d, which) -> {
+                            String[] p = entries.get(which).split("\t", 2);
+                            if (p.length == 2) load(this, p[1]);
+                        })
+                        .setNegativeButton("رجوع", (d, w) -> showBookmarksDialog())
+                        .show();
+            } catch (Exception ignored) {}
+        }
+
+        void showDownloadsDialog() {
+            List<Object> items = downloadList(this);
+            List<String> labels = new ArrayList<>();
+            for (Object o : items) {
+                String[] p = String.valueOf(o).split("\t", -1);
+                labels.add(p[0] + (p.length > 2 ? " — " + p[2] : ""));
+            }
+            if (labels.isEmpty()) labels.add("مفيش تنزيلات مسجلة لسه");
+            try {
+                new AlertDialog.Builder(getContext())
+                        .setTitle("التنزيلات")
+                        .setItems(labels.toArray(new String[0]), (d, which) -> {
+                            try {
+                                Intent i = new Intent(
+                                        DownloadManager.ACTION_VIEW_DOWNLOADS);
+                                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                getContext().startActivity(i);
+                            } catch (Exception ignored) {}
+                        })
+                        .setNeutralButton("مسح السجل", (d, w) -> {
+                            clearDownloads(this);
+                            SahlUI.toast("اتمسح سجل التنزيلات (الملفات زي ما هي)");
+                        })
+                        .setNegativeButton("إلغاء", null)
+                        .show();
+            } catch (Exception e) {
+                SahlUI.toast("التنزيلات المسجلة: " + items.size());
+            }
+        }
+
+        void showProxyDialog() {
+            EditText input = new EditText(getContext());
+            input.setHint("host:port — مثال 127.0.0.1:8080");
+            input.setSingleLine(true);
+            input.setText(prefs().getString("proxy", ""));
+            try {
+                new AlertDialog.Builder(getContext())
+                        .setTitle("بروكسي المتصفح (مش VPN)")
+                        .setMessage("بيتطبق فعلياً بس لو تبعية androidx.webkit "
+                                + "مربوطة (ProxyController). من غيرها بيتحفظ "
+                                + "الإعداد وبيتقالك إنه مش مطبق.")
+                        .setView(input)
+                        .setPositiveButton("تطبيق", (d, w) ->
+                                setProxy(this, input.getText().toString()))
+                        .setNeutralButton("مسح", (d, w) -> clearProxy(this))
+                        .setNegativeButton("إلغاء", null)
+                        .show();
+            } catch (Exception ignored) {}
+        }
+    }
+
+    // ---------- شبكة / VPN (كشف بس، مش نفق) ----------
+    /** هل فيه شبكة إنترنت دلوقتي؟ محتاج ACCESS_NETWORK_STATE. */
+    public static boolean isOnline(Context c) {
+        if (c == null) return false;
+        try {
+            ConnectivityManager cm = (ConnectivityManager)
+                    c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            Network net = cm.getActiveNetwork();
+            if (net == null) return false;
+            NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+            return caps != null && caps.hasCapability(
+                    NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public static Object isOnline() {
+        return isOnline(SahlRT.activity);
+    }
+
+    /**
+     * هل الشبكة الحالية VPN شغال من تطبيق/نظام بره سهل؟
+     * ده كشف حالة بس: سهل مفيهاش VpnService ولا بتعمل نفق،
+     * والبروكسي مش VPN. شوف docs/browser.md.
+     */
+    public static Object vpnActive() {
+        Context c = SahlRT.activity;
+        if (c == null) return false;
+        try {
+            ConnectivityManager cm = (ConnectivityManager)
+                    c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            Network net = cm.getActiveNetwork();
+            NetworkCapabilities caps = net == null ? null
+                    : cm.getNetworkCapabilities(net);
+            return caps != null && caps.hasTransport(
+                    NetworkCapabilities.TRANSPORT_VPN);
+        } catch (Exception e) {
+            return false;
         }
     }
 
@@ -247,20 +705,175 @@ public final class SahlWeb {
         return "https://" + url;
     }
 
-    static void download(Context c, String url, String disposition, String mime) {
+    /** لعبة أوفلاين بسيطة: اصطاد النجمة قبل ما الوقت يخلص. */
+    static String offlineGameHtml() {
+        return "<!doctype html><html lang='ar' dir='rtl'><head>"
+            + "<meta charset='utf-8'><meta name='viewport' "
+            + "content='width=device-width,initial-scale=1'>"
+            + "<title>لعبة الأوفلاين</title><style>"
+            + "body{font-family:sans-serif;background:#FBFBF9;color:#1B1B19;"
+            + "margin:0;padding:20px;text-align:center}"
+            + "#box{position:relative;height:62vh;background:#F1F1EE;"
+            + "border-radius:20px;overflow:hidden}"
+            + "#star{position:absolute;width:56px;height:56px;border:0;"
+            + "border-radius:50%;background:#2F6B45;color:#fff;font-size:26px}"
+            + "button.act{background:#2F6B45;color:#fff;border:0;"
+            + "border-radius:22px;padding:12px 26px;font-size:16px}"
+            + "</style></head><body>"
+            + "<h2>مفيش شبكة دلوقتي</h2>"
+            + "<p>العب لحد ما ترجع: دوس على النجمة كل ما تظهر. "
+            + "عندك 30 ثانية.</p>"
+            + "<p>النقاط: <b id='score'>0</b> — الوقت: <b id='time'>30</b></p>"
+            + "<div id='box'><button id='star'>★</button></div>"
+            + "<p><button class='act' onclick='start()'>العب من الأول</button></p>"
+            + "<script>var score=0,time=30,timer=null;"
+            + "var star=document.getElementById('star'),"
+            + "box=document.getElementById('box');"
+            + "function move(){star.style.left=Math.random()*"
+            + "(box.clientWidth-60)+'px';star.style.top=Math.random()*"
+            + "(box.clientHeight-60)+'px';}"
+            + "star.onclick=function(){if(time<=0)return;score++;"
+            + "document.getElementById('score').textContent=score;move();};"
+            + "function start(){score=0;time=30;"
+            + "document.getElementById('score').textContent=0;"
+            + "document.getElementById('time').textContent=30;move();"
+            + "clearInterval(timer);timer=setInterval(function(){time--;"
+            + "document.getElementById('time').textContent=time;"
+            + "if(time<=0){clearInterval(timer);"
+            + "document.getElementById('time').textContent='خلصت! نقاطك '+score;}"
+            + "},1000);}"
+            + "start();</script></body></html>";
+    }
+
+    // ---------- تنزيلات ----------
+    static long download(Context c, String url, String disposition,
+                         String mime, Browser br, boolean record) {
         try {
-            DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+            DownloadManager.Request req =
+                    new DownloadManager.Request(Uri.parse(url));
             String name = URLUtil.guessFileName(url, disposition, mime);
             req.setTitle(name);
             req.setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
+            req.setDestinationInExternalPublicDir(
+                    Environment.DIRECTORY_DOWNLOADS, name);
             DownloadManager dm = (DownloadManager) c.getSystemService(
                     Context.DOWNLOAD_SERVICE);
-            if (dm != null) dm.enqueue(req);
+            if (dm == null) return -1;
+            long id = dm.enqueue(req);
+            if (record && br != null) {
+                String old = br.prefs().getString("downloads", "");
+                String entry = id + "\t" + name + "\t" + url + "\t"
+                        + System.currentTimeMillis();
+                br.prefs().edit().putString("downloads",
+                        old.isEmpty() ? entry : entry + "\n" + old).apply();
+            }
             SahlUI.toast("بدأ التنزيل: " + name);
+            return id;
         } catch (Exception e) {
             SahlUI.toast("مش قادر أنزّل الملف");
+            return -1;
+        }
+    }
+
+    static String downloadStatus(Context c, long id) {
+        try {
+            DownloadManager dm = (DownloadManager) c.getSystemService(
+                    Context.DOWNLOAD_SERVICE);
+            if (dm == null) return "مسجل";
+            Cursor cur = dm.query(
+                    new DownloadManager.Query().setFilterById(id));
+            if (cur == null || !cur.moveToFirst()) {
+                if (cur != null) cur.close();
+                return "مش موجود في مدير التنزيلات";
+            }
+            int status = cur.getInt(cur.getColumnIndexOrThrow(
+                    DownloadManager.COLUMN_STATUS));
+            long done = cur.getLong(cur.getColumnIndexOrThrow(
+                    DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+            long total = cur.getLong(cur.getColumnIndexOrThrow(
+                    DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+            cur.close();
+            switch (status) {
+                case DownloadManager.STATUS_SUCCESSFUL: return "خلص";
+                case DownloadManager.STATUS_FAILED: return "فشل";
+                case DownloadManager.STATUS_PAUSED: return "واقف مؤقتاً";
+                case DownloadManager.STATUS_PENDING: return "في الانتظار";
+                case DownloadManager.STATUS_RUNNING:
+                    return total > 0
+                            ? "بيتنزل " + (done * 100 / total) + "%"
+                            : "بيتنزل";
+                default: return "مسجل";
+            }
+        } catch (Exception e) {
+            return "مسجل";
+        }
+    }
+
+    // ---------- بروكسي WebView عبر androidx.webkit (انعكاس) ----------
+    static boolean validProxy(String hostPort) {
+        if (hostPort == null) return false;
+        String[] p = hostPort.trim().split(":", 2);
+        if (p.length != 2 || p[0].isEmpty() || p[0].contains(" ")
+                || p[0].contains("/")) return false;
+        try {
+            int port = Integer.parseInt(p[1].trim());
+            return port >= 1 && port <= 65535;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * تطبيق بروكسي على WebView بـProxyController لو androidx.webkit
+     * مربوطة في التطبيق. WebView نفسه مفيهوش API عام للبروكسي،
+     * فمن غير التبعية بترجع false بصراحة بدل ادعاء كاذب.
+     */
+    static boolean applyProxy(Context c, String hostPort) {
+        try {
+            Class<?> feature = Class.forName("androidx.webkit.WebViewFeature");
+            Object supported = feature.getMethod("isFeatureSupported",
+                    String.class).invoke(null,
+                    feature.getField("PROXY_OVERRIDE").get(null));
+            if (!Boolean.TRUE.equals(supported)) return false;
+            Class<?> builderCls =
+                    Class.forName("androidx.webkit.ProxyConfig$Builder");
+            Object builder = builderCls.getDeclaredConstructor().newInstance();
+            builderCls.getMethod("addProxyRule", String.class)
+                    .invoke(builder, hostPort.trim());
+            Object config = builderCls.getMethod("build").invoke(builder);
+            Class<?> controllerCls =
+                    Class.forName("androidx.webkit.ProxyController");
+            Object controller = controllerCls.getMethod("getInstance")
+                    .invoke(null);
+            Executor executor = android.os.Build.VERSION.SDK_INT >= 28
+                    ? c.getMainExecutor()
+                    : Executors.newSingleThreadExecutor();
+            Method set = controllerCls.getMethod("setProxyOverride",
+                    Class.forName("androidx.webkit.ProxyConfig"),
+                    Executor.class, Runnable.class);
+            set.invoke(controller, config, executor, (Runnable) () -> {});
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    static boolean clearProxyOverride(Context c) {
+        try {
+            Class<?> controllerCls =
+                    Class.forName("androidx.webkit.ProxyController");
+            Object controller = controllerCls.getMethod("getInstance")
+                    .invoke(null);
+            Executor executor = android.os.Build.VERSION.SDK_INT >= 28
+                    ? c.getMainExecutor()
+                    : Executors.newSingleThreadExecutor();
+            controllerCls.getMethod("clearProxyOverride",
+                    Executor.class, Runnable.class)
+                    .invoke(controller, executor, (Runnable) () -> {});
+            return true;
+        } catch (Exception e) {
+            return false;
         }
     }
 
@@ -278,25 +891,33 @@ public final class SahlWeb {
 
     public static Object load(Object b, Object url) {
         Browser br = asBrowser(b);
-        if (br != null && br.web() != null) br.web().loadUrl(normalize(url));
+        if (br != null && br.web() != null) {
+            br.tab().offlineShown = false;
+            br.web().loadUrl(normalize(url));
+        }
         return url;
     }
 
     public static Object back(Object b) {
         Browser br = asBrowser(b);
-        if (br != null && br.web() != null && br.web().canGoBack()) br.web().goBack();
+        if (br != null && br.web() != null && br.web().canGoBack())
+            br.web().goBack();
         return true;
     }
 
     public static Object forward(Object b) {
         Browser br = asBrowser(b);
-        if (br != null && br.web() != null && br.web().canGoForward()) br.web().goForward();
+        if (br != null && br.web() != null && br.web().canGoForward())
+            br.web().goForward();
         return true;
     }
 
     public static Object reload(Object b) {
         Browser br = asBrowser(b);
-        if (br != null && br.web() != null) br.web().reload();
+        if (br != null && br.web() != null) {
+            br.tab().offlineShown = false;
+            br.web().reload();
+        }
         return true;
     }
 
@@ -320,15 +941,44 @@ public final class SahlWeb {
 
     public static Object newTab(Object b, Object url) {
         Browser br = asBrowser(b);
-        if (br != null) br.newTabInternal(SahlRT.text(url));
+        if (br != null) br.newTabInternal(SahlRT.text(url), false, "");
         return br == null ? 0L : (long) br.tabs.size();
+    }
+
+    /** تبويب متخفي: من غير سجل/كاش/تخزين (حدود الكوكيز موثقة فوق). */
+    public static Object newIncognitoTab(Object b, Object url) {
+        Browser br = asBrowser(b);
+        if (br != null) br.newTabInternal(SahlRT.text(url), true, "");
+        return br == null ? 0L : (long) br.tabs.size();
+    }
+
+    public static Object isIncognito(Object b) {
+        Browser br = asBrowser(b);
+        return br != null && br.tab() != null && br.tab().incognito;
+    }
+
+    /** قفل كل التبويبات المتخفية وتنضيفها. بيرجع عدد اللي اتقفل. */
+    public static Object closeIncognito(Object b) {
+        Browser br = asBrowser(b);
+        if (br == null) return 0L;
+        int closed = 0;
+        for (int i = br.tabs.size() - 1; i >= 0; i--) {
+            if (br.tabs.get(i).incognito) {
+                br.destroyTab(br.tabs.remove(i));
+                closed++;
+                if (br.current > i) br.current--;
+            }
+        }
+        br.ensureOneTab();
+        if (closed > 0) SahlUI.toast("اتقفل " + closed
+                + " تبويب متخفي واتمسح كاشه وسجله");
+        return (long) closed;
     }
 
     public static Object closeTab(Object b) {
         Browser br = asBrowser(b);
         if (br != null && br.tabs.size() > 1) {
-            WebView w = br.tabs.remove(br.current);
-            w.destroy();
+            br.destroyTab(br.tabs.remove(br.current));
             br.current = Math.max(0, br.current - 1);
             br.showCurrent();
         }
@@ -352,13 +1002,107 @@ public final class SahlWeb {
         return br == null ? 0L : (long) br.tabs.size();
     }
 
+    // ---------- مجموعات التبويبات ----------
+    public static Object setTabGroup(Object b, Object name) {
+        Browser br = asBrowser(b);
+        if (br != null && br.tab() != null) {
+            br.tab().group = SahlRT.text(name).trim();
+            br.refreshChrome();
+            return br.tab().group;
+        }
+        return "";
+    }
+
+    public static Object moveTabToGroup(Object b, Object index, Object name) {
+        Browser br = asBrowser(b);
+        if (br != null) {
+            int i = (int) SahlRT.num(index);
+            if (i >= 0 && i < br.tabs.size()) {
+                br.tabs.get(i).group = SahlRT.text(name).trim();
+                return br.tabs.get(i).group;
+            }
+        }
+        return "";
+    }
+
+    public static Object currentTabGroup(Object b) {
+        Browser br = asBrowser(b);
+        return br != null && br.tab() != null ? br.tab().group : "";
+    }
+
+    /** قائمة "اسم المجموعة\tالعدد\tفهارس التبويبات" للمجموعات المسماة. */
+    static List<Object> tabGroupList(Browser br) {
+        Map<String, List<Integer>> byGroup = new LinkedHashMap<>();
+        for (int i = 0; i < br.tabs.size(); i++) {
+            String g = br.tabs.get(i).group;
+            if (g == null || g.isEmpty()) continue;
+            byGroup.computeIfAbsent(g, k -> new ArrayList<>()).add(i);
+        }
+        List<Object> out = new ArrayList<>();
+        for (Map.Entry<String, List<Integer>> e : byGroup.entrySet()) {
+            StringBuilder idx = new StringBuilder();
+            for (int i = 0; i < e.getValue().size(); i++) {
+                if (i > 0) idx.append(",");
+                idx.append(e.getValue().get(i));
+            }
+            out.add(e.getKey() + "\t" + e.getValue().size() + "\t" + idx);
+        }
+        return out;
+    }
+
+    public static Object tabGroups(Object b) {
+        Browser br = asBrowser(b);
+        return br == null ? new ArrayList<>() : tabGroupList(br);
+    }
+
+    /** قفل كل تبويبات مجموعة؛ لو فضي المتصفح بيفتح تبويب رئيسي. */
+    public static Object closeGroup(Object b, Object name) {
+        Browser br = asBrowser(b);
+        if (br == null) return 0L;
+        String g = SahlRT.text(name).trim();
+        for (int i = br.tabs.size() - 1; i >= 0; i--) {
+            if (g.equals(br.tabs.get(i).group)) {
+                br.destroyTab(br.tabs.remove(i));
+                if (br.current > i) br.current--;
+            }
+        }
+        br.ensureOneTab();
+        return (long) br.tabs.size();
+    }
+
+    // ---------- سجل + بحث فيه ----------
+    static List<String> historyEntries(Browser br, String query) {
+        List<String> out = new ArrayList<>();
+        String q = query == null ? "" : query.trim().toLowerCase();
+        String raw = br.prefs().getString("history", "");
+        for (String line : raw.split("\n")) {
+            if (line.isEmpty()) continue;
+            if (q.isEmpty() || line.toLowerCase().contains(q)) out.add(line);
+        }
+        return out;
+    }
+
+    static List<String> historyLabels(List<String> entries) {
+        List<String> out = new ArrayList<>();
+        for (String e : entries) {
+            String[] p = e.split("\t", 2);
+            out.add(p.length == 2 ? p[0] + "\n" + p[1] : p[0]);
+        }
+        return out;
+    }
+
     public static Object history(Object b) {
         Browser br = asBrowser(b);
         List<Object> out = new ArrayList<>();
-        if (br != null) {
-            String raw = br.prefs().getString("history", "");
-            for (String line : raw.split("\n")) if (!line.isEmpty()) out.add(line);
-        }
+        if (br != null) out.addAll(historyEntries(br, ""));
+        return out;
+    }
+
+    /** بحث في السجل بالعنوان أو الرابط (مش حساس لحالة الحروف). */
+    public static Object searchHistory(Object b, Object query) {
+        Browser br = asBrowser(b);
+        List<Object> out = new ArrayList<>();
+        if (br != null) out.addAll(historyEntries(br, SahlRT.text(query)));
         return out;
     }
 
@@ -368,35 +1112,168 @@ public final class SahlWeb {
         return true;
     }
 
-    public static Object addBookmark(Object b, Object title, Object url) {
-        Browser br = asBrowser(b);
-        if (br != null) {
-            String old = br.prefs().getString("bookmarks", "");
-            String entry = SahlRT.text(title) + "\t" + SahlRT.text(url);
-            br.prefs().edit().putString("bookmarks",
-                    old.isEmpty() ? entry : entry + "\n" + old).apply();
+    // ---------- مفضلة بمجلدات ----------
+    // التخزين: "مجلد\tعنوان\tرابط" — الصيغة القديمة "عنوان\tرابط"
+    // بتتقرا كمجلد فاضي (من غير مجلد).
+    static String[] parseBookmark(String line) {
+        String[] p = line.split("\t", -1);
+        if (p.length >= 3) return new String[]{p[0], p[1], p[2]};
+        if (p.length == 2) return new String[]{"", p[0], p[1]};
+        return new String[]{"", line, ""};
+    }
+
+    static List<String[]> bookmarkRows(Browser br) {
+        List<String[]> out = new ArrayList<>();
+        String raw = br.prefs().getString("bookmarks", "");
+        for (String line : raw.split("\n"))
+            if (!line.isEmpty()) out.add(parseBookmark(line));
+        return out;
+    }
+
+    static void saveBookmarks(Browser br, List<String[]> rows) {
+        StringBuilder sb = new StringBuilder();
+        for (String[] r : rows) {
+            if (sb.length() > 0) sb.append("\n");
+            sb.append(r[0]).append("\t").append(r[1]).append("\t").append(r[2]);
         }
+        br.prefs().edit().putString("bookmarks", sb.toString()).apply();
+    }
+
+    public static Object addBookmark(Object b, Object title, Object url) {
+        return addBookmarkToFolder(b, title, url, "");
+    }
+
+    public static Object addBookmarkToFolder(Object b, Object title,
+                                             Object url, Object folder) {
+        Browser br = asBrowser(b);
+        if (br == null) return false;
+        String u = SahlRT.text(url);
+        List<String[]> rows = bookmarkRows(br);
+        rows.removeIf(r -> r[2].equals(u));
+        rows.add(0, new String[]{SahlRT.text(folder).trim(),
+                SahlRT.text(title), u});
+        saveBookmarks(br, rows);
         return true;
     }
 
+    /** كل المفضلة "عنوان\tرابط" (توافق مع الصيغة القديمة). */
     public static Object bookmarks(Object b) {
         Browser br = asBrowser(b);
         List<Object> out = new ArrayList<>();
         if (br != null) {
-            String raw = br.prefs().getString("bookmarks", "");
-            for (String line : raw.split("\n")) if (!line.isEmpty()) out.add(line);
+            for (String[] r : bookmarkRows(br)) out.add(r[1] + "\t" + r[2]);
         }
         return out;
     }
 
+    /** مجلدات المفضلة "اسم\tعدد" (المجلد الفاضي = من غير مجلد). */
+    static List<Object> bookmarkFolderList(Browser br) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (String[] r : bookmarkRows(br))
+            counts.merge(r[0], 1, Integer::sum);
+        List<Object> out = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : counts.entrySet())
+            out.add(e.getKey() + "\t" + e.getValue());
+        return out;
+    }
+
+    public static Object bookmarkFolders(Object b) {
+        Browser br = asBrowser(b);
+        return br == null ? new ArrayList<>() : bookmarkFolderList(br);
+    }
+
+    static List<String> bookmarkEntries(Browser br, String folder) {
+        List<String> out = new ArrayList<>();
+        for (String[] r : bookmarkRows(br))
+            if (r[0].equals(folder)) out.add(r[1] + "\t" + r[2]);
+        return out;
+    }
+
+    public static Object bookmarksInFolder(Object b, Object folder) {
+        Browser br = asBrowser(b);
+        List<Object> out = new ArrayList<>();
+        if (br != null)
+            out.addAll(bookmarkEntries(br, SahlRT.text(folder).trim()));
+        return out;
+    }
+
+    public static Object clearBookmarkFolder(Object b, Object folder) {
+        Browser br = asBrowser(b);
+        if (br == null) return 0L;
+        String f = SahlRT.text(folder).trim();
+        List<String[]> rows = bookmarkRows(br);
+        int before = rows.size();
+        rows.removeIf(r -> r[0].equals(f));
+        saveBookmarks(br, rows);
+        return (long) (before - rows.size());
+    }
+
+    // ---------- تنزيلات: واجهة سهل ----------
     public static Object downloadUrl(Object b, Object url) {
         Browser br = asBrowser(b);
         Context c = br != null ? br.getContext() : SahlRT.activity;
-        if (c != null) download(c, normalize(url), null, null);
+        boolean record = br == null || br.tab() == null
+                || !br.tab().incognito;
+        if (c != null)
+            download(c, normalize(url), null, null, br, record);
         return true;
     }
 
-    /** إعدادات المتصفح: جافاسكربت/وضع سطح مكتب/تكبير/صور/وضع داكن للويب. */
+    /** التنزيلات المسجلة "اسم\tرابط\tحالة" (الحالة من DownloadManager). */
+    static List<Object> downloadList(Browser br) {
+        List<Object> out = new ArrayList<>();
+        String raw = br.prefs().getString("downloads", "");
+        for (String line : raw.split("\n")) {
+            if (line.isEmpty()) continue;
+            String[] p = line.split("\t", -1);
+            if (p.length < 3) continue;
+            long id = -1;
+            try { id = Long.parseLong(p[0]); } catch (Exception ignored) {}
+            out.add(p[1] + "\t" + p[2] + "\t"
+                    + downloadStatus(br.getContext(), id));
+        }
+        return out;
+    }
+
+    public static Object downloads(Object b) {
+        Browser br = asBrowser(b);
+        return br == null ? new ArrayList<>() : downloadList(br);
+    }
+
+    public static Object clearDownloads(Object b) {
+        Browser br = asBrowser(b);
+        if (br != null) br.prefs().edit().remove("downloads").apply();
+        return true;
+    }
+
+    /** فتح واجهة مدير التنزيلات (حوار القائمة والحالات). */
+    public static Object openDownloads(Object b) {
+        Browser br = asBrowser(b);
+        if (br != null) br.showDownloadsDialog();
+        return true;
+    }
+
+    // ---------- وضع سطح المكتب ----------
+    public static Object setDesktop(Object b, Object onValue) {
+        Browser br = asBrowser(b);
+        if (br == null || br.tab() == null) return false;
+        boolean on = SahlRT.truthy(onValue);
+        Tab t = br.tab();
+        t.desktop = on;
+        WebSettings s = t.web.getSettings();
+        s.setUserAgentString(on ? DESKTOP_UA : null);
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+        t.web.reload();
+        return on;
+    }
+
+    public static Object isDesktop(Object b) {
+        Browser br = asBrowser(b);
+        return br != null && br.tab() != null && br.tab().desktop;
+    }
+
+    /** إعدادات المتصفح: جافاسكربت/سطح مكتب/تكبير/صور/داكن. */
     public static Object setting(Object b, Object key, Object value) {
         Browser br = asBrowser(b);
         if (br == null || br.web() == null) return false;
@@ -404,15 +1281,12 @@ public final class SahlWeb {
         String k = SahlRT.text(key);
         boolean on = SahlRT.truthy(value);
         switch (k) {
-            case "جافاسكربت": case "javascript": s.setJavaScriptEnabled(on); break;
-            case "صور": case "images": s.setLoadsImagesAutomatically(on); break;
+            case "جافاسكربت": case "javascript":
+                s.setJavaScriptEnabled(on); break;
+            case "صور": case "images":
+                s.setLoadsImagesAutomatically(on); break;
             case "سطح_مكتب": case "desktop":
-                s.setUserAgentString(on
-                        ? "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-                          + "(KHTML, like Gecko) Chrome/120 Safari/537.36"
-                        : null);
-                br.web().reload();
-                break;
+                return setDesktop(b, value);
             case "تكبير": case "zoom":
                 s.setTextZoom((int) SahlRT.num(value)); break;
             case "داكن": case "dark":
@@ -426,18 +1300,102 @@ public final class SahlWeb {
         return true;
     }
 
+    // ---------- بحث في الصفحة (واجهة + تنقل بين النتائج) ----------
     public static Object findInPage(Object b, Object text) {
         Browser br = asBrowser(b);
-        if (br != null && br.web() != null) br.web().findAllAsync(SahlRT.text(text));
+        if (br == null) return false;
+        br.findBar.setVisibility(View.VISIBLE);
+        String q = SahlRT.text(text);
+        if (!q.isEmpty()) br.findInput.setText(q);
+        br.runFind(br.findInput.getText().toString());
+        br.findInput.requestFocus();
+        return true;
+    }
+
+    public static Object findNext(Object b, Object forward) {
+        Browser br = asBrowser(b);
+        if (br != null && br.web() != null)
+            br.web().findNext(SahlRT.truthy(forward));
+        return true;
+    }
+
+    public static Object findNextForward(Object b) {
+        return findNext(b, true);
+    }
+
+    public static Object findNextBack(Object b) {
+        return findNext(b, false);
+    }
+
+    public static Object closeFind(Object b) {
+        Browser br = asBrowser(b);
+        if (br != null) {
+            br.findBar.setVisibility(View.GONE);
+            if (br.web() != null) br.web().clearMatches();
+        }
+        return true;
+    }
+
+    // ---------- بروكسي ----------
+    /**
+     * حفظ + تطبيق بروكسي "host:port". بيرجع صح بس لو اتطبق فعلاً
+     * عبر androidx.webkit ProxyController؛ لو التبعية مش مربوطة
+     * بيتحفظ الإعداد وبيرجع غلط مع رسالة صريحة.
+     */
+    public static Object setProxy(Object b, Object hostPort) {
+        Browser br = asBrowser(b);
+        if (br == null) return false;
+        String hp = SahlRT.text(hostPort).trim();
+        if (!validProxy(hp)) {
+            SahlUI.toast("صيغة البروكسي غلط — اكتب host:port");
+            return false;
+        }
+        br.prefs().edit().putString("proxy", hp).apply();
+        boolean applied = applyProxy(br.getContext(), hp);
+        SahlUI.toast(applied ? "اتطبق البروكسي: " + hp
+                : "اتحفظ البروكسي بس مش مطبق — محتاج تبعية androidx.webkit");
+        return applied;
+    }
+
+    public static Object clearProxy(Object b) {
+        Browser br = asBrowser(b);
+        if (br == null) return false;
+        br.prefs().edit().remove("proxy").apply();
+        boolean cleared = clearProxyOverride(br.getContext());
+        SahlUI.toast("اتمسح إعداد البروكسي");
+        return cleared;
+    }
+
+    public static Object proxy(Object b) {
+        Browser br = asBrowser(b);
+        return br == null ? "" : br.prefs().getString("proxy", "");
+    }
+
+    // ---------- أوفلاين ----------
+    /** فتح لعبة الأوفلاين في التبويب الحالي (يدوياً أو عند القطع). */
+    public static Object offlineGame(Object b) {
+        Browser br = asBrowser(b);
+        if (br != null && br.web() != null) {
+            br.tab().offlineShown = true;
+            br.web().loadDataWithBaseURL("about:offline-game",
+                    offlineGameHtml(), "text/html", "utf-8", null);
+        }
         return true;
     }
 
     public static Object clearData(Object b) {
         Browser br = asBrowser(b);
-        if (br != null && br.web() != null) {
-            br.web().clearCache(true);
-            br.web().clearHistory();
+        if (br != null) {
+            for (Tab t : br.tabs) {
+                t.web.clearCache(true);
+                t.web.clearHistory();
+                t.web.clearFormData();
+            }
+            // دي الطريقة الوحيدة لمسح كوكيز WebView (مشتركة للكل)
             CookieManager.getInstance().removeAllCookies(null);
+            CookieManager.getInstance().flush();
+            WebStorage.getInstance().deleteAllData();
+            br.prefs().edit().remove("history").apply();
         }
         return true;
     }

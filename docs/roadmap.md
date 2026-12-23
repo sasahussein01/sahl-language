@@ -6,10 +6,15 @@
 
 ## لسه مش موجود
 
-- **GeckoView / محرك فايرفوكس**: المتصفح WebView أندرويد بس.
-  إضافات فايرفوكس/كروم الحقيقية (WebExtensions) لا يدعمها WebView؛
-  إضافات سهل سكربتات محتوى JavaScript تُحقن في الصفحات، وده حدّها.
-- **VPN**: مفيش VpnService ولا نفق شبكة في اللغة لسه.
+- **GeckoView / محرك فايرفوكس**: مربوط كخيار (`متصفح_جيكو`،
+  حوالي 94MB لـarm64 في `examples/gecko-proof/build/` بس) مع
+  جلسة متخفية حقيقية وتثبيت WebExtensions (uBlock Origin) عبر
+  WebExtensionController — برهان تجميع وبناء، لسه مش متجرب على
+  جهاز. WebView نفسه لا يدعم WebExtensions؛ إضافات سهل فيه
+  سكربتات محتوى JavaScript تُحقن في الصفحات، وده حدّها.
+- **VPN**: مفيش VpnService ولا نفق شبكة في اللغة لسه، والبروكسي
+  (WebView عبر androidx.webkit أو Gecko بملف إعدادات) مش VPN.
+  `في_بي_ان_شغال()` كشف حالة شبكة بس. شوف `docs/browser.md`.
 - **Native / JNI / C++**: كود التطبيق سهل بس؛ مفيش ربط مكتبات
   أصلية (.so) ولا JNI من سهل لسه. المترجم بيولد Java في `build/`
   لوحده وده مش كود تطبيق يكتبه المبرمج.

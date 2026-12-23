@@ -83,3 +83,6 @@ CameraX/Media3/Room/WorkManager bridges, proof APK 8.71MiB build-only dex verifi
 
 ## 03:10 wave5 AI/network done
 OpenAI-compatible AI client streaming+retry, key secure-only, WebSocket RFC6455, Noor optional real API honest local default, gRPC not supported documented. +15 tests.
+
+## 03:11 wave5 browser done
+Tab groups, incognito (honest cookie limit), find UI, desktop, downloads UI, history search, bookmark folders, offline game, proxy honest, VPN detection only. Gecko private + WebExtension uBlock install bridge compile-proof 94.5MiB build-only. +22 tests, ~1093 checks.

@@ -25,3 +25,20 @@ dexين + 15 ملف `.so` arm64 منهم `libxul.so`، وapksigner verify
 الخفيف الافتراضي في سهل هو `متصفح` (WebView مدمج من غير زيادة).
 استخدام `متصفح_جيكو` من غير التبعية في `sahl.json` بيوقف البناء
 برسالة عربية واضحة بدل خطأ javac.
+
+## wave5 — متخفي + WebExtension + سطح مكتب + بروكسي
+
+المثال فيه كمان: `متصفح_جيكو_متخفي` (جلسة `usePrivateMode`
+بعزل حقيقي للكوكيز والتخزين)، وزر «ثبت uBlock Origin» بينده
+`ثبت_اضافة_جيكو(م)` اللي بيستخدم
+`GeckoRuntime.getWebExtensionController().install(url)` على
+xpi موقّع من AMO (`addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi`)
+بموافقة صلاحيات على المطلوب بس ومن غير تصفح متخفي، وزر قائمة
+الإضافات، ووضع سطح مكتب (`USER_AGENT_MODE_DESKTOP`)، وبروكسي
+جيكو بملف إعدادات `network.proxy.*` (بيتطبق عند إنشاء المحرك،
+ولو شغال فمن التشغيل الجاي — والبروكسي مش VPN).
+
+ده برهان تجميع وبناء: الجسر بيعدي javac/d8 ضد GeckoView 162
+الحقيقي والـAPK بيقعد في `build/` المثال بس مش `dist`. تثبيت
+uBlock فعلياً على جهاز وتشغيله لسه مش متجرب هنا. التفاصيل
+والحدود: `../../docs/browser.md`.

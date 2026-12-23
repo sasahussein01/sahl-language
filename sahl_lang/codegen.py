@@ -3236,12 +3236,31 @@ class Codegen:
 
     def _helpers_java(self):
         """مساعدات أنواع/async تتولد جوه MainActivity (من غير لمس runtime)."""
-        cases = []
+        # صنف مستخدم بنفس اسم نوع مدمج (مهمة/قناة/تدفق...) كان بيولد
+        # case مكررة في switch وjavac بيرفضها؛ الحل: نشيل اسم المدمج
+        # من القالب وحالة الصنف تقبل الاتنين (اتحاد المعنيين)
+        builtin_type_java = {
+            "مهمة": "(value instanceof __SahlTask || value instanceof "
+                    "java.util.concurrent.CompletableFuture)",
+            "مستقبل": "(value instanceof __SahlTask || value instanceof "
+                      "java.util.concurrent.CompletableFuture)",
+            "قناة": "value instanceof __SahlChannel",
+            "تدفق": "value instanceof __SahlFlow",
+            "رقم": "(value instanceof Number && "
+                   "!(value instanceof Boolean))",
+            "نص": "value instanceof String",
+            "منطقي": "value instanceof Boolean",
+        }
+        cases, shadowed = [], []
         for name, info in self.classes.items():
+            extra = ""
+            if name in builtin_type_java:
+                shadowed.append(name)
+                extra = f' || {builtin_type_java[name]}'
             cases.append(f'            case {java_string(name)}: '
-                         f'return value instanceof {info["java"]};')
+                         f'return value instanceof {info["java"]}{extra};')
         cases_java = "\n".join(cases)
-        return '''    // ---------- مساعدات سهل 0.7: أنواع/عام/غير متزامن ----------
+        helpers = '''    // ---------- مساعدات سهل 0.7: أنواع/عام/غير متزامن ----------
     private static String __sahlTypeBase(String hint) {
         String h = hint.trim();
         if (h.endsWith("؟") || h.endsWith("?")) h = h.substring(0, h.length() - 1);
@@ -3418,6 +3437,9 @@ __CASES__
         return value;
     }
 '''.replace("__CASES__", cases_java)
+        for name in shadowed:
+            helpers = helpers.replace(f'case "{name}": ', "", 1)
+        return helpers
 
     def _extension_dispatchers_java(self):
         """موزعات دوال الامتداد: اختيار حسب نوع المستقبل وقت التشغيل."""
