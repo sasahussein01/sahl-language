@@ -1,0 +1,94 @@
+# برهان المحاكي — Emulator proof
+
+سجل زمني لتشغيل تطبيقات سهل فعلياً على محاكي أندرويد وتوثيقها
+بلقطات شاشة من المحاكي نفسه. ده برهان تشغيل على محاكي، مش برهان
+تشغيل على هاتف حقيقي: الأزمنة هنا أزمنة محاكاة برمجية ومش ممثلة
+لأي هاتف، والهاتف الحقيقي (Galaxy A72، أندرويد 14/15) لسه محتاج
+تجربته بنفسه.
+
+## بيئة المحاكي
+
+- AVD اسمه `sahl`: أندرويد 28، x86_64، شاشة 720×1280، Google APIs.
+- الجهاز المضيف من غير KVM، فالمحاكي بيشتغل بمحاكاة برمجية كاملة
+  (TCG): `ANDROID_I_WANT_MY_TCG=yes` مع `-accel off`.
+- إعدادات الإقلاع المستخدمة في الجولتين:
+  `-gpu swiftshader_indirect -accel off -no-snapshot -no-boot-anim
+  -cores 2 -memory 1536 -no-window -no-audio`
+- الإقلاع البارد بياخد حوالي ربع ساعة (863 ثانية في جولة wave2).
+  التثبيت والفتح تحت TCG أبطأ بكتير من أي هاتف حقيقي، وأي رقم
+  زمني في الصفحة دي يوصف المحاكي ده بس.
+- بعد الإقلاع ممكن `system_server` يتقتل مرة بالـ Watchdog لأن
+  المحاكاة أبطأ من مهلته؛ بنستنى الاستقرار قبل التثبيت، وبنفحص
+  `logcat` عن `FATAL EXCEPTION` لتطبيقات `com.mostafa.*` بعد ما
+  نخلص، مش بنحسب أعطال إقلاع النظام على التطبيقات.
+
+## الخط الزمني
+
+### قبل 2026-12-23 — جولات أولى
+
+اتثبتت واتفتحت واتصورت على نفس المحاكي تطبيقات: SahlPro
+(`assets/emulator-sahlpro.png`،
+`assets/emulator-sahlpro-counter.png`)، SahlStudio
+(`assets/emulator-studio*.png`)، مصروفاتي
+(`assets/emulator-expenses*.png`)، استوديو سهل برو
+(`assets/emulator-devstudio-*.png`)، يومي بصفحاته الأولى
+(`assets/emulator-yawmy-home.png`،
+`assets/emulator-yawmy-expenses.png`،
+`assets/emulator-yawmy-settings.png`)، ونور بالتصميم الهادي
+(`assets/emulator-noor-calm-*.png`).
+
+### 2026-12-23 حوالي 01:39–01:53 (القاهرة) — wave2
+
+1. النسخة المعلقة القديمة من المحاكي: `adb shell` مبيردش حتى بعد
+   90 ثانية رغم إن سجلها قال إن الإقلاع اكتمل — اتقتلت.
+2. إعادة إقلاع headless بالإعدادات اللي فوق: الإقلاع اكتمل في
+   **863 ثانية** (14.4 دقيقة).
+3. بعد استقرار النظام: متصفح سهل اتثبت في 172 ثانية، Showcase في
+   540 ثانية، يومي في 128 ثانية. الثلاثة اتفتحوا واتصوروا:
+   `assets/emulator-browser-wave2.png`،
+   `assets/emulator-showcase-wave2.png`،
+   `assets/emulator-yawmy-wave2.png`.
+4. مفيش `FATAL EXCEPTION` لأي تطبيق `com.mostafa.*` في logcat
+   بعد الاستقرار. المحاكي اتقفل بعد التحقق لتحرير المعالج
+   والذاكرة. التفاصيل والأرقام في `docs/benchmarks.md`.
+
+### 2026-12-23 03:16 (القاهرة) — wave6، جولة برهان تانية
+
+الهدف: تثبيت وفتح وتصوير أحدث نسخ release (موقعة + R8) من ستة
+تطبيقات على نفس المحاكي، بما فيها التطبيقات الجديدة بنك/موسيقى/
+خرائط، والضغط على زر تحليلات يومي لو أمكن، وفحص logcat عن
+`FATAL EXCEPTION`.
+
+النسخ المستهدفة (من `dist/release/`):
+
+| التطبيق | الحزمة | APK | الحجم |
+|---|---|---|---|
+| بنك سهل | `com.mostafa.bank` | `SahlBank-release.apk` | 141KB |
+| موسيقى سهل | `com.mostafa.music` | `SahlMusic-release.apk` | 137KB |
+| خرائط سهل | `com.mostafa.mapsapp` | `SahlMaps-release.apk` | 173KB |
+| معرض سهل | `com.mostafa.sahlshowcase` | `Showcase-release.apk` | 109KB |
+| متصفح سهل | `com.mostafa.sahlbrowser` | `SahlBrowser-release.apk` | 165KB |
+| يومي | `com.mostafa.yawmy` | `Yawmy-release.apk` | 161KB |
+
+اللقطات المستهدفة: `assets/emulator-bank-wave6.png`،
+`assets/emulator-music-wave6.png`،
+`assets/emulator-maps-wave6.png`،
+`assets/emulator-showcase-wave6.png`،
+`assets/emulator-browser-wave6.png`،
+`assets/emulator-yawmy-wave6.png`، ولو نجح الضغط على التحليلات
+`assets/emulator-yawmy-analytics-wave6.png`.
+
+<!-- wave6-results: النتائج بتتكتب هنا بعد ما الجولة تخلص،
+     بالأزمنة الفعلية المقاسة وفحص logcat، أو بسبب الفشل لو فشل الإقلاع. -->
+
+## حدود البرهان ده
+
+- المحاكي أندرويد 28 x86_64 بمحاكاة برمجية ورسوميات
+  SwiftShader؛ ده مش A72 (أندرويد 14/15، arm64، GPU حقيقي).
+  نجاح هنا يعني التطبيق بيتبنى وبيتثبت وبيفتح ويرسم واجهته،
+  ومش يعني أداء أو سلاسة على الهاتف.
+- ميزات محتاجة عتاد أو حسابات حقيقية (بصمة، GPS حقيقي، شبكة
+  خارجية) مش بتتثبت باللقطات دي؛ اللي بيبان هو الشاشة الأولى
+  ومسار التنقل اللي اتضغط فعلاً.
+- أي تطبيق يفشل تثبيته أو فتحه بيتسجل هنا بسببه بدل ما يتشال
+  من الجدول.
