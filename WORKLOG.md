@@ -175,3 +175,6 @@ Calendar, file IO, CSV/XML/ZIP, images, PDF, charts, DI, store, typed nav. APK d
 
 ## 05:08 wave7 emulator done
 7 apps installed/launched/screenshotted; 6 OK, Music CRASHES on launch (اسم_المقطع) reproducible - fix in wave8.
+
+## 05:10 wave8 started
+Music crash fix, version 1.0 + rebuild dist + full count, reflection/serialization/Result, docs final.
