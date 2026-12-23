@@ -1,4 +1,5 @@
 """مفسر سهل: ينفذ AST مباشرة (مع استيراد ملفات متعددة)."""
+import json as _json
 import math
 import os
 import sys
@@ -15,6 +16,8 @@ from .lexer import tokenize
 from .parser import Parser
 from .stdlib_registry import (STDLIB_MODULES, canonical_module,
                               make_modules)
+from .stdlib_wave8 import (is_result, make_result, validate_value,
+                           validation_errors, validation_rules)
 
 SUPER_NAMES = ("الأب", "فوق", "super")
 INIT_NAMES = ("انشئ", "بناء")
@@ -210,6 +213,7 @@ class SahlClass:
         self.is_sealed = bool(extras.get("is_sealed"))
         self.permitted = list(extras.get("permitted", []))
         self.annotations = extras.get("annotations", [])
+        self.field_annotations = {}  # اسم حقل -> تعليقات @ مقيّمة (wave8)
         self.nested = {}         # اسم -> SahlClass متداخل
         self.enum_members = {}   # اسم -> SahlEnumValue
         self.constants = {}      # ثوابت واجهة
@@ -646,6 +650,7 @@ class Interpreter:
             "نام": ["ملي_ثانية"], "sleep": ["ms"],
             "ابث": ["قيمة"], "emit": ["value"]})
         self._install_ui_builtins()
+        self._install_wave8()
 
     # ---------- واجهة تفاعلية 1.0 (تكافؤ مع SahlUI على أندرويد) ----------
     # الحالة/المنطقة/القائمة قواميس حاملة بعلامات __state/__region/
@@ -1140,6 +1145,8 @@ class Interpreter:
         if isinstance(v, list):
             return "قائمة"
         if isinstance(v, dict):
+            if is_result(v):
+                return "نتيجة"
             if v.get("__state"):
                 return "حالة"
             if v.get("__store"):
@@ -1205,6 +1212,14 @@ class Interpreter:
                 f"(لو ممكن يبقى فاضي اكتب {hint}؟)", line)
         if base in ("اي", "أي", "عنصر", "any"):
             return value
+        if base in ("نتيجة", "result") and base not in self.classes:
+            if is_result(value):
+                if args and value["ناجح"]:
+                    self.check_value_type(value["القيمة"], args[0], line, what)
+                return value
+            raise SahlError(
+                f"النوع غلط: {what or 'القيمة'} مستني «{hint}» بس جاله "
+                f"«{self.value_type_name(value)}»", line)
         primitives = {"رقم": (int, float), "number": (int, float),
                       "نص": str, "string": str, "منطقي": bool, "bool": bool,
                       "قائمة": list, "list": list, "قاموس": dict, "dict": dict,
@@ -1228,6 +1243,8 @@ class Interpreter:
         elif base in self.classes:
             target = self.classes[base]
             ok = isinstance(value, SahlInstance) and value.cls.is_subtype_of(target)
+            if base == "نتيجة" and is_result(value):
+                ok = True
             if ok and args and value.type_args:
                 # تباين: منتج (out) يقبل ابن، مستهلك (in) يقبل أب،
                 # والثابت لازم نفس النوع بالظبط
@@ -1285,6 +1302,10 @@ class Interpreter:
                 return f"{v.cls.name}({inner})"
             if isinstance(v, list):
                 return "[" + "، ".join(self.fmt(x, _seen) for x in v) + "]"
+            if is_result(v):
+                if v["ناجح"]:
+                    return f"نجاح({self.fmt(v['القيمة'], _seen)})"
+                return f"فشل({self.fmt(v['الخطأ'], _seen)})"
             if v.get("__state"):
                 return f"<حالة: {self.fmt(v.get('__value'), _seen)}>"
             if v.get("__store"):
@@ -1341,6 +1362,503 @@ class Interpreter:
         return [{"الاسم": name, "القيم": list(values), "مسماة": dict(named),
                  "name": name, "values": list(values)}
                 for name, values, named in annots]
+
+    # ---------- wave8: انعكاس أغنى + تسلسل تلقائي + تحقق ----------
+    def _field_annotations(self, cls, fname):
+        for owner in [cls] + cls.ancestors():
+            if fname in owner.field_annotations:
+                return owner.field_annotations[fname]
+        return []
+
+    def _validate_field(self, instance, fname, value, line):
+        annots = self._field_annotations(instance.cls, fname)
+        if annots:
+            validate_value(value, annots, fname, line)
+        return value
+
+    def _resolve_class_target(self, target, line, what="الهدف"):
+        if isinstance(target, SahlClass):
+            return target, None
+        if isinstance(target, SahlInstance):
+            return target.cls, target
+        if isinstance(target, str):
+            cls = self.classes.get(target)
+            if cls is None:
+                try:
+                    value = self.globals.get(target, line)
+                except SahlError:
+                    value = None
+                if isinstance(value, SahlClass):
+                    cls = value
+            if cls is not None:
+                return cls, None
+            raise SahlError(
+                f"مفيش صنف اسمه «{target}» — عرفه قبل الانعكاس عليه", line)
+        raise SahlError(
+            f"{what} لازم يكون صنف أو نسخة أو اسم صنف، جاله "
+            f"«{self.value_type_name(target)}»", line)
+
+    def _all_methods(self, cls):
+        """{اسم: دالة} الأب/الواجهة الأول والابن يغلب عند التجاوز."""
+        merged, order = {}, []
+        sources = []
+        for owner in reversed([cls] + cls.ancestors()):
+            sources.append(owner)
+        for iface in cls.all_interfaces():
+            sources.append(iface)
+        # الواجهات قبل الأصناف عشان تنفيذ الصنف يغلب الافتراضي
+        ordered = [c for c in sources if c.kind == "interface"] + \
+            [c for c in sources if c.kind != "interface"]
+        for owner in ordered:
+            for mname, fn in owner.methods.items():
+                if mname not in merged:
+                    order.append(mname)
+                merged[mname] = fn
+        return {name: merged[name] for name in order}
+
+    def _annotation_dicts(self, annots):
+        return [{"الاسم": name, "القيم": list(values),
+                 "مسماة": dict(named), "name": name,
+                 "values": list(values)}
+                for name, values, named in annots or []]
+
+    def _field_dicts(self, cls):
+        out = []
+        for fname, fdefault, ftype, owner in cls.all_fields():
+            annots = self._field_annotations(cls, fname)
+            out.append({
+                "الاسم": fname, "name": fname, "النوع": "حقل",
+                "kind": "field", "المالك": owner.name, "owner": owner.name,
+                "النوع_المعلن": ftype, "type": ftype,
+                "ثابت": cls.is_const_field(fname),
+                "const": cls.is_const_field(fname),
+                "ليه_افتراضي": fdefault is not None,
+                "has_default": fdefault is not None,
+                "تعليقات": self._annotation_dicts(annots),
+                "annotations": self._annotation_dicts(annots)})
+        return out
+
+    def _method_dicts(self, cls):
+        out = []
+        for mname, fn in self._all_methods(cls).items():
+            out.append({
+                "الاسم": mname, "name": mname, "النوع": "دالة",
+                "kind": "method",
+                "المالك": fn.owner.name if fn.owner else cls.name,
+                "owner": fn.owner.name if fn.owner else cls.name,
+                "معاملات": list(fn.params), "params": list(fn.params),
+                "أنواع_المعاملات": dict(fn.param_types),
+                "نوع_الرجوع": fn.return_type,
+                "مجرد": bool(fn.is_abstract),
+                "abstract": bool(fn.is_abstract),
+                "غير_متزامن": bool(fn.is_async),
+                "تعليقات": self._annotation_dicts(fn.annotations),
+                "annotations": self._annotation_dicts(fn.annotations)})
+        return out
+
+    def _class_info(self, cls):
+        kind_ar = {"class": "صنف", "data": "صنف_بيانات",
+                   "interface": "واجهة", "enum": "تعداد"}.get(cls.kind, cls.kind)
+        return {
+            "الاسم": cls.name, "name": cls.name,
+            "النوع": kind_ar, "kind": cls.kind,
+            "الأب": cls.parent.name if cls.parent else None,
+            "parent": cls.parent.name if cls.parent else None,
+            "الواجهات": [i.name for i in cls.all_interfaces()],
+            "interfaces": [i.name for i in cls.all_interfaces()],
+            "مختوم": bool(cls.is_sealed), "sealed": bool(cls.is_sealed),
+            "مجرد": bool(cls.is_abstract),
+            "abstract": bool(cls.is_abstract),
+            "معاملات_النوع": list(cls.type_params),
+            "حقول": [f[0] for f in cls.all_fields()],
+            "fields": [f[0] for f in cls.all_fields()],
+            "دوال": list(self._all_methods(cls)),
+            "methods": list(self._all_methods(cls)),
+            "متداخلة": list(cls.nested), "nested": list(cls.nested),
+            "أعضاء_تعداد": list(cls.enum_members),
+            "تعليقات": self._annotation_dicts(cls.annotations),
+            "annotations": self._annotation_dicts(cls.annotations)}
+
+    def _member_dicts(self, cls):
+        out = self._field_dicts(cls) + self._method_dicts(cls)
+        for cname, child in cls.nested.items():
+            out.append({"الاسم": cname, "name": cname,
+                        "النوع": "صنف_متداخل", "kind": "nested_class",
+                        "المالك": cls.name, "owner": cls.name,
+                        "تعليقات": self._annotation_dicts(child.annotations)})
+        for mname in cls.enum_members:
+            out.append({"الاسم": mname, "name": mname,
+                        "النوع": "عضو_تعداد", "kind": "enum_member",
+                        "المالك": cls.name, "owner": cls.name,
+                        "تعليقات": []})
+        consts = dict(cls.constants)
+        for iface in cls.all_interfaces():
+            for cname, cvalue in iface.constants.items():
+                consts.setdefault(cname, cvalue)
+        for cname in consts:
+            out.append({"الاسم": cname, "name": cname,
+                        "النوع": "ثابت", "kind": "constant",
+                        "المالك": cls.name, "owner": cls.name,
+                        "تعليقات": []})
+        return out
+
+    # ----- تسلسل تلقائي -----
+    def _to_dict_value(self, value, line, _seen=None):
+        if value is None or isinstance(value, (bool, int, float, str)):
+            return value
+        if _seen is None:
+            _seen = set()
+        if id(value) in _seen:
+            raise SahlError("قيمة بتشير لنفسها ماينفعش تتسلسل لقاموس/جيسون",
+                            line)
+        _seen = _seen | {id(value)}
+        if is_result(value):
+            key = "القيمة" if value["ناجح"] else "الخطأ"
+            return {"ناجح": value["ناجح"],
+                    key: self._to_dict_value(value[key], line, _seen)}
+        if isinstance(value, SahlEnumValue):
+            return value.member
+        if isinstance(value, SahlInstance):
+            return {k: self._to_dict_value(v, line, _seen)
+                    for k, v in value.fields.items()}
+        if isinstance(value, list):
+            return [self._to_dict_value(v, line, _seen) for v in value]
+        if isinstance(value, dict):
+            return {to_text(k): self._to_dict_value(v, line, _seen)
+                    for k, v in value.items()
+                    if not (isinstance(k, str) and k.startswith("__"))}
+        raise SahlError(
+            f"مش قادر أسلسل قيمة من نوع «{self.value_type_name(value)}» "
+            "لقاموس/جيسون", line)
+
+    def _instance_to_json(self, instance, args, line):
+        if len(args) > 1:
+            raise SahlError("الى_جيسون بتاخد قيمة «جميل» اختيارية بس", line)
+        pretty = truthy(args[0]) if args else False
+        return _json.dumps(self._to_dict_value(instance, line),
+                           ensure_ascii=False,
+                           indent=2 if pretty else None,
+                           separators=None if pretty else (", ", ": "))
+
+    def _convert_value(self, value, hint, path, line, strict):
+        """قيمة قاموس/جيسون -> قيمة سهل حسب النوع المعلن (صارم)."""
+        if not hint:
+            return value
+        resolved = self.resolve_type(hint)
+        base, args, nullable = split_type(resolved)
+        if value is None:
+            if nullable or base in ("اي", "أي", "عنصر", "any", "فاضي"):
+                return None
+            raise SahlError(
+                f"«{path}» مستني «{hint}» بس جاله فاضي في القاموس", line)
+        if base in ("اي", "أي", "عنصر", "any"):
+            return value
+        if base in ("نتيجة", "result"):
+            if is_result(value):
+                result = value
+            elif isinstance(value, dict) and "ناجح" in value:
+                if value["ناجح"]:
+                    result = make_result(True, value.get("القيمة"))
+                else:
+                    result = make_result(False, error=value.get("الخطأ"))
+            else:
+                raise SahlError(
+                    f"«{path}» مستني نتيجة (قاموس ناجح/قيمة) بس جاله "
+                    f"«{self.fmt(value)}»", line)
+            if args and result["ناجح"]:
+                result = make_result(True, self._convert_value(
+                    result["القيمة"], args[0], path, line, strict))
+            return result
+        primitives = {"رقم": (int, float), "number": (int, float),
+                      "نص": str, "string": str,
+                      "منطقي": bool, "bool": bool}
+        if base in primitives:
+            if not isinstance(value, primitives[base]) or (
+                    base in ("رقم", "number") and isinstance(value, bool)):
+                raise SahlError(
+                    f"«{path}» مستني «{hint}» بس جاله "
+                    f"«{self.value_type_name(value)}» في القاموس", line)
+            return value
+        if base in ("قائمة", "list"):
+            if not isinstance(value, list):
+                raise SahlError(
+                    f"«{path}» مستني قائمة بس جاله "
+                    f"«{self.value_type_name(value)}» في القاموس", line)
+            if args:
+                return [self._convert_value(v, args[0], f"{path}[{i}]",
+                                            line, strict)
+                        for i, v in enumerate(value)]
+            return list(value)
+        if base in ("قاموس", "dict"):
+            if not isinstance(value, dict):
+                raise SahlError(
+                    f"«{path}» مستني قاموس بس جاله "
+                    f"«{self.value_type_name(value)}» في القاموس", line)
+            if len(args) > 1:
+                return {k: self._convert_value(v, args[1], f"{path}.{k}",
+                                               line, strict)
+                        for k, v in value.items()}
+            return dict(value)
+        if base in self.classes:
+            cls = self.classes[base]
+            if isinstance(value, SahlInstance) and \
+                    value.cls.is_subtype_of(cls):
+                return value
+            if cls.kind == "enum":
+                if isinstance(value, str) and value in cls.enum_members:
+                    return cls.enum_members[value]
+                for member in cls.enum_members.values():
+                    if self._values_equal(member.value, value):
+                        return member
+                raise SahlError(
+                    f"«{path}» مستني عضو من التعداد «{base}» "
+                    f"({'، '.join(cls.enum_members)}) بس جاله "
+                    f"«{self.fmt(value)}»", line)
+            if isinstance(value, dict):
+                return self._from_dict(cls, value, line, strict, path)
+            raise SahlError(
+                f"«{path}» مستني «{base}» (قاموس حقوله) بس جاله "
+                f"«{self.value_type_name(value)}» في القاموس", line)
+        # معامل نوع/نوع مش معروف هنا: سيب القيمة زي ما هي (محو)
+        return value
+
+    def _from_dict(self, cls, data, line, strict=True, path=None):
+        path = path or cls.name
+        if cls.kind in ("interface", "enum"):
+            raise SahlError(
+                f"من_قاموس بيشتغل على صنف_بيانات/صنف، مش "
+                f"{'واجهة' if cls.kind == 'interface' else 'تعداد'} "
+                f"«{cls.name}»", line)
+        if cls.is_sealed or cls.is_abstract:
+            raise SahlError(
+                f"«{cls.name}» {'مختوم' if cls.is_sealed else 'مجرد'} "
+                "ماينفعش يتبني من قاموس مباشرة — استخدم صنف ابن خرساني",
+                line)
+        if not isinstance(data, dict):
+            raise SahlError(
+                f"من_قاموس مستني قاموس حقول «{cls.name}»، جاله "
+                f"«{self.value_type_name(data)}»", line)
+        fields = cls.all_fields()
+        names = [f[0] for f in fields]
+        unknown = [k for k in data if k not in names]
+        if unknown and strict:
+            raise SahlError(
+                f"مفاتيح مش معروفة في قاموس «{cls.name}»: "
+                f"{'، '.join(to_text(k) for k in unknown)} — الحقول: "
+                f"{'، '.join(names)} (ابعت غلط كقيمة تالتة للتجاهل)", line)
+        instance = SahlInstance(cls)
+        for fname, fdefault, ftype, owner in fields:
+            if fname in data:
+                value = self._convert_value(
+                    data[fname], ftype, f"{path}.{fname}", line, strict)
+            elif fdefault is not None:
+                value = self.eval(fdefault, owner.closure)
+            else:
+                raise SahlError(
+                    f"حقل إجباري ناقص في قاموس «{cls.name}»: «{fname}»",
+                    line)
+            if ftype:
+                self.check_value_type(value, ftype, line, f"«{fname}»")
+            self._validate_field(instance, fname, value, line)
+            instance.fields[fname] = value
+        return instance
+
+    def _validation_errors_of(self, instance):
+        errors = []
+        for fname in instance.fields:
+            annots = self._field_annotations(instance.cls, fname)
+            if annots:
+                errors += validation_errors(
+                    instance.fields[fname],
+                    validation_rules(annots), fname)
+        return errors
+
+    def _install_wave8(self):
+        """انعكاس/تسلسل/تحقق ببيانات الأصناف + إتاحة wave8 كمدمجات."""
+        def need(args, lo, hi, name, line):
+            if not lo <= len(args) <= hi:
+                want = str(lo) if lo == hi else f"من {lo} لـ {hi}"
+                raise SahlError(
+                    f"الدالة «{name}» بتاخد {want} قيمة، جالها {len(args)}",
+                    line)
+
+        def members(a, line):
+            need(a, 1, 1, "أعضاء_صنف", line)
+            cls, _inst = self._resolve_class_target(a[0], line)
+            return self._member_dicts(cls)
+
+        def methods(a, line):
+            need(a, 1, 1, "دوال_صنف", line)
+            cls, _inst = self._resolve_class_target(a[0], line)
+            return self._method_dicts(cls)
+
+        def fields(a, line):
+            need(a, 1, 1, "حقول_صنف", line)
+            cls, _inst = self._resolve_class_target(a[0], line)
+            return self._field_dicts(cls)
+
+        def info(a, line):
+            need(a, 1, 1, "معلومات_صنف", line)
+            cls, _inst = self._resolve_class_target(a[0], line)
+            return self._class_info(cls)
+
+        def has_member(a, line):
+            need(a, 2, 2, "هل_عنده_عضو", line)
+            cls, _inst = self._resolve_class_target(a[0], line)
+            return any(m["الاسم"] == to_text(a[1])
+                       for m in self._member_dicts(cls))
+
+        def get_member(a, line):
+            need(a, 2, 2, "احصل_عضو", line)
+            if not isinstance(a[0], SahlInstance):
+                raise SahlError("«احصل_عضو» بتشتغل على نسخة صنف", line)
+            return self._get_member(a[0], to_text(a[1]), line)
+
+        def set_member(a, line):
+            need(a, 3, 3, "عين_عضو", line)
+            if not isinstance(a[0], SahlInstance):
+                raise SahlError("«عين_عضو» بتشتغل على نسخة صنف", line)
+            name = to_text(a[1])
+            if name not in a[0].fields:
+                raise SahlError(
+                    f"الصنف «{a[0].cls.name}» مفيهوش حقل «{name}»"
+                    + did_you_mean(name, list(a[0].fields)), line)
+            self._check_const_field(a[0], name, line)
+            for fname, _d, ftype, _o in a[0].cls.all_fields():
+                if fname == name and ftype:
+                    self.check_value_type(
+                        a[2], ftype, line, f"«{name}»",
+                        self.class_bindings(a[0].cls, a[0].type_args))
+            self._validate_field(a[0], name, a[2], line)
+            a[0].fields[name] = a[2]
+            return a[2]
+
+        def call_member(a, line):
+            need(a, 2, 3, "نادي_عضو", line)
+            if not isinstance(a[0], SahlInstance):
+                raise SahlError("«نادي_عضو» بتشتغل على نسخة صنف", line)
+            name = to_text(a[1])
+            fn = a[0].cls.lookup_method(name)
+            if fn is None:
+                raise SahlError(
+                    f"الصنف «{a[0].cls.name}» مفيهوش دالة «{name}»"
+                    + did_you_mean(name, list(self._all_methods(a[0].cls))),
+                    line)
+            call_args = a[2] if len(a) > 2 else []
+            if not isinstance(call_args, list):
+                raise SahlError(
+                    "«نادي_عضو» القيم لازم تكون قائمة: "
+                    "نادي_عضو(نسخة، \"دالة\"، [قيم])", line)
+            return self._call_function(fn, list(call_args), line, a[0])
+
+        def to_dict(a, line):
+            need(a, 1, 1, "الى_قاموس", line)
+            if not isinstance(a[0], (SahlInstance, list, dict)) \
+                    and not is_result(a[0]):
+                raise SahlError(
+                    "«الى_قاموس» بتشتغل على نسخة صنف (صنف_بيانات غالباً) "
+                    "أو قائمة/قاموس فيه نسخ", line)
+            return self._to_dict_value(a[0], line)
+
+        def from_dict(a, line):
+            need(a, 2, 3, "من_قاموس", line)
+            cls, _inst = self._resolve_class_target(a[0], line, "الصنف")
+            strict = truthy(a[2]) if len(a) > 2 else True
+            return self._from_dict(cls, a[1], line, strict)
+
+        def to_json_class(a, line):
+            need(a, 1, 2, "الى_جيسون_صنف", line)
+            pretty = truthy(a[1]) if len(a) > 1 else False
+            return _json.dumps(self._to_dict_value(a[0], line),
+                               ensure_ascii=False,
+                               indent=2 if pretty else None,
+                               separators=None if pretty else (", ", ": "))
+
+        def from_json_class(a, line):
+            need(a, 2, 3, "من_جيسون_صنف", line)
+            cls, _inst = self._resolve_class_target(a[0], line, "الصنف")
+            if not isinstance(a[1], str):
+                raise SahlError("«من_جيسون_صنف» مستنية نص جيسون", line)
+            try:
+                data = _json.loads(a[1])
+            except ValueError as e:
+                raise SahlError(f"نص جيسون غلط: {e}", line)
+            strict = truthy(a[2]) if len(a) > 2 else True
+            return self._from_dict(cls, data, line, strict)
+
+        def errors_of(a, line):
+            need(a, 1, 1, "أخطاء_تحقق", line)
+            if not isinstance(a[0], SahlInstance):
+                raise SahlError("«أخطاء_تحقق» بتشتغل على نسخة صنف", line)
+            return self._validation_errors_of(a[0])
+
+        def is_valid(a, line):
+            need(a, 1, 1, "هل_صالح", line)
+            if not isinstance(a[0], SahlInstance):
+                raise SahlError("«هل_صالح» بتشتغل على نسخة صنف", line)
+            return not self._validation_errors_of(a[0])
+
+        def validate_inst(a, line):
+            need(a, 1, 1, "تحقق_من", line)
+            if not isinstance(a[0], SahlInstance):
+                raise SahlError("«تحقق_من» بتشتغل على نسخة صنف", line)
+            errors = self._validation_errors_of(a[0])
+            if errors:
+                raise SahlError("تحقق فشل: " + "؛ ".join(errors), line)
+            return a[0]
+
+        reflection = {}
+        for names, fn in (
+                (("أعضاء_صنف", "class_members"), members),
+                (("دوال_صنف", "class_methods"), methods),
+                (("حقول_صنف", "class_fields"), fields),
+                (("معلومات_صنف", "class_info"), info),
+                (("هل_عنده_عضو", "has_member"), has_member),
+                (("احصل_عضو", "get_member"), get_member),
+                (("عين_عضو", "set_member"), set_member),
+                (("نادي_عضو", "call_member"), call_member)):
+            for name in names:
+                reflection[name] = fn
+        serialization = {}
+        for names, fn in (
+                (("الى_قاموس", "to_dict"), to_dict),
+                (("من_قاموس", "from_dict"), from_dict),
+                (("الى_جيسون_صنف", "to_json_class"), to_json_class),
+                (("من_جيسون_صنف", "from_json_class"), from_json_class),
+                (("أخطاء_تحقق", "validation_errors"), errors_of),
+                (("هل_صالح", "is_valid"), is_valid),
+                (("تحقق_من", "validate"), validate_inst)):
+            for name in names:
+                serialization[name] = fn
+        self.modules.setdefault("انعكاس", {}).update(reflection)
+        self.modules.setdefault("تسلسل", {}).update(serialization)
+        # مدمجة من غير استيراد (تأكد/نتيجة/انعكاس/تسلسل/مناطق زمنية):
+        # تعريف المستخدم بنفس الاسم بيغلبها عادي
+        for mod in ("انعكاس", "تسلسل", "نتيجة", "اختبار"):
+            for name, fn in self.modules.get(mod, {}).items():
+                self.globals.set(name, ("builtin", fn))
+        for name in ("وقت_في_منطقة", "time_in_zone", "نسق_في_منطقة",
+                     "format_in_zone", "حلل_تاريخ_في_منطقة",
+                     "parse_date_in_zone", "منطقة_زمنية_الحالية",
+                     "current_timezone", "مناطق_زمنية", "timezones",
+                     "فرق_منطقة", "zone_offset", "الان_في_منطقة",
+                     "now_in_zone"):
+            fn = self.modules.get("وقت", {}).get(name)
+            if fn is not None:
+                self.globals.set(name, ("builtin", fn))
+        self.builtin_params.update({
+            "أعضاء_صنف": ["هدف"], "دوال_صنف": ["هدف"],
+            "حقول_صنف": ["هدف"], "معلومات_صنف": ["هدف"],
+            "هل_عنده_عضو": ["هدف", "اسم"], "احصل_عضو": ["نسخة", "اسم"],
+            "عين_عضو": ["نسخة", "اسم", "قيمة"],
+            "نادي_عضو": ["نسخة", "اسم", "قيم"],
+            "الى_قاموس": ["قيمة"], "من_قاموس": ["صنف", "قاموس", "صارم"],
+            "الى_جيسون_صنف": ["قيمة", "جميل"],
+            "من_جيسون_صنف": ["صنف", "نص", "صارم"],
+            "نتيجة_نجاح": ["قيمة"], "نتيجة_فشل": ["خطأ"],
+            "تأكد": ["شرط", "رسالة"], "تأكد_يساوي": ["فعلي", "متوقع", "رسالة"],
+            "اختبار": ["اسم", "دالة"]})
+
 
     # ---------- حدود معاملات النوع (1.0) ----------
     def _type_name_is_subtype(self, arg_hint, bound_hint):
@@ -1963,6 +2481,7 @@ class Interpreter:
             interfaces.append(iface)
         fields, methods, constants, nested_stmts = [], {}, {}, []
         const_fields = set()
+        field_annotations = {}
         for member in body:
             if member[0] == "let":
                 if kind == "interface":
@@ -1976,6 +2495,12 @@ class Interpreter:
                             f"«{name}»", line)
                     if is_const_decl(member):
                         const_fields.add(member[1])
+                    mex = stmt_extras(member)
+                    if mex.get("annotations"):
+                        annots = self._eval_annotations(mex, env)
+                        # قواعد @تحقق غلط بتترفض عند التعريف نفسه
+                        validation_rules(annots, line)
+                        field_annotations[member[1]] = annots
                     fields.append((member[1], member[2],
                                    member[4] if len(member) > 4 else None))
             elif member[0] == "fun":
@@ -1992,6 +2517,7 @@ class Interpreter:
                 raise SahlError(
                     "الصنف بيحتوي متغيرات ودوال وأصناف متداخلة بس", line)
         cls = SahlClass(name, fields, methods, env, extras, parent, interfaces)
+        cls.field_annotations = field_annotations
         cls.constants = constants
         cls.const_fields = const_fields
         cls.annotations = self._eval_annotations(extras, env)
@@ -2240,6 +2766,9 @@ class Interpreter:
                             val = self._binop(op[:-1], cur, val, line)
                     if hint:
                         self.check_value_type(val, hint, line, f"«{name}»")
+                    annots = env.lookup_annots(name)
+                    if annots:
+                        validate_value(val, annots, name, line)
                     if owner.consts is not None and name in owner.consts:
                         raise SahlError(
                             f"«{name}» ثابت ماينفعش يتغير — عرفه بـ «متغير» "
@@ -2260,6 +2789,7 @@ class Interpreter:
                     obj = obj.instance
                 if isinstance(obj, SahlInstance):
                     self._check_const_field(obj, key, line)
+                    self._validate_field(obj, key, val, line)
                     obj.fields[key] = val
                 elif isinstance(obj, SahlClass):
                     raise SahlError(
@@ -2273,6 +2803,9 @@ class Interpreter:
                 hint = env.lookup_type(target[1])
                 if hint:
                     self.check_value_type(val, hint, line, f"«{target[1]}»")
+                annots = env.lookup_annots(target[1])
+                if annots:
+                    validate_value(val, annots, target[1], line)
                 env.assign(target[1], val, line)
             else:
                 obj = self.eval(target[1], env)
@@ -2291,6 +2824,7 @@ class Interpreter:
                             self.check_value_type(
                                 val, ftype, line, f"«{key}»",
                                 self.class_bindings(obj.cls, obj.type_args))
+                    self._validate_field(obj, key, val, line)
                     obj.fields[key] = val
                 else:
                     try:
@@ -2317,6 +2851,7 @@ class Interpreter:
             annots = (self._eval_annotations(extras, env)
                       if extras and extras.get("annotations") else None)
             if annots:
+                validate_value(val, annots, name, line)
                 if env.annots is None:
                     env.annots = {}
                 env.annots[name] = annots
@@ -2707,6 +3242,12 @@ class Interpreter:
             fn = obj.cls.lookup_method(key)
             if fn is not None:
                 return BoundMethod(obj, fn)
+            if key in ("الى_قاموس", "to_dict"):
+                return ("builtin", lambda a, line, inst=obj:
+                        self._to_dict_value(inst, line))
+            if key in ("الى_جيسون", "to_json"):
+                return ("builtin", lambda a, line, inst=obj:
+                        self._instance_to_json(inst, a, line))
             if obj.cls.kind == "data" and key in ("انسخ", "copy"):
                 def _copy(a, line, inst=obj):
                     overrides = a[0] if a else {}
@@ -2717,6 +3258,13 @@ class Interpreter:
                     for k, v in overrides.items():
                         if k not in clone.fields:
                             raise SahlError(f"مفيش حقل «{k}» في «{inst.cls.name}»", line)
+                        for fname, _d, ftype, _o in inst.cls.all_fields():
+                            if fname == k and ftype:
+                                self.check_value_type(
+                                    v, ftype, line, f"«{k}»",
+                                    self.class_bindings(inst.cls,
+                                                        inst.type_args))
+                        self._validate_field(clone, k, v, line)
                         clone.fields[k] = v
                     return clone
                 return ("builtin", _copy)
@@ -3150,6 +3698,7 @@ class Interpreter:
                 if ftype:
                     self.check_value_type(value, ftype, line, f"«{fname}»",
                                           bindings)
+                self._validate_field(instance, fname, value, line)
                 instance.fields[fname] = value
             return instance
         for fname, fdefault, ftype, owner in cls.all_fields():
@@ -3182,6 +3731,9 @@ class Interpreter:
                         f"الأب «{cls.parent.name}» يتبني", line)
         elif args or kwargs:
             raise SahlError(f"الصنف «{cls.name}» مفيهوش دالة «انشئ» تستقبل قيم", line)
+        for fname in list(instance.fields):
+            self._validate_field(instance, fname, instance.fields[fname],
+                                 line)
         return instance
 
     def _call_function(self, fn, args, line, instance=None, type_args=None,

@@ -94,13 +94,13 @@
 
 | التطبيق | APK | التثبيت | الفتح | اللقطة | النتيجة |
 |---|---|---|---|---|---|
-| بنك سهل `com.mostafa.bank` | `dist/release/SahlBank-release.apk` 141KB | نجح 599ث | واجهة الحساب المقفل ظهرت | `assets/emulator-bank-wave7.png` | ✅ |
-| موسيقى سهل `com.mostafa.music` | `dist/release/SahlMusic-release.apk` 137KB | نجح 181ث | **انهار عند الفتح مرتين** | `assets/emulator-music-wave7.png` (اللانشر بعد الانهيار) | ❌ |
-| خرائط سهل `com.mostafa.mapsapp` | `dist/release/SahlMaps-release.apk` 173KB | نجح 68ث | Displayed +17.5ث | `assets/emulator-maps-wave7.png` | ✅ واجهة، الخريطة المدمجة على صفحة أوفلاين (المحاكي من غير شبكة) |
-| معرض سهل `com.mostafa.sahlshowcase` | `dist/release/Showcase-release.apk` 109KB | نجح 43ث بعد حذف النسخة القديمة | Displayed +8.6ث | `assets/emulator-showcase-wave7.png` | ✅ |
-| متصفح سهل `com.mostafa.sahlbrowser` | `dist/release/SahlBrowser-release.apk` 165KB | نجح 14ث بعد حذف النسخة القديمة | Displayed +18.2ث | `assets/emulator-browser-wave7.png` | ✅ واجهة وشريط عنوان، الصفحة فاضية لعدم وجود شبكة |
-| يومي `com.mostafa.yawmy` | `dist/release/Yawmy-release.apk` 161KB | نجح 17ث بعد حذف النسخة القديمة | Displayed +12.0ث | `assets/emulator-yawmy-wave7.png` | ✅ |
-| صياد النجوم 2 `com.mostafa.sahlgame2` | `examples/game2/build/StarCatcher2.apk` 201KB (موجود جاهز، المصادر أقدم منه فماتبناش من جديد) | نجح 56ث | Displayed +10.2ث | `assets/emulator-game2-wave7.png` (شاشة «خلصت الجولة»، النقاط 20) | ✅ |
+| بنك سهل `com.mostafa.bank` | `dist/release/SahlBank-release.apk` 141KB | نجح 599ث | واجهة الحساب المقفل ظهرت | `assets/emulator-bank-wave7.png` | ناجح |
+| موسيقى سهل `com.mostafa.music` | `dist/release/SahlMusic-release.apk` 137KB | نجح 181ث | **انهار عند الفتح مرتين** | `assets/emulator-music-wave7.png` (اللانشر بعد الانهيار) | فاشل |
+| خرائط سهل `com.mostafa.mapsapp` | `dist/release/SahlMaps-release.apk` 173KB | نجح 68ث | Displayed +17.5ث | `assets/emulator-maps-wave7.png` | ناجح واجهة، الخريطة المدمجة على صفحة أوفلاين (المحاكي من غير شبكة) |
+| معرض سهل `com.mostafa.sahlshowcase` | `dist/release/Showcase-release.apk` 109KB | نجح 43ث بعد حذف النسخة القديمة | Displayed +8.6ث | `assets/emulator-showcase-wave7.png` | ناجح |
+| متصفح سهل `com.mostafa.sahlbrowser` | `dist/release/SahlBrowser-release.apk` 165KB | نجح 14ث بعد حذف النسخة القديمة | Displayed +18.2ث | `assets/emulator-browser-wave7.png` | ناجح واجهة وشريط عنوان، الصفحة فاضية لعدم وجود شبكة |
+| يومي `com.mostafa.yawmy` | `dist/release/Yawmy-release.apk` 161KB | نجح 17ث بعد حذف النسخة القديمة | Displayed +12.0ث | `assets/emulator-yawmy-wave7.png` | ناجح |
+| صياد النجوم 2 `com.mostafa.sahlgame2` | `examples/game2/build/StarCatcher2.apk` 201KB (موجود جاهز، المصادر أقدم منه فماتبناش من جديد) | نجح 56ث | Displayed +10.2ث | `assets/emulator-game2-wave7.png` (شاشة «خلصت الجولة»، النقاط 20) | ناجح |
 
 ملاحظات صريحة:
 

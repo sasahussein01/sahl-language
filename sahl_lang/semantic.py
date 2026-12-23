@@ -13,7 +13,7 @@ KNOWN_TYPES = {"رقم", "نص", "منطقي", "قائمة", "قاموس", "فا
                "dict", "any", "range", "function",
                # تزامن منظم: مهمة<رقم>، قناة<نص>، تدفق<رقم>
                "مهمة", "قناة", "تدفق", "مستقبل",
-               "task", "channel", "flow", "future"}
+               "task", "channel", "flow", "future", "نتيجة", "result"}
 _TYPE_ALIASES = {"number": "رقم", "string": "نص", "bool": "منطقي",
                  "list": "قائمة", "dict": "قاموس", "any": "اي"}
 THEME_NAMES = ("sage", "night", "sand", "ocean", "هادي", "ليلي", "رملي", "بحري",

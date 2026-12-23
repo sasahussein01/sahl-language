@@ -47,6 +47,13 @@ public final class SahlRT {
             }
             return sb.append("]").toString();
         }
+        if (v instanceof Map
+                && Boolean.TRUE.equals(((Map<?, ?>) v).get("__result"))) {
+            Map<?, ?> r = (Map<?, ?>) v;
+            return Boolean.TRUE.equals(r.get("ناجح"))
+                    ? "نجاح(" + text(r.get("القيمة")) + ")"
+                    : "فشل(" + text(r.get("الخطأ")) + ")";
+        }
         if (v instanceof Map) {
             StringBuilder sb = new StringBuilder("{");
             boolean first = true;
@@ -262,7 +269,47 @@ public final class SahlRT {
             return new String(Character.toChars(
                     points[indexOf(key, points.length)]));
         }
+        if (obj != null && key instanceof String) {
+            // نسخة صنف بمفتاح نصي ديناميكي (س[متغير]): الحقل في
+            // Java مموه v_<md5 الاسم> زي codegen بالظبط، فبنحسبه
+            // هنا ونقراه بانعكاس — زي المفسر اللي بيقرا الحقل بالاسم
+            java.lang.reflect.Field f = memberField(obj, (String) key);
+            if (f != null) {
+                try { return f.get(obj); } catch (Exception ignored) { }
+            }
+        }
         throw new RuntimeException("مفيش عنصر «" + text(key) + "» هنا");
+    }
+    // حقل عضو بالاسم العربي: الاسم نفسه (إنجليزي) أو v_<أول 6 من md5>
+    private static java.lang.reflect.Field memberField(Object obj,
+                                                       String name) {
+        String[] candidates = {name, "v_" + md5Prefix(name)};
+        for (String candidate : candidates) {
+            for (Class<?> cls = obj.getClass(); cls != null;
+                    cls = cls.getSuperclass()) {
+                try {
+                    java.lang.reflect.Field f =
+                            cls.getDeclaredField(candidate);
+                    f.setAccessible(true);
+                    return f;
+                } catch (Exception ignored) { }
+            }
+        }
+        return null;
+    }
+    private static String md5Prefix(String name) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("MD5")
+                    .digest(name.getBytes(
+                            java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 3; i++) {
+                sb.append(String.format("%02x", digest[i]));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
     }
     @SuppressWarnings("unchecked")
     public static void set(Object obj, Object key, Object val) {
@@ -276,6 +323,13 @@ public final class SahlRT {
             }
         } else if (obj instanceof Map) {
             ((Map<Object, Object>) obj).put(key, val);
+        } else if (obj != null && key instanceof String
+                && memberField(obj, (String) key) != null) {
+            try {
+                memberField(obj, (String) key).set(obj, val);
+            } catch (Exception e) {
+                throw new RuntimeException("مش قادر أعين العنصر ده");
+            }
         } else throw new RuntimeException("مش قادر أعين العنصر ده");
     }
     public static Object len(Object v) {
@@ -299,6 +353,9 @@ public final class SahlRT {
         if (v instanceof String) return "نص";
         if (v instanceof Boolean) return "منطقي";
         if (v instanceof List) return "قائمة";
+        if (v instanceof Map
+                && Boolean.TRUE.equals(((Map<?, ?>) v).get("__result")))
+            return "نتيجة";
         if (v instanceof Map) return "قاموس";
         return "عنصر واجهة";
     }

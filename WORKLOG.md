@@ -181,3 +181,6 @@ Music crash fix, version 1.0 + rebuild dist + full count, reflection/serializati
 
 ## 05:12 wave8 docs done
 README/coverage/roadmap/CHANGELOG/learn/comparison/AGENTS final, 18 guide snippets verified.
+
+## 05:43 wave8 lang done
+Reflection, serialization, @تحقق validation, Result, timezones, test framework. +9 tests. Fixed 2 doc test fails.

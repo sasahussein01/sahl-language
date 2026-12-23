@@ -38,6 +38,10 @@ def to_text(v, _seen=None):
         _seen = _seen | {id(v)}
         if isinstance(v, list):
             return "[" + "، ".join(to_text(x, _seen) for x in v) + "]"
+        if isinstance(v, dict) and v.get("__result") is True:
+            if v.get("ناجح"):
+                return f"نجاح({to_text(v.get('القيمة'), _seen)})"
+            return f"فشل({to_text(v.get('الخطأ'), _seen)})"
         if isinstance(v, dict):
             return "{" + "، ".join(
                 f"{to_text(k, _seen)}: {to_text(val, _seen)}"

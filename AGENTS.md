@@ -119,7 +119,7 @@ python3 benchmarks/run.py                       # قياسات أداء موثق
 `docs/coverage.md` (مصفوفة الحالة)، `docs/roadmap.md` (الحدود
 الباقية)، `docs/concurrency-strict.md`، `docs/dependencies.md`،
 `docs/browser.md`، `docs/game.md`، `docs/location-i18n.md`،
-`docs/stdlib-wave7.md`، `docs/native-security.md`،
+`docs/stdlib-wave7.md`، `docs/stdlib-wave8.md`، `docs/native-security.md`،
 `docs/ai-network.md`، `docs/android-plus.md`،
 `docs/emulator-proof.md` (برهان محاكي، مش هاتف)،
 `docs/benchmarks.md`، `CHANGELOG.md`.

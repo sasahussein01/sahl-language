@@ -27,6 +27,9 @@ from .errors import SahlError
 from .stdlib_wave7 import (WAVE7_ALIASES, WAVE7_FUNCTION_DOCS,
                            WAVE7_MODULE_DOCS, WAVE7_MODULES,
                            make_wave7_modules)
+from .stdlib_wave8 import (WAVE8_ALIASES, WAVE8_FUNCTION_DOCS,
+                           WAVE8_MODULE_DOCS, WAVE8_MODULES, is_result,
+                           make_result, make_wave8_modules)
 
 MODULE_ALIASES = {"math": "رياضيات", "strings": "نصوص",
                   "lists": "قوائم", "time": "وقت",
@@ -35,10 +38,10 @@ MODULE_ALIASES = {"math": "رياضيات", "strings": "نصوص",
                   "crypto": "تشفير", "http": "شبكة",
                   "network": "شبكة", "datetime": "وقت", "date": "وقت",
                   "ai": "ذكاء_اصطناعي", "ذكاء": "ذكاء_اصطناعي",
-                  **WAVE7_ALIASES}
+                  **WAVE7_ALIASES, **WAVE8_ALIASES}
 STDLIB_MODULES = ("رياضيات", "نصوص", "قوائم", "وقت", "تصميم", "محادثة",
                   "جيسون", "تعبيرات", "تشفير", "شبكة", "ذكاء_اصطناعي",
-                  *WAVE7_MODULES)
+                  *WAVE7_MODULES, *WAVE8_MODULES)
 
 
 def canonical_module(name):
@@ -150,9 +153,21 @@ def _jsonable(value, line, name):
         return value
     if isinstance(value, list):
         return [_jsonable(v, line, name) for v in value]
+    if is_result(value):
+        # نتيجة بتتسلسل نضيفة: {"ناجح": صح، "القيمة": ...}
+        key = "القيمة" if value["ناجح"] else "الخطأ"
+        return {"ناجح": value["ناجح"],
+                key: _jsonable(value[key], line, name)}
     if isinstance(value, dict):
         return {to_text(k): _jsonable(v, line, name)
-                for k, v in value.items()}
+                for k, v in value.items()
+                if not (isinstance(k, str) and k.startswith("__"))}
+    if type(value).__name__ == "SahlEnumValue":
+        return value.member
+    if type(value).__name__ == "SahlInstance":
+        # تسلسل تلقائي: حقول النسخة (صنف_بيانات أو صنف عادي) متداخلة
+        return {k: _jsonable(v, line, name)
+                for k, v in value.fields.items()}
     raise SahlError(f"الدالة «{name}» مش قادرة تحول القيمة دي لجيسون "
                     f"({type(value).__name__})", line)
 
@@ -562,6 +577,8 @@ FUNCTION_DOCS = {
 
 MODULE_DOCS.update(WAVE7_MODULE_DOCS)
 FUNCTION_DOCS.update(WAVE7_FUNCTION_DOCS)
+MODULE_DOCS.update(WAVE8_MODULE_DOCS)
+FUNCTION_DOCS.update(WAVE8_FUNCTION_DOCS)
 
 
 def make_modules(call_value=None):
@@ -710,5 +727,9 @@ def make_modules(call_value=None):
     }
     # wave7: تقويم عربي يمتد «وقت» + ملفات/بيانات/صور/مستندات/حقن/حالة
     for mod_name, fns in make_wave7_modules(call_value).items():
+        modules.setdefault(mod_name, {}).update(fns)
+    # wave8: مناطق زمنية تمتد «وقت» + نتيجة/اختبار؛ انعكاس/تسلسل
+    # بيكملهم المفسر ببيانات الأصناف (interpreter._install_wave8)
+    for mod_name, fns in make_wave8_modules(call_value).items():
         modules.setdefault(mod_name, {}).update(fns)
     return modules

@@ -537,10 +537,14 @@ class Parser:
             fields = []
             if self.peek().type != ")":
                 while True:
+                    # wave8: @تحقق(...) قبل حقل صنف_بيانات
+                    fannotations = self.parse_annotations()
                     fname = self.expect("IDENT", "اسم حقل").value
                     ftype = self.parse_type() if self.match(":") else None
                     fdefault = self.expression() if self.match("=") else None
-                    fields.append(("let", fname, fdefault, t.line, ftype))
+                    fields.append(self._attach_annotations(
+                        ("let", fname, fdefault, t.line, ftype),
+                        fannotations))
                     if not self.match(","):
                         break
             self.expect(")", ")")

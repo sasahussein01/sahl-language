@@ -288,12 +288,24 @@ public final class SahlStd {
             sb.append(']');
             return;
         }
+        if (isResultValue(v)) {
+            Map<?, ?> r = (Map<?, ?>) v;
+            boolean ok = Boolean.TRUE.equals(r.get("ناجح"));
+            Map<String, Object> clean = new LinkedHashMap<>();
+            clean.put("ناجح", ok);
+            clean.put(ok ? "القيمة" : "الخطأ",
+                    r.get(ok ? "القيمة" : "الخطأ"));
+            writeJson(sb, clean, pretty, depth);
+            return;
+        }
         if (v instanceof Map) {
             Map<?, ?> map = (Map<?, ?>) v;
             if (map.isEmpty()) { sb.append("{}"); return; }
             sb.append('{');
             boolean first = true;
             for (Map.Entry<?, ?> e : map.entrySet()) {
+                if (e.getKey() instanceof String
+                        && ((String) e.getKey()).startsWith("__")) continue;
                 if (!first) sb.append(", ");
                 first = false;
                 if (pretty) {
@@ -2429,5 +2441,663 @@ public final class SahlStd {
         Map<String, Object> state = new LinkedHashMap<>(initial);
         notifyStore(store, "*", state);
         return state;
+    }
+
+    // ================= wave8: نتيجة / اختبار / مناطق زمنية / تحقق =================
+
+    // ---------- نتيجة نجاح/فشل ----------
+    public static boolean isResultValue(Object v) {
+        return v instanceof Map
+                && Boolean.TRUE.equals(((Map<?, ?>) v).get("__result"));
+    }
+
+    private static Map<String, Object> makeResult(boolean ok, Object value,
+                                                  Object error) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("__result", true);
+        out.put("ناجح", ok);
+        out.put("ok", ok);
+        out.put("القيمة", ok ? value : null);
+        out.put("value", ok ? value : null);
+        out.put("الخطأ", ok ? null : error);
+        out.put("error", ok ? null : error);
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> asResult(Object v, String name) {
+        if (!isResultValue(v))
+            throw new RuntimeException("الدالة «" + name
+                    + "» مستنية نتيجة من نتيجة_نجاح/نتيجة_فشل، جالها «"
+                    + SahlRT.text(v) + "»");
+        return (Map<String, Object>) v;
+    }
+
+    public static Object resultOk(Object... a) {
+        need(a, 0, 1, "نتيجة_نجاح");
+        return makeResult(true, a.length > 0 ? a[0] : null, null);
+    }
+
+    public static Object resultErr(Object... a) {
+        need(a, 1, 1, "نتيجة_فشل");
+        return makeResult(false, null, a[0]);
+    }
+
+    public static Object resultIsOk(Object... a) {
+        need(a, 1, 1, "هل_ناجحة");
+        return Boolean.TRUE.equals(asResult(a[0], "هل_ناجحة").get("ناجح"));
+    }
+
+    public static Object resultIsErr(Object... a) {
+        need(a, 1, 1, "هل_فاشلة");
+        return !Boolean.TRUE.equals(asResult(a[0], "هل_فاشلة").get("ناجح"));
+    }
+
+    public static Object resultValue(Object... a) {
+        need(a, 1, 2, "قيمة_نتيجة");
+        Map<String, Object> r = asResult(a[0], "قيمة_نتيجة");
+        if (Boolean.TRUE.equals(r.get("ناجح"))) return r.get("القيمة");
+        return a.length > 1 ? a[1] : null;
+    }
+
+    public static Object resultError(Object... a) {
+        need(a, 1, 1, "خطأ_نتيجة");
+        Map<String, Object> r = asResult(a[0], "خطأ_نتيجة");
+        return Boolean.TRUE.equals(r.get("ناجح")) ? null : r.get("الخطأ");
+    }
+
+    public static Object resultMap(Object... a) {
+        need(a, 2, 2, "حول_نتيجة");
+        Map<String, Object> r = asResult(a[0], "حول_نتيجة");
+        if (!isCallable(a[1]))
+            throw new RuntimeException("الدالة «حول_نتيجة» مستنية دالة في القيمة رقم 2");
+        if (!Boolean.TRUE.equals(r.get("ناجح"))) return r;
+        return makeResult(true, SahlRT.callFn(a[1], r.get("القيمة")), null);
+    }
+
+    public static Object resultBind(Object... a) {
+        need(a, 2, 2, "اربط_نتيجة");
+        Map<String, Object> r = asResult(a[0], "اربط_نتيجة");
+        if (!isCallable(a[1]))
+            throw new RuntimeException("الدالة «اربط_نتيجة» مستنية دالة في القيمة رقم 2");
+        if (!Boolean.TRUE.equals(r.get("ناجح"))) return r;
+        return asResult(SahlRT.callFn(a[1], r.get("القيمة")),
+                "اربط_نتيجة (الدالة لازم ترجع نتيجة)");
+    }
+
+    public static Object resultOr(Object... a) {
+        if (!isResultValue(a[0]))
+            throw new RuntimeException("«نتيجة_او» مستنية نتيجة من نتيجة_نجاح/نتيجة_فشل");
+        return resultIsOk(a[0]) == Boolean.TRUE
+                ? ((Map<?, ?>) a[0]).get("القيمة") : a[1];
+    }
+
+    public static Object resultUnwrap(Object... a) {
+        need(a, 1, 2, "فك_نتيجة");
+        Map<String, Object> r = asResult(a[0], "فك_نتيجة");
+        if (Boolean.TRUE.equals(r.get("ناجح"))) return r.get("القيمة");
+        if (a.length > 1) throw new RuntimeException(textArg(a, 1, "فك_نتيجة"));
+        throw new RuntimeException("نتيجة فاشلة: " + SahlRT.text(r.get("الخطأ")));
+    }
+
+    public static Object resultTry(Object... a) {
+        need(a, 1, 1, "حاول_نتيجة");
+        if (!isCallable(a[0]))
+            throw new RuntimeException("الدالة «حاول_نتيجة» مستنية دالة في القيمة رقم 1");
+        try {
+            return makeResult(true, SahlRT.callFn(a[0]), null);
+        } catch (RuntimeException e) {
+            return makeResult(false, null,
+                    e.getMessage() != null ? e.getMessage() : String.valueOf(e));
+        }
+    }
+
+    // ---------- مناطق زمنية (java.time، أندرويد 8+) ----------
+    private static final java.util.Map<String, String> TZ_ALIASES =
+            new LinkedHashMap<>();
+    static {
+        TZ_ALIASES.put("القاهرة", "Africa/Cairo");
+        TZ_ALIASES.put("مصر", "Africa/Cairo");
+        TZ_ALIASES.put("الرياض", "Asia/Riyadh");
+        TZ_ALIASES.put("السعودية", "Asia/Riyadh");
+        TZ_ALIASES.put("دبي", "Asia/Dubai");
+        TZ_ALIASES.put("الإمارات", "Asia/Dubai");
+        TZ_ALIASES.put("الكويت", "Asia/Kuwait");
+        TZ_ALIASES.put("الدوحة", "Asia/Qatar");
+        TZ_ALIASES.put("قطر", "Asia/Qatar");
+        TZ_ALIASES.put("بغداد", "Asia/Baghdad");
+        TZ_ALIASES.put("العراق", "Asia/Baghdad");
+        TZ_ALIASES.put("عمان", "Asia/Amman");
+        TZ_ALIASES.put("الأردن", "Asia/Amman");
+        TZ_ALIASES.put("بيروت", "Asia/Beirut");
+        TZ_ALIASES.put("دمشق", "Asia/Damascus");
+        TZ_ALIASES.put("القدس", "Asia/Jerusalem");
+        TZ_ALIASES.put("الجزائر", "Africa/Algiers");
+        TZ_ALIASES.put("المغرب", "Africa/Casablanca");
+        TZ_ALIASES.put("تونس", "Africa/Tunis");
+        TZ_ALIASES.put("لندن", "Europe/London");
+        TZ_ALIASES.put("باريس", "Europe/Paris");
+        TZ_ALIASES.put("برلين", "Europe/Berlin");
+        TZ_ALIASES.put("نيويورك", "America/New_York");
+        TZ_ALIASES.put("لوس_أنجلوس", "America/Los_Angeles");
+        TZ_ALIASES.put("شيكاغو", "America/Chicago");
+        TZ_ALIASES.put("طوكيو", "Asia/Tokyo");
+        TZ_ALIASES.put("غرينتش", "UTC");
+        TZ_ALIASES.put("عالمي", "UTC");
+    }
+
+    private static java.time.ZoneId resolveZone(String name) {
+        if (name == null || name.trim().isEmpty())
+            throw new RuntimeException("اسم المنطقة الزمنية لازم يكون نص مش فاضي "
+                    + "(زي «Africa/Cairo» أو «القاهرة» أو «+02:00»)");
+        String text = name.trim();
+        if (text.equalsIgnoreCase("UTC") || text.equalsIgnoreCase("GMT")
+                || text.equalsIgnoreCase("Z"))
+            return java.time.ZoneOffset.UTC;
+        String canonical = TZ_ALIASES.containsKey(text)
+                ? TZ_ALIASES.get(text) : text;
+        try {
+            return java.time.ZoneId.of(canonical);
+        } catch (Exception e) {
+            throw new RuntimeException("منطقة زمنية مش معروفة «" + name
+                    + "» — جرب اسم IANA زي «Africa/Cairo» أو عربي زي "
+                    + "«القاهرة» أو فرق زي «+02:00» "
+                    + "(مناطق_زمنية() بتوريك الشائع)");
+        }
+    }
+
+    private static Map<String, Object> zoneDict(
+            java.time.ZonedDateTime dt, String zoneName) {
+        long minutes = dt.getOffset().getTotalSeconds() / 60L;
+        String label = String.format(Locale.US, "%s%02d:%02d",
+                minutes >= 0 ? "+" : "-",
+                Math.abs(minutes) / 60, Math.abs(minutes) % 60);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("سنة", (long) dt.getYear());
+        out.put("شهر", (long) dt.getMonthValue());
+        out.put("يوم", (long) dt.getDayOfMonth());
+        out.put("ساعة", (long) dt.getHour());
+        out.put("دقيقة", (long) dt.getMinute());
+        out.put("ثانية", (long) dt.getSecond());
+        out.put("يوم_الاسبوع", (long) (dt.getDayOfWeek().getValue() - 1));
+        out.put("المنطقة", zoneName);
+        out.put("zone", zoneName);
+        out.put("الفرق", label);
+        out.put("offset", label);
+        out.put("فرق_دقائق", minutes);
+        out.put("offset_minutes", minutes);
+        out.put("الاختصار", dt.format(
+                java.time.format.DateTimeFormatter.ofPattern("z", Locale.US)));
+        out.put("طابع", dt.toEpochSecond());
+        out.put("year", (long) dt.getYear());
+        out.put("month", (long) dt.getMonthValue());
+        out.put("day", (long) dt.getDayOfMonth());
+        out.put("hour", (long) dt.getHour());
+        out.put("minute", (long) dt.getMinute());
+        out.put("second", (long) dt.getSecond());
+        return out;
+    }
+
+    public static Object currentTimezone(Object... a) {
+        need(a, 0, 0, "منطقة_زمنية_الحالية");
+        java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+        Map<String, Object> out = zoneDict(
+                java.time.ZonedDateTime.now(zone), zone.getId());
+        out.put("الاسم", zone.getId());
+        out.put("name", zone.getId());
+        return out;
+    }
+
+    public static Object timeInZone(Object... a) {
+        need(a, 2, 2, "وقت_في_منطقة");
+        double ts = numArg(a, 0, "وقت_في_منطقة");
+        java.time.ZoneId zone = resolveZone(textArg(a, 1, "وقت_في_منطقة"));
+        try {
+            return zoneDict(java.time.Instant.ofEpochSecond((long) ts)
+                    .atZone(zone), zone.getId());
+        } catch (Exception e) {
+            throw new RuntimeException("طابع زمني بره النطاق المعقول: " + ts);
+        }
+    }
+
+    public static Object nowInZone(Object... a) {
+        need(a, 1, 1, "الان_في_منطقة");
+        java.time.ZoneId zone = resolveZone(textArg(a, 0, "الان_في_منطقة"));
+        return zoneDict(java.time.ZonedDateTime.now(zone), zone.getId());
+    }
+
+    public static Object formatInZone(Object... a) {
+        need(a, 2, 3, "نسق_في_منطقة");
+        double ts = numArg(a, 0, "نسق_في_منطقة");
+        java.time.ZoneId zone = resolveZone(textArg(a, 1, "نسق_في_منطقة"));
+        String fmt = a.length > 2 ? textArg(a, 2, "نسق_في_منطقة")
+                : "%Y-%m-%d %H:%M:%S";
+        SimpleDateFormat sdf = new SimpleDateFormat(
+                javaDatePattern(fmt), Locale.US);
+        sdf.setTimeZone(java.util.TimeZone.getTimeZone(zone));
+        return sdf.format(new Date((long) (ts * 1000)));
+    }
+
+    public static Object parseDateInZone(Object... a) {
+        need(a, 2, 3, "حلل_تاريخ_في_منطقة");
+        String text = textArg(a, 0, "حلل_تاريخ_في_منطقة").trim();
+        java.time.ZoneId zone = resolveZone(
+                textArg(a, 1, "حلل_تاريخ_في_منطقة"));
+        String[] fmts = a.length > 2
+                ? new String[]{textArg(a, 2, "حلل_تاريخ_في_منطقة")}
+                : new String[]{"%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M",
+                        "%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"};
+        for (String fmt : fmts) {
+            try {
+                SimpleDateFormat sdf = new SimpleDateFormat(
+                        javaDatePattern(fmt), Locale.US);
+                sdf.setLenient(false);
+                sdf.setTimeZone(java.util.TimeZone.getTimeZone(zone));
+                java.text.ParsePosition pos = new java.text.ParsePosition(0);
+                Date d = sdf.parse(text, pos);
+                if (d != null && pos.getIndex() == text.length())
+                    return d.getTime() / 1000L;
+            } catch (Exception ignored) {
+                // جرب الصيغة اللي بعدها
+            }
+        }
+        throw new RuntimeException("مش قادر أحلل التاريخ «" + text
+                + "» — جرب صيغة 2026-12-23 أو 2026-12-23 10:30");
+    }
+
+    public static Object zoneOffset(Object... a) {
+        need(a, 1, 2, "فرق_منطقة");
+        java.time.ZoneId zone = resolveZone(textArg(a, 0, "فرق_منطقة"));
+        double ts = a.length > 1 ? numArg(a, 1, "فرق_منطقة")
+                : System.currentTimeMillis() / 1000.0;
+        try {
+            return (long) (java.time.Instant.ofEpochSecond((long) ts)
+                    .atZone(zone).getOffset().getTotalSeconds() / 60);
+        } catch (Exception e) {
+            throw new RuntimeException("طابع زمني بره النطاق المعقول: " + ts);
+        }
+    }
+
+    public static Object timezones(Object... a) {
+        need(a, 0, 0, "مناطق_زمنية");
+        List<Object> out = new ArrayList<>();
+        String[] zones = {"UTC", "Africa/Cairo", "Asia/Riyadh", "Asia/Dubai",
+                "Asia/Kuwait", "Asia/Qatar", "Asia/Baghdad", "Asia/Amman",
+                "Asia/Beirut", "Asia/Damascus", "Asia/Jerusalem",
+                "Africa/Algiers", "Africa/Casablanca", "Africa/Tunis",
+                "Europe/London", "Europe/Paris", "Europe/Berlin",
+                "America/New_York", "America/Chicago",
+                "America/Los_Angeles", "Asia/Tokyo", "Asia/Shanghai",
+                "Australia/Sydney"};
+        for (String z : zones) out.add(z);
+        return out;
+    }
+
+    // ---------- اختبار: تأكد ----------
+    private static long testPassed = 0;
+    private static long testFailed = 0;
+    private static final List<Object> testFailures = new ArrayList<>();
+
+    private static Object assertFail(String msg) {
+        throw new RuntimeException("تأكد فشل: " + msg);
+    }
+
+    public static Object assertTrue(Object... a) {
+        need(a, 1, 2, "تأكد");
+        if (!SahlRT.truthy(a[0]))
+            return assertFail(a.length > 1 ? SahlRT.text(a[1])
+                    : "كنت مستني شرط صح، جالي «" + SahlRT.text(a[0]) + "»");
+        return true;
+    }
+
+    public static Object assertEqual(Object... a) {
+        need(a, 2, 3, "تأكد_يساوي");
+        if (!SahlRT.eq(a[0], a[1]))
+            return assertFail(a.length > 2 ? SahlRT.text(a[2])
+                    : "كنت مستني «" + SahlRT.text(a[1]) + "» بس جالي «"
+                            + SahlRT.text(a[0]) + "»");
+        return true;
+    }
+
+    public static Object assertNotEqual(Object... a) {
+        need(a, 2, 3, "تأكد_مش_يساوي");
+        if (SahlRT.eq(a[0], a[1]))
+            return assertFail(a.length > 2 ? SahlRT.text(a[2])
+                    : "«" + SahlRT.text(a[0]) + "» ماينفعش يساوي «"
+                            + SahlRT.text(a[1]) + "»");
+        return true;
+    }
+
+    public static Object assertClose(Object... a) {
+        need(a, 2, 3, "تأكد_قريب");
+        double actual = numArg(a, 0, "تأكد_قريب");
+        double expected = numArg(a, 1, "تأكد_قريب");
+        double tol = a.length > 2 ? numArg(a, 2, "تأكد_قريب") : 1e-9;
+        if (tol < 0)
+            throw new RuntimeException("سماحية «تأكد_قريب» ماينفعش تكون سالبة");
+        if (Math.abs(actual - expected) > tol)
+            return assertFail("كنت مستني «" + SahlRT.text(expected)
+                    + "» ± " + SahlRT.text(tol) + " بس جالي «"
+                    + SahlRT.text(actual) + "»");
+        return true;
+    }
+
+    public static Object assertContains(Object... a) {
+        need(a, 2, 3, "تأكد_يحتوي");
+        boolean ok;
+        if (a[0] instanceof String) {
+            ok = a[1] instanceof String
+                    && ((String) a[0]).contains((String) a[1]);
+        } else if (a[0] instanceof List) {
+            ok = false;
+            for (Object x : (List<?>) a[0])
+                if (SahlRT.eq(x, a[1])) { ok = true; break; }
+        } else if (a[0] instanceof Map) {
+            ok = ((Map<?, ?>) a[0]).containsKey(a[1]);
+        } else {
+            throw new RuntimeException(
+                    "«تأكد_يحتوي» بتشتغل على نص أو قائمة أو قاموس");
+        }
+        if (!ok)
+            return assertFail(a.length > 2 ? SahlRT.text(a[2])
+                    : "«" + SahlRT.text(a[0]) + "» مش بيحتوي «"
+                            + SahlRT.text(a[1]) + "»");
+        return true;
+    }
+
+    public static Object assertThrows(Object... a) {
+        need(a, 1, 2, "تأكد_يرمي");
+        if (!isCallable(a[0]))
+            throw new RuntimeException("الدالة «تأكد_يرمي» مستنية دالة في القيمة رقم 1");
+        String needle = a.length > 1 ? textArg(a, 1, "تأكد_يرمي") : null;
+        try {
+            SahlRT.callFn(a[0]);
+        } catch (RuntimeException e) {
+            String text = e.getMessage() != null
+                    ? e.getMessage() : String.valueOf(e);
+            if (needle != null && !text.contains(needle))
+                return assertFail("الخطأ «" + text + "» مش فيه «" + needle + "»");
+            return text;
+        }
+        return assertFail("كنت مستني الدالة ترمي خطأ، بس خلصت عادي");
+    }
+
+    public static Object testCase(Object... a) {
+        need(a, 2, 2, "اختبار");
+        String name = textArg(a, 0, "اختبار");
+        if (!isCallable(a[1]))
+            throw new RuntimeException("الدالة «اختبار» مستنية دالة في القيمة رقم 2");
+        try {
+            SahlRT.callFn(a[1]);
+            testPassed++;
+            return true;
+        } catch (RuntimeException e) {
+            testFailed++;
+            Map<String, Object> failure = new LinkedHashMap<>();
+            String error = e.getMessage() != null
+                    ? e.getMessage() : String.valueOf(e);
+            failure.put("الاسم", name);
+            failure.put("الخطأ", error);
+            failure.put("name", name);
+            failure.put("error", error);
+            testFailures.add(failure);
+            return false;
+        }
+    }
+
+    public static Object testSummary(Object... a) {
+        need(a, 0, 0, "ملخص_اختبارات");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("نجح", testPassed);
+        out.put("فشل", testFailed);
+        out.put("الكل", testPassed + testFailed);
+        out.put("فاشلة", new ArrayList<>(testFailures));
+        out.put("passed", testPassed);
+        out.put("failed", testFailed);
+        out.put("total", testPassed + testFailed);
+        out.put("failures", new ArrayList<>(testFailures));
+        return out;
+    }
+
+    public static Object resetTests(Object... a) {
+        need(a, 0, 0, "صفر_اختبارات");
+        testPassed = 0;
+        testFailed = 0;
+        testFailures.clear();
+        return true;
+    }
+
+    // ---------- تحقق @تحقق (بيستخدمها المولد) ----------
+    private static String ruleKey(String key) {
+        switch (key) {
+            case "أدنى": case "ادنى": case "min": case "الحد_الأدنى":
+                return "min";
+            case "أقصى": case "اقصى": case "max": case "الحد_الأقصى":
+                return "max";
+            case "طول_أدنى": case "طول_ادنى": case "min_length":
+            case "minLength":
+                return "min_length";
+            case "طول_أقصى": case "طول_اقصى": case "max_length":
+            case "maxLength":
+                return "max_length";
+            case "نمط": case "pattern": case "regex": return "pattern";
+            case "مطلوب": case "required": return "required";
+            case "بريد": case "email": return "email";
+            case "رابط": case "url": return "url";
+            case "ضمن": case "خيارات": case "choices": return "choices";
+            case "رسالة": case "message": return "message";
+            default: return null;
+        }
+    }
+
+    /** تعليقات مقيّمة [{الاسم، القيم، مسماة}] -> قواعد موحدة. */
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> validationRules(Object annotations) {
+        Map<String, Object> rules = new LinkedHashMap<>();
+        if (!(annotations instanceof List)) return rules;
+        for (Object entryObj : (List<?>) annotations) {
+            if (!(entryObj instanceof Map)) continue;
+            Map<String, Object> entry = (Map<String, Object>) entryObj;
+            String name = SahlRT.text(entry.get("الاسم"));
+            List<?> values = entry.get("القيم") instanceof List
+                    ? (List<?>) entry.get("القيم") : new ArrayList<>();
+            Map<?, ?> named = entry.get("مسماة") instanceof Map
+                    ? (Map<?, ?>) entry.get("مسماة") : new LinkedHashMap<>();
+            if (name.equals("تحقق") || name.equals("validate")
+                    || name.equals("validation")) {
+                if (values.size() > 2)
+                    throw new RuntimeException("«@تحقق» بياخد قيمتين بالكتير "
+                            + "(أدنى، أقصى) أو قواعد مسماة: "
+                            + "@تحقق(أدنى=0، أقصى=120)");
+                if (!values.isEmpty()) rules.put("min", values.get(0));
+                if (values.size() > 1) rules.put("max", values.get(1));
+                for (Map.Entry<?, ?> e : named.entrySet()) {
+                    String canon = ruleKey(String.valueOf(e.getKey()));
+                    if (canon == null)
+                        throw new RuntimeException("قاعدة تحقق مش معروفة «"
+                                + e.getKey() + "» — المتاح: أدنى، أقصى، "
+                                + "طول_أدنى، طول_أقصى، نمط، مطلوب، بريد، "
+                                + "رابط، ضمن، رسالة");
+                    rules.put(canon, e.getValue());
+                }
+            } else if (ruleKey(name) != null) {
+                String canon = ruleKey(name);
+                if (canon.equals("required") || canon.equals("email")
+                        || canon.equals("url")) {
+                    rules.put(canon, values.isEmpty() ? true : values.get(0));
+                } else {
+                    if (values.size() != 1)
+                        throw new RuntimeException("«@" + name
+                                + "» بياخد قيمة واحدة: @" + name + "(قيمة)");
+                    rules.put(canon, values.get(0));
+                }
+                for (Map.Entry<?, ?> e : named.entrySet()) {
+                    if (String.valueOf(e.getKey()).equals("رسالة")
+                            || String.valueOf(e.getKey()).equals("message")) {
+                        rules.put("message", e.getValue());
+                    } else {
+                        throw new RuntimeException("«@" + name
+                                + "» مابياخدش «" + e.getKey()
+                                + "» — استخدم @تحقق للقواعد المسماة");
+                    }
+                }
+            }
+        }
+        checkRules(rules);
+        return rules;
+    }
+
+    private static double ruleNum(Map<String, Object> rules, String key) {
+        Object v = rules.get(key);
+        if (!(v instanceof Number) || v instanceof Boolean)
+            throw new RuntimeException("قاعدة «" + key + "» لازم تكون رقم");
+        return ((Number) v).doubleValue();
+    }
+
+    private static void checkRules(Map<String, Object> rules) {
+        if (rules.containsKey("min")) ruleNum(rules, "min");
+        if (rules.containsKey("max")) ruleNum(rules, "max");
+        if (rules.containsKey("min") && rules.containsKey("max")
+                && ruleNum(rules, "min") > ruleNum(rules, "max"))
+            throw new RuntimeException("قاعدة التحقق: الأدنى أكبر من الأقصى");
+        for (String key : new String[]{"min_length", "max_length"}) {
+            if (rules.containsKey(key)) {
+                double v = ruleNum(rules, key);
+                if (v != Math.floor(v) || v < 0)
+                    throw new RuntimeException("قاعدة «" + key
+                            + "» لازم تكون رقم صحيح صفر أو أكتر");
+            }
+        }
+        if (rules.containsKey("min_length")
+                && rules.containsKey("max_length")
+                && ruleNum(rules, "min_length")
+                        > ruleNum(rules, "max_length"))
+            throw new RuntimeException(
+                    "قاعدة التحقق: طول_أدنى أكبر من طول_أقصى");
+        if (rules.containsKey("pattern")) {
+            if (!(rules.get("pattern") instanceof String))
+                throw new RuntimeException("قاعدة «نمط» لازم تكون نص تعبير نمطي");
+            try {
+                Pattern.compile((String) rules.get("pattern"));
+            } catch (PatternSyntaxException e) {
+                throw new RuntimeException("نمط تحقق غلط «"
+                        + rules.get("pattern") + "»: " + e.getDescription());
+            }
+        }
+        if (rules.containsKey("choices")
+                && !(rules.get("choices") instanceof List))
+            throw new RuntimeException("قاعدة «ضمن» لازم تكون قائمة قيم مسموحة");
+        if (rules.containsKey("message")
+                && !(rules.get("message") instanceof String))
+            throw new RuntimeException("قاعدة «رسالة» لازم تكون نص");
+    }
+
+    /** أخطاء تحقق قيمة ضد تعليقاتها (قائمة فاضية = صالح). */
+    public static List<Object> validationErrors(Object value, String field,
+                                                Object annotations) {
+        Map<String, Object> rules = validationRules(annotations);
+        List<Object> errors = new ArrayList<>();
+        if (rules.isEmpty()) return errors;
+        String custom = rules.get("message") instanceof String
+                ? (String) rules.get("message") : null;
+        java.util.function.Consumer<String> fail = msg -> errors.add(
+                custom != null ? custom : "«" + field + "» " + msg);
+        boolean required = SahlRT.truthy(rules.get("required"));
+        if (value == null
+                || (required && value instanceof String
+                        && ((String) value).trim().isEmpty())) {
+            if (required) fail.accept("مطلوب وماينفعش يكون فاضي");
+            return errors;
+        }
+        if (rules.containsKey("min") || rules.containsKey("max")) {
+            if (!(value instanceof Number) || value instanceof Boolean) {
+                fail.accept("لازم يكون رقم عشان يتحقق من الحدود، جاله «"
+                        + SahlRT.text(value) + "»");
+            } else {
+                double v = ((Number) value).doubleValue();
+                if (rules.containsKey("min") && v < ruleNum(rules, "min"))
+                    fail.accept("لازم يكون " + SahlRT.text(rules.get("min"))
+                            + " أو أكتر، جاله " + SahlRT.text(value));
+                if (rules.containsKey("max") && v > ruleNum(rules, "max"))
+                    fail.accept("لازم يكون " + SahlRT.text(rules.get("max"))
+                            + " أو أقل، جاله " + SahlRT.text(value));
+            }
+        }
+        if (rules.containsKey("min_length")
+                || rules.containsKey("max_length")) {
+            long n = -1;
+            if (value instanceof String)
+                n = ((String) value).codePointCount(
+                        0, ((String) value).length());
+            else if (value instanceof List) n = ((List<?>) value).size();
+            else if (value instanceof Map) n = ((Map<?, ?>) value).size();
+            if (n < 0) {
+                fail.accept("لازم يكون نص أو قائمة أو قاموس عشان يتحقق من طوله");
+            } else {
+                if (rules.containsKey("min_length")
+                        && n < ruleNum(rules, "min_length"))
+                    fail.accept("طوله لازم يكون "
+                            + (long) ruleNum(rules, "min_length")
+                            + " على الأقل، جاله " + n);
+                if (rules.containsKey("max_length")
+                        && n > ruleNum(rules, "max_length"))
+                    fail.accept("طوله لازم يكون "
+                            + (long) ruleNum(rules, "max_length")
+                            + " على الأكثر، جاله " + n);
+            }
+        }
+        if (rules.containsKey("pattern")) {
+            String pattern = (String) rules.get("pattern");
+            if (!(value instanceof String)
+                    || !Pattern.compile(pattern)
+                            .matcher((String) value).matches())
+                fail.accept("لازم يطابق النمط «" + pattern + "»، جاله «"
+                        + SahlRT.text(value) + "»");
+        }
+        if (SahlRT.truthy(rules.get("email"))) {
+            if (!(value instanceof String) || !Pattern
+                    .compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+                    .matcher((String) value).matches())
+                fail.accept("لازم يكون بريد إلكتروني سليم، جاله «"
+                        + SahlRT.text(value) + "»");
+        }
+        if (SahlRT.truthy(rules.get("url"))) {
+            if (!(value instanceof String) || !Pattern
+                    .compile("^https?://[^\\s/]+(\\.[^\\s/]+)+(:\\d+)?(/\\S*)?$")
+                    .matcher((String) value).matches())
+                fail.accept("لازم يكون رابط https سليم، جاله «"
+                        + SahlRT.text(value) + "»");
+        }
+        if (rules.containsKey("choices")) {
+            List<?> choices = (List<?>) rules.get("choices");
+            boolean ok = false;
+            for (Object c : choices)
+                if (SahlRT.eq(value, c)) { ok = true; break; }
+            if (!ok) {
+                StringBuilder allowed = new StringBuilder();
+                for (Object c : choices) {
+                    if (allowed.length() > 0) allowed.append("، ");
+                    allowed.append(SahlRT.text(c));
+                }
+                fail.accept("لازم يكون واحد من (" + allowed + ")، جاله «"
+                        + SahlRT.text(value) + "»");
+            }
+        }
+        return errors;
+    }
+
+    /** فرض تعليقات التحقق: يرجع القيمة أو يرمي. */
+    public static Object validateValue(Object value, String field,
+                                       Object annotations) {
+        List<Object> errors = validationErrors(value, field, annotations);
+        if (!errors.isEmpty()) {
+            StringBuilder sb = new StringBuilder("تحقق فشل: ");
+            for (int i = 0; i < errors.size(); i++) {
+                if (i > 0) sb.append("؛ ");
+                sb.append(errors.get(i));
+            }
+            throw new RuntimeException(sb.toString());
+        }
+        return value;
     }
 }
