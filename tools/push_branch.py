@@ -2,7 +2,7 @@ import base64, json, os, sys, urllib.request, urllib.error
 sys.path.insert(0, "/opt/muse/skills/custom-connector-setup/bin")
 from dynamic_credentials import add_surrogate_to_request, read_json_response
 ROOT=os.path.expanduser("~/workspace/new-language")
-REPO="/repos/sasahussein01/sahl-language"; BRANCH="sahl-1.0"
+REPO="/repos/sasahussein01/sahl-language"; BRANCH="main"
 def api(method,path,body=None):
     data=json.dumps(body).encode() if body is not None else None
     req=urllib.request.Request("https://api.github.com"+path,data=data,method=method)

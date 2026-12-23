@@ -7,6 +7,7 @@ from .ast_utils import (COLLECTION_BUILTINS, app_blocks, child_blocks,
                         walk_exprs, walk_stmts)
 from .errors import SahlError, did_you_mean
 from .stdlib_registry import STDLIB_MODULES, is_stdlib_module
+from .wave11_lang import check_wave11
 
 KNOWN_TYPES = {"رقم", "نص", "منطقي", "قائمة", "قاموس", "فاضي", "اي", "أي",
                "عنصر", "مدى", "دالة", "number", "string", "bool", "list",
@@ -1303,6 +1304,7 @@ def analyze(stmts, project_mode=False, imported_stmts=None, strict=None):
     if strict:
         _check_strict(stmts, errors, decls)
     _check_theme_animate(stmts, errors)
+    check_wave11(stmts, errors)
     _check_pages(stmts, errors)
     _check_control_flow(stmts, errors)
     return errors

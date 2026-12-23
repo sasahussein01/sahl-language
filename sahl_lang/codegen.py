@@ -11,6 +11,8 @@ from .ast_utils import (COLLECTION_BUILTINS, COLLECTION_METHODS, child_blocks,
                         stmt_line, walk_exprs, walk_stmts)
 from .semantic import _ConstFrame
 from .semantic import check as semantic_check
+from .wave11_lang import WAVE11_ARITY, WAVE11_CONTAINER
+from .wave11_android import WAVE11_ANDROID_ARITY
 
 
 BUILTINS = {
@@ -232,6 +234,7 @@ BUILTINS = {
     "رسم_بياني": None, "chart": None,
     # محرك ألعاب 2D (wave6) — SahlGame: لوحة SurfaceView + حلقة 60fps
     "لوحة_لعبة": None, "game_canvas": None,
+    "منظر_ثلاثي": None, "view_3d": None, "scene_3d": None,
     "شغل_فيديو": "SahlMedia.playVideo", "اوقف_فيديو": "SahlMedia.pauseVideo",
     "شغل_صوت": "SahlMedia.playAudio", "اوقف_صوت": "SahlMedia.stopAudio",
     "افتح_خرائط": "SahlMedia.openMaps", "اتجاهات": "SahlMedia.directions",
@@ -824,6 +827,9 @@ ANDROID_ARITY = {
     "اللغة_الحالية": (0, 0, "SahlI18n.locale"),
     "current_locale": (0, 0, "SahlI18n.locale"),
 }
+
+# موجة 1.1 أندرويد متقدم (VPN/عمل محفوظ/فوترة/نداء ثنائي)
+ANDROID_ARITY.update(WAVE11_ANDROID_ARITY)
 
 
 # دوال محرك الألعاب 2D (wave6) بعدد قيم مضبوط — SahlGame
@@ -2097,6 +2103,14 @@ class Codegen:
                             line)
                     return (f"SahlGame.gameCanvas({container}"
                             f"{', ' + arg_str if arg_str else ''})")
+                if name in WAVE11_CONTAINER:
+                    if len(args) > 2:
+                        raise SahlError(
+                            "منظر_ثلاثي بياخد ارتفاع وشكل اختياريين: "
+                            "منظر_ثلاثي(280) أو منظر_ثلاثي(280, \"منشور\")",
+                            line)
+                    return (f"SahlWave11Lang.view3d({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
                 if name in ("منطقة_تفاعلية", "reactive_region"):
                     if len(args) != 1:
                         raise SahlError(
@@ -2133,6 +2147,16 @@ class Codegen:
                             "الدالة «بصمة» بتاخد لحد 3 قيم، جالها "
                             f"{len(args)}", line)
                     return f"SahlAndroid.biometricOrHash({arg_str})"
+                if name in WAVE11_ARITY and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    lo, hi, java_fn = WAVE11_ARITY[name]
+                    if not lo <= len(args) <= hi:
+                        want = str(lo) if lo == hi else f"{lo}..{hi}"
+                        raise SahlError(
+                            f"الدالة «{name}» بتاخد {want} قيمة، جالها {len(args)}",
+                            line)
+                    return f"{java_fn}({arg_str})"
                 if name in GAME_ARITY and name not in self.functions \
                         and name not in self.classes \
                         and name not in self.fn_vars:
@@ -2263,7 +2287,8 @@ class Codegen:
                 if not self.is_local(name) and name not in self.fn_vars:
                     known = (set(self.functions) | set(self.classes)
                              | set(BUILTINS) | set(COLLECTION_BUILTINS)
-                             | set(UI_ARITY) | set(ANDROID_ARITY) | set(GAME_ARITY) | self.fn_vars)
+                             | set(UI_ARITY) | set(ANDROID_ARITY) | set(GAME_ARITY)
+                             | set(WAVE11_ARITY) | self.fn_vars)
                     try:
                         from .stdlib_registry import make_modules
                         for module in make_modules().values():
@@ -2754,12 +2779,16 @@ class Codegen:
         finally:
             self.deferred_level -= 1
 
-    def _container_lines(self, var, creation, body, pad, indent):
+    def _container_lines(self, var, creation, body, pad, indent,
+                         java_type="android.widget.LinearLayout",
+                         finish=None):
         """كتلة حاوية مع دفعها على مكدس الحاويات عشان دوال المكونات تضيف جواها."""
-        lines = [f"{pad}{{", f"{pad}    android.widget.LinearLayout {var} = {creation};",
+        lines = [f"{pad}{{", f"{pad}    {java_type} {var} = {creation};",
                  f"{pad}    SahlUI.pushContainer({var});",
                  f"{pad}    try {{"]
         lines += self.block(body, var, indent + 2)
+        if finish:
+            lines.append(f"{pad}        {finish}")
         lines.append(f"{pad}    }} finally {{ SahlUI.popContainer(); }}")
         lines.append(f"{pad}}}")
         return lines
@@ -3211,6 +3240,25 @@ class Codegen:
             fn = {"card": "card", "row": "row", "column": "column"}[kind]
             return self._container_lines(
                 var, f"SahlUI.{fn}({container})", stmt[1], pad, indent)
+        if kind in ("grid", "absolute"):
+            # موجة 1.1: شبكة 2 { أبناء } / مطلق 260 { أبناء }
+            var = self.fresh(kind)
+            default = "2L" if kind == "grid" else "220L"
+            arg = self.expr(stmt[1], container) \
+                if stmt[1] is not None else default
+            gap = self.expr(stmt[2], container) \
+                if stmt[2] is not None else "null"
+            if kind == "grid":
+                return self._container_lines(
+                    var, f"SahlDesign.gridBlock({container}, {arg}, {gap})",
+                    stmt[3], pad, indent,
+                    java_type="android.widget.GridLayout",
+                    finish=f"SahlDesign.finishGrid({var}, {arg}, {gap});")
+            return self._container_lines(
+                var, f"SahlDesign.absoluteBlock({container}, {arg})",
+                stmt[3], pad, indent,
+                java_type="android.widget.FrameLayout",
+                finish=f"SahlDesign.finishAbsolute({var});")
         if kind == "button":
             _, label, icon, body, _ = stmt
             icon_java = self.expr(icon, container) if icon is not None else "null"
@@ -5907,6 +5955,8 @@ import com.sahl.runtime.SahlNative;
 import com.sahl.runtime.SahlSecure;
 import com.sahl.runtime.SahlRT;
 import com.sahl.runtime.SahlStd;
+import com.sahl.runtime.SahlWave11Lang;
+import com.sahl.runtime.SahlWave11Android;
 import com.sahl.runtime.SahlWeb;
 import com.sahl.runtime.SahlUI;
 
@@ -5920,6 +5970,7 @@ public class MainActivity extends Activity {{
         // لغة محفوظة/معلنة (locales) قبل بناء الواجهة واتجاهها
         SahlI18n.applySaved(this);
         LinearLayout root = SahlUI.setup(this, {java_string(self.app_name)}, {theme_arg});
+        SahlWave11Android.init(this);
 {chr(10).join(body_lines)}
         // رابط عميق / مشاركة واردة / زر إشعار / ويدجت (wave4):
         // بعد جسم التطبيق عشان عند_رابط/عند_مشاركة يكونوا اتسجلوا
@@ -5931,12 +5982,14 @@ public class MainActivity extends Activity {{
         super.onPause();
         // محرك الألعاب 2D: اللوحات تقف مع النشاط وترجع معاه
         SahlGame.pauseAll();
+        SahlWave11Lang.pauseAll();
     }}
 
     @Override
     protected void onResume() {{
         super.onResume();
         SahlGame.resumeAll();
+        SahlWave11Lang.resumeAll();
     }}
 
     @Override
@@ -5957,6 +6010,7 @@ public class MainActivity extends Activity {{
                                     android.content.Intent data) {{
         super.onActivityResult(requestCode, resultCode, data);
         SahlAndroid.handleActivityResult(this, requestCode, resultCode, data);
+        SahlWave11Android.handleActivityResult(this, requestCode, resultCode, data);
     }}
 
     @Override

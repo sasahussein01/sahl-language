@@ -18,6 +18,8 @@ from xml.sax.saxutils import escape as _xml_escape
 
 from .ast_utils import stmt_exprs, walk_exprs, walk_stmts
 from .errors import SahlError
+from .wave11_android import (WAVE11_BUILTIN_PERMISSIONS,
+                             collect_wave11, wave11_components_xml)
 
 WIDGET_KEYS = ("ويدجت", "ويدجتات", "widget", "widgets")
 DEEP_KEYS = ("رابط_عميق", "روابط_عميقة", "deep_link", "deep_links", "deeplink")
@@ -195,6 +197,9 @@ BUILTIN_PERMISSIONS = {
     "حالة_البصمة": ["android.permission.USE_BIOMETRIC"],
 }
 
+# موجة 1.1: صلاحيات VPN/عمل محفوظ/فوترة/نداء ثنائي من الاستخدام
+BUILTIN_PERMISSIONS.update(WAVE11_BUILTIN_PERMISSIONS)
+
 
 def _literal_str(node):
     return node[1] if node and node[0] == "str" else None
@@ -253,8 +258,14 @@ def collect_components(raw_config, stmts, app_name="تطبيق سهل"):
         for perm in BUILTIN_PERMISSIONS.get(name, []):
             if perm not in permissions:
                 permissions.append(perm)
+    # موجة 1.1: مكونات مشروطة بالاستخدام/الإعداد (VPN/عمل محفوظ)
+    wave11 = collect_wave11(raw_config, stmts)
+    for perm in wave11["permissions"]:
+        if perm not in permissions:
+            permissions.append(perm)
     return {"widgets": widgets, "deep_links": deep_links, "share": share,
-            "permissions": permissions, "used": sorted(scan["used"])}
+            "permissions": permissions, "used": sorted(scan["used"]),
+            "wave11": wave11}
 
 
 # ---------------- توليد المانيفست والموارد ----------------
@@ -327,9 +338,13 @@ def activity_filters_xml(components):
 
 
 def app_children_xml(components):
-    """مستقبلات الويدجت بس — مكونات الـruntime بيضيفها manifest_xml."""
-    return "\n".join(widget_receiver_xml(w)
-                      for w in components.get("widgets") or [])
+    """مستقبلات الويدجت + مكونات wave11 المشروطة (VPN/عمل محفوظ)."""
+    parts = [widget_receiver_xml(w)
+             for w in components.get("widgets") or []]
+    wave11_xml = wave11_components_xml(components.get("wave11"))
+    if wave11_xml:
+        parts.append(wave11_xml)
+    return "\n".join(parts)
 
 
 def widget_layout_xml(widget):

@@ -255,3 +255,6 @@ Noor 505KB; release 77-129KB, Noor 381KB). No git push.
 
 ## 08:08 wave9 final done
 Uniform rebuild dist 17 + release 16, audit clean 33 APKs, 1261 tests 38 suites, test count filled. Merging sahl-1.0 to main.
+
+## 1.1 wave (2026-12-23 evening)
+Three parallel tracks: wave11_android (VPN loopback/work queue/billing/SBRPC, 36 tests), wave11_tools (registry/designer/cache ~4x, 8 groups), wave11_lang (grid/absolute blocks/plurals/3D/physics, 29 tests). Showcase APK dist/SahlWave11.apk 261KB built. Full suite rerun in progress at integration.

@@ -15,6 +15,12 @@ runtime (SahlI18n) بيحسب نفس البصمة وبيقرأ من الموار
 (values/ للافتراضية وvalues-ar/ وvalues-en/ للباقي)، مع جدول
 مدمج مولّد كاحتياطي لو المورد مش موجود. ``ترجمة("مفتاح")`` في
 الكود و``ترجمة("مفتاح", {"اسم": "مصطفى"})`` لاستبدال {اسم}.
+
+موجة 1.1: قيمة مفتاح ممكن تكون قاموس صيغ جمع
+{"zero": ..., "one": ..., "two": ..., "few": ..., "many": ...,
+"other": "{عدد} ..."} (other إجبارية) أو قسم "plurals" منفصل
+بنفس شكل locales؛ بتتولد موارد <plurals> حقيقية و``جمع("مفتاح"،
+عدد)`` بيختار بصيغة CLDR للعربي/الإنجليزي.
 """
 import hashlib
 import json
@@ -22,6 +28,7 @@ import re
 from xml.sax.saxutils import escape as _xml_escape
 
 from .errors import SahlError
+from .wave11_lang import normalize_plural_forms, plural_category
 
 _LOCALE_RE = re.compile(r"^[a-z]{2,3}(-[A-Za-z]{2,4})?$")
 _DEFAULT_KEYS = ("default", "افتراضي", "الافتراضية")
@@ -42,12 +49,23 @@ def parse_locales_config(raw):
         if key in raw:
             locales_raw = raw[key]
             break
-    if locales_raw is None:
+    plurals_raw = None
+    for key in ("plurals", "جمع", "صيغ_جمع"):
+        if key in raw:
+            plurals_raw = raw[key]
+            break
+    if locales_raw is None and plurals_raw is None:
         return None
-    if not isinstance(locales_raw, dict) or not locales_raw:
+    if locales_raw is None:
+        locales_raw = {}
+    if not isinstance(locales_raw, dict) or (not locales_raw
+                                             and not plurals_raw):
         raise SahlError(
             "sahl.json: «locales» لازم يكون قاموس لغة -> قاموس ترجمات، "
             "مثال: {\"ar\": {\"عنوان\": \"تطبيقي\"}, \"en\": {\"عنوان\": \"My App\"}}")
+    if plurals_raw is not None and not isinstance(plurals_raw, dict):
+        raise SahlError(
+            "sahl.json: «plurals» لازم يكون قاموس لغة -> مفتاح -> صيغ جمع")
     default = None
     for key in ("default_locale", "اللغة_الافتراضية", "لغة_افتراضية"):
         if key in raw:
@@ -72,12 +90,35 @@ def parse_locales_config(raw):
             if not isinstance(k, str) or not k:
                 raise SahlError(
                     f"sahl.json: مفتاح ترجمة فاضي في «{code}»")
-            if not isinstance(v, str):
+            if isinstance(v, dict):
+                clean[k] = normalize_plural_forms(
+                    v, f"sahl.json: جمع «{k}» في «{code}»")
+            elif isinstance(v, str):
+                clean[k] = v
+            else:
                 raise SahlError(
-                    f"sahl.json: ترجمة «{k}» في «{code}» لازم تكون نص، "
-                    f"مش {type(v).__name__}")
-            clean[k] = v
+                    f"sahl.json: ترجمة «{k}» في «{code}» لازم تكون نص "
+                    f"أو قاموس صيغ جمع، مش {type(v).__name__}")
         locales[code] = clean
+    for code, table in (plurals_raw or {}).items():
+        if code in _DEFAULT_KEYS:
+            continue
+        if not isinstance(code, str) or not _LOCALE_RE.match(code):
+            raise SahlError(
+                f"sahl.json: كود لغة غلط في plurals «{code}» — مثال: ar أو en")
+        code = code.lower() if "-" not in code else (
+            code.split("-")[0].lower() + "-" + code.split("-")[1].upper())
+        if not isinstance(table, dict):
+            raise SahlError(
+                f"sahl.json: جمع «{code}» لازم يكون قاموس مفتاح -> صيغ")
+        target = locales.setdefault(code, {})
+        for k, v in table.items():
+            if k in target:
+                raise SahlError(
+                    f"sahl.json: مفتاح الجمع «{k}» في «{code}» معرف "
+                    "في locales وplurals معاً — خليه في مكان واحد")
+            target[k] = normalize_plural_forms(
+                v, f"sahl.json: جمع «{k}» في «{code}»")
     if not locales:
         raise SahlError("sahl.json: «locales» مفيهوش أي لغة")
     if default is None:
@@ -117,9 +158,20 @@ def strings_xml(table):
     """محتوى strings.xml لجدول ترجمات واحد."""
     lines = ['<?xml version="1.0" encoding="utf-8"?>', "<resources>"]
     for key in sorted(table):
-        lines.append(
-            f'    <string name="{resource_name(key)}">'
-            f'{_android_string(table[key])}</string>')
+        value = table[key]
+        if isinstance(value, dict):
+            lines.append(
+                f'    <plurals name="{resource_name(key)}">')
+            for cat in ("zero", "one", "two", "few", "many", "other"):
+                if cat in value:
+                    lines.append(
+                        f'        <item quantity="{cat}">'
+                        f'{_android_string(value[cat])}</item>')
+            lines.append("    </plurals>")
+        else:
+            lines.append(
+                f'    <string name="{resource_name(key)}">'
+                f'{_android_string(value)}</string>')
     lines.append("</resources>")
     return "\n".join(lines) + "\n"
 
@@ -156,14 +208,25 @@ def generate_i18n_java(config):
         default, locales = "ar", {}
     else:
         default, locales = config["default"], config["locales"]
-    rows = []
+    rows, plural_rows = [], []
     for code in sorted(locales):
         for key in sorted(locales[code]):
-            rows.append("        {%s, %s, %s}," % (
-                json.dumps(code, ensure_ascii=False),
-                json.dumps(key, ensure_ascii=False),
-                json.dumps(locales[code][key], ensure_ascii=False)))
+            value = locales[code][key]
+            if isinstance(value, dict):
+                for cat in ("zero", "one", "two", "few", "many", "other"):
+                    if cat in value:
+                        plural_rows.append("        {%s, %s, %s, %s}," % (
+                            json.dumps(code, ensure_ascii=False),
+                            json.dumps(key, ensure_ascii=False),
+                            json.dumps(cat),
+                            json.dumps(value[cat], ensure_ascii=False)))
+            else:
+                rows.append("        {%s, %s, %s}," % (
+                    json.dumps(code, ensure_ascii=False),
+                    json.dumps(key, ensure_ascii=False),
+                    json.dumps(value, ensure_ascii=False)))
     body = "\n".join(rows)
+    plural_body = "\n".join(plural_rows)
     return f"""package com.sahl.runtime;
 
 /** إعدادات ترجمة مولّدة من sahl.json (locales) — متعدلش يدوياً.
@@ -175,6 +238,10 @@ public final class SahlI18nConfig {{
     /** صفوف {{لغة، مفتاح، نص}} من sahl.json. */
     public static final String[][] TABLE = {{
 {body}
+    }};
+    /** صفوف {{لغة، مفتاح، صيغة جمع، نص}} — احتياطي موارد <plurals>. */
+    public static final String[][] PLURAL_TABLE = {{
+{plural_body}
     }};
 }}
 """
@@ -188,7 +255,8 @@ def translate(config, current, key, args=None):
         for code in (current, config.get("default")):
             table = locales.get(code) or {}
             if key in table:
-                text = table[key]
+                value = table[key]
+                text = value.get("other") if isinstance(value, dict) else value
                 break
     if text is None:
         text = str(key)

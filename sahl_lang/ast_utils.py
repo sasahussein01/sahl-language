@@ -4,8 +4,9 @@ UI_KINDS = ("heading", "subtitle", "card", "row", "column", "button",
             "navigate", "back", "bottomnav", "tabs", "drawer", "dialog",
             "sheet", "toast", "confirm", "listview", "listitem", "search",
             "avatar", "chip", "divider", "badge", "group", "glass",
-            "gradientcard")
-CONTAINER_KINDS = ("card", "row", "column", "animate", "glass", "gradientcard")
+            "gradientcard", "grid", "absolute")
+CONTAINER_KINDS = ("card", "row", "column", "animate", "glass", "gradientcard",
+                   "grid", "absolute")
 
 # عمليات المجموعات/النصوص كدوال عضو ومدمجة (1.0): اسم -> عملية قياسية
 COLLECTION_METHODS = {
@@ -101,6 +102,7 @@ _CHILD_BLOCKS = {
     "drawer": (1,), "dialog": (3,), "sheet": (2,), "confirm": (3,),
     "listview": (1,), "listitem": (3,), "chip": (3,),
     "group": (2,), "glass": (1,), "gradientcard": (1,),
+    "grid": (3,), "absolute": (3,),
     "scope": (1,),
 }
 
@@ -168,7 +170,8 @@ def stmt_exprs(stmt):
            "navitem": (1, 2), "dialog": (1, 2), "sheet": (1,), "toast": (1,),
            "confirm": (1, 2), "listitem": (1, 2), "search": (1,),
            "avatar": (1, 2), "chip": (1, 2), "badge": (1,),
-           "group": (1,), "match": (1,), "cancel": (1,)}.get(kind, ())
+           "group": (1,), "match": (1,), "cancel": (1,),
+           "grid": (1, 2), "absolute": (1, 2)}.get(kind, ())
     exprs = [stmt[i] for i in idx if i < len(stmt) and isinstance(stmt[i], tuple)]
     if kind == "print":
         exprs += list(stmt[1])

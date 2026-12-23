@@ -47,6 +47,11 @@ _EPILOG = """أمثلة:
   python3 sahlc.py lsp                  # خادم لغة LSP على stdio للمحررات
   python3 sahlc.py check myapp --incremental   # تخطي الفحص لو المصادر ثابتة
   python3 sahlc.py build myapp --incremental   # تخطي البناء لو المصادر ثابتة
+  python3 sahlc.py registry list --index registry.json   # سجل حزم: فهرس JSON محلي/HTTPS
+  python3 sahlc.py registry search خرائط --index https://example.com/index.json
+  python3 sahlc.py registry add maps-lib myapp --index registry.json  # تنزيل + تحقق sha256 + تثبيت
+  python3 sahlc.py designer -o designer.html   # مصمم واجهة بصري (HTML مستقل سحب/إفلات)
+  python3 sahlc.py designer --from-json design.json -o main.sahl  # تصميم JSON -> كود سهل
 إعدادات المشروع في sahl.json: name/package/entry/version/permissions/theme
 (theme: sage|night|sand|ocean أو قاموس ألوان) و hot_reload
 ({"enabled": true, "watch": ["src"], "debounce_ms": 300}) و dependencies
@@ -323,6 +328,35 @@ def main(argv=None):
     p = sub.add_parser("add", help="تثبيت حزمة محلية .sahlpkg في libs/ المشروع")
     p.add_argument("package")
     p.add_argument("project", nargs="?", default=".")
+    p = sub.add_parser("registry",
+                       help="سجل حزم: فهرس JSON محلي أو HTTPS (list/search/add)")
+    reg = p.add_subparsers(dest="registry_cmd", required=True)
+    for _name, _help in (("list", "عرض حزم الفهرس"),
+                         ("search", "بحث في الفهرس"),
+                         ("add", "تنزيل حزمة والتحقق من sha256 وتثبيتها")):
+        rp = reg.add_parser(_name, help=_help)
+        rp.add_argument("--index", default=None,
+                        help="ملف فهرس JSON أو رابط HTTPS "
+                             "(أو SAHL_REGISTRY_INDEX أو ./registry.json)")
+        rp.add_argument("--cache-dir", default=None)
+        rp.add_argument("--refresh", action="store_true",
+                        help="تجاهل كاش الفهرس واجلبه من جديد")
+        if _name == "list":
+            rp.add_argument("--all-versions", action="store_true")
+            rp.add_argument("--json", action="store_true")
+        elif _name == "search":
+            rp.add_argument("query")
+            rp.add_argument("--json", action="store_true")
+        else:
+            rp.add_argument("name")
+            rp.add_argument("project", nargs="?", default=".")
+            rp.add_argument("--version", default=None)
+    p = sub.add_parser("designer",
+                       help="مصمم واجهة بصري: HTML مستقل سحب/إفلات يصدّر كود سهل")
+    p.add_argument("-o", "--out", default=None)
+    p.add_argument("--app-name", default=None)
+    p.add_argument("--from-json", default=None,
+                   help="تصدير كود سهل من ملف تصميم JSON بدل توليد المصمم")
     sub.add_parser("repl", help="REPL تفاعلي ببيئة ثابتة (:help / :exit)")
     sub.add_parser("lsp", help="خادم لغة LSP على stdio للمحررات")
     args = ap.parse_args(argv)
@@ -393,6 +427,12 @@ def main(argv=None):
             print(f"اتثبتت «{added['name']}» {added['version']} في "
                   f"{added['dir']}")
             print(f"استخدمها: {added['import_line']}")
+        elif args.cmd == "registry":
+            from .registry import main_registry
+            return main_registry(args)
+        elif args.cmd == "designer":
+            from .designer import main_designer
+            return main_designer(args)
         elif args.cmd == "repl":
             from .repl import run_repl
             return run_repl()

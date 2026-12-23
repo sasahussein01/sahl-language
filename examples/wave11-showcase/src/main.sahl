@@ -1,0 +1,23 @@
+# معرض موجة 1.1 — شبكة/مطلق + جمع + ثلاثي + فيزياء + توكنات
+استورد "state.sahl"
+استورد "themes/theme.sahl"
+استورد "models/item.sahl"
+استورد "services/physics_demo.sahl"
+استورد "components/counter.sahl"
+استورد "screens/home.sahl"
+استورد "screens/scene.sahl"
+
+تطبيق "معرض موجة 1.1" {
+    سمة "calm-light"
+    طبق_سمة_الموجة()
+    صفحة "الرئيسية" ايقونة "home" {
+        شاشة_الرئيسية()
+    }
+    صفحة "المشهد" ايقونة "view_in_ar" {
+        شاشة_المشهد()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "الرئيسية" ايقونة "home"
+        عنصر_تنقل "المشهد" ايقونة "view_in_ar"
+    }
+}

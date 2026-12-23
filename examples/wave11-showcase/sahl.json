@@ -1,0 +1,47 @@
+{
+  "name": "معرض موجة 1.1",
+  "package": "com.mostafa.sahlwave11",
+  "entry": "src/main.sahl",
+  "version": "1.1.0",
+  "permissions": [],
+  "theme": "calm-light",
+  "integrations": [],
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "default_locale": "ar",
+  "locales": {
+    "ar": {
+      "عنوان_الرئيسية": "شبكة ومطلق وجمع",
+      "عنوان_المشهد": "ثلاثي وفيزياء",
+      "اسحب_للتدوير": "اسحب المنظر للتدوير، وسيبه يكمل بقصوره الذاتي."
+    },
+    "en": {
+      "عنوان_الرئيسية": "Grid, absolute & plurals",
+      "عنوان_المشهد": "3D & physics",
+      "اسحب_للتدوير": "Drag the view to rotate; release and it keeps its inertia."
+    }
+  },
+  "plurals": {
+    "ar": {
+      "عناصر": {
+        "zero": "لا عناصر بعد",
+        "one": "عنصر واحد",
+        "two": "عنصران",
+        "few": "{عدد} عناصر",
+        "many": "{عدد} عنصرًا",
+        "other": "{عدد} عنصر"
+      }
+    },
+    "en": {
+      "عناصر": {
+        "one": "{عدد} item",
+        "other": "{عدد} items"
+      }
+    }
+  }
+}

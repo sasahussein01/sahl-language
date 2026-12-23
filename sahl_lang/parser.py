@@ -711,6 +711,36 @@ class Parser:
                 and self.peek(1).type == "{":
             self.advance()
             return ("listview", self.block(), t.line)
+        # موجة 1.1: شبكة/مطلق كتل أبناء (الدالة القديمة شبكة(2)/
+        # مطلق(220) ومطلق(-5) قيمة مطلقة تفضل زي ما هي — الكتلة
+        # بتتميز بـ{ بعد الاسم أو بعد رقم أو بعد (رقم))
+        if t.type == "IDENT" and t.value in (
+                "شبكة", "grid", "مطلق", "absolute"):
+            kind = "grid" if t.value in ("شبكة", "grid") else "absolute"
+            ahead = [self.peek(i).type for i in range(1, 7)]
+            is_block = (
+                ahead[0] == "{"
+                or (ahead[0] == "NUMBER" and ahead[1] == "{")
+                or (ahead[0] == "NUMBER" and ahead[1] == ","
+                    and ahead[2] == "NUMBER" and ahead[3] == "{")
+                or (ahead[0] == "(" and ahead[1] == "NUMBER"
+                    and ahead[2] == ")" and ahead[3] == "{")
+                or (ahead[0] == "(" and ahead[1] == "NUMBER"
+                    and ahead[2] == "," and ahead[3] == "NUMBER"
+                    and ahead[4] == ")" and ahead[5] == "{"))
+            if is_block:
+                self.advance()
+                arg = gap = None
+                if self.match("("):
+                    arg = self.expression()
+                    if self.match(","):
+                        gap = self.expression()
+                    self.expect(")", ")")
+                elif self.peek().type == "NUMBER":
+                    arg = self.expression()
+                    if self.match(","):
+                        gap = self.expression()
+                return (kind, arg, gap, self.block(), t.line)
         # assignment / index assignment / expression statement
         expr = self.expression()
         if self.peek().type in ("=", "+=", "-=", "*=", "/=", "**="):

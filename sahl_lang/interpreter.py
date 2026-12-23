@@ -3035,6 +3035,14 @@ class Interpreter:
             self.exec_block(stmt[2], env)
         elif kind in ("card", "row", "column", "glass", "gradientcard"):
             self.exec_block(stmt[1], Env(env))
+        elif kind in ("grid", "absolute"):
+            # موجة 1.1: كتلة شبكة/مطلق — المفسر بينفذ الأبناء
+            # وبيطبع علامة بالمعامل (التخطيط الحقيقي في الـAPK)
+            label = "شبكة" if kind == "grid" else "مطلق"
+            arg = self.eval(stmt[1], env) if stmt[1] is not None else (
+                2 if kind == "grid" else 220)
+            print(f"[{label}: {to_text(arg)}]", file=self.out)
+            self.exec_block(stmt[3], Env(env))
         elif kind == "group":
             if stmt[1] is not None:
                 print(f"[مجموعة: {to_text(self.eval(stmt[1], env))}]", file=self.out)

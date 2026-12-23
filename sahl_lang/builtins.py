@@ -1528,4 +1528,10 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
         "بدل_اللغة": b_set_locale, "set_locale": b_set_locale,
         "اللغة_الحالية": b_locale, "current_locale": b_locale,
     })
+    # ---- موجة 1.1: جمع/ثلاثي/فيزياء/توكنات (wave11_lang) ----
+    from .wave11_lang import make_wave11_builtins
+    builtins.update(make_wave11_builtins(_i18n))
+    # ---- موجة 1.1 أندرويد متقدم: VPN/عمل محفوظ/فوترة/نداء ثنائي ----
+    from .wave11_android import make_wave11_android_builtins
+    builtins.update(make_wave11_android_builtins(out))
     return builtins
