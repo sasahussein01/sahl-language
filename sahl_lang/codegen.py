@@ -214,6 +214,8 @@ BUILTINS = {
     # ميديا وخرائط وكاميرا وملفات وحساسات ورسوم (0.7) — SahlMedia
     "فيديو": None, "video": None, "خريطة": None, "map": None,
     "رسم_بياني": None, "chart": None,
+    # محرك ألعاب 2D (wave6) — SahlGame: لوحة SurfaceView + حلقة 60fps
+    "لوحة_لعبة": None, "game_canvas": None,
     "شغل_فيديو": "SahlMedia.playVideo", "اوقف_فيديو": "SahlMedia.pauseVideo",
     "شغل_صوت": "SahlMedia.playAudio", "اوقف_صوت": "SahlMedia.stopAudio",
     "افتح_خرائط": "SahlMedia.openMaps", "اتجاهات": "SahlMedia.directions",
@@ -425,6 +427,90 @@ ANDROID_ARITY = {
     "معلومات_ملف": (1, 1, "SahlAndroid.fileInfo"),
     "اذن_ملف_دائم": (1, 1, "SahlAndroid.persistUri"),
     "شارك_ملف": (1, 2, "SahlAndroid.shareFile"),
+    # موقع GPS حقيقي + ترجمة (موجة 6) — SahlLocation/SahlI18n
+    "موقعي": (1, 2, "SahlLocation.myLocation"),
+    "my_location": (1, 2, "SahlLocation.myLocation"),
+    "تابع_موقعي": (1, 2, "SahlLocation.watchLocation"),
+    "watch_location": (1, 2, "SahlLocation.watchLocation"),
+    "اوقف_الموقع": (0, 0, "SahlLocation.stopLocation"),
+    "stop_location": (0, 0, "SahlLocation.stopLocation"),
+    "اذن_الموقع": (0, 0, "SahlLocation.locationPermission"),
+    "location_permission": (0, 0, "SahlLocation.locationPermission"),
+    "مركز_خريطة": (3, 4, "SahlMedia.recenterMap"),
+    "recenter_map": (3, 4, "SahlMedia.recenterMap"),
+    "ترجمة": (1, 2, "SahlI18n.tr"),
+    "translate": (1, 2, "SahlI18n.tr"),
+    "بدل_اللغة": (1, 1, "SahlI18n.setLocale"),
+    "set_locale": (1, 1, "SahlI18n.setLocale"),
+    "اللغة_الحالية": (0, 0, "SahlI18n.locale"),
+    "current_locale": (0, 0, "SahlI18n.locale"),
+}
+
+
+# دوال محرك الألعاب 2D (wave6) بعدد قيم مضبوط — SahlGame
+GAME_ARITY = {
+    "عند_رسم": (2, 2, "SahlGame.onDraw"),
+    "on_game_draw": (2, 2, "SahlGame.onDraw"),
+    "عند_لمس": (2, 2, "SahlGame.onTouch"),
+    "on_game_touch": (2, 2, "SahlGame.onTouch"),
+    "رسم_خلفية": (0, 1, "SahlGame.drawBackground"),
+    "draw_background": (0, 1, "SahlGame.drawBackground"),
+    "مسح_لوحة": (0, 1, "SahlGame.drawBackground"),
+    "رسم_دائرة": (3, 4, "SahlGame.drawCircle"),
+    "draw_circle": (3, 4, "SahlGame.drawCircle"),
+    "رسم_حلقة": (3, 5, "SahlGame.drawRing"),
+    "draw_ring": (3, 5, "SahlGame.drawRing"),
+    "رسم_مستطيل": (4, 6, "SahlGame.drawRect"),
+    "draw_rect": (4, 6, "SahlGame.drawRect"),
+    "رسم_خط": (4, 6, "SahlGame.drawLine"),
+    "draw_line": (4, 6, "SahlGame.drawLine"),
+    "رسم_نص": (3, 5, "SahlGame.drawText"),
+    "draw_text": (3, 5, "SahlGame.drawText"),
+    "رسم_نجمة": (3, 5, "SahlGame.drawStar"),
+    "draw_star": (3, 5, "SahlGame.drawStar"),
+    "رسم_مثلث": (3, 4, "SahlGame.drawTriangle"),
+    "draw_triangle": (3, 4, "SahlGame.drawTriangle"),
+    "رسم_شكل": (4, 5, "SahlGame.drawShape"),
+    "draw_shape": (4, 5, "SahlGame.drawShape"),
+    "رسم_صورة": (3, 5, "SahlGame.drawImage"),
+    "draw_sprite": (3, 5, "SahlGame.drawImage"),
+    "حمل_صورة_لعبة": (2, 2, "SahlGame.loadSprite"),
+    "load_sprite": (2, 2, "SahlGame.loadSprite"),
+    "اوقف_لعبة": (1, 1, "SahlGame.pause"),
+    "pause_game": (1, 1, "SahlGame.pause"),
+    "شغل_لعبة": (1, 1, "SahlGame.resume"),
+    "استأنف_لعبة": (1, 1, "SahlGame.resume"),
+    "resume_game": (1, 1, "SahlGame.resume"),
+    "هل_لعبة_شغالة": (1, 1, "SahlGame.isRunning"),
+    "game_running": (1, 1, "SahlGame.isRunning"),
+    "هل_لعبة_موقوفة": (1, 1, "SahlGame.isPaused"),
+    "game_paused": (1, 1, "SahlGame.isPaused"),
+    "اقفل_لعبة": (1, 1, "SahlGame.close"),
+    "close_game": (1, 1, "SahlGame.close"),
+    "عرض_لوحة": (1, 1, "SahlGame.width"),
+    "board_width": (1, 1, "SahlGame.width"),
+    "ارتفاع_لوحة": (1, 1, "SahlGame.height"),
+    "board_height": (1, 1, "SahlGame.height"),
+    "معدل_اطارات": (1, 1, "SahlGame.fps"),
+    "معدل_إطارات": (1, 1, "SahlGame.fps"),
+    "game_fps": (1, 1, "SahlGame.fps"),
+    "خطوة_لعبة": (1, 2, "SahlGame.step"),
+    "game_step": (1, 2, "SahlGame.step"),
+    "محاكاة_لمس": (3, 4, "SahlGame.simulateTouch"),
+    "simulate_touch": (3, 4, "SahlGame.simulateTouch"),
+    "صوت_لعبة": (0, 2, "SahlGame.beep"),
+    "صفارة_لعبة": (0, 2, "SahlGame.beep"),
+    "game_beep": (0, 2, "SahlGame.beep"),
+    "تصادم_دائرتين": (6, 6, "SahlGame.circlesCollide"),
+    "circles_collide": (6, 6, "SahlGame.circlesCollide"),
+    "تصادم_مستطيلين": (8, 8, "SahlGame.rectsCollide"),
+    "rects_collide": (8, 8, "SahlGame.rectsCollide"),
+    "نقطة_داخل_مستطيل": (6, 6, "SahlGame.pointInRect"),
+    "point_in_rect": (6, 6, "SahlGame.pointInRect"),
+    "نقطة_داخل_دائرة": (5, 5, "SahlGame.pointInCircle"),
+    "point_in_circle": (5, 5, "SahlGame.pointInCircle"),
+    "مسافة_بين": (4, 4, "SahlGame.distance"),
+    "distance_between": (4, 4, "SahlGame.distance"),
 }
 
 PERMISSION_MAP = {
@@ -437,6 +523,8 @@ PERMISSION_MAP = {
     "network_state": "android.permission.ACCESS_NETWORK_STATE",
     "كاميرا": "android.permission.CAMERA", "camera": "android.permission.CAMERA",
     "موقع": "android.permission.ACCESS_FINE_LOCATION", "location": "android.permission.ACCESS_FINE_LOCATION",
+    "موقع_تقريبي": "android.permission.ACCESS_COARSE_LOCATION",
+    "location_coarse": "android.permission.ACCESS_COARSE_LOCATION",
     "ميكروفون": "android.permission.RECORD_AUDIO", "microphone": "android.permission.RECORD_AUDIO",
     "جهات": "android.permission.READ_CONTACTS", "contacts": "android.permission.READ_CONTACTS",
     "صور": "android.permission.READ_MEDIA_IMAGES", "photos": "android.permission.READ_MEDIA_IMAGES",
@@ -1512,6 +1600,14 @@ class Codegen:
                     return f"SahlMedia.map({container}, {arg_str})"
                 if name in ("رسم_بياني", "chart"):
                     return f"SahlMedia.chart({container}, {arg_str})"
+                if name in ("لوحة_لعبة", "game_canvas"):
+                    if len(args) > 2:
+                        raise SahlError(
+                            "لوحة_لعبة بتاخد ارتفاع ولون خلفية اختياريين: "
+                            "لوحة_لعبة(440) أو لوحة_لعبة(440, \"#0E1B16\")",
+                            line)
+                    return (f"SahlGame.gameCanvas({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
                 if name in ("منطقة_تفاعلية", "reactive_region"):
                     if len(args) != 1:
                         raise SahlError(
@@ -1548,6 +1644,23 @@ class Codegen:
                             "الدالة «بصمة» بتاخد لحد 3 قيم، جالها "
                             f"{len(args)}", line)
                     return f"SahlAndroid.biometricOrHash({arg_str})"
+                if name in GAME_ARITY and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    lo, hi, java_fn = GAME_ARITY[name]
+                    if not lo <= len(args) <= hi:
+                        want = str(lo) if lo == hi else f"{lo}..{hi}"
+                        raise SahlError(
+                            f"الدالة «{name}» بتاخد {want} قيمة، جالها {len(args)}",
+                            line)
+                    if name in ("عند_رسم", "on_game_draw", "عند_لمس",
+                                "on_game_touch") and len(args) == 2 \
+                            and args[1][0] in ("num", "str", "bool",
+                                               "list", "dict", "null"):
+                        raise SahlError(
+                            f"«{name}» محتاجة دالة رد: "
+                            f"{name}(لوحة، دالة(...) {{ ... }})", line)
+                    return f"{java_fn}({arg_str})"
                 if name in ANDROID_ARITY and name not in self.functions \
                         and name not in self.classes \
                         and name not in self.fn_vars:
@@ -1558,7 +1671,9 @@ class Codegen:
                             f"الدالة «{name}» بتاخد {want} قيمة، جالها {len(args)}",
                             line)
                     if name in ("عند_رابط", "on_deep_link", "عند_مشاركة",
-                                "on_share", "عند_اجراء_اشعار") and args \
+                                "on_share", "عند_اجراء_اشعار", "موقعي",
+                                "my_location", "تابع_موقعي",
+                                "watch_location") and args \
                             and args[0][0] in ("num", "str", "bool",
                                                "list", "dict", "null"):
                         raise SahlError(
@@ -1633,7 +1748,7 @@ class Codegen:
                 if not self.is_local(name) and name not in self.fn_vars:
                     known = (set(self.functions) | set(self.classes)
                              | set(BUILTINS) | set(COLLECTION_BUILTINS)
-                             | set(UI_ARITY) | set(ANDROID_ARITY) | self.fn_vars)
+                             | set(UI_ARITY) | set(ANDROID_ARITY) | set(GAME_ARITY) | self.fn_vars)
                     try:
                         from .stdlib_registry import make_modules
                         for module in make_modules().values():
@@ -2488,6 +2603,13 @@ class Codegen:
                 perm = PERMISSION_MAP.get(node[1], node[1])
                 if perm not in self.permissions:
                     self.permissions.append(perm)
+                # موقع دقيق بيعلن التقريبي معاه: أندرويد 12+ بيعرض
+                # اختيار الدقة بس لو الاتنين معلنين في المانيفست
+                if perm == "android.permission.ACCESS_FINE_LOCATION" \
+                        and "android.permission.ACCESS_COARSE_LOCATION" \
+                        not in self.permissions:
+                    self.permissions.append(
+                        "android.permission.ACCESS_COARSE_LOCATION")
             return []
         if kind in ("card", "row", "column"):
             var = self.fresh(kind)
@@ -4497,6 +4619,20 @@ __SUBTYPE_CASES__
                         _perm = _bridge_perms[_e[1][1]]
                         if _perm not in self.permissions:
                             self.permissions.append(_perm)
+        # موقع GPS (موجة 6): موقعي/تابع_موقعي بيعلنوا الدقيق
+        # والتقريبي معاً (اختيار الدقة في أندرويد 12+) تلقائياً
+        _location_names = {"موقعي", "my_location", "تابع_موقعي",
+                           "watch_location"}
+        for _st in walk_stmts(ast):
+            for _x in stmt_exprs(_st):
+                for _e in walk_exprs(_x):
+                    if _e[0] == "call" and _e[1][0] == "var" \
+                            and _e[1][1] in _location_names:
+                        for _perm in (
+                                "android.permission.ACCESS_FINE_LOCATION",
+                                "android.permission.ACCESS_COARSE_LOCATION"):
+                            if _perm not in self.permissions:
+                                self.permissions.append(_perm)
         # صلاحيات مكونات أندرويد المتقدمة (wave4) من الاستخدام الفعلي
         from .android_plus import scan_program as _scan_android
         _android_scan = _scan_android(ast)
@@ -4601,6 +4737,9 @@ import com.sahl.runtime.SahlAndroid;
 import com.sahl.runtime.SahlChat;
 import com.sahl.runtime.SahlDesign;
 import com.sahl.runtime.SahlDev;
+import com.sahl.runtime.SahlGame;
+import com.sahl.runtime.SahlI18n;
+import com.sahl.runtime.SahlLocation;
 import com.sahl.runtime.SahlMedia;
 import com.sahl.runtime.SahlNative;
 import com.sahl.runtime.SahlSecure;
@@ -4616,11 +4755,32 @@ public class MainActivity extends Activity {{
     @Override
     protected void onCreate(Bundle savedInstanceState) {{
         super.onCreate(savedInstanceState);
+        // لغة محفوظة/معلنة (locales) قبل بناء الواجهة واتجاهها
+        SahlI18n.applySaved(this);
         LinearLayout root = SahlUI.setup(this, {java_string(self.app_name)}, {theme_arg});
 {chr(10).join(body_lines)}
         // رابط عميق / مشاركة واردة / زر إشعار / ويدجت (wave4):
         // بعد جسم التطبيق عشان عند_رابط/عند_مشاركة يكونوا اتسجلوا
         SahlAndroid.handleIntent(this, getIntent());
+    }}
+
+    @Override
+    protected void onPause() {{
+        super.onPause();
+        // محرك الألعاب 2D: اللوحات تقف مع النشاط وترجع معاه
+        SahlGame.pauseAll();
+    }}
+
+    @Override
+    protected void onResume() {{
+        super.onResume();
+        SahlGame.resumeAll();
+    }}
+
+    @Override
+    protected void onDestroy() {{
+        SahlGame.closeAll();
+        super.onDestroy();
     }}
 
     @Override
@@ -4635,6 +4795,16 @@ public class MainActivity extends Activity {{
                                     android.content.Intent data) {{
         super.onActivityResult(requestCode, resultCode, data);
         SahlAndroid.handleActivityResult(this, requestCode, resultCode, data);
+    }}
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode,
+            String[] permissions, int[] grantResults) {{
+        super.onRequestPermissionsResult(requestCode, permissions,
+                grantResults);
+        // موقعي(): بعد موافقة إذن الموقع بيكمل جلب الإصلاح الحقيقي
+        SahlLocation.handlePermissionResult(requestCode, permissions,
+                grantResults);
     }}
 
     @Override

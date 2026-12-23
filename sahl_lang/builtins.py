@@ -7,6 +7,7 @@
 import datetime
 import queue
 import threading
+import time
 
 from .ai_network import (SECURE_STORE, open_websocket, ws_close,
                          ws_receive, ws_send, ws_status)
@@ -18,7 +19,7 @@ def check_arity(args, n, name, line):
         raise SahlError(f"الدالة «{name}» بتاخد {n} قيمة، جالها {len(args)}", line)
 
 
-def to_text(v):
+def to_text(v, _seen=None):
     if v is None:
         return "فاضي"
     if v is True:
@@ -27,15 +28,25 @@ def to_text(v):
         return "غلط"
     if isinstance(v, float) and v.is_integer():
         return str(int(v))
-    if isinstance(v, list):
-        return "[" + "، ".join(to_text(x) for x in v) + "]"
-    if isinstance(v, dict):
-        return "{" + "، ".join(f"{to_text(k)}: {to_text(val)}" for k, val in v.items()) + "}"
+    if isinstance(v, (list, dict)) or type(v).__name__ == "SahlInstance":
+        # قيم بتشير لنفسها (ق=[]؛ ضيف(ق، ق)) تتعرض بـ «...» بدل
+        # تداخل لا نهائي يوقع المفسر برسالة مضللة
+        if _seen is None:
+            _seen = set()
+        if id(v) in _seen:
+            return "..."
+        _seen = _seen | {id(v)}
+        if isinstance(v, list):
+            return "[" + "، ".join(to_text(x, _seen) for x in v) + "]"
+        if isinstance(v, dict):
+            return "{" + "، ".join(
+                f"{to_text(k, _seen)}: {to_text(val, _seen)}"
+                for k, val in v.items()) + "}"
+        inner = "، ".join(f"{k}: {to_text(val, _seen)}"
+                           for k, val in v.fields.items())
+        return f"<{v.cls.name} {inner}>"
     if type(v).__name__ == "SahlFunction":
         return f"<دالة {v.name}>"
-    if type(v).__name__ == "SahlInstance":
-        inner = "، ".join(f"{k}: {to_text(val)}" for k, val in v.fields.items())
-        return f"<{v.cls.name} {inner}>"
     if type(v).__name__ == "SahlClass":
         return f"<صنف {v.name}>"
     if type(v).__name__ == "SahlWebSocket":
@@ -77,8 +88,9 @@ class SahlChannel:
         if capacity is None:
             capacity = 0
         if not isinstance(capacity, (int, float)) or isinstance(capacity, bool) \
-                or capacity < 0:
-            raise SahlError("سعة القناة لازم تكون رقم صفر أو أكتر")
+                or capacity < 0 or (isinstance(capacity, float)
+                                    and not capacity.is_integer()):
+            raise SahlError("سعة القناة لازم تكون رقم صحيح صفر أو أكتر")
         self.capacity = int(capacity)
         self._queue = queue.Queue(maxsize=self.capacity)
         self._closed = threading.Event()
@@ -89,25 +101,31 @@ class SahlChannel:
         return self._closed.is_set()
 
     def send(self, value, line=None, cancel_check=None):
+        # فحص الإغلاق والإدخال تحت نفس القفل اللي بيقفل: قيمة
+        # ماتدخلش القناة بعد ما اتقفلت مهما كان توقيت الخيوط
         while True:
-            if self.closed:
-                raise SahlError("القناة مقفولة — ماينفعش تبعت عليها", line)
             if cancel_check:
                 cancel_check(line)
-            try:
-                self._queue.put(value, timeout=0.005)
-                return value
-            except queue.Full:
-                continue
+            with self._lock:
+                if self.closed:
+                    raise SahlError(
+                        "القناة مقفولة — ماينفعش تبعت عليها", line)
+                try:
+                    self._queue.put_nowait(value)
+                    return value
+                except queue.Full:
+                    pass
+            time.sleep(0.002)
 
     def try_send(self, value, line=None):
-        if self.closed:
-            raise SahlError("القناة مقفولة — ماينفعش تبعت عليها", line)
-        try:
-            self._queue.put_nowait(value)
-            return True
-        except queue.Full:
-            return False
+        with self._lock:
+            if self.closed:
+                raise SahlError("القناة مقفولة — ماينفعش تبعت عليها", line)
+            try:
+                self._queue.put_nowait(value)
+                return True
+            except queue.Full:
+                return False
 
     def receive(self, line=None, cancel_check=None):
         """يستنى قيمة؛ قناة مقفولة وفاضية ترجع فاضي (None)."""
@@ -140,13 +158,24 @@ class SahlChannel:
 
 
 class SahlEmitter:
-    """باث التدفق: باث(قيمة) أو باث.ابث(قيمة) جوه مُنتج تدفق."""
+    """باث التدفق: باث(قيمة) أو باث.ابث(قيمة) جوه مُنتج تدفق.
+
+    الباث صالح طول ما الجمع شغال بس: لو المنتج خزّنه وناداه بعد
+    ما اجمع خلصت، ده خطأ عربي واضح مش توصيل صامت للجامع القديم."""
 
     def __init__(self, emit):
         self._emit = emit
+        self._active = True
 
     def emit(self, value, line=None):
+        if not self._active:
+            raise SahlError(
+                "«ابث» بتشتغل جوه منتج تدفق أثناء الجمع بس — "
+                "الجمع ده خلص خلاص", line)
         return self._emit(value, line)
+
+    def close(self):
+        self._active = False
 
 
 class SahlFlow:
@@ -211,6 +240,7 @@ class SahlFlow:
             if wait is not None:
                 wait(result, line)
         finally:
+            emitter.close()
             if on_emit is not None:
                 on_emit(None)
         return count
@@ -232,7 +262,7 @@ class SahlFlow:
         return out
 
 
-def make_builtins(out, after, background, call_value=None):
+def make_builtins(out, after, background, call_value=None, i18n_state=None):
     """يبني قاموس الدوال المدمجة؛ after/background من المفسر (خيوط)."""
     def b_len(a, line):
         check_arity(a, 1, "طول", line)
@@ -1099,6 +1129,243 @@ def make_builtins(out, after, background, call_value=None):
         "شارك_ملف": b_noop("مشاركة ملف"),
     })
 
+    # ---- محرك ألعاب 2D (wave6) — المفسر: لوحة رمزية ----
+    # نفس دلالات SahlGame على أندرويد من غير سطح حقيقي: اللوحة
+    # قاموس بحالة (أبعاد/إطارات/رسمات مسجلة/إيقاف)، عند_رسم
+    # بيسجل الدالة ويناديها إطاراً رمزياً واحداً بفرق 1/60 عشان
+    # منطق اللعبة يتنفذ ويتفحص، وخطوة_لعبة بتنادي إطارات حتمية
+    # إضافية، ومحاكاة_لمس بتنادي عند_لمس. الرسم بره عند_رسم خطأ
+    # عربي زي الـAPK بالضبط. الصوت تسجيل رمزي (مفيش سماعة هنا).
+    _game_current = []
+
+    def _game_arity(a, lo, hi, name, line):
+        if not lo <= len(a) <= hi:
+            want = str(lo) if lo == hi else f"{lo}..{hi}"
+            raise SahlError(
+                f"الدالة «{name}» بتاخد {want} قيمة، جالها {len(a)}", line)
+
+    def _is_board(v):
+        return isinstance(v, dict) and bool(v.get("__game"))
+
+    def _board(a, name, line):
+        if not a or not _is_board(a[0]):
+            raise SahlError(
+                f"«{name}» محتاجة لوحة من لوحة_لعبة(...) أول قيمة", line)
+        return a[0]
+
+    def _call_cb(fn, args, line):
+        # دالة رد بمعاملات أقل من اللي بنبعته (دالة(فرق) بس مثلاً)
+        # بتاخد أول معاملاتها — زي Java اللي بيقرأ args[i] بس.
+        params = getattr(fn, "params", None)
+        if params is not None and len(args) > len(params):
+            args = args[:len(params)]
+        if call_value is not None:
+            return call_value(fn, args, line)
+        return ("__sahl_call__", fn, args, line)
+
+    def _game_frame(board, dt, line):
+        board["__elapsed"] = board.get("__elapsed", 0) + dt
+        board["__frames"] = board.get("__frames", 0) + 1
+        fn = board.get("__draw_fn")
+        if fn is None:
+            return True
+        _game_current.append(board)
+        try:
+            _call_cb(fn, [dt, board["__elapsed"]], line)
+        finally:
+            _game_current.pop()
+        return True
+
+    def b_game_canvas(a, line):
+        _game_arity(a, 0, 2, "لوحة_لعبة", line)
+        height = a[0] if a and isinstance(a[0], (int, float)) \
+            and not isinstance(a[0], bool) else 440
+        return {"__game": True, "__width": 360,
+                "__height": max(120, int(height)),
+                "__bg": to_text(a[1]) if len(a) > 1 else "#FBFBF9",
+                "__draws": [], "__frames": 0, "__elapsed": 0,
+                "__paused": False, "__closed": False,
+                "__draw_fn": None, "__touch_fn": None,
+                "__sprites": [], "__beeps": []}
+
+    def b_on_draw(a, line):
+        _game_arity(a, 2, 2, "عند_رسم", line)
+        board = _board(a, "عند_رسم", line)
+        board["__draw_fn"] = a[1]
+        if not board["__paused"] and not board["__closed"]:
+            _game_frame(board, 1 / 60, line)  # إطار رمزي واحد
+        return True
+
+    def b_on_touch(a, line):
+        _game_arity(a, 2, 2, "عند_لمس", line)
+        _board(a, "عند_لمس", line)["__touch_fn"] = a[1]
+        return True
+
+    def b_game_step(a, line):
+        _game_arity(a, 1, 2, "خطوة_لعبة", line)
+        board = _board(a, "خطوة_لعبة", line)
+        if board["__closed"]:
+            return False
+        dt = a[1] if len(a) > 1 and isinstance(a[1], (int, float)) \
+            else 1 / 60
+        return _game_frame(board, dt, line)
+
+    def b_sim_touch(a, line):
+        _game_arity(a, 3, 4, "محاكاة_لمس", line)
+        board = _board(a, "محاكاة_لمس", line)
+        fn = board.get("__touch_fn")
+        if fn is None:
+            return False
+        _call_cb(fn, [a[1], a[2],
+                      to_text(a[3]) if len(a) > 3 else "نزول"], line)
+        return True
+
+    def _draw(name, lo, hi):
+        def f(a, line):
+            _game_arity(a, lo, hi, name, line)
+            if not _game_current:
+                raise SahlError(
+                    f"«{name}» بتشتغل جوه عند_رسم بس: "
+                    f"عند_رسم(لوحة، دالة(فرق) {{ {name}(...) }})", line)
+            _game_current[-1]["__draws"].append((name, list(a)))
+            return True
+        return f
+
+    def b_beep(a, line):
+        _game_arity(a, 0, 2, "صوت_لعبة", line)
+        freq = a[0] if a and isinstance(a[0], (int, float)) else 880
+        ms = a[1] if len(a) > 1 and isinstance(a[1], (int, float)) else 120
+        freq = max(50, min(4000, freq))
+        ms = max(20, min(1000, ms))
+        if _game_current:
+            _game_current[-1]["__beeps"].append((freq, ms))
+        print(f"[صوت لعبة: {to_text(freq)}Hz لمدة {to_text(ms)}ms]",
+              file=out)
+        return True
+
+    def _num(v, name, line):
+        if not isinstance(v, (int, float)) or isinstance(v, bool):
+            raise SahlError(f"«{name}» بتاخد أرقام بس، جالها {to_text(v)}",
+                            line)
+        return float(v)
+
+    def b_circles(a, line):
+        _game_arity(a, 6, 6, "تصادم_دائرتين", line)
+        x1, y1, r1, x2, y2, r2 = [_num(v, "تصادم_دائرتين", line)
+                                   for v in a]
+        return (x1 - x2) ** 2 + (y1 - y2) ** 2 <= (abs(r1) + abs(r2)) ** 2
+
+    def b_rects(a, line):
+        _game_arity(a, 8, 8, "تصادم_مستطيلين", line)
+        x1, y1, w1, h1, x2, y2, w2, h2 = [
+            _num(v, "تصادم_مستطيلين", line) for v in a]
+        return (x1 < x2 + w2 and x1 + w1 > x2
+                and y1 < y2 + h2 and y1 + h1 > y2)
+
+    def b_point_rect(a, line):
+        _game_arity(a, 6, 6, "نقطة_داخل_مستطيل", line)
+        x, y, rx, ry, w, h = [_num(v, "نقطة_داخل_مستطيل", line)
+                               for v in a]
+        return rx <= x <= rx + w and ry <= y <= ry + h
+
+    def b_point_circle(a, line):
+        _game_arity(a, 5, 5, "نقطة_داخل_دائرة", line)
+        x, y, cx, cy, r = [_num(v, "نقطة_داخل_دائرة", line) for v in a]
+        return (x - cx) ** 2 + (y - cy) ** 2 <= abs(r) ** 2
+
+    def b_distance(a, line):
+        _game_arity(a, 4, 4, "مسافة_بين", line)
+        x1, y1, x2, y2 = [_num(v, "مسافة_بين", line) for v in a]
+        d = ((x1 - x2) ** 2 + (y1 - y2) ** 2) ** 0.5
+        return int(d) if d == int(d) else d
+
+    builtins.update({
+        "لوحة_لعبة": b_game_canvas, "game_canvas": b_game_canvas,
+        "عند_رسم": b_on_draw, "on_game_draw": b_on_draw,
+        "عند_لمس": b_on_touch, "on_game_touch": b_on_touch,
+        "رسم_خلفية": _draw("رسم_خلفية", 0, 1),
+        "draw_background": _draw("رسم_خلفية", 0, 1),
+        "مسح_لوحة": _draw("رسم_خلفية", 0, 1),
+        "رسم_دائرة": _draw("رسم_دائرة", 3, 4),
+        "draw_circle": _draw("رسم_دائرة", 3, 4),
+        "رسم_حلقة": _draw("رسم_حلقة", 3, 5),
+        "draw_ring": _draw("رسم_حلقة", 3, 5),
+        "رسم_مستطيل": _draw("رسم_مستطيل", 4, 6),
+        "draw_rect": _draw("رسم_مستطيل", 4, 6),
+        "رسم_خط": _draw("رسم_خط", 4, 6),
+        "draw_line": _draw("رسم_خط", 4, 6),
+        "رسم_نص": _draw("رسم_نص", 3, 5),
+        "draw_text": _draw("رسم_نص", 3, 5),
+        "رسم_نجمة": _draw("رسم_نجمة", 3, 5),
+        "draw_star": _draw("رسم_نجمة", 3, 5),
+        "رسم_مثلث": _draw("رسم_مثلث", 3, 4),
+        "draw_triangle": _draw("رسم_مثلث", 3, 4),
+        "رسم_شكل": _draw("رسم_شكل", 4, 5),
+        "draw_shape": _draw("رسم_شكل", 4, 5),
+        "رسم_صورة": _draw("رسم_صورة", 3, 5),
+        "draw_sprite": _draw("رسم_صورة", 3, 5),
+        "حمل_صورة_لعبة": lambda a, line: (
+            _game_arity(a, 2, 2, "حمل_صورة_لعبة", line),
+            _board(a, "حمل_صورة_لعبة", line)["__sprites"].append(
+                to_text(a[1])),
+            False)[-1],  # المفسر مفيهوش assets: التحميل الحقيقي في APK
+        "load_sprite": lambda a, line: False,
+        "اوقف_لعبة": lambda a, line: (
+            _board(a, "اوقف_لعبة", line).__setitem__("__paused", True)
+            or True),
+        "pause_game": lambda a, line: (
+            _board(a, "pause_game", line).__setitem__("__paused", True)
+            or True),
+        "شغل_لعبة": lambda a, line: (
+            _board(a, "شغل_لعبة", line).__setitem__("__paused", False)
+            or True),
+        "استأنف_لعبة": lambda a, line: (
+            _board(a, "استأنف_لعبة", line).__setitem__("__paused", False)
+            or True),
+        "resume_game": lambda a, line: (
+            _board(a, "resume_game", line).__setitem__("__paused", False)
+            or True),
+        "هل_لعبة_شغالة": lambda a, line: (
+            not _board(a, "هل_لعبة_شغالة", line)["__paused"]
+            and not _board(a, "هل_لعبة_شغالة", line)["__closed"]),
+        "game_running": lambda a, line: (
+            not _board(a, "game_running", line)["__paused"]
+            and not _board(a, "game_running", line)["__closed"]),
+        "هل_لعبة_موقوفة": lambda a, line: (
+            _board(a, "هل_لعبة_موقوفة", line)["__paused"]
+            or _board(a, "هل_لعبة_موقوفة", line)["__closed"]),
+        "game_paused": lambda a, line: (
+            _board(a, "game_paused", line)["__paused"]
+            or _board(a, "game_paused", line)["__closed"]),
+        "اقفل_لعبة": lambda a, line: (
+            _board(a, "اقفل_لعبة", line).__setitem__("__closed", True)
+            or True),
+        "close_game": lambda a, line: (
+            _board(a, "close_game", line).__setitem__("__closed", True)
+            or True),
+        "عرض_لوحة": lambda a, line: _board(a, "عرض_لوحة", line)["__width"],
+        "board_width": lambda a, line: _board(
+            a, "board_width", line)["__width"],
+        "ارتفاع_لوحة": lambda a, line: _board(
+            a, "ارتفاع_لوحة", line)["__height"],
+        "board_height": lambda a, line: _board(
+            a, "board_height", line)["__height"],
+        "معدل_اطارات": lambda a, line: (
+            _board(a, "معدل_اطارات", line), 60)[-1],
+        "معدل_إطارات": lambda a, line: (
+            _board(a, "معدل_إطارات", line), 60)[-1],
+        "game_fps": lambda a, line: (_board(a, "game_fps", line), 60)[-1],
+        "خطوة_لعبة": b_game_step, "game_step": b_game_step,
+        "محاكاة_لمس": b_sim_touch, "simulate_touch": b_sim_touch,
+        "صوت_لعبة": b_beep, "صفارة_لعبة": b_beep, "game_beep": b_beep,
+        "تصادم_دائرتين": b_circles, "circles_collide": b_circles,
+        "تصادم_مستطيلين": b_rects, "rects_collide": b_rects,
+        "نقطة_داخل_مستطيل": b_point_rect, "point_in_rect": b_point_rect,
+        "نقطة_داخل_دائرة": b_point_circle,
+        "point_in_circle": b_point_circle,
+        "مسافة_بين": b_distance, "distance_between": b_distance,
+    })
+
     def b_channel(a, line):
         if len(a) > 1:
             raise SahlError("«قناة» بتاخد سعة اختيارية واحدة: قناة() أو قناة(2)", line)
@@ -1107,5 +1374,78 @@ def make_builtins(out, after, background, call_value=None):
         "قناة": b_channel, "channel": b_channel,
         "تدفق_من": lambda a, line: SahlFlow(items=a[0] if a else []),
         "flow_of": lambda a, line: SahlFlow(items=a[0] if a else []),
+    })
+    # ---- موقع GPS + ترجمة (موجة 6) — المفسر بصراحة ----
+    # المفسر مفيهوش GPS: موقعي بينادي دالة الرد بقاموس فشل صريح
+    # (نفس شكل فشل الـAPK) بدل إحداثيات مخترعة. الترجمة بتشتغل
+    # فعلاً من locales في sahl.json (المفسر بيملأ i18n_state من
+    # إعدادات المشروع) بنفس سلسلة الاحتياط بتاعة الـAPK.
+    _i18n = i18n_state if i18n_state is not None else {
+        "config": None, "current": None}
+
+    def _is_fn(v):
+        return type(v).__name__ == "SahlFunction" or (
+            isinstance(v, tuple) and bool(v) and v[0] == "builtin")
+
+    def b_my_location(a, line):
+        if not 1 <= len(a) <= 2 or not _is_fn(a[0]):
+            raise SahlError(
+                "«موقعي» بتاخد دالة رد: موقعي(دالة(موقع) { ... })", line)
+        result = {"ناجح": False, "ok": False, "سبب": "مفسر",
+                  "reason": "interpreter",
+                  "خطأ": "المفسر مفيهوش GPS — موقعي الحقيقي بيشتغل "
+                         "في الـAPK على الهاتف بإذن الموقع",
+                  "error": "no GPS in the interpreter"}
+        return ("__sahl_call__", a[0], [result], line)
+
+    def b_recenter(a, line):
+        if not 3 <= len(a) <= 4:
+            raise SahlError(
+                "«مركز_خريطة» بتاخد خريطة وخط عرض وخط طول وتكبير اختياري",
+                line)
+        if isinstance(a[0], dict) and "__map" in a[0]:
+            a[0]["__map"] = [a[1], a[2], a[3] if len(a) > 3 else 15]
+            return True
+        return False
+
+    def b_tr(a, line):
+        if not 1 <= len(a) <= 2:
+            raise SahlError(
+                "«ترجمة» بتاخد مفتاح وقيم اختيارية: ترجمة(\"عنوان\")", line)
+        from .i18n import translate
+        cfg = _i18n.get("config")
+        current = _i18n.get("current") or (
+            cfg["default"] if cfg else "ar")
+        args = a[1] if len(a) > 1 else None
+        if isinstance(args, list):
+            args = {str(i): v for i, v in enumerate(args)}
+        return translate(cfg, current, to_text(a[0]), args)
+
+    def b_set_locale(a, line):
+        if len(a) != 1:
+            raise SahlError("«بدل_اللغة» بتاخد كود لغة واحد: بدل_اللغة(\"en\")",
+                            line)
+        code = to_text(a[0]).strip()
+        cfg = _i18n.get("config")
+        if cfg and code not in cfg["locales"]:
+            return False
+        _i18n["current"] = code
+        return code
+
+    def b_locale(a, line):
+        cfg = _i18n.get("config")
+        return _i18n.get("current") or (cfg["default"] if cfg else "ar")
+
+    builtins.update({
+        "موقعي": b_my_location, "my_location": b_my_location,
+        "تابع_موقعي": b_my_location, "watch_location": b_my_location,
+        "اوقف_الموقع": lambda a, line: True,
+        "stop_location": lambda a, line: True,
+        "اذن_الموقع": lambda a, line: "لا",
+        "location_permission": lambda a, line: "لا",
+        "مركز_خريطة": b_recenter, "recenter_map": b_recenter,
+        "ترجمة": b_tr, "translate": b_tr,
+        "بدل_اللغة": b_set_locale, "set_locale": b_set_locale,
+        "اللغة_الحالية": b_locale, "current_locale": b_locale,
     })
     return builtins

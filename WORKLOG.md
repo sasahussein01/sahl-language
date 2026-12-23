@@ -92,3 +92,6 @@ Grammar EBNF 505 lines, SPEC 1.0 complete, 13 release R8 builds, APK auditor, SB
 
 ## 03:15 wave6 started
 Game engine canvas, GPS+i18n+hardening, emulator proof round2, mutation/property/stress quality.
+
+## 03:40 wave6 game engine done
+SurfaceView 60fps canvas, draw/touch/collision/sound/lifecycle, StarCatcher2 APK 201KB. +10 tests.
