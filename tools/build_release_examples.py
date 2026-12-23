@@ -4,8 +4,11 @@
     SAHL_KEYSTORE_PASSWORD=<redacted> \\
         python3 tools/build_release_examples.py [--only Noor,Showcase]
 
-المفتاح مفتاح اختبار للتدقيق بس (build/audit-test.keystore، مش للنشر):
-بيتولد أول مرة وبيتعاد استخدامه، وكلمة سره من البيئة بس.
+المفتاح مفتاح اختبار تدقيق واحد لكل نسخ release
+(build/sahl-audit-test.keystore، alias: sahl-audit-test،
+كلمة سره الموثقة علناً: sahl-audit-test — مش سر ومش مفتاح نشر أبداً؛
+النشر الحقيقي بمفتاح المالك الخاص وكلمته من البيئة بس).
+بيتولد أول مرة وبيتعاد استخدامه عشان كل release بتوقيع واحد.
 المخرجات: dist/release/<Name>-release.apk + تقرير JSON جنب كل APK،
 وجدول docs/release-sizes.md (حجم dist الحالي مقابل release وdex قبل/بعد R8).
 
@@ -49,7 +52,7 @@ def kb(n):
     return f"{n / 1024:.0f} KB" if n is not None else "—"
 
 
-def write_sizes_doc(rows, sizes_doc, keystore="build/audit-test.keystore"):
+def write_sizes_doc(rows, sizes_doc, keystore="build/sahl-audit-test.keystore"):
         lines = [
             "# أحجام إصدارات سهل — Release sizes",
             "",
@@ -78,8 +81,8 @@ def write_sizes_doc(rows, sizes_doc, keystore="build/audit-test.keystore"):
         lines += [
             "",
             f"المجموع: dist ‏{kb(total_dist)} -> release ‏{kb(total_rel)} "
-            f"(تغير {100 * (total_rel / total_dist - 1):+.0f}٪ مقابل dist "
-            "الأقدم؛ أثر R8 نفسه في عمودي dex). كل release: "
+            f"(تغير {100 * (total_rel / total_dist - 1):+.0f}٪؛ البناءان "
+            "من نفس كود 1.0.0 في إعادة بناء موحدة موجة 9). كل release: "
             f"minSdk {rows[0]['min_sdk']}، targetSdk {rows[0]['target_sdk']}، "
             "debuggable=false، موقّع ومتحقق منه بـapksigner، "
             "ومشاكل تدقيق: " +
@@ -96,11 +99,16 @@ def write_sizes_doc(rows, sizes_doc, keystore="build/audit-test.keystore"):
             "الحزمة الافتراضية `com.mostafa.sahlapp` في البناءين، فمينفعش "
             "يتثبتوا مع بعض على جهاز واحد؛ المشاريع بـ`sahl.json` ليها "
             "حزمها الخاصة.",
-            "- حجم dist الحالي مش دايماً من نفس كود اليوم (بعضه أقدم من "
-            "موجات 1.0)، فالتوفير مقارنة تقريبية؛ عمودا dex قبل/بعد R8 "
-            "من نفس البناء وهما المقارنة الدقيقة لأثر R8.",
-            "- مفتاح الاختبار للتدقيق المحلي بس؛ النشر الحقيقي بمفتاح "
-            "المالك (`sahlc.py release --keystore ...`).",
+            "- dist وrelease اتبنوا في إعادة بناء موحدة واحدة من نفس "
+            "كود 1.0.0 (بعد إصلاح موسيقى سهل): dist بأداة "
+            "`tools/build_dist_examples.py` وتوقيع debug، وrelease هنا "
+            "بـR8 وتوقيع مفتاح اختبار التدقيق الواحد.",
+            "- مفتاح اختبار التدقيق الواحد لكل release: "
+            "`build/sahl-audit-test.keystore`، alias `sahl-audit-test`، "
+            "كلمة سره موثقة علناً (`sahl-audit-test`) لأنها مش سر — "
+            "للتدقيق المحلي بس ومش للنشر أبداً؛ النشر الحقيقي بمفتاح "
+            "المالك الخاص (`sahlc.py release --keystore ...` وكلمته "
+            "من البيئة بس).",
             "",
         ]
         with open(sizes_doc, "w", encoding="utf-8") as f:
@@ -113,7 +121,7 @@ def main(argv=None):
                     help="أسماء مفصولة بفواصل (افتراضي: الكل)")
     ap.add_argument("--out-dir", default=os.path.join(ROOT, "dist", "release"))
     ap.add_argument("--keystore",
-                    default=os.path.join(ROOT, "build", "audit-test.keystore"))
+                    default=os.path.join(ROOT, "build", "sahl-audit-test.keystore"))
     ap.add_argument("--sizes-doc",
                     default=os.path.join(ROOT, "docs", "release-sizes.md"))
     ap.add_argument("--sizes-only", action="store_true",
@@ -165,8 +173,8 @@ def main(argv=None):
         try:
             report = build_release(
                 os.path.join(ROOT, source), out,
-                keystore=args.keystore, alias="sahl-test",
-                dname="CN=Sahl Test, O=Mostafa, C=EG")
+                keystore=args.keystore, alias="sahl-audit-test",
+                dname="CN=Sahl Audit Test, O=Mostafa, C=EG")
         except Exception as e:  # noqa: BLE001 - تقرير صريح لكل فشل
             failures.append((name, str(e)))
             print(f"فشل {name}: {e}", file=sys.stderr)

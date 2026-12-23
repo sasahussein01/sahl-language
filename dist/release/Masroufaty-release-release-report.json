@@ -7,19 +7,19 @@
   "release": true,
   "debuggable": false,
   "apk": "/home/hatch/workspace/new-language/dist/release/Masroufaty-release.apk",
-  "apk_size_bytes": 148103,
-  "keystore": "/home/hatch/workspace/new-language/build/audit-test-1.0.keystore",
-  "keystore_generated": true,
-  "alias": "sahl-test",
-  "signer_cert_sha256": "f36cc59d5966da9682e70506d7938490738a40b0ea004f3344d5ae56173b384d",
+  "apk_size_bytes": 78471,
+  "keystore": "/home/hatch/workspace/new-language/build/sahl-audit-test.keystore",
+  "keystore_generated": false,
+  "alias": "sahl-audit-test",
+  "signer_cert_sha256": "fc4a1de048ea3045fa0a1d8f1b52b88e03f47d0e1df134f329a16f51849f7f35",
   "signature_verified": true,
   "minify": {
     "requested": true,
     "tool": "r8",
     "r8_jar": "/home/hatch/workspace/new-language/.toolchain/r8-9.6.3.jar",
     "note": null,
-    "dex_bytes_before": 469084,
-    "dex_bytes_after": 136676
+    "dex_bytes_before": 474432,
+    "dex_bytes_after": 140988
   },
   "aab": {
     "requested": false,
@@ -27,15 +27,15 @@
     "note": null
   },
   "entries": {
-    "total_bytes": 148103,
-    "dex_bytes": 136676,
+    "total_bytes": 78471,
+    "dex_bytes": 66554,
     "resources_bytes": 1981,
     "assets_bytes": 0,
     "largest_entries": [
       {
         "name": "classes.dex",
-        "size_bytes": 136676,
-        "compressed_bytes": 136676
+        "size_bytes": 140988,
+        "compressed_bytes": 66554
       },
       {
         "name": "AndroidManifest.xml",
@@ -43,9 +43,9 @@
         "compressed_bytes": 1289
       },
       {
-        "name": "META-INF/SAHL-TES.RSA",
-        "size_bytes": 1209,
-        "compressed_bytes": 1068
+        "name": "META-INF/SAHL-AUD.RSA",
+        "size_bytes": 1225,
+        "compressed_bytes": 1071
       },
       {
         "name": "resources.arsc",
@@ -58,14 +58,14 @@
         "compressed_bytes": 473
       },
       {
-        "name": "META-INF/SAHL-TES.SF",
+        "name": "META-INF/SAHL-AUD.SF",
         "size_bytes": 734,
-        "compressed_bytes": 473
+        "compressed_bytes": 471
       },
       {
         "name": "META-INF/MANIFEST.MF",
         "size_bytes": 607,
-        "compressed_bytes": 391
+        "compressed_bytes": 392
       },
       {
         "name": "res/xml/sahl_data_extraction_rules.xml",
@@ -90,6 +90,6 @@
     "pages": 0,
     "icons": 8
   },
-  "duration_ms": 112095,
-  "built_at": "2026-12-23T03:25:39"
+  "duration_ms": 224672,
+  "built_at": "2026-12-23T05:45:16"
 }

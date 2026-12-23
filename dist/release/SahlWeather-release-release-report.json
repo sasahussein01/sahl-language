@@ -7,19 +7,19 @@
   "release": true,
   "debuggable": false,
   "apk": "/home/hatch/workspace/new-language/dist/release/SahlWeather-release.apk",
-  "apk_size_bytes": 193419,
-  "keystore": "/home/hatch/workspace/new-language/build/audit-test-1.0.keystore",
+  "apk_size_bytes": 111499,
+  "keystore": "/home/hatch/workspace/new-language/build/sahl-audit-test.keystore",
   "keystore_generated": false,
-  "alias": "sahl-test",
-  "signer_cert_sha256": "f36cc59d5966da9682e70506d7938490738a40b0ea004f3344d5ae56173b384d",
+  "alias": "sahl-audit-test",
+  "signer_cert_sha256": "fc4a1de048ea3045fa0a1d8f1b52b88e03f47d0e1df134f329a16f51849f7f35",
   "signature_verified": true,
   "minify": {
     "requested": true,
     "tool": "r8",
     "r8_jar": "/home/hatch/workspace/new-language/.toolchain/r8-9.6.3.jar",
     "note": null,
-    "dex_bytes_before": 480080,
-    "dex_bytes_after": 159840
+    "dex_bytes_before": 485608,
+    "dex_bytes_after": 164308
   },
   "aab": {
     "requested": false,
@@ -27,15 +27,15 @@
     "note": null
   },
   "entries": {
-    "total_bytes": 193419,
-    "dex_bytes": 159840,
+    "total_bytes": 111499,
+    "dex_bytes": 78350,
     "resources_bytes": 22119,
     "assets_bytes": 0,
     "largest_entries": [
       {
         "name": "classes.dex",
-        "size_bytes": 159840,
-        "compressed_bytes": 159840
+        "size_bytes": 164308,
+        "compressed_bytes": 78350
       },
       {
         "name": "res/mipmap-xxxhdpi-v4/ic_launcher.png",
@@ -58,19 +58,19 @@
         "compressed_bytes": 1376
       },
       {
-        "name": "META-INF/SAHL-TES.RSA",
-        "size_bytes": 1209,
-        "compressed_bytes": 1070
+        "name": "META-INF/SAHL-AUD.RSA",
+        "size_bytes": 1225,
+        "compressed_bytes": 1073
       },
       {
-        "name": "META-INF/SAHL-TES.SF",
+        "name": "META-INF/SAHL-AUD.SF",
         "size_bytes": 1072,
         "compressed_bytes": 620
       },
       {
         "name": "META-INF/MANIFEST.MF",
         "size_bytes": 945,
-        "compressed_bytes": 504
+        "compressed_bytes": 507
       },
       {
         "name": "res/drawable/ic_launcher.xml",
@@ -98,6 +98,6 @@
     "pages": 3,
     "icons": 4
   },
-  "duration_ms": 68788,
-  "built_at": "2026-12-23T03:47:18"
+  "duration_ms": 221405,
+  "built_at": "2026-12-23T05:48:59"
 }

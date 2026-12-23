@@ -56,7 +56,7 @@
 | تنقل بمعاملات مكتوبة ورسوم بتسميات | شغال | فحص نوع وناقص/زائد، واستعادة مع مكدس الرجوع |
 | نتيجة ومناطق زمنية وإطار اختبار | شغال | `نتيجة_نجاح/حول_نتيجة/حاول_نتيجة`، IANA في وقت، `تأكد/اختبار/ملخص_اختبارات` |
 | انعكاس وتسلسل وتحقق بالتعليقات | شغال | `حقول_صنف/احصل_عضو/نادي_عضو`، `الى_قاموس/من_قاموس` متداخل، `@تحقق` و`أخطاء_تحقق` |
-| استوديو IDE (إكمال/تشخيص/شجرة/ترمينال) | جزئي | APK ‏193KB فحص dex؛ مش متجرب على هاتف حقيقي في صورته الجديدة |
+| استوديو IDE (إكمال/تشخيص/شجرة/ترمينال) | جزئي | APK ‏225KB فحص dex؛ مش متجرب على هاتف حقيقي في صورته الجديدة |
 | تحقق محاكي موجة 7 | جزئي | 7 تطبيقات اتثبتت واتصورت، 6 تمام وموسيقى سهل انهارت عند الفتح — إصلاحها موجة 8 (`docs/emulator-proof.md`) |
 
 ## الويب والمتصفح — شغال
@@ -155,22 +155,22 @@ Actions، محرر وترمينال كمكونات داخل التطبيقات،
 
 | المثال | بيُثبت | APK/حالة |
 |---|---|---|
-| `examples/pro_app.sahl` سهل برو | واجهة وصلاحيات وإشعارات وحفظ | `dist/SahlPro.apk` 62KB |
-| `examples/expenses.sahl` مصروفاتي | تطبيق كامل بملف واحد | `dist/Masroufaty.apk` 205KB |
-| `examples/bank` بنك سهل | تخزين آمن وبصمة حيوية | `dist/SahlBank.apk` 230KB |
-| `examples/music` موسيقى سهل | مشغل صوت وقوائم | `dist/SahlMusic.apk` 152KB؛ انهارت في محاكي موجة 7 وإصلاحها موجة 8 |
-| `examples/maps-app` خرائط سهل | خريطة وGPS وترجمة ar/en | `dist/SahlMaps.apk` 160KB، محاكي موجة 7 |
-| `examples/showcase` معرض سهل | حالة تفاعلية وقائمة معاد تدويرها وتنقل وألوان نظام | `dist/Showcase.apk` 181KB، release ‏74KB، محاكي |
-| `examples/browser` متصفح سهل | WebView كامل: تبويبات ومجموعات وسجل ومفضلة وتنزيلات وبحث | `dist/SahlBrowser.apk` 193KB، محاكي |
-| `examples/dev-studio` استوديو سهل برو | محرر وإكمال وتشخيص وترمينال وإعدادات | `dist/SahlDevStudio.apk` 193KB |
-| `examples/store` متجر سهل | منتجات وبحث وسلة وحوار شراء وإشعار | `dist/SahlStore.apk` 193KB |
-| `examples/files` ملفات سهل | ملفات وبحث واختر_ملف/صورة ومشاركة | `dist/SahlFiles.apk` 193KB |
-| `examples/game` صياد النجوم | لعبة 2D أشكال وتصادم ونقاط | `dist/SahlGame.apk` 197KB |
+| `examples/pro_app.sahl` سهل برو | واجهة وصلاحيات وإشعارات وحفظ | `dist/SahlPro.apk` 217KB |
+| `examples/expenses.sahl` مصروفاتي | تطبيق كامل بملف واحد | `dist/Masroufaty.apk` 221KB |
+| `examples/bank` بنك سهل | تخزين آمن وبصمة حيوية | `dist/SahlBank.apk` 245KB |
+| `examples/music` موسيقى سهل | مشغل صوت وقوائم | `dist/SahlMusic.apk` 245KB؛ انهارت في محاكي موجة 7 وإصلاحها موجة 8 |
+| `examples/maps-app` خرائط سهل | خريطة وGPS وترجمة ar/en | `dist/SahlMaps.apk` 257KB، محاكي موجة 7 |
+| `examples/showcase` معرض سهل | حالة تفاعلية وقائمة معاد تدويرها وتنقل وألوان نظام | `dist/Showcase.apk` 221KB، release ‏77KB، محاكي |
+| `examples/browser` متصفح سهل | WebView كامل: تبويبات ومجموعات وسجل ومفضلة وتنزيلات وبحث | `dist/SahlBrowser.apk` 245KB، محاكي |
+| `examples/dev-studio` استوديو سهل برو | محرر وإكمال وتشخيص وترمينال وإعدادات | `dist/SahlDevStudio.apk` 225KB |
+| `examples/store` متجر سهل | منتجات وبحث وسلة وحوار شراء وإشعار | `dist/SahlStore.apk` 245KB |
+| `examples/files` ملفات سهل | ملفات وبحث واختر_ملف/صورة ومشاركة | `dist/SahlFiles.apk` 245KB |
+| `examples/game` صياد النجوم | لعبة 2D أشكال وتصادم ونقاط | `dist/SahlGame.apk` 249KB |
 | `examples/game2` صياد النجوم 2 | محرك Canvas: SurfaceView وحلقة 60fps ولمس وسبرايت وتصادم وصوت | `examples/game2/build/StarCatcher2.apk` 206KB، محاكي موجة 7 |
-| `examples/weather-app` طقس سهل | Open-Meteo حقيقي وGPS ورسوم ساعة و7 أيام | `dist/SahlWeather.apk` 230KB |
-| `examples/notes-pro` ملاحظات برو | بحث ووسوم وتثبيت وحفظ آمن وPIN وبصمة | `dist/SahlNotesPro.apk` 234KB |
-| `examples/large-app` يومي | 9 صفحات: مصروفات ومهام وملاحظات وإحصائيات وتحليلات | `dist/Yawmy.apk` 267KB، محاكي |
-| `examples/ai-chat` نور | شاشة محادثة؛ ردود محلية وذكاء حقيقي اختياري بمفتاح | `dist/Noor.apk` 501KB |
+| `examples/weather-app` طقس سهل | Open-Meteo حقيقي وGPS ورسوم ساعة و7 أيام | `dist/SahlWeather.apk` 245KB |
+| `examples/notes-pro` ملاحظات برو | بحث ووسوم وتثبيت وحفظ آمن وPIN وبصمة | `dist/SahlNotesPro.apk` 249KB |
+| `examples/large-app` يومي | 9 صفحات: مصروفات ومهام وملاحظات وإحصائيات وتحليلات | `dist/Yawmy.apk` 249KB، محاكي |
+| `examples/ai-chat` نور | شاشة محادثة؛ ردود محلية وذكاء حقيقي اختياري بمفتاح | `dist/Noor.apk` 505KB |
 | `examples/lottie-proof` | Lottie رسمية 6.5.2 مربوطة من Maven (44 مكتبة) | APK ‏7.62MB، فحص dex بس |
 | `examples/androidx-proof` | CameraX وMedia3 وRoom وWorkManager (86 مكتبة) | APK ‏8.71MiB في build/، فحص dex/مانيفست/توقيع |
 | `examples/gecko-proof` | GeckoView ومتخفي معزول وWebExtension | APK ‏94.4MiB في build/، برهان بناء بس |

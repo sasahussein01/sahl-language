@@ -4,6 +4,7 @@
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import zipfile
@@ -171,7 +172,9 @@ def t_captured_local_promotion():
         'دالة عداد() { متغير العدد = 0 متغير عرض = نص_عرض("0") '
         'زر "زوّد" { العدد += 1 حدث(عرض, نص(العدد)) } }\n'
         'تطبيق "أ" { عداد() }')
-    assert java.count("private Object") == 3, java  # العدد + عرض حقول
+    # العدد + عرض حقول بس (مش locals)؛ عدّ الحقول مش كل private Object
+    # لأن دالة المكون ومساعد القناة بيطابقوا النص نفسه (موجة 9)
+    assert len(re.findall(r"private Object v_\w+;", java)) == 2, java
     assert "        Object v_" not in java, java     # مفيش locals ملتقطة
     assert java.count("= 0L;") >= 1
 

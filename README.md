@@ -7,9 +7,9 @@
 **لغة برمجة عربية مصرية بتبني تطبيقات أندرويد حقيقية (APK)**
 واجهة Material 3 هادية تلقائياً · أيقونات Material رسمية · حركة وLottie · صلاحيات وAPIs الهاتف بعمق
 
-[![Tests](https://img.shields.io/badge/tests-__TEST_COUNT__%20passing-2F6B45)](#)
-[![APK](https://img.shields.io/badge/Yawmy%20APK-267KB-2F6B45)](#)
-[![Studio](https://img.shields.io/badge/Sahl%20Dev%20Studio-193KB-2F6B45)](#)
+[![Tests](https://img.shields.io/badge/tests-1261%20passing-2F6B45)](#)
+[![APK](https://img.shields.io/badge/Yawmy%20APK-249KB-2F6B45)](#)
+[![Studio](https://img.shields.io/badge/Sahl%20Dev%20Studio-225KB-2F6B45)](#)
 [![Version](https://img.shields.io/badge/version-1.0.0-2F6B45)](#)
 
 </div>
@@ -26,9 +26,9 @@
 الإصدار `1.0.0` اتبنى على ثماني موجات موثقة في `CHANGELOG.md`
 و`WORKLOG.md`. اللي تحت ملخص النتيجة النهائية، مش وعود:
 
-- **__TEST_COUNT__ اختبار ناجح** (العدد النهائي يُستبدل بعد
-  التحقق الأخير؛ كان 787 عند نهاية موجة 2 وعدّى الألف في
-  موجة 4). سجل كامل من 0.2: `CHANGELOG.md`.
+- **1261 اختبار ناجح** في 38 مجموعة (العدد النهائي بعد
+  إعادة العدّ في موجة 9؛ كان 787 عند نهاية موجة 2 وعدّى
+  الألف في موجة 4). سجل كامل من 0.2: `CHANGELOG.md`.
 - **قلب لغة:** معاملات افتراضية ومسماة، أمان فراغ `?.` و`?:`،
   مدى `1..3`، تضمين نصي `"$اسم"`، عمليات مجموعات
   (`صفي/حول/اختزل/مرتبة`)، أصناف مختومة، امتدادات، تعليقات
@@ -86,29 +86,32 @@
 
 ### تطبيقات إثبات 1.0 — أحجام حقيقية من `dist/`
 
-الأحجام مقاسة من ملفات `dist/` الحالية (2026-12-23)، وكلها
-مكتوبة بسهل بس من غير Java/Kotlin في كود التطبيق. نسخ
-release بـR8 في `dist/release/` وتفاصيلها في
-`docs/release-sizes.md`.
+الأحجام مقاسة من ملفات `dist/` بعد إعادة بناء موحدة من كود
+1.0.0 نفسه (2026-12-23، موجة 9، بعد إصلاح موسيقى سهل)،
+بالكيلوبايت (1024 بايت) مقربة لأقرب رقم. كلها مكتوبة بسهل بس
+من غير Java/Kotlin في كود التطبيق (عدا استوديو سهل، Java
+يدوية فوق runtime سهل). نسخ release بـR8 لكلها عدا الاستوديو
+في `dist/release/` وتفاصيلها وأحجامها في `docs/release-sizes.md`.
 
 | التطبيق | المصدر | APK | بيُثبت |
 |---|---|---|---|
-| سهل برو | `examples/pro_app.sahl` | 62KB | واجهة وصلاحيات وإشعارات وحفظ |
-| مصروفاتي | `examples/expenses.sahl` | 205KB | تطبيق كامل بملف واحد وحفظ دائم |
-| استوديو سهل | `studio-src/` (Java) | 86KB | كتابة وتشغيل وتصدير من الموبايل |
-| بنك سهل | `examples/bank` | 230KB | تخزين آمن وبصمة حيوية |
-| موسيقى سهل | `examples/music` | 152KB | مشغل صوت وقوائم |
-| خرائط سهل | `examples/maps-app` | 160KB | خريطة وGPS وترجمة ar/en |
-| معرض سهل | `examples/showcase` | 181KB (release ‏74KB) | حالة تفاعلية وقائمة معاد تدويرها وتنقل |
-| متصفح سهل | `examples/browser` | 193KB | WebView كامل بتبويبات وسجل وتنزيلات |
-| استوديو سهل برو | `examples/dev-studio` | 193KB | محرر وترمينال وإكمال وتشخيص |
-| متجر سهل | `examples/store` | 193KB | منتجات وبحث وسلة وحوار شراء |
-| ملفات سهل | `examples/files` | 193KB | ملفات وبحث واختيار ومشاركة |
-| صياد النجوم | `examples/game` | 197KB | لعبة 2D أشكال وتصادم ونقاط |
-| طقس سهل | `examples/weather-app` | 230KB | Open-Meteo حقيقي وGPS ورسوم |
-| ملاحظات برو | `examples/notes-pro` | 234KB | بحث ووسوم وتثبيت وحفظ آمن |
-| يومي | `examples/large-app` | 267KB | 9 صفحات: مصروفات ومهام وملاحظات وتحليلات |
-| نور | `examples/ai-chat` | 501KB | محادثة ذكاء (ردود محلية؛ الحقيقي بمفتاحك) |
+| سهل برو | `examples/pro_app.sahl` | 217KB | واجهة وصلاحيات وإشعارات وحفظ |
+| مصروفاتي | `examples/expenses.sahl` | 221KB | تطبيق كامل بملف واحد وحفظ دائم |
+| استوديو سهل | `studio-src/` (Java) | 209KB | كتابة وتشغيل وتصدير من الموبايل |
+| بنك سهل | `examples/bank` | 245KB | تخزين آمن وبصمة حيوية |
+| موسيقى سهل | `examples/music` | 245KB | مشغل صوت وقوائم |
+| خرائط سهل | `examples/maps-app` | 257KB | خريطة وGPS وترجمة ar/en |
+| معرض سهل | `examples/showcase` | 221KB (release ‏77KB) | حالة تفاعلية وقائمة معاد تدويرها وتنقل |
+| متصفح سهل | `examples/browser` | 245KB | WebView كامل بتبويبات وسجل وتنزيلات |
+| استوديو سهل برو | `examples/dev-studio` | 225KB | محرر وترمينال وإكمال وتشخيص |
+| متجر سهل | `examples/store` | 245KB | منتجات وبحث وسلة وحوار شراء |
+| ملفات سهل | `examples/files` | 245KB | ملفات وبحث واختيار ومشاركة |
+| صياد النجوم | `examples/game` | 249KB | لعبة 2D أشكال وتصادم ونقاط |
+| صياد النجوم 2 | `examples/game2` | 253KB | محرك Canvas 60fps ولمس وتصادم وصوت |
+| طقس سهل | `examples/weather-app` | 245KB | Open-Meteo حقيقي وGPS ورسوم |
+| ملاحظات برو | `examples/notes-pro` | 249KB | بحث ووسوم وتثبيت وحفظ آمن |
+| يومي | `examples/large-app` | 249KB | 9 صفحات: مصروفات ومهام وملاحظات وتحليلات |
+| نور | `examples/ai-chat` | 505KB | محادثة ذكاء (ردود محلية؛ الحقيقي بمفتاحك) |
 
 براهين بناء مش في `dist/` عشان حجمها: Lottie الرسمية
 7.62MB، AndroidX الأربعة 8.71MiB، وGeckoView حوالي 94MB —
@@ -223,7 +226,7 @@ python3 sahlc.py gallery                    # معرض مكونات
 عندك طريقتين، والاتنين شغالين:
 
 ### الطريقة الأولى: من موبايلك (استوديو سهل) — من غير كمبيوتر
-1. ثبّت **SahlStudio.apk** (86KB) أو **SahlDevStudio.apk** (193KB، محرر وترمينال وإكمال).
+1. ثبّت **SahlStudio.apk** (209KB) أو **SahlDevStudio.apk** (225KB، محرر وترمينال وإكمال).
 2. اكتب كودك في المحرر، أو اختار مثال جاهز.
 3. اضغط **تشغيل**: البرنامج بيشتغل فوراً في المعاينة والمخرجات.
 4. اضغط **بناء APK**: بيجهز مشروع فيه كودك وملف GitHub Actions.
@@ -280,7 +283,7 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
     }
 }
 ```
-المثال الكامل في `examples/pro_app.sahl` وبيتبني APK حجمه **62KB بس**.
+المثال الكامل في `examples/pro_app.sahl` وبيتبني APK حجمه **217KB** (release بـR8 ‏77KB).
 
 ## اللغة
 
@@ -320,7 +323,7 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
    مكتبة تشغيل `com.sahl.runtime` (واجهة M3 + APIs)، وبعدين أدوات
    أندرويد الرسمية تبني APK موقّع جاهز للتثبيت.
 4. الأداء: الكود المتحول Java أصلي بيشتغل على ART زي أي تطبيق،
-   والمكتبة صغيرة (APK كامل 62KB). أجزاء السرعة القصوى ليها جسر
+   والمكتبة صغيرة (APK كامل 217KB لأبسط مثال). أجزاء السرعة القصوى ليها جسر
    Native/JNI (`ناتيف("add", 20, 22)`) — بNDK كامل، ومن غيره
    freestanding من غير libc، وده معلن في `docs/native-security.md`.
 
@@ -376,8 +379,8 @@ classes, extensions, annotations, generics with bounds and variance,
 match expressions, structured concurrency with channels and flow, and
 a strict mode. Maven/AAR dependencies really link (transitive POM
 resolution, lockfile hashes, offline cache) with CameraX/Media3/Room/
-WorkManager bridges; proof APKs run 62–267KB without heavy
-dependencies (Noor 501KB with font/assets; official Lottie proof
+WorkManager bridges; proof APKs run 209–257KB without heavy
+dependencies (Noor 505KB with font/assets; official Lottie proof
 7.62MB). Tools include REPL, LSP, VS Code extension, interpreter
 debugger/profiler/coverage, local packages, R8 release signing with
 real AAB when bundletool is present, and an SBOM command. Honest

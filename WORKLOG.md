@@ -232,3 +232,26 @@ concurrency 65, wave8_lang 9, parity 13. Emulator NOT free
 (load 7.6, sibling rebuild javac running) so 3-app install
 skipped; dist APKs predate these fixes, uniform rebuild must
 include them. No git push.
+
+## 08:07 wave9 final uniform rebuild done
+Dist 17 APKs + release 16 R8 rebuilt uniformly from current
+1.0.0 code incl. music fix + differential wave9 fixes
+(tools/build_dist_examples.py new; SahlStudio rebuilt via same
+build_apk pipeline). One audit test keystore for ALL release:
+build/sahl-audit-test.keystore alias sahl-audit-test, documented
+non-secret password sahl-audit-test (docs/release-sizes.md);
+old audit/music test keystores + stale dist zips + duplicate
+dist/Showcase-release.apk removed. Release packaging bug fixed:
+dex/assets were stored uncompressed (Noor release 753KB > dist
+505KB); now deflated like build_apk (Noor release 381KB).
+Audit strict clean 33 APKs, min26/target34, debuggable=false,
+dist one debug cert, release one audit cert fc4a1de0...
+FULL SUITE recount: 1261 passed 0 failed 38 suites
+(test_compiler stale field-count assert fixed to count field
+declarations; was 12+1). __TEST_COUNT__ filled 1261 in
+README/CHANGELOG; README badges/table + comparison/coverage/
+AGENTS/benchmarks sizes exact from final files (dist 209-257KB,
+Noor 505KB; release 77-129KB, Noor 381KB). No git push.
+
+## 08:08 wave9 final done
+Uniform rebuild dist 17 + release 16, audit clean 33 APKs, 1261 tests 38 suites, test count filled. Merging sahl-1.0 to main.

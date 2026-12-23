@@ -501,9 +501,14 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
           compiled], "aapt2 link")
     assets = _project_assets(target.project_dir, cfg)
     with zipfile.ZipFile(unsigned, "a") as z:
-        z.write(os.path.join(dex_dir, "classes.dex"), "classes.dex")
+        # ضغط حقيقي للـdex والأصول زي build_apk: من غيره الخطوط
+        # والأصول بتتخزن خام وrelease نور بيطلع أكبر من dist
+        # رغم R8 (اتقاس 753KB مقابل 505KB قبل الإصلاح، موجة 9).
+        z.write(os.path.join(dex_dir, "classes.dex"), "classes.dex",
+                compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
         for full, arc in assets:
-            z.write(full, arc)
+            z.write(full, arc, compress_type=zipfile.ZIP_DEFLATED,
+                    compresslevel=6)
     aligned = os.path.join(work, "aligned.apk")
     _run([os.path.join(build_tools, "zipalign"), "-f", "4", unsigned, aligned],
          "zipalign")
