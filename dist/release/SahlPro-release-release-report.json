@@ -3,23 +3,23 @@
   "package": "com.mostafa.sahlapp",
   "version_name": "1.0.0",
   "version_code": 10000,
-  "sahl_version": "0.7.0",
+  "sahl_version": "1.0.0",
   "release": true,
   "debuggable": false,
   "apk": "/home/hatch/workspace/new-language/dist/release/SahlPro-release.apk",
-  "apk_size_bytes": 106973,
-  "keystore": "/home/hatch/workspace/new-language/build/audit-test.keystore",
+  "apk_size_bytes": 144007,
+  "keystore": "/home/hatch/workspace/new-language/build/audit-test-1.0.keystore",
   "keystore_generated": false,
   "alias": "sahl-test",
-  "signer_cert_sha256": "b035e528d990ddaee0a6bc6d33d27541fa2955c37584e412cc0634c76c6fa85e",
+  "signer_cert_sha256": "f36cc59d5966da9682e70506d7938490738a40b0ea004f3344d5ae56173b384d",
   "signature_verified": true,
   "minify": {
     "requested": true,
     "tool": "r8",
     "r8_jar": "/home/hatch/workspace/new-language/.toolchain/r8-9.6.3.jar",
     "note": null,
-    "dex_bytes_before": 317628,
-    "dex_bytes_after": 95500
+    "dex_bytes_before": 463856,
+    "dex_bytes_after": 130788
   },
   "aab": {
     "requested": false,
@@ -27,20 +27,20 @@
     "note": null
   },
   "entries": {
-    "total_bytes": 106973,
-    "dex_bytes": 95500,
-    "resources_bytes": 1061,
+    "total_bytes": 144007,
+    "dex_bytes": 130788,
+    "resources_bytes": 1981,
     "assets_bytes": 0,
     "largest_entries": [
       {
         "name": "classes.dex",
-        "size_bytes": 95500,
-        "compressed_bytes": 95500
+        "size_bytes": 130788,
+        "compressed_bytes": 130788
       },
       {
         "name": "AndroidManifest.xml",
-        "size_bytes": 3464,
-        "compressed_bytes": 1160
+        "size_bytes": 3800,
+        "compressed_bytes": 1287
       },
       {
         "name": "META-INF/SAHL-TES.RSA",
@@ -49,8 +49,8 @@
       },
       {
         "name": "resources.arsc",
-        "size_bytes": 588,
-        "compressed_bytes": 588
+        "size_bytes": 912,
+        "compressed_bytes": 912
       },
       {
         "name": "res/drawable/ic_launcher.xml",
@@ -59,13 +59,23 @@
       },
       {
         "name": "META-INF/SAHL-TES.SF",
-        "size_bytes": 512,
-        "compressed_bytes": 355
+        "size_bytes": 734,
+        "compressed_bytes": 471
       },
       {
         "name": "META-INF/MANIFEST.MF",
-        "size_bytes": 385,
-        "compressed_bytes": 275
+        "size_bytes": 607,
+        "compressed_bytes": 391
+      },
+      {
+        "name": "res/xml/sahl_data_extraction_rules.xml",
+        "size_bytes": 1408,
+        "compressed_bytes": 332
+      },
+      {
+        "name": "res/xml/sahl_network_security_config.xml",
+        "size_bytes": 652,
+        "compressed_bytes": 264
       }
     ]
   },
@@ -75,11 +85,11 @@
   ],
   "counts": {
     "source_files": 1,
-    "java_files": 15,
+    "java_files": 19,
     "components": 0,
     "pages": 0,
     "icons": 7
   },
-  "duration_ms": 179970,
-  "built_at": "2026-12-23T00:59:24"
+  "duration_ms": 54281,
+  "built_at": "2026-12-23T03:45:04"
 }

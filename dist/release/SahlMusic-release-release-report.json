@@ -3,23 +3,23 @@
   "package": "com.mostafa.music",
   "version_name": "1.0.0",
   "version_code": 10000,
-  "sahl_version": "0.7.0",
+  "sahl_version": "1.0.0",
   "release": true,
   "debuggable": false,
   "apk": "/home/hatch/workspace/new-language/dist/release/SahlMusic-release.apk",
-  "apk_size_bytes": 140001,
-  "keystore": "/home/hatch/workspace/new-language/build/audit-test.keystore",
+  "apk_size_bytes": 181131,
+  "keystore": "/home/hatch/workspace/new-language/build/audit-test-1.0.keystore",
   "keystore_generated": false,
   "alias": "sahl-test",
-  "signer_cert_sha256": "b035e528d990ddaee0a6bc6d33d27541fa2955c37584e412cc0634c76c6fa85e",
+  "signer_cert_sha256": "f36cc59d5966da9682e70506d7938490738a40b0ea004f3344d5ae56173b384d",
   "signature_verified": true,
   "minify": {
     "requested": true,
     "tool": "r8",
     "r8_jar": "/home/hatch/workspace/new-language/.toolchain/r8-9.6.3.jar",
     "note": null,
-    "dex_bytes_before": 326696,
-    "dex_bytes_after": 106168
+    "dex_bytes_before": 475044,
+    "dex_bytes_after": 143284
   },
   "aab": {
     "requested": false,
@@ -27,15 +27,15 @@
     "note": null
   },
   "entries": {
-    "total_bytes": 140001,
-    "dex_bytes": 106168,
-    "resources_bytes": 24739,
+    "total_bytes": 181131,
+    "dex_bytes": 143284,
+    "resources_bytes": 25655,
     "assets_bytes": 0,
     "largest_entries": [
       {
         "name": "classes.dex",
-        "size_bytes": 106168,
-        "compressed_bytes": 106168
+        "size_bytes": 143284,
+        "compressed_bytes": 143284
       },
       {
         "name": "res/mipmap-xxxhdpi-v4/ic_launcher.png",
@@ -49,23 +49,28 @@
       },
       {
         "name": "resources.arsc",
-        "size_bytes": 1208,
-        "compressed_bytes": 1208
+        "size_bytes": 1528,
+        "compressed_bytes": 1528
       },
       {
         "name": "AndroidManifest.xml",
-        "size_bytes": 3444,
-        "compressed_bytes": 1145
+        "size_bytes": 3948,
+        "compressed_bytes": 1316
       },
       {
         "name": "META-INF/SAHL-TES.RSA",
         "size_bytes": 1209,
-        "compressed_bytes": 1072
+        "compressed_bytes": 1071
       },
       {
         "name": "META-INF/SAHL-TES.SF",
-        "size_bytes": 850,
-        "compressed_bytes": 503
+        "size_bytes": 1072,
+        "compressed_bytes": 623
+      },
+      {
+        "name": "META-INF/MANIFEST.MF",
+        "size_bytes": 945,
+        "compressed_bytes": 504
       },
       {
         "name": "res/drawable/ic_launcher.xml",
@@ -73,28 +78,24 @@
         "compressed_bytes": 473
       },
       {
-        "name": "META-INF/MANIFEST.MF",
-        "size_bytes": 723,
-        "compressed_bytes": 390
-      },
-      {
-        "name": "res/mipmap-anydpi-v26/ic_launcher.xml",
-        "size_bytes": 448,
-        "compressed_bytes": 220
+        "name": "res/xml/sahl_data_extraction_rules.xml",
+        "size_bytes": 1408,
+        "compressed_bytes": 332
       }
     ]
   },
   "permissions": [
     "android.permission.INTERNET",
+    "android.permission.ACCESS_NETWORK_STATE",
     "android.permission.VIBRATE"
   ],
   "counts": {
     "source_files": 12,
-    "java_files": 15,
+    "java_files": 19,
     "components": 6,
     "pages": 4,
     "icons": 8
   },
-  "duration_ms": 157190,
-  "built_at": "2026-12-23T00:56:24"
+  "duration_ms": 110175,
+  "built_at": "2026-12-23T03:42:59"
 }

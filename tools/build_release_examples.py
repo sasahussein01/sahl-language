@@ -33,10 +33,13 @@ EXAMPLES = [
     ("SahlDevStudio", "examples/dev-studio"),
     ("SahlFiles", "examples/files"),
     ("SahlGame", "examples/game"),
+    ("SahlGame2", "examples/game2"),
     ("SahlMaps", "examples/maps-app"),
     ("SahlMusic", "examples/music"),
+    ("SahlNotesPro", "examples/notes-pro"),
     ("SahlPro", "examples/pro_app.sahl"),
     ("SahlStore", "examples/store"),
+    ("SahlWeather", "examples/weather-app"),
     ("Showcase", "examples/showcase"),
     ("Yawmy", "examples/large-app"),
 ]
@@ -46,13 +49,13 @@ def kb(n):
     return f"{n / 1024:.0f} KB" if n is not None else "—"
 
 
-def write_sizes_doc(rows, sizes_doc):
+def write_sizes_doc(rows, sizes_doc, keystore="build/audit-test.keystore"):
         lines = [
             "# أحجام إصدارات سهل — Release sizes",
             "",
             "اتولد بـ`tools/build_release_examples.py`: بناء release لكل "
             "مثال في `dist/` بـR8 وتوقيع مفتاح اختبار للتدقيق "
-            "(`build/audit-test.keystore` — مش مفتاح نشر). المخرجات في "
+            "(`" + keystore + "` — مش مفتاح نشر). المخرجات في "
             "`dist/release/<Name>-release.apk` وتقرير JSON جنب كل واحد. "
             "التدقيق بـ`tools/audit_apks.py` (من غير aapt).",
             "",
@@ -143,7 +146,7 @@ def main(argv=None):
                 "target_sdk": audit["target_sdk"],
                 "problems": audit["problems"],
             })
-        write_sizes_doc(rows, args.sizes_doc)
+        write_sizes_doc(rows, args.sizes_doc, os.path.relpath(args.keystore, ROOT))
         print(f"جدول الأحجام: {args.sizes_doc} ({len(rows)} تطبيق)")
         return 0 if len(rows) == len(EXAMPLES) else 1
     if not os.environ.get("SAHL_KEYSTORE_PASSWORD"):
@@ -186,7 +189,7 @@ def main(argv=None):
             "problems": audit["problems"],
         })
     if rows and not only:
-        write_sizes_doc(rows, args.sizes_doc)
+        write_sizes_doc(rows, args.sizes_doc, os.path.relpath(args.keystore, ROOT))
         print(f"جدول الأحجام: {args.sizes_doc}")
     print(json.dumps({"built": [r["name"] for r in rows],
                       "failures": failures}, ensure_ascii=False))

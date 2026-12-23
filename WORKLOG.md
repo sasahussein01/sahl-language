@@ -184,3 +184,6 @@ README/coverage/roadmap/CHANGELOG/learn/comparison/AGENTS final, 18 guide snippe
 
 ## 05:43 wave8 lang done
 Reflection, serialization, @تحقق validation, Result, timezones, test framework. +9 tests. Fixed 2 doc test fails.
+
+## 06:01 wave8 integration done
+Version 1.0.0, SBOM 19, dist 18 APKs rebuilt, 16 release R8, FULL SUITE 1259 passed 0 failed 37 suites.

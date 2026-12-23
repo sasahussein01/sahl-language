@@ -1,0 +1,99 @@
+{
+  "app_name": "صياد النجوم 2",
+  "package": "com.mostafa.sahlgame2",
+  "version_name": "1.0.0",
+  "version_code": 10000,
+  "sahl_version": "1.0.0",
+  "release": true,
+  "debuggable": false,
+  "apk": "/home/hatch/workspace/new-language/dist/release/SahlGame2-release.apk",
+  "apk_size_bytes": 193487,
+  "keystore": "/home/hatch/workspace/new-language/build/audit-test-1.0.keystore",
+  "keystore_generated": false,
+  "alias": "sahl-test",
+  "signer_cert_sha256": "f36cc59d5966da9682e70506d7938490738a40b0ea004f3344d5ae56173b384d",
+  "signature_verified": true,
+  "minify": {
+    "requested": true,
+    "tool": "r8",
+    "r8_jar": "/home/hatch/workspace/new-language/.toolchain/r8-9.6.3.jar",
+    "note": null,
+    "dex_bytes_before": 474416,
+    "dex_bytes_after": 151340
+  },
+  "aab": {
+    "requested": false,
+    "path": null,
+    "note": null
+  },
+  "entries": {
+    "total_bytes": 193487,
+    "dex_bytes": 151340,
+    "resources_bytes": 29889,
+    "assets_bytes": 1767,
+    "largest_entries": [
+      {
+        "name": "classes.dex",
+        "size_bytes": 151340,
+        "compressed_bytes": 151340
+      },
+      {
+        "name": "res/mipmap-xxxhdpi-v4/ic_launcher.png",
+        "size_bytes": 13536,
+        "compressed_bytes": 13536
+      },
+      {
+        "name": "res/mipmap-xxxhdpi-v4/ic_launcher_foreground.png",
+        "size_bytes": 13536,
+        "compressed_bytes": 13536
+      },
+      {
+        "name": "assets/images/star.png",
+        "size_bytes": 1767,
+        "compressed_bytes": 1767
+      },
+      {
+        "name": "resources.arsc",
+        "size_bytes": 1528,
+        "compressed_bytes": 1528
+      },
+      {
+        "name": "AndroidManifest.xml",
+        "size_bytes": 3652,
+        "compressed_bytes": 1251
+      },
+      {
+        "name": "META-INF/SAHL-TES.RSA",
+        "size_bytes": 1209,
+        "compressed_bytes": 1069
+      },
+      {
+        "name": "META-INF/SAHL-TES.SF",
+        "size_bytes": 1166,
+        "compressed_bytes": 675
+      },
+      {
+        "name": "META-INF/MANIFEST.MF",
+        "size_bytes": 1039,
+        "compressed_bytes": 555
+      },
+      {
+        "name": "res/drawable/ic_launcher.xml",
+        "size_bytes": 1000,
+        "compressed_bytes": 473
+      }
+    ]
+  },
+  "permissions": [
+    "android.permission.VIBRATE"
+  ],
+  "counts": {
+    "source_files": 10,
+    "java_files": 19,
+    "components": 3,
+    "pages": 2,
+    "icons": 3
+  },
+  "duration_ms": 119086,
+  "built_at": "2026-12-23T03:38:56"
+}

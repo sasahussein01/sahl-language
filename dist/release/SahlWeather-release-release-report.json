@@ -1,0 +1,103 @@
+{
+  "app_name": "طقس سهل",
+  "package": "com.mostafa.weatherapp",
+  "version_name": "1.0.0",
+  "version_code": 10000,
+  "sahl_version": "1.0.0",
+  "release": true,
+  "debuggable": false,
+  "apk": "/home/hatch/workspace/new-language/dist/release/SahlWeather-release.apk",
+  "apk_size_bytes": 193419,
+  "keystore": "/home/hatch/workspace/new-language/build/audit-test-1.0.keystore",
+  "keystore_generated": false,
+  "alias": "sahl-test",
+  "signer_cert_sha256": "f36cc59d5966da9682e70506d7938490738a40b0ea004f3344d5ae56173b384d",
+  "signature_verified": true,
+  "minify": {
+    "requested": true,
+    "tool": "r8",
+    "r8_jar": "/home/hatch/workspace/new-language/.toolchain/r8-9.6.3.jar",
+    "note": null,
+    "dex_bytes_before": 480080,
+    "dex_bytes_after": 159840
+  },
+  "aab": {
+    "requested": false,
+    "path": null,
+    "note": null
+  },
+  "entries": {
+    "total_bytes": 193419,
+    "dex_bytes": 159840,
+    "resources_bytes": 22119,
+    "assets_bytes": 0,
+    "largest_entries": [
+      {
+        "name": "classes.dex",
+        "size_bytes": 159840,
+        "compressed_bytes": 159840
+      },
+      {
+        "name": "res/mipmap-xxxhdpi-v4/ic_launcher.png",
+        "size_bytes": 9651,
+        "compressed_bytes": 9651
+      },
+      {
+        "name": "res/mipmap-xxxhdpi-v4/ic_launcher_foreground.png",
+        "size_bytes": 9651,
+        "compressed_bytes": 9651
+      },
+      {
+        "name": "resources.arsc",
+        "size_bytes": 1528,
+        "compressed_bytes": 1528
+      },
+      {
+        "name": "AndroidManifest.xml",
+        "size_bytes": 4288,
+        "compressed_bytes": 1376
+      },
+      {
+        "name": "META-INF/SAHL-TES.RSA",
+        "size_bytes": 1209,
+        "compressed_bytes": 1070
+      },
+      {
+        "name": "META-INF/SAHL-TES.SF",
+        "size_bytes": 1072,
+        "compressed_bytes": 620
+      },
+      {
+        "name": "META-INF/MANIFEST.MF",
+        "size_bytes": 945,
+        "compressed_bytes": 504
+      },
+      {
+        "name": "res/drawable/ic_launcher.xml",
+        "size_bytes": 1000,
+        "compressed_bytes": 473
+      },
+      {
+        "name": "res/xml/sahl_data_extraction_rules.xml",
+        "size_bytes": 1408,
+        "compressed_bytes": 332
+      }
+    ]
+  },
+  "permissions": [
+    "android.permission.INTERNET",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.ACCESS_COARSE_LOCATION",
+    "android.permission.VIBRATE"
+  ],
+  "counts": {
+    "source_files": 10,
+    "java_files": 19,
+    "components": 6,
+    "pages": 3,
+    "icons": 4
+  },
+  "duration_ms": 68788,
+  "built_at": "2026-12-23T03:47:18"
+}
