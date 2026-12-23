@@ -1,0 +1,27 @@
+# طقس سهل — نقطة الدخول الوحيدة
+استورد رياضيات
+استورد جيسون
+استورد شبكة
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/city.sahl"
+استورد "services/storage.sahl"
+استورد "services/weather.sahl"
+استورد "components/header.sahl"
+استورد "screens/home.sahl"
+استورد "screens/forecast.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "طقس سهل" {
+    صلاحية "انترنت"
+    صلاحية "موقع"
+    صلاحية "اهتزاز"
+    صفحة "الطقس" ايقونة "wb_sunny" { شاشة_الطقس() }
+    صفحة "التوقعات" ايقونة "calendar_month" { شاشة_التوقعات() }
+    صفحة "الإعدادات" ايقونة "settings" { شاشة_اعدادات_الطقس() }
+    شريط_تنقل {
+        عنصر_تنقل "الطقس" ايقونة "wb_sunny"
+        عنصر_تنقل "التوقعات" ايقونة "calendar_month"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

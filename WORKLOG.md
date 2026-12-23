@@ -133,3 +133,39 @@ Emulator retry, stdlib completeness, Studio IDE upgrade, 10 programs + notes/wea
 
 ## 04:07 wave7 Studio done
 IDE completion/diagnostics/project tree/GitHub export/git status/terminal tabs/settings. APK 189KB dex verified, not device-run. +50 tests.
+
+## 04:12 wave7 stdlib done
+Arabic calendar (وقت), app-private file IO (اكتب_ملف/اقرا_ملف,
+getFilesDir / $SAHL_FILES_DIR, absolute+escape rejected), CSV/XML
+(DOCTYPE/XXE rejected)/ZIP (zip-slip rejected), image resize/crop/
+thumbnail/rotate (Bitmap APK; Pillow or built-in PNG/BMP interp),
+simple PDF (PdfDocument APK; rendered pages interp, honest),
+richer charts (pie legend+% / line points+labels / bar values,
+labels+title, validation both sides), DI (singleton/transient/
+circular detection), state store (استورد مخزن — حالة is reserved),
+typed nav args (عرف_مسار/تنقل_مع/معامل_تنقل, restored on back).
+Interpreter + SahlStd/SahlMedia/SahlUI Java + codegen arity.
+tests/test_stdlib_wave7.py +25 incl APK proof 201KB dex verified,
+example examples/programs/stdlib_wave7.sahl run verified,
+docs/stdlib-wave7.md. No git push.
+
+## 04:13 wave7 programs+apps done
+10 programs examples/programs2 (sudoku MRV, chess moves, markdown->HTML,
+JSON formatter sorted keys, regex tester, expense chart, habit streaks,
+pomodoro state machine, Leitner flash cards, unit-test framework in Sahl)
+all run with exact expected output. Apps: notes-pro (search/tags/pin/
+secure-storage JSON/PIN hash+biometric, SahlNotesPro.apk 229KB) and
+weather-app (real Open-Meteo no-key forecast+geocoding, GPS موقعي,
+hourly temp line chart + rain bar chart with hour labels, 7-day,
+SahlWeather.apk 225KB); live Open-Meteo verified from VM, tests use
+canned real-shaped response (no network). Bugs fixed (interpreter/APK
+parity): قسم() whitespace + trailing-separator empty element + empty-sep
+error in SahlRT.split and generated __sahlColl; طول/فهرسة codepoint
+(emoji=1) in SahlRT.len/get and __sahlItems; طول(number) Arabic error;
+missing dict key / OOB / fractional index Arabic errors instead of
+null/raw Java/truncation. tests/test_wave7_apps.py +21; programs/stdlib/
+core/parity suites rerun green. APKs doctor+check+build, manifest
+permissions + dex verified, not device-run. No git push.
+
+## 04:13 wave7 programs/apps done
+10 programs, notes-pro 229KB, weather real Open-Meteo 225KB, 5 parity bugs fixed. +21 tests.

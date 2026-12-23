@@ -368,8 +368,7 @@ BUILTINS = {
     "اشترك_مخزن": "SahlStd.storeSubscribe", "store_subscribe": "SahlStd.storeSubscribe",
     "الغ_اشتراك_مخزن": "SahlStd.storeUnsubscribe", "store_unsubscribe": "SahlStd.storeUnsubscribe",
     "حالة_مخزن": "SahlStd.storeState", "store_state": "SahlStd.storeState",
-    "صفّر_مخزن": "SahlStd.storeReset", "store_reset": "SahlStd.storeReset",
-    "صفر_مخزن": "SahlStd.storeReset",
+    "صفر_مخزن": "SahlStd.storeReset", "store_reset": "SahlStd.storeReset",
 }
 
 # دوال واجهة 1.0 بعدد قيم مضبوط: الاسم -> (أقل، أكثر، Java)
@@ -495,8 +494,7 @@ STD_ARITY = {
     "اشترك_مخزن": (2, 2, "SahlStd.storeSubscribe"), "store_subscribe": (2, 2, "SahlStd.storeSubscribe"),
     "الغ_اشتراك_مخزن": (2, 2, "SahlStd.storeUnsubscribe"), "store_unsubscribe": (2, 2, "SahlStd.storeUnsubscribe"),
     "حالة_مخزن": (1, 1, "SahlStd.storeState"), "store_state": (1, 1, "SahlStd.storeState"),
-    "صفّر_مخزن": (1, 1, "SahlStd.storeReset"), "store_reset": (1, 1, "SahlStd.storeReset"),
-    "صفر_مخزن": (1, 1, "SahlStd.storeReset"),
+    "صفر_مخزن": (1, 1, "SahlStd.storeReset"), "store_reset": (1, 1, "SahlStd.storeReset"),
     "حدث_رسم": (2, 3, "SahlMedia.setChartValues"),
     # ناتيف JNI + تخزين آمن (1.0)
     "ناتيف": (2, 3, "SahlNative.call"), "native_call": (2, 3, "SahlNative.call"),
@@ -3855,9 +3853,9 @@ __CASES__
             out.addAll((java.util.List<Object>) receiver);
         } else if (receiver instanceof String) {
             String s = (String) receiver;
-            for (int i = 0; i < s.length(); i++) {
-                out.add(String.valueOf(s.charAt(i)));
-            }
+            // حروف بنقاط الترميز: الإيموجي عنصر واحد زي المفسر
+            s.codePoints().forEach(cp -> out.add(
+                    new String(Character.toChars(cp))));
         } else if (receiver instanceof java.util.Map) {
             out.addAll(((java.util.Map<Object, Object>) receiver).keySet());
         } else {
@@ -3900,10 +3898,26 @@ __CASES__
                 case "lower": return s.toLowerCase();
                 case "trim": return s.trim();
                 case "split": {
-                    String sep = args.length > 0 && args[0] != null
-                            ? SahlRT.text(args[0]) : " ";
                     java.util.List<Object> parts = new java.util.ArrayList<>();
-                    for (String p : s.split(java.util.regex.Pattern.quote(sep))) {
+                    if (args.length == 0) {
+                        // قسم() من غير فاصل: أي مسافات، والفاضي قائمة فاضية
+                        String trimmed = s.trim();
+                        if (!trimmed.isEmpty()) {
+                            for (String p : trimmed.split("\\\\s+")) {
+                                parts.add(p);
+                            }
+                        }
+                        return parts;
+                    }
+                    String sep = SahlRT.text(args[0]);
+                    if (sep.isEmpty()) {
+                        throw new RuntimeException(
+                            "«قسم» الفاصل ماينفعش يكون نص فاضي — "
+                            + "قسم() من غير فاصل بتقسم على المسافات");
+                    }
+                    // حد -1: عنصر فاضي أخير بعد فاصل أخير زي المفسر
+                    for (String p : s.split(
+                            java.util.regex.Pattern.quote(sep), -1)) {
                         parts.add(p);
                     }
                     return parts;

@@ -1,0 +1,26 @@
+# ملاحظاتي برو — نقطة الدخول الوحيدة
+استورد جيسون
+استورد تشفير
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/note.sahl"
+استورد "services/storage.sahl"
+استورد "services/notes.sahl"
+استورد "services/security.sahl"
+استورد "components/header.sahl"
+استورد "screens/home.sahl"
+استورد "screens/editor.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "ملاحظاتي برو" {
+    صلاحية "اهتزاز"
+    صلاحية "بصمة"
+    صفحة "الملاحظات" ايقونة "note" { شاشة_الملاحظات() }
+    صفحة "جديدة" ايقونة "edit" { شاشة_جديدة() }
+    صفحة "الإعدادات" ايقونة "settings" { شاشة_اعدادات_الملاحظات() }
+    شريط_تنقل {
+        عنصر_تنقل "الملاحظات" ايقونة "note"
+        عنصر_تنقل "جديدة" ايقونة "edit"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

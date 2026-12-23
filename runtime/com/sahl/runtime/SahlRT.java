@@ -227,20 +227,40 @@ public final class SahlRT {
         for (int i = 0; i + 1 < kv.length; i += 2) m.put(kv[i], kv[i + 1]);
         return m;
     }
+    // فهرس صحيح بس: 1.5 مش بيتلجم لـ1 بصمت (زي المفسر بالظبط)
+    private static int indexOf(Object key, int size) {
+        double d = num(key);
+        if (d != Math.floor(d)) {
+            throw new RuntimeException("مفيش عنصر " + text(key) + " هنا");
+        }
+        long i = (long) d;
+        if (i < 0) i += size;
+        if (i < 0 || i >= size) {
+            throw new RuntimeException("مفيش عنصر " + text(key) + " هنا");
+        }
+        return (int) i;
+    }
     @SuppressWarnings("unchecked")
     public static Object get(Object obj, Object key) {
         if (obj instanceof List) {
             List<Object> l = (List<Object>) obj;
-            int i = (int) num(key);
-            if (i < 0) i += l.size();
-            return l.get(i);
+            return l.get(indexOf(key, l.size()));
         }
-        if (obj instanceof Map) return ((Map<Object, Object>) obj).get(key);
+        if (obj instanceof Map) {
+            Map<Object, Object> m = (Map<Object, Object>) obj;
+            // مفتاح مش موجود خطأ عربي زي المفسر، مش فاضي بصمت
+            // (القيمة الفاضية المخزنة فعلاً بتترجع عادي)
+            if (!m.containsKey(key)) {
+                throw new RuntimeException(
+                        "مفيش عنصر '" + text(key) + "' هنا");
+            }
+            return m.get(key);
+        }
         if (obj instanceof String) {
-            String s = (String) obj;
-            int i = (int) num(key);
-            if (i < 0) i += s.length();
-            return String.valueOf(s.charAt(i));
+            // فهرسة بنقاط الترميز زي المفسر والشرائح: الإيموجي حرف واحد
+            int[] points = ((String) obj).codePoints().toArray();
+            return new String(Character.toChars(
+                    points[indexOf(key, points.length)]));
         }
         throw new RuntimeException("مفيش عنصر «" + text(key) + "» هنا");
     }
@@ -248,9 +268,12 @@ public final class SahlRT {
     public static void set(Object obj, Object key, Object val) {
         if (obj instanceof List) {
             List<Object> l = (List<Object>) obj;
-            int i = (int) num(key);
-            if (i < 0) i += l.size();
-            l.set(i, val);
+            try {
+                l.set(indexOf(key, l.size()), val);
+            } catch (RuntimeException e) {
+                throw new RuntimeException(
+                        "مش قادر أعين العنصر " + text(key));
+            }
         } else if (obj instanceof Map) {
             ((Map<Object, Object>) obj).put(key, val);
         } else throw new RuntimeException("مش قادر أعين العنصر ده");
@@ -258,7 +281,12 @@ public final class SahlRT {
     public static Object len(Object v) {
         if (v instanceof List) return (long) ((List<?>) v).size();
         if (v instanceof Map) return (long) ((Map<?, ?>) v).size();
-        return (long) text(v).length();
+        if (v instanceof String) {
+            String s = (String) v;
+            return (long) s.codePointCount(0, s.length());
+        }
+        throw new RuntimeException("«طول» بتشتغل على قائمة أو نص أو قاموس "
+                + "أو مدى، مش على " + text(v));
     }
     @SuppressWarnings("unchecked")
     public static Object append(Object list, Object val) {
@@ -456,11 +484,26 @@ public final class SahlRT {
 
     // ---------- standard library: strings ----------
     public static Object split(Object s, Object... sep) {
-        String[] parts = sep.length > 0
-                ? text(s).split(java.util.regex.Pattern.quote(text(sep[0])))
-                : text(s).trim().split("\\s+");
         List<Object> r = new ArrayList<>();
-        for (String p : parts) r.add(p);
+        if (sep.length == 0) {
+            // من غير فاصل: تقسيم على أي مسافات، والفاضي قائمة فاضية
+            // (زي المفسر؛ Java لوحدها كانت بترجع [""] للفاضي)
+            String trimmed = text(s).trim();
+            if (trimmed.isEmpty()) return r;
+            for (String p : trimmed.split("\\s+")) r.add(p);
+            return r;
+        }
+        String separator = text(sep[0]);
+        if (separator.isEmpty()) {
+            throw new RuntimeException("«قسم» الفاصل ماينفعش يكون نص فاضي — "
+                    + "قسم(نص) من غير فاصل بتقسم على المسافات");
+        }
+        // حد -1: الفاصل في الآخر بيخلي عنصر فاضي أخير زي المفسر،
+        // مش بيتدفن بصمت زي split الافتراضية في Java
+        for (String p : text(s).split(
+                java.util.regex.Pattern.quote(separator), -1)) {
+            r.add(p);
+        }
         return r;
     }
     public static Object join(Object list, Object... sep) {
