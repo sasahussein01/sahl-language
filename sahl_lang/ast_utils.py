@@ -70,6 +70,38 @@ def is_const_decl(stmt):
         stmt_extras(stmt).get("const"))
 
 
+def union_parts(hint):
+    """«رقم|نص؟» -> (["رقم", "نص"], True)؛ مش اتحاد -> (None, nullable).
+
+    الاتحاد على المستوى الأعلى بس: قائمة<رقم|نص> مش اتحاد خارجي
+    (الوسيط نفسه اتحاد وبيتفك لما نفحصه لوحده). ؟ في الآخر أو على
+    أي جزء معناها الاتحاد كله يقبل فاضي.
+    """
+    if not hint or "|" not in hint:
+        return None, bool(hint) and (hint.endswith("؟") or hint.endswith("?"))
+    parts, depth, cur = [], 0, ""
+    for ch in hint:
+        if ch == "<":
+            depth += 1
+        elif ch == ">":
+            depth -= 1
+        if ch == "|" and depth == 0:
+            parts.append(cur.strip()); cur = ""
+        else:
+            cur += ch
+    parts.append(cur.strip())
+    if len(parts) < 2:
+        return None, hint.endswith("؟") or hint.endswith("?")
+    nullable = False
+    cleaned = []
+    for part in parts:
+        if part.endswith("؟") or part.endswith("?"):
+            nullable = True
+            part = part[:-1].strip()
+        cleaned.append(part)
+    return cleaned, nullable
+
+
 def split_type(hint):
     """«صندوق<رقم>؟» -> (الاسم الأساسي، [وسائط النوع]، قابل_للفراغ)."""
     if not hint:
@@ -173,10 +205,13 @@ def stmt_exprs(stmt):
            "avatar": (1, 2), "chip": (1, 2), "badge": (1,),
            "group": (1,), "glass": (1,), "gradientcard": (1,),
            "liquidglass": (1,), "match": (1,), "cancel": (1,),
-           "grid": (1, 2), "absolute": (1, 2)}.get(kind, ())
+           "grid": (1, 2), "absolute": (1, 2),
+           "let_multi": (2,)}.get(kind, ())
     exprs = [stmt[i] for i in idx if i < len(stmt) and isinstance(stmt[i], tuple)]
     if kind == "print":
         exprs += list(stmt[1])
+    if kind == "assign_multi":
+        exprs += list(stmt[1]) + list(stmt[2] or [])
     if kind == "match":
         for _patterns, guard, _body in stmt[2]:
             if guard is not None:

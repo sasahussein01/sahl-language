@@ -62,10 +62,10 @@ def _split_line(line, in_string=None):
             if line[i] == "\\":
                 i += 2
                 continue
-            if line[i] == quote:
-                strings.append(line[start:i + 1])
+            if line[i:i + len(quote)] == quote:
+                strings.append(line[start:i + len(quote)])
                 code.append(f"__SAHLSTR{len(strings) - 1}__")
-                i += 1
+                i += len(quote)
                 quote = None
                 break
             i += 1
@@ -76,6 +76,17 @@ def _split_line(line, in_string=None):
         if c == "#":
             return "".join(code), line[i:], strings, None
         if c in "\"'":
+            # نص ثلاثي التنصيص """...""" (موجة 14)
+            if line[i:i + 3] == c * 3:
+                end = line.find(c * 3, i + 3)
+                if end < 0:
+                    strings.append(line[i:])
+                    code.append(f"__SAHLSTR{len(strings) - 1}__")
+                    return "".join(code), None, strings, c * 3
+                strings.append(line[i:end + 3])
+                code.append(f"__SAHLSTR{len(strings) - 1}__")
+                i = end + 3
+                continue
             j = i + 1
             while j < n:
                 if line[j] == "\\":
@@ -113,7 +124,12 @@ def _space_code(code):
     code = re.sub(r"(?<=[\w])(?=__SAHLSTR\d+__)", " ", code)
     code = re.sub(r"(__SAHLSTR\d+__)(?=[^\W\d])", r"\1 ", code)
     # عوامل مقارنة/تعيين/قسمة صحيحة: دايماً مسافات حولها
-    code = re.sub(r"\s*(==|!=|<=|>=|\+=|-=|\*=|/=|//|=)\s*", r" \1 ", code)
+    code = re.sub(r"\s*(==|!=|<=|>=|<<=|>>=|//=|\*\*=|\+=|-=|\*=|/=|%=|&=|\|=|\^=|<<|>>|//|=)\s*",
+                  r" \1 ", code)
+    # بتات ثنائية بمسافات (مش && و|| واتحاد الأنواع في سياق نوع:
+    # المسافة حول | في النوع مقبولة نحوياً والمنسق ثابت الناتج)
+    code = re.sub(r"(?<=[\w\)\]])\s*([&|^])\s*(?=[\w\(\[~])",
+                  r" \1 ", code)
     # + - * / % بس لو ثنائية فعلاً (مش سالب/موجب أحادي)
     code = re.sub(r"(?<=[\w\)\]])\s*([+\-*/%])\s*(?=[\w\(\[])", r" \1 ", code)
     code = re.sub(r"(?<=[\w\)\]])\s*([<>])\s*(?=[\w\(\[])", r" \1 ", code)

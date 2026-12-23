@@ -8,7 +8,8 @@ import time
 from concurrent.futures import Future
 
 from .ast_utils import (COLLECTION_BUILTINS, COLLECTION_METHODS,
-                        is_const_decl, split_type, stmt_extras, stmt_line)
+                        is_const_decl, split_type, stmt_extras, stmt_line,
+                        union_parts)
 from .builtins import (SahlCancelled, SahlChannel, SahlEmitter, SahlFlow,
                        check_arity, make_builtins, to_text, truthy)
 from .errors import SahlError, did_you_mean
@@ -26,8 +27,8 @@ _MISSING = object()  # علامة «مش موجود» لبحث القاموس م
 # النطاق (let) أو التقاط النطاق في إغلاق/مهمة (lambda/fun/class/launch)
 _MAX_SEQUENCE = 10_000_000  # سقف طول نص/قائمة من تجميع/تكرار (حماية ذاكرة)
 _NO_REUSE_KINDS = frozenset(
-    ("let", "fun", "class", "lambda", "scope", "scope_expr", "launch",
-     "await"))
+    ("let", "let_multi", "fun", "class", "lambda", "scope",
+     "scope_expr", "launch", "await"))
 
 
 class ReturnSignal(Exception):
@@ -161,7 +162,7 @@ class SahlFunction:
                  "param_types", "return_type", "is_async", "is_abstract",
                  "owner", "param_defaults", "type_bounds", "type_variance",
                  "annotations", "receiver_type", "extension_property",
-                 "simple")
+                 "variadic", "simple")
 
     def __init__(self, name, params, body, closure, extras=None, owner=None):
         self.name, self.params, self.body, self.closure = name, params, body, closure
@@ -178,13 +179,14 @@ class SahlFunction:
         self.annotations = extras.get("annotations", [])  # [(اسم، [قيم]، {مسماة})]
         self.receiver_type = extras.get("receiver_type")
         self.extension_property = bool(extras.get("extension_property"))
+        self.variadic = extras.get("variadic")  # اسم معامل ...باقي أو None
         # دالة «بسيطة»: مفيش أنواع/حدود/رجوع/غير متزامن — نداؤها الكامل
         # الموضعي بيتنفذ على المسار السريع من غير ربط وفحص أنواع.
         # (الافتراضيات مسموحة: المسار السريع بيشترط كل المعاملات موجودة)
         self.simple = (body is not None and not self.is_async
                        and not self.is_abstract and not self.type_params
                        and not self.param_types and not self.return_type
-                       and not self.type_bounds)
+                       and not self.type_bounds and not self.variadic)
 
 
 class SahlThrow(Exception):
@@ -630,6 +632,79 @@ class Interpreter:
         def b_wait_task(args, line):
             check_arity(args, 1, "انتظر_مهمة", line)
             return self._await_value(args[0], line)
+        def _task_list(args, name, line):
+            items = args[0] if len(args) == 1 and \
+                isinstance(args[0], list) else list(args)
+            if not items:
+                raise SahlError(
+                    f"«{name}» محتاجة مهمة واحدة على الأقل: "
+                    f"{name}([مهمة1، مهمة2])", line)
+            return items
+        def b_await_all(args, line):
+            # انتظر_الكل([مهام]): النتائج بترتيب الإدخال؛ أول خطأ
+            # بيلغي الباقي ويطلع (تزامن منظم). قيم عادية = جاهزة.
+            items = _task_list(args, "انتظر_الكل", line)
+            results = [None] * len(items)
+            pending = list(enumerate(items))
+            while pending:
+                progressed = False
+                for index, item in list(pending):
+                    task = item.task if isinstance(item, SahlFuture) \
+                        and item.task is not None else item
+                    if isinstance(task, SahlTask) and not task.done:
+                        continue
+                    try:
+                        results[index] = self._await_value(item, line)
+                    except BaseException:
+                        for _i, other in pending:
+                            try:
+                                self._cancel_value(other, line)
+                            except Exception:
+                                pass
+                        raise
+                    pending.remove((index, item))
+                    progressed = True
+                if pending and not progressed:
+                    waiter = self._current_task()
+                    if waiter is not None and waiter.cancelled and \
+                            not getattr(self._local, "finally_depth", 0):
+                        for _i, other in pending:
+                            try:
+                                self._cancel_value(other, line)
+                            except Exception:
+                                pass
+                        raise SahlCancelled()
+                    time.sleep(0.002)
+            return results
+        def b_race(args, line):
+            # سباق_مهام([مهام]): أول نتيجة تخلص (نجاح أو خطأ) تكسب
+            # والباقي يتلغي.
+            items = _task_list(args, "سباق_مهام", line)
+            while True:
+                for item in items:
+                    task = item.task if isinstance(item, SahlFuture) \
+                        and item.task is not None else item
+                    if isinstance(task, SahlTask) and not task.done:
+                        continue
+                    try:
+                        return self._await_value(item, line)
+                    finally:
+                        for other in items:
+                            if other is not item:
+                                try:
+                                    self._cancel_value(other, line)
+                                except Exception:
+                                    pass
+                waiter = self._current_task()
+                if waiter is not None and waiter.cancelled and \
+                        not getattr(self._local, "finally_depth", 0):
+                    for other in items:
+                        try:
+                            self._cancel_value(other, line)
+                        except Exception:
+                            pass
+                    raise SahlCancelled()
+                time.sleep(0.002)
         def b_is_cancelled(args, line):
             task = getattr(self._local, "current_task", None)
             return bool(task and task.cancelled)
@@ -642,13 +717,19 @@ class Interpreter:
                            ("checkpoint", b_checkpoint),
                            ("الغاء_مهمة", b_cancel_task),
                            ("انتظر_مهمة", b_wait_task),
+                           ("انتظر_الكل", b_await_all),
+                           ("await_all", b_await_all),
+                           ("سباق_مهام", b_race),
+                           ("race_tasks", b_race),
                            ("هل_ملغاة", b_is_cancelled)):
             self.globals.set(_name, ("builtin", _fn))
         self.builtin_params.update({
             "قناة": ["سعة"], "channel": ["capacity"],
             "تدفق": ["منتج"], "flow": ["producer"],
             "نام": ["ملي_ثانية"], "sleep": ["ms"],
-            "ابث": ["قيمة"], "emit": ["value"]})
+            "ابث": ["قيمة"], "emit": ["value"],
+            "انتظر_الكل": ["مهام"], "await_all": ["tasks"],
+            "سباق_مهام": ["مهام"], "race_tasks": ["tasks"]})
         self._install_ui_builtins()
         self._install_wave8()
 
@@ -1186,6 +1267,11 @@ class Interpreter:
         """يبدل معاملات النوع ويفك اسم_نوع (مع الحفاظ على ؟)."""
         if not hint:
             return hint
+        parts, nullable = union_parts(hint)
+        if parts:
+            resolved = [self.resolve_type(part, bindings) or part
+                        for part in parts]
+            return "|".join(resolved) + ("؟" if nullable else "")
         bindings = bindings or {}
         for _ in range(20):
             base, args, nullable = split_type(hint)
@@ -1211,13 +1297,31 @@ class Interpreter:
         if not hint:
             return value
         resolved = self.resolve_type(hint, bindings)
+        parts, union_nullable = union_parts(resolved)
+        if parts:
+            if value is None:
+                if union_nullable:
+                    return value
+                raise SahlError(
+                    f"النوع غلط: {what or 'القيمة'} مستني «{resolved}» "
+                    f"بس جاله «فاضي» (لو ممكن يبقى فاضي اكتب {resolved}؟)",
+                    line)
+            for part in parts:
+                try:
+                    return self.check_value_type(value, part, line, what,
+                                                 bindings)
+                except SahlError:
+                    continue
+            raise SahlError(
+                f"النوع غلط: {what or 'القيمة'} مستني «{resolved}» بس "
+                f"جاله «{self.value_type_name(value)}»", line)
         base, args, nullable = split_type(resolved)
         if value is None:
             if nullable or base in ("اي", "أي", "عنصر", "any", "فاضي"):
                 return value
             raise SahlError(
-                f"النوع غلط: {what or 'القيمة'} مستني «{hint}» بس جاله «فاضي» "
-                f"(لو ممكن يبقى فاضي اكتب {hint}؟)", line)
+                f"النوع غلط: {what or 'القيمة'} مستني «{resolved}» بس "
+                f"جاله «فاضي» (لو ممكن يبقى فاضي اكتب {resolved}؟)", line)
         if base in ("اي", "أي", "عنصر", "any"):
             return value
         if base in ("نتيجة", "result") and base not in self.classes:
@@ -1226,8 +1330,8 @@ class Interpreter:
                     self.check_value_type(value["القيمة"], args[0], line, what)
                 return value
             raise SahlError(
-                f"النوع غلط: {what or 'القيمة'} مستني «{hint}» بس جاله "
-                f"«{self.value_type_name(value)}»", line)
+                f"النوع غلط: {what or 'القيمة'} مستني «{resolved}» بس "
+                f"جاله «{self.value_type_name(value)}»", line)
         primitives = {"رقم": (int, float), "number": (int, float),
                       "نص": str, "string": str, "منطقي": bool, "bool": bool,
                       "قائمة": list, "list": list, "قاموس": dict, "dict": dict,
@@ -1277,8 +1381,8 @@ class Interpreter:
             raise SahlError(f"نوع مش معروف: «{base}»", line)
         if not ok:
             raise SahlError(
-                f"النوع غلط: {what or 'القيمة'} مستني «{hint}» بس جاله "
-                f"«{self.value_type_name(value)}»", line)
+                f"النوع غلط: {what or 'القيمة'} مستني «{resolved}» بس "
+                f"جاله «{self.value_type_name(value)}»", line)
         return value
 
     def class_bindings(self, cls, type_args):
@@ -1902,17 +2006,33 @@ class Interpreter:
 
     # ---------- ربط معاملات: موضعية/مسماة/افتراضية (1.0) ----------
     def _bind_arguments(self, owner_name, params, defaults, args, kwargs,
-                        line, eval_default):
-        """يرجع {اسم: قيمة}؛ eval_default(اسم، المربوط_لحد_دلوقتي) للقيم الافتراضية."""
+                        line, eval_default, variadic=None):
+        """يرجع {اسم: قيمة}؛ eval_default(اسم، المربوط_لحد_دلوقتي) للقيم الافتراضية.
+
+        variadic: اسم معامل ...باقي (آخر معامل) بيجمع الزيادة في
+        قائمة؛ ممكن يتبعت مسمى بقائمة كاملة: ف(باقي = [1، 2]).
+        """
         kwargs = kwargs or {}
-        if len(args) > len(params):
+        fixed = params[:-1] if variadic else params
+        if variadic and variadic in kwargs:
+            if len(args) > len(fixed):
+                raise SahlError(
+                    f"المعامل «{variadic}» في «{owner_name}» اتبعت مرتين "
+                    f"(قيم زيادة ومسمى)", line)
+            if not isinstance(kwargs[variadic], list):
+                raise SahlError(
+                    f"معامل متغير العدد «{variadic}» في «{owner_name}» "
+                    f"لما يتبعت مسمى لازم يكون قائمة", line)
+        if not variadic and len(args) > len(params):
             raise SahlError(
                 f"«{owner_name}» بياخد {len(params)} قيمة "
                 f"({'، '.join(params) if params else 'ولا حاجة'})، "
                 f"جاله {len(args)} موضعية", line)
         bound = {}
-        for pname, value in zip(params, args):
+        for pname, value in zip(fixed, args):
             bound[pname] = value
+        if variadic and variadic not in kwargs:
+            bound[variadic] = list(args[len(fixed):])
         for kname, value in kwargs.items():
             if kname not in params:
                 raise SahlError(
@@ -2671,6 +2791,53 @@ class Interpreter:
                 self._reuse_cache[id(body)] = (body, reusable)
         return Env(env) if reusable else None
 
+    def _destructure_pairs(self, pattern_kind, targets, value, line,
+                           rest_dict):
+        """[(اسم, قيمة)] من تفكيك قائمة/قاموس بأخطاء عربية واضحة."""
+        if pattern_kind == "dict":
+            if not isinstance(value, dict):
+                raise SahlError(
+                    f"تفكيك القاموس محتاج قاموس، مش "
+                    f"«{self.value_type_name(value)}»", line)
+            pairs, used = [], set()
+            for name, key, is_rest in targets:
+                if is_rest:
+                    pairs.append((name, {k: v for k, v in value.items()
+                                         if k not in used}))
+                else:
+                    if key not in value:
+                        raise SahlError(
+                            f"مفيش مفتاح «{key}» في القاموس عشان يتفكك "
+                            f"— المفاتيح: {'، '.join(to_text(k) for k in value) or 'ولا حاجة'}",
+                            line)
+                    used.add(key)
+                    pairs.append((name, value[key]))
+            return pairs
+        items = self._spread_items(value, line) \
+            if not isinstance(value, dict) else None
+        if items is None:
+            raise SahlError(
+                "تفكيك القائمة ماينفعش على قاموس — استخدم "
+                "متغير {مفتاح} = قاموس", line)
+        fixed = [t for t in targets if not t[2]]
+        has_rest = len(fixed) != len(targets)
+        if has_rest and len(items) < len(fixed):
+            raise SahlError(
+                f"التفكيك محتاج {len(fixed)} عنصر على الأقل، "
+                f"القائمة فيها {len(items)}", line)
+        if not has_rest and len(items) != len(targets):
+            raise SahlError(
+                f"التفكيك محتاج {len(targets)} عنصر بالظبط، "
+                f"القائمة فيها {len(items)} — ضيف ...باقي لو الزيادة "
+                f"مقصودة أو _ للتخطي", line)
+        pairs = []
+        for i, (name, _key, is_rest) in enumerate(targets):
+            if is_rest:
+                pairs.append((name, list(items[i:])))
+            else:
+                pairs.append((name, items[i]))
+        return pairs
+
     def exec_stmt(self, stmt, env):
         if self.trace is not None:
             self.trace({"kind": "stmt", "stmt": stmt, "env": env,
@@ -2863,6 +3030,25 @@ class Interpreter:
                 if env.annots is None:
                     env.annots = {}
                 env.annots[name] = annots
+        elif kind == "let_multi":
+            _, pattern_kind, targets, value_node, line = stmt[:5]
+            value = self.eval(value_node, env)
+            is_const = bool(stmt_extras(stmt).get("const"))
+            pairs = self._destructure_pairs(
+                pattern_kind, targets, value, line, rest_dict=True)
+            for name, item in pairs:
+                if name is not None:
+                    env.declare(name, item, is_const, line)
+        elif kind == "assign_multi":
+            _, targets, value_nodes, line = stmt
+            values = [self.eval(v, env) for v in value_nodes]
+            if len(values) == 1 and len(targets) > 1:
+                pattern = [(f"__{i}", None, False)
+                           for i in range(len(targets))]
+                values = [item for _n, item in self._destructure_pairs(
+                    "list", pattern, values[0], line, rest_dict=False)]
+            for target, item in zip(targets, values):
+                self._assign_target(target, item, env, line)
         elif kind == "for_range":
             _, name, start, end, step, body, line = stmt
             s, e = self.eval(start, env), self.eval(end, env)
@@ -2933,7 +3119,12 @@ class Interpreter:
                 raise SahlError(
                     "«كرر في» بتشتغل على قائمة أو مدى أو نص أو قاموس "
                     "أو قناة أو تدفق", line)
-            for item in items:
+            # لقطة ثابتة: تعديل القائمة/القاموس جوه الحلقة مايغيرش
+            # اللفات (قبل كده ضيف جوه الحلقة = حلقة لا نهائية، وفي
+            # Java كان ConcurrentModification) — نفس دلالة Java.
+            snapshot = list(items.keys()) if isinstance(items, dict) \
+                else list(items)
+            for item in snapshot:
                 scope = shared if shared is not None else Env(env)
                 scope.vars[name] = item
                 try:
@@ -3336,6 +3527,61 @@ class Interpreter:
         except (KeyError, IndexError, TypeError):
             raise SahlError(f"مفيش عنصر {key!r} هنا", line)
 
+    def _spread_items(self, value, line):
+        """عناصر الانتشار ...ق: قائمة/مدى/نص (حروف)/قاموس (مفاتيح)."""
+        if isinstance(value, SahlRange):
+            return value.to_list(line)
+        if isinstance(value, list):
+            return list(value)
+        if isinstance(value, str):
+            return list(value)
+        if isinstance(value, dict):
+            return list(value.keys())
+        raise SahlError(
+            f"الانتشار (...قيمة) بيشتغل على قائمة أو مدى أو نص أو "
+            f"قاموس، مش على «{self.value_type_name(value)}»", line)
+
+    def _assign_target(self, target, value, env, line, obj_key=None):
+        """تعيين لقيمة جاهزة لهدف var/index/safe_index (تفكيك/تبديل/++).
+        نفس فحوص جملة assign: ثابت، نوع معلن، حقل ثابت/نوعه، تحقق."""
+        if target[0] == "var":
+            hint = env.lookup_type(target[1])
+            if hint:
+                self.check_value_type(value, hint, line, f"«{target[1]}»")
+            annots = env.lookup_annots(target[1])
+            if annots:
+                validate_value(value, annots, target[1], line)
+            env.assign(target[1], value, line)
+            return
+        if obj_key is not None:
+            obj, key = obj_key
+        else:
+            obj = self.eval(target[1], env)
+            if target[0] == "safe_index" and obj is None:
+                return
+            key = self.eval(target[2], env)
+        if isinstance(obj, SuperProxy):
+            obj = obj.instance
+        if isinstance(obj, SahlEnumValue):
+            raise SahlError("أعضاء التعداد ثوابت ماينفعش تتغير", line)
+        if isinstance(obj, SahlClass):
+            raise SahlError(
+                f"«{key}» ثابت في «{obj.name}» ماينفعش يتغير", line)
+        if isinstance(obj, SahlInstance):
+            self._check_const_field(obj, key, line)
+            for fname, _d, ftype, _owner in obj.cls.all_fields():
+                if fname == key and ftype:
+                    self.check_value_type(
+                        value, ftype, line, f"«{key}»",
+                        self.class_bindings(obj.cls, obj.type_args))
+            self._validate_field(obj, key, value, line)
+            obj.fields[key] = value
+            return
+        try:
+            obj[key] = value
+        except Exception:
+            raise SahlError(f"مش قادر أعين العنصر {key!r}", line)
+
     def eval(self, node, env):
         kind = node[0]
         if kind == "var":
@@ -3466,6 +3712,10 @@ class Interpreter:
             args = []
             append = args.append
             for a in arg_nodes:
+                if a[0] == "spread":
+                    args.extend(self._spread_items(
+                        self.eval(a[1], env), line))
+                    continue
                 ak = a[0]
                 if ak == "var":
                     _e = env
@@ -3526,17 +3776,57 @@ class Interpreter:
                 except TypeError:
                     raise SahlError(
                         f"مش قادر أعكس إشارة «{self.fmt(v)}»", line)
+            if op == "~":
+                return self._bit_not(v, line)
             return not truthy(v)
+        if kind == "incdec":
+            _, target, delta, prefix, line = node
+            obj_key = None
+            if target[0] in ("index", "safe_index"):
+                obj = self.eval(target[1], env)
+                if target[0] == "safe_index" and obj is None:
+                    return None  # ?. على فاضي: ولا حاجة زي التعيين الآمن
+                key = self.eval(target[2], env)
+                obj_key = (obj, key)
+                current = self._get_member(obj, key, line)
+            else:
+                current = self.eval(target, env)
+            if isinstance(current, bool) or \
+                    not isinstance(current, (int, float)):
+                raise SahlError(
+                    f"«{'++' if delta > 0 else '--'}» بتشتغل على رقم، "
+                    f"مش على «{self.value_type_name(current)}»", line)
+            updated = current + delta
+            self._assign_target(target, updated, env, line,
+                                obj_key=obj_key)
+            return updated if prefix else current
         if kind == "list":
-            return [self.eval(x, env) for x in node[1]]
+            out = []
+            for x in node[1]:
+                if x[0] == "spread":
+                    out.extend(self._spread_items(
+                        self.eval(x[1], env), x[2]))
+                else:
+                    out.append(self.eval(x, env))
+            return out
         if kind == "dict":
+            result = {}
             try:
-                return {self.eval(k, env): self.eval(v, env)
-                        for k, v in node[1]}
+                for k, v in node[1]:
+                    if k[0] == "spread":
+                        spread = self.eval(k[1], env)
+                        if not isinstance(spread, dict):
+                            raise SahlError(
+                                f"انتشار القاموس {{...قيمة}} محتاج قاموس، "
+                                f"مش «{self.value_type_name(spread)}»", k[2])
+                        result.update(spread)
+                    else:
+                        result[self.eval(k, env)] = self.eval(v, env)
             except TypeError:
                 raise SahlError(
                     "مفتاح القاموس لازم يكون قيمة ثابتة (نص أو رقم)، "
                     "مش قائمة أو قاموس", node[2] if len(node) > 2 else None)
+            return result
         if kind == "interp":
             return "".join(part if isinstance(part, str)
                            else self.fmt(self.eval(part, env))
@@ -3622,6 +3912,19 @@ class Interpreter:
 
     def _bind_builtin_kwargs(self, callee_node, args, kwargs, line):
         name = callee_node[1] if callee_node[0] == "var" else None
+        if callee_node[0] in ("index", "safe_index") and \
+                callee_node[2][0] == "str" and \
+                callee_node[2][1] in ("انسخ", "copy"):
+            # صنف_بيانات: ن.انسخ(ص = 9) = ن.انسخ({"ص": 9})
+            merged = {}
+            if args:
+                if len(args) > 1 or not isinstance(args[0], dict):
+                    raise SahlError(
+                        "انسخ بتاخد قاموس تعديلات أو معاملات مسماة "
+                        "بأسماء الحقول: ن.انسخ(ص = 9)", line)
+                merged.update(args[0])
+            merged.update(kwargs)
+            return [merged]
         params = self.builtin_params.get(name)
         if params is None and callee_node[0] in ("index", "safe_index") \
                 and callee_node[2][0] == "str" \
@@ -3824,7 +4127,8 @@ class Interpreter:
             return self.eval(fn.param_defaults[pname], scope)
 
         bound = self._bind_arguments(fn.name, fn.params, fn.param_defaults,
-                                     args, kwargs, line, eval_default)
+                                     args, kwargs, line, eval_default,
+                                     variadic=fn.variadic)
         ordered = [bound[p] for p in fn.params]
         # ربط معاملات النوع: صريحة <...> أو مستنتجة من القيم أو من الصنف المالك
         bindings = {}
@@ -3932,6 +4236,42 @@ class Interpreter:
             raise SahlError("خطوة الشريحة ماينفعش تكون صفر", line)
         return obj[slice(*cleaned)]
 
+    @staticmethod
+    def _bit_int(value, op, line):
+        """عدد صحيح لعملية بتات: منطقي بيتحول 1/0، وكسري غير صحيح مرفوض."""
+        if isinstance(value, bool):
+            return int(value)
+        if isinstance(value, int):
+            return value
+        if isinstance(value, float) and value.is_integer():
+            return int(value)
+        raise SahlError(
+            f"«{op}» عملية بتات على أعداد صحيحة بس، جالها «{to_text(value)}»",
+            line)
+
+    def _bit_not(self, value, line):
+        return ~self._bit_int(value, "~", line)
+
+    def _bitwise(self, op, a, b, line):
+        if isinstance(a, bool) and isinstance(b, bool) and \
+                op in ("&", "|", "^"):
+            return {"&": a and b, "|": a or b, "^": a != b}[op]
+        x = self._bit_int(a, op, line)
+        y = self._bit_int(b, op, line)
+        if op == "&":
+            return x & y
+        if op == "|":
+            return x | y
+        if op == "^":
+            return x ^ y
+        if y < 0:
+            raise SahlError(
+                f"«{op}» مقدار الإزاحة ماينفعش يكون سالب", line)
+        if y > 4096:
+            raise SahlError(
+                f"«{op}» مقدار الإزاحة كبير قوي (أكتر من 4096)", line)
+        return x << y if op == "<<" else x >> y
+
     def _binop(self, op, a, b, line):
         try:
             if op == "+":
@@ -3996,6 +4336,8 @@ class Interpreter:
                 return a % b
             if op == "==": return self._values_equal(a, b)
             if op == "!=": return not self._values_equal(a, b)
+            if op in ("&", "|", "^", "<<", ">>"):
+                return self._bitwise(op, a, b, line)
             if op == "<": return a < b
             if op == ">": return a > b
             if op == "<=": return a <= b
@@ -4003,5 +4345,8 @@ class Interpreter:
         except SahlError:
             raise
         except (TypeError, ValueError, OverflowError, ZeroDivisionError):
-            raise SahlError(f"مش قادر أعمل «{op}» بين {to_text(a)} و {to_text(b)}", line)
+            raise SahlError(
+                f"مش قادر أعمل «{op}» بين {self.value_type_name(a)} "
+                f"«{to_text(a)}» و {self.value_type_name(b)} "
+                f"«{to_text(b)}»", line)
         raise SahlError(f"عملية مش معروفة: {op}", line)

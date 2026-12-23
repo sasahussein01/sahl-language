@@ -8,7 +8,7 @@ from .lexer import tokenize
 from .parser import Parser
 from .ast_utils import (COLLECTION_BUILTINS, COLLECTION_METHODS, child_blocks,
                         is_const_decl, split_type, stmt_exprs, stmt_extras,
-                        stmt_line, walk_exprs, walk_stmts)
+                        stmt_line, union_parts, walk_exprs, walk_stmts)
 from .semantic import _ConstFrame
 from .semantic import check as semantic_check
 from .wave11_lang import WAVE11_ARITY, WAVE11_CONTAINER
@@ -289,6 +289,8 @@ BUILTINS = {
     "نام": "__sahlSleep", "sleep": "__sahlSleep",
     "نقطة_الغاء": "__sahlCheckpoint", "checkpoint": "__sahlCheckpoint",
     "الغاء_مهمة": "__sahlCancel", "انتظر_مهمة": "__sahlAwait",
+    "انتظر_الكل": "__sahlAwaitAll", "await_all": "__sahlAwaitAll",
+    "سباق_مهام": "__sahlRace", "race_tasks": "__sahlRace",
     # مكتبة قياسية 1.0 (استورد جيسون/تعبيرات/تشفير/وقت/شبكة) — SahlStd
     "حلل_جيسون": "SahlStd.jsonParse", "json_parse": "SahlStd.jsonParse", "من_جيسون": "SahlStd.jsonParse",
     "الى_جيسون": "SahlStd.jsonStringify", "json_stringify": "SahlStd.jsonStringify",
@@ -1332,6 +1334,11 @@ class Codegen:
     def resolve_hint(self, hint, bindings=None):
         if not hint:
             return hint
+        parts, nullable = union_parts(hint)
+        if parts:
+            resolved = [self.resolve_hint(part, bindings) or part
+                        for part in parts]
+            return "|".join(resolved) + ("؟" if nullable else "")
         bindings = bindings or {}
         for _ in range(20):
             base, args, nullable = split_type(hint)
@@ -1354,6 +1361,12 @@ class Codegen:
         if not hint:
             return value_java
         resolved = self.resolve_hint(hint, bindings)
+        parts, _nullable = union_parts(resolved)
+        if parts:
+            if all(part.rstrip("؟") in ("اي", "أي", "عنصر", "any")
+                   for part in parts):
+                return value_java
+            return f"__sahlCheckType({value_java}, {java_string(resolved)})"
         base, args, nullable = split_type(resolved)
         if base in ("اي", "أي", "عنصر", "any"):
             return value_java
@@ -1399,17 +1412,33 @@ class Codegen:
                     for k, v in node.items()}
         return node
 
-    def _bind_call_nodes(self, owner, params, defaults, args, kwargs, line):
-        """يرجع عقد القيم بترتيب المعاملات (مسماة/افتراضية محلولة)."""
+    def _bind_call_nodes(self, owner, params, defaults, args, kwargs, line,
+                         variadic=None):
+        """يرجع عقد القيم بترتيب المعاملات (مسماة/افتراضية محلولة).
+
+        variadic: اسم معامل ...باقي — الزيادة بتتجمع عقدة قائمة،
+        والمسمى بقائمة كاملة مقبول زي المفسر.
+        """
         defaults = defaults or {}
         kwargs = kwargs or {}
-        if len(args) > len(params):
+        if any(a[0] == "spread" for a in args):
+            raise SahlError(
+                f"انتشار (...قائمة) في نداء «{owner}» مش مدعوم في "
+                f"المحول هنا — ابعت القيم واحدة واحدة أو خزن الدالة "
+                f"في متغير وناديها", line)
+        fixed = params[:-1] if variadic else params
+        if variadic and variadic in kwargs and len(args) > len(fixed):
+            raise SahlError(
+                f"المعامل «{variadic}» في «{owner}» اتبعت مرتين", line)
+        if not variadic and len(args) > len(params):
             raise SahlError(
                 f"«{owner}» بياخد {len(params)} قيمة، جاله {len(args)} موضعية",
                 line)
         bound = {}
-        for pname, arg in zip(params, args):
+        for pname, arg in zip(fixed, args):
             bound[pname] = arg
+        if variadic and variadic not in kwargs:
+            bound[variadic] = ("list", list(args[len(fixed):]), line)
         for kname, arg in kwargs.items():
             if kname not in params:
                 raise SahlError(
@@ -1429,9 +1458,10 @@ class Codegen:
         return [bound[p] for p in params]
 
     def _bound_java(self, owner, params, defaults, args, kwargs, line,
-                    container, param_types=None, bindings=None):
+                    container, param_types=None, bindings=None,
+                    variadic=None):
         nodes = self._bind_call_nodes(owner, params, defaults, args, kwargs,
-                                      line)
+                                      line, variadic=variadic)
         out = []
         for pname, node in zip(params, nodes):
             hint = (param_types or {}).get(pname)
@@ -1514,12 +1544,23 @@ class Codegen:
                 if node[0] == "lambda":
                     declared.update(node[1])
                     visit_block(node[2], True)
+                if (node[0] == "bin" and node[1] in ("and", "or")) \
+                        or node[0] == "elvis":
+                    # يمين و/أو/إلفيس بيتلف في لامبدا Java عشان
+                    # الشمال يتقيم مرة واحدة: أي محلي جواه ملتقط
+                    # ولازم يترقى لحقل لو بيتغير
+                    right = node[3] if node[0] == "bin" else node[2]
+                    for sub in walk_exprs(right):
+                        if sub[0] == "var":
+                            referenced.add(sub[1])
 
         def visit_block(stmts, in_callback):
             for stmt in stmts:
                 kind = stmt[0]
                 if kind == "let":
                     declared.add(stmt[1])
+                if kind == "let_multi":
+                    declared.update(t[0] for t in stmt[2] if t[0])
                 if kind in ("for_range", "for_in"):
                     declared.add(stmt[1])
                 if kind == "fun":
@@ -1592,6 +1633,8 @@ class Codegen:
     # ---------- expressions ----------
     def expr(self, node, container="root"):
         kind = node[0]
+        if kind == "__raw":  # داخلي: تعبير Java جاهز (مؤقتات تفكيك/تبديل)
+            return node[1]
         if kind == "num":
             v = node[1]
             return f"{v}L" if isinstance(v, int) else repr(v)
@@ -1609,9 +1652,12 @@ class Codegen:
         if kind == "elvis":
             left = self.expr(node[1], container)
             right = self.expr(node[2], container)
-            # (Object) عشان حرفي رقمي/منطقي مايبقاش `5L != null` غير صالح
-            return (f"((Object) ({left}) != null ? (Object) ({left})"
-                    f" : (Object) ({right}))")
+            # الشمال بيتقيم مرة واحدة بس (قبل كده نداء دالة كان
+            # بيتنادى مرتين) — لفه في Function زي مستقبل الطريقة.
+            var = self.fresh("__elvis")
+            return (f"((java.util.function.Function<Object, Object>) "
+                    f"({var}) -> {var} != null ? {var} : (Object) "
+                    f"({right})).apply((Object) ({left}))")
         if kind == "ternary":
             # شرط ? أ : ب — Java ternary بيقيم الفرع المختار بس
             return (f"(SahlRT.truthy({self.expr(node[1], container)}) ? "
@@ -1664,7 +1710,8 @@ class Codegen:
                     return self._callable_value_java(
                         f"{self._member_ident(node[1])}({{args}})",
                         stmt[2], extras.get("param_defaults", {}),
-                        extras.get("param_types", {}), container)
+                        extras.get("param_types", {}), container,
+                        variadic=extras.get("variadic"), owner=node[1])
                 info = self.classes.get(node[1])
                 if info is not None and info["kind"] in ("class", "data"):
                     if info["kind"] == "data":
@@ -1680,9 +1727,14 @@ class Codegen:
                             "param_defaults", {}) if init else {}
                         param_types = stmt_extras(init).get(
                             "param_types", {}) if init else {}
+                    _init = self._init_method(info) \
+                        if info["kind"] != "data" else None
                     return self._callable_value_java(
                         f"new {info['java']}({{args}})",
-                        params, defaults, param_types, container)
+                        params, defaults, param_types, container,
+                        variadic=(stmt_extras(_init).get("variadic")
+                                  if _init is not None else None),
+                        owner=node[1])
             return self.ident(node[1])
         if kind == "lambda":
             _, params, body = node[:3]
@@ -1726,6 +1778,14 @@ class Codegen:
             binds = []
             for i, p in enumerate(params):
                 hint = extras.get("param_types", {}).get(p)
+                if p == extras.get("variadic"):
+                    raw = f"SahlRT.listFrom({args_name}, {i})"
+                    value = self.check_expr(raw, hint)
+                    if p in promoted:
+                        binds.append(f"                {self.ident(p)} = {value}; // {p}")
+                    else:
+                        binds.append(f"                Object {self.ident(p)} = {value}; // {p}")
+                    continue
                 raw = f"{args_name}[{i}]"
                 if p in extras.get("param_defaults", {}):
                     self.deferred_level += 1
@@ -1778,9 +1838,26 @@ class Codegen:
         if kind == "scope_expr":
             return self._scope_expr_java(node, container)
         if kind == "list":
+            if any(x[0] == "spread" for x in node[1]):
+                inner = ", ".join(
+                    f"SahlRT.spread({self.expr(x[1], container)})"
+                    if x[0] == "spread" else self.expr(x, container)
+                    for x in node[1])
+                return f"SahlRT.listSpread({inner})"
             inner = ", ".join(self.expr(x, container) for x in node[1])
             return f"SahlRT.list({inner})"
         if kind == "dict":
+            if any(k[0] == "spread" for k, _v in node[1]):
+                parts = []
+                for k, v in node[1]:
+                    if k[0] == "spread":
+                        parts.append(
+                            f"SahlRT.spreadMap({self.expr(k[1], container)}), null")
+                    else:
+                        parts.append(
+                            f"{self.expr(k, container)}, "
+                            f"{self.expr(v, container)}")
+                return f"SahlRT.mapSpread({', '.join(parts)})"
             inner = ", ".join(
                 f"{self.expr(k, container)}, {self.expr(v, container)}" for k, v in node[1])
             return f"SahlRT.map({inner})"
@@ -1842,19 +1919,22 @@ class Codegen:
                     return self._callable_value_java(
                         template, own_method[2],
                         mex.get("param_defaults", {}),
-                        mex.get("param_types", {}), container)
+                        mex.get("param_types", {}), container,
+                        variadic=mex.get("variadic"), owner=key[1])
                 if obj[0] == "var" and obj[1] in ("الأب", "فوق", "super"):
                     template = f"super.{mangled}({{args}})"
                     return self._callable_value_java(
                         template, own_method[2],
                         mex.get("param_defaults", {}),
-                        mex.get("param_types", {}), container)
+                        mex.get("param_types", {}), container,
+                        variadic=mex.get("variadic"), owner=key[1])
                 cls = self.classes[hint]["java"]
                 recv_var = self.fresh("__recv")
                 inner = self._callable_value_java(
                     f"(({cls}) {recv_var}).{mangled}({{args}})",
                     own_method[2], mex.get("param_defaults", {}),
-                    mex.get("param_types", {}), container)
+                    mex.get("param_types", {}), container,
+                    variadic=mex.get("variadic"), owner=key[1])
                 return (f"((java.util.function.Function<Object, Object>) "
                         f"({recv_var}) -> {inner})"
                         f".apply({self.expr(obj, container)})")
@@ -1927,10 +2007,39 @@ class Codegen:
                         f"{java_string(self._member_ident(key[1]))}, "
                         f"{java_string(key[1])})")
             return f"SahlRT.get({self.expr(obj, container)}, {self.expr(key, container)})"
+        if kind == "incdec":
+            _, target, delta, prefix, line = node
+            self._check_const_assign(target, line)
+            delta_java = f"{delta}L"
+            if target[0] == "var":
+                ident = self.ident(target[1])
+                updated = f"SahlRT.inc({ident}, {delta_java})"
+                if target[1] in self.var_hints:
+                    updated = self.check_expr(
+                        updated, self.var_hints[target[1]])
+                if prefix:
+                    return f"({ident} = {updated})"
+                # القيمة القديمة: الجديد ناقص الدلتا (تعيين Java
+                # تعبير بيرجع الجديد) — من غير تقييم الهدف مرتين
+                return (f"SahlRT.incBack({ident} = {updated}, "
+                        f"{delta_java})")
+            obj = self.expr(target[1], container)
+            if target[2][0] == "str":
+                key_java = java_string(self._member_ident(target[2][1]))
+                name_java = java_string(target[2][1])
+            else:
+                key_java = self.expr(target[2], container)
+                name_java = "null"
+            safe = "true" if target[0] == "safe_index" else "false"
+            return (f"__sahlIncDec({obj}, {key_java}, {name_java}, "
+                    f"{delta_java}, {'true' if prefix else 'false'}, "
+                    f"{safe})")
         if kind == "unary":
             _, op, sub, _ = node
             if op == "-":
                 return f"SahlRT.neg({self.expr(sub, container)})"
+            if op == "~":
+                return f"SahlRT.bitNot({self.expr(sub, container)})"
             return f"(!SahlRT.truthy({self.expr(sub, container)}))"
         if kind == "bin":
             _, op, left, right, _ = node
@@ -1939,6 +2048,16 @@ class Codegen:
                 return f"__sahlContains({r}, {l})"
             if op == "notin":
                 return f"(!__sahlContains({r}, {l}))"
+            if op in ("and", "or"):
+                # دلالة قيمة زي المفسر: 5 و 3 = 3، 0 أو "بديل" =
+                # "بديل" (قبل كده Java كانت بترجع منطقي). الشمال
+                # بيتقيم مرة واحدة واليمين بس لو لازم (قصر دائرة).
+                var = self.fresh("__logic")
+                cond = f"SahlRT.truthy({var})" if op == "and" \
+                    else f"!SahlRT.truthy({var})"
+                return (f"((java.util.function.Function<Object, Object>) "
+                        f"({var}) -> {cond} ? (Object) ({r}) : {var})"
+                        f".apply((Object) ({l}))")
             return {
                 "+": f"SahlRT.add({l}, {r})",
                 "-": f"SahlRT.sub({l}, {r})",
@@ -1953,8 +2072,11 @@ class Codegen:
                 ">": f"(SahlRT.cmp({l}, {r}) > 0)",
                 "<=": f"(SahlRT.cmp({l}, {r}) <= 0)",
                 ">=": f"(SahlRT.cmp({l}, {r}) >= 0)",
-                "and": f"(SahlRT.truthy({l}) && SahlRT.truthy({r}))",
-                "or": f"(SahlRT.truthy({l}) || SahlRT.truthy({r}))",
+                "&": f"SahlRT.bitAnd({l}, {r})",
+                "|": f"SahlRT.bitOr({l}, {r})",
+                "^": f"SahlRT.bitXor({l}, {r})",
+                "<<": f"SahlRT.shiftLeft({l}, {r})",
+                ">>": f"SahlRT.shiftRight({l}, {r})",
             }[op]
         if kind in ("call", "safe_call"):
             _, callee, args, line = node[:4]
@@ -1966,6 +2088,21 @@ class Codegen:
                 inner = self._method_call_java(
                     callee[1], callee[2][1], args, kwargs, line, container)
                 return f"({recv} == null ? null : {inner})"
+            if any(a[0] == "spread" for a in args):
+                if kind == "safe_call" and callee[0] == "safe_index" \
+                        and callee[2][0] == "str":
+                    recv = self.expr(callee[1], container)
+                    var = self.fresh("__safeRecv")
+                    inner_callee = ("safe_index", ("__raw", var),
+                                    callee[2], callee[3])
+                    inner = self._spread_call_java(
+                        inner_callee, args, kwargs, line, container)
+                    return (f"((java.util.function.Function<Object, "
+                            f"Object>) ({var}) -> {var} == null ? null "
+                            f": {inner}).apply((Object) ({recv}))")
+                return self._spread_call_java(
+                    callee, args, kwargs, line, container,
+                    safe=(kind == "safe_call"))
             if kind == "safe_call":
                 fn_java = self.expr(callee, container)
                 if kwargs:
@@ -2309,14 +2446,11 @@ class Codegen:
                 if name in self.fn_vars:
                     if name in self.fn_var_params:
                         lam = self.fn_var_params[name]
-                        nodes = self._bind_call_nodes(
-                            name, lam[1],
+                        return self._lambda_call_java(
+                            self.ident(name), name, lam[1],
                             stmt_extras(lam).get("param_defaults", {}),
-                            args, kwargs, line)
-                        bound_str = ", ".join(self.expr(a, container)
-                                              for a in nodes)
-                        extra = f", {bound_str}" if bound_str else ""
-                        return f"SahlRT.callFn({self.ident(name)}{extra})"
+                            args, kwargs, line, container,
+                            variadic=stmt_extras(lam).get("variadic"))
                     if kwargs:
                         raise SahlError(
                             f"مش عارف معاملات «{name}» عشان أربط المسماة",
@@ -2363,18 +2497,116 @@ class Codegen:
                 extra = f", {arg_str}" if arg_str else ""
                 return f"SahlRT.callFn({self.expr(callee, container)}{extra})"
             if callee[0] == "lambda":
-                nodes = self._bind_call_nodes(
-                    "مجهولة", callee[1],
+                return self._lambda_call_java(
+                    self.expr(callee, container), "مجهولة", callee[1],
                     stmt_extras(callee).get("param_defaults", {}),
-                    args, kwargs, line)
-                bound_str = ", ".join(self.expr(a, container) for a in nodes)
-                extra = f", {bound_str}" if bound_str else ""
-                return f"SahlRT.callFn({self.expr(callee, container)}{extra})"
+                    args, kwargs, line, container,
+                    variadic=stmt_extras(callee).get("variadic"))
             if kwargs:
                 raise SahlError("النداء بمعاملات مسماة محتاج دالة معروفة", line)
             extra = f", {arg_str}" if arg_str else ""
             return f"SahlRT.callFn({self.expr(callee, container)}{extra})"
         raise SahlError(f"تعبير مش مدعوم في المحول: {kind}")
+
+    def _spread_args_java(self, args, container):
+        """قيم نداء فيها انتشار -> Object[] مسطح وقت التشغيل."""
+        parts = []
+        for a in args:
+            if a[0] == "spread":
+                parts.append(f"SahlRT.spread({self.expr(a[1], container)})")
+            else:
+                parts.append(self.expr(a, container))
+        return f"SahlRT.spreadArgs({', '.join(parts)})"
+
+    def _lambda_call_java(self, fn_java, owner, params, defaults, args,
+                          kwargs, line, container, variadic=None):
+        """نداء لامبدا مباشر: الافتراضيات تتملى و...باقي يستلم خام
+        (اللامبدا نفسها بتجمعه قائمة بـ listFrom)."""
+        if any(a[0] == "spread" for a in args):
+            if kwargs:
+                raise SahlError(
+                    "انتشار (...قائمة) مع معاملات مسماة في نفس النداء "
+                    "مش مدعوم في المحول — المفسر بيدعمه، في APK ابعت "
+                    "المسماة موضعية أو من غير انتشار", line)
+            return (f"SahlRT.callFn({fn_java}, "
+                    f"{self._spread_args_java(args, container)})")
+        if variadic:
+            fixed = params[:-1]
+            nodes = self._bind_call_nodes(
+                owner, params, defaults, args, kwargs, line,
+                variadic=variadic)
+            parts = [self.expr(n, container) for n in nodes[:-1]]
+            if variadic in (kwargs or {}):
+                parts.append(
+                    f"SahlRT.spread({self.expr(kwargs[variadic], container)})")
+                return (f"SahlRT.callFn({fn_java}, SahlRT.spreadArgs("
+                        f"{', '.join(parts)}))")
+            extra = args[len(fixed):]
+            parts += [self.expr(a, container) for a in extra]
+            joined = ", ".join(parts)
+            return (f"SahlRT.callFn({fn_java}, {joined})" if joined
+                    else f"SahlRT.callFn({fn_java})")
+        nodes = self._bind_call_nodes(owner, params, defaults, args,
+                                      kwargs, line)
+        bound_str = ", ".join(self.expr(a, container) for a in nodes)
+        extra = f", {bound_str}" if bound_str else ""
+        return f"SahlRT.callFn({fn_java}{extra})"
+
+    def _spread_call_java(self, callee, args, kwargs, line, container,
+                          safe=False):
+        """نداء فيه انتشار ...قائمة (موجة 14) لدوال سهل/لامبدا/طرق.
+
+        الدوال المدمجة بتوقيع Java ثابت ماينفعش تتفك وقت التشغيل،
+        فدي خطأ ترجمة عربي صريح بدل كود مكسور (المفسر بيدعمها).
+        """
+        if kwargs:
+            raise SahlError(
+                "انتشار (...قائمة) مع معاملات مسماة في نفس النداء مش "
+                "مدعوم في المحول — المفسر بيدعمه، في APK ابعت المسماة "
+                "موضعية أو من غير انتشار", line)
+        spread = self._spread_args_java(args, container)
+        if callee[0] == "var":
+            name = callee[1]
+            if name in self.functions and not self.is_local(name) \
+                    and name not in self.fields:
+                fn_java = self.expr(callee, container)
+                return f"SahlRT.callFn({fn_java}, {spread})"
+            if name in self.classes and not self.is_local(name) \
+                    and name not in self.fields:
+                fn_java = self.expr(callee, container)
+                return f"SahlRT.callFn({fn_java}, {spread})"
+            if self.is_local(name) or name in self.fields \
+                    or name in self.fn_vars:
+                return f"SahlRT.callFn({self.ident(name)}, {spread})"
+            raise SahlError(
+                f"انتشار (...قائمة) في نداء الدالة المدمجة «{name}» مش "
+                f"مدعوم في المحول — ابعت القيم واحدة واحدة (المفسر "
+                f"بيدعم الانتشار هنا)", line)
+        if callee[0] == "lambda":
+            return f"SahlRT.callFn({self.expr(callee, container)}, {spread})"
+        if callee[0] in ("index", "safe_index") and callee[2][0] == "str":
+            obj, key = callee[1], callee[2][1]
+            hint = self._receiver_hint(obj)
+            decl = self._method_decl(
+                key, hint if hint in self.classes else None)
+            recv = self.expr(obj, container)
+            if decl is not None and stmt_extras(decl).get("variadic"):
+                fixed = len(decl[2]) - 1
+                return (f"__sahlCallMethod({recv}, "
+                        f"{java_string(self._member_ident(key))}, "
+                        f"__sahlPackVariadic({spread}, {fixed}))")
+            if key in COLLECTION_METHODS and hint not in self.classes:
+                return (f"__sahlCollCall({recv}, "
+                        f"{java_string(self._member_ident(key))}, "
+                        f"{java_string(key)}, "
+                        f"{java_string(COLLECTION_METHODS[key])}, {spread})")
+            return (f"__sahlCallMethod({recv}, "
+                    f"{java_string(self._member_ident(key))}, {spread})")
+        fn_java = self.expr(callee, container)
+        if safe:
+            return (f"({fn_java} == null ? null : "
+                    f"SahlRT.callFn({fn_java}, {spread}))")
+        return f"SahlRT.callFn({fn_java}, {spread})"
 
     def _extension_dispatcher_name(self, name):
         return f"__sahlExt_{self._member_ident(name)}"
@@ -2388,7 +2620,8 @@ class Codegen:
         bound = self._bound_java(ext[1], ext[2],
                                  extras.get("param_defaults", {}), args,
                                  kwargs, line, container,
-                                 extras.get("param_types", {}))
+                                 extras.get("param_types", {}),
+                                 variadic=extras.get("variadic"))
         recv = self.expr(obj, container)
         dispatcher = self._extension_dispatcher_name(ext[1])
         extra = "".join(f", {b}" for b in bound)
@@ -2410,6 +2643,32 @@ class Codegen:
 
     def _method_call_java(self, obj, key, args, kwargs, line, container):
         """نداء عضو: طريقة صنف/امتداد/مجموعة/متداخل، بمسماة وافتراضية."""
+        if key in ("انسخ", "copy") and kwargs:
+            # صنف_بيانات: ن.انسخ(ص = 9) — المسماة أسماء حقول
+            hint = self._receiver_hint(obj)
+            if hint is None or (hint in self.classes
+                                and self.classes[hint]["kind"] == "data"):
+                pairs = []
+                if args:
+                    if len(args) > 1:
+                        raise SahlError(
+                            "انسخ بتاخد قاموس تعديلات أو معاملات مسماة "
+                            "بأسماء الحقول: ن.انسخ(ص = 9)", line)
+                    pairs.append(
+                        f"SahlRT.spreadMap({self.expr(args[0], container)}), null")
+                for kname, kval in kwargs.items():
+                    pairs.append(
+                        f"{java_string(kname)}, "
+                        f"{self.expr(kval, container)}")
+                overrides = f"SahlRT.mapSpread({', '.join(pairs)})"
+                recv = self.expr(obj, container)
+                if hint in self.classes:
+                    cls = self.classes[hint]["java"]
+                    return (f"(({cls}) {recv})."
+                            f"{self._member_ident('انسخ')}({overrides})")
+                return (f"__sahlCallMethod({recv}, "
+                        f"{java_string(self._member_ident('انسخ'))}, "
+                        f"{overrides})")
         if key in self._CONCURRENCY_METHODS and not kwargs:
             hint = self._receiver_hint(obj)
             # حول/صفي على تدفق بيعدوا من طريق المجموعات تحت لو مش تدفق
@@ -2438,7 +2697,8 @@ class Codegen:
             extras = stmt_extras(method)
             return ", ".join(self._bound_java(
                 key, method[2], extras.get("param_defaults", {}), args,
-                kwargs, line, container, extras.get("param_types", {})))
+                kwargs, line, container, extras.get("param_types", {}),
+                variadic=extras.get("variadic")))
 
         if obj[0] == "var" and obj[1] in ("الأب", "فوق", "super"):
             if self.current_class is not None and \
@@ -2712,8 +2972,14 @@ class Codegen:
                 if init else {}
             param_types = stmt_extras(init).get("param_types", {}) \
                 if init else {}
+        init_variadic = None
+        if info["kind"] != "data":
+            _init = self._init_method(info)
+            if _init is not None:
+                init_variadic = stmt_extras(_init).get("variadic")
         nodes = self._bind_call_nodes(name, params, defaults, args,
-                                      kwargs or {}, line)
+                                      kwargs or {}, line,
+                                      variadic=init_variadic)
         bindings = self._infer_bindings(info["type_params"], param_types,
                                         params, nodes)
         if type_args:
@@ -2735,16 +3001,32 @@ class Codegen:
                                        info.get("type_bounds", {}), bindings)
 
     def _callable_value_java(self, template, params, defaults,
-                             param_types, container):
-        """دالة/صنف كقيمة: SahlFn بيمرر __fnArgs مع الافتراضيات."""
+                             param_types, container, variadic=None,
+                             owner="الدالة"):
+        """دالة/صنف كقيمة: SahlFn بيمرر __fnArgs مع الافتراضيات.
+
+        معامل ...باقي بيجمع الزيادة قائمة، والقيم الناقصة من غير
+        افتراضية خطأ عربي بدل ArrayIndexOutOfBounds إنجليزي.
+        """
         parts = []
+        required = 0
         for i, pname in enumerate(params):
-            raw = f"__fnArgs[{i}]"
-            if pname in defaults:
-                raw = (f"(__fnArgs.length > {i} ? __fnArgs[{i}] : "
-                       f"{self.expr(defaults[pname], container)})")
+            if pname == variadic:
+                raw = f"SahlRT.listFrom(__fnArgs, {i})"
+            else:
+                raw = f"__fnArgs[{i}]"
+                if pname in defaults:
+                    raw = (f"(__fnArgs.length > {i} ? __fnArgs[{i}] : "
+                           f"{self.expr(defaults[pname], container)})")
+                else:
+                    required = i + 1
             parts.append(self.check_expr(raw, param_types.get(pname)))
         body = template.format(args=", ".join(parts))
+        if required:
+            return (f"(SahlRT.SahlFn) (__fnArgs) -> {{ "
+                    f"if (__fnArgs.length < {required}) throw new "
+                    f"RuntimeException({java_string(f'«{owner}» ناقصها قيم: محتاجة {required} على الأقل')}); "
+                    f"return {body}; }}")
         return f"(SahlRT.SahlFn) (__fnArgs) -> {body}"
 
     def _function_call_java(self, name, args, type_args, container,
@@ -2753,7 +3035,7 @@ class Codegen:
         extras = stmt_extras(stmt)
         nodes = self._bind_call_nodes(
             name, stmt[2], extras.get("param_defaults", {}), args,
-            kwargs or {}, line)
+            kwargs or {}, line, variadic=extras.get("variadic"))
         bindings = self._infer_bindings(extras.get("type_params", []),
                                         extras.get("param_types", {}),
                                         stmt[2], nodes)
@@ -2915,6 +3197,79 @@ class Codegen:
                 lines.append(f"{pad}{self.ident(name)} = {val}; // {name}")
             lines += self._annotation_registration_lines(stmt, pad, container)
             return lines
+        if kind == "let_multi":
+            _, pattern_kind, targets, value, _line = stmt[:5]
+            is_const = bool(stmt_extras(stmt).get("const"))
+            temp = self.fresh("__destructure")
+            lines = [f"{pad}Object {temp} = {self.expr(value, container)};"]
+            if pattern_kind == "list":
+                rest_index = next(
+                    (i for i, t in enumerate(targets) if t[2]), -1)
+                items = self.fresh("__destructureItems")
+                lines.append(
+                    f"{pad}java.util.List<Object> {items} = "
+                    f"SahlRT.destructureList({temp}, {len(targets)}, "
+                    f"{rest_index});")
+                sources = [f"{items}.get({i})"
+                           for i in range(len(targets))]
+            else:
+                lines.append(f"{pad}SahlRT.requireMap({temp});")
+                used = [t[1] for t in targets if not t[2]]
+                sources = []
+                for name, key, is_rest in targets:
+                    if is_rest:
+                        keys = ", ".join(java_string(k) for k in used)
+                        sources.append(
+                            f"SahlRT.dictRest({temp}"
+                            f"{', ' + keys if keys else ''})")
+                    else:
+                        sources.append(
+                            f"SahlRT.get({temp}, {java_string(key)})")
+            for (name, _key, _rest), source in zip(targets, sources):
+                if name is None:
+                    continue
+                self._const_declare(name, is_const, stmt[4])
+                if self.locals_stack and not self._is_promoted(name):
+                    jname = self._declare_ident(name)
+                    self.locals_stack[-1].add(name)
+                    final = "final " if is_const else ""
+                    lines.append(
+                        f"{pad}{final}Object {jname} = {source}; // {name}")
+                else:
+                    if self.class_field_sink is not None and \
+                            self._is_promoted(name):
+                        if name not in self.class_field_sink:
+                            self.class_field_sink.append(name)
+                    elif name not in self.fields:
+                        self.fields.append(name)
+                    lines.append(
+                        f"{pad}{self.ident(name)} = {source}; // {name}")
+            return lines
+        if kind == "assign_multi":
+            _, targets, values, _line = stmt
+            lines, temps = [], []
+            if len(values) == 1 and len(targets) > 1:
+                temp = self.fresh("__destructure")
+                items = self.fresh("__destructureItems")
+                lines.append(
+                    f"{pad}Object {temp} = "
+                    f"{self.expr(values[0], container)};")
+                lines.append(
+                    f"{pad}java.util.List<Object> {items} = "
+                    f"SahlRT.destructureList({temp}, {len(targets)}, -1);")
+                temps = [f"{items}.get({i})" for i in range(len(targets))]
+            else:
+                for value in values:
+                    temp = self.fresh("__multiValue")
+                    lines.append(
+                        f"{pad}Object {temp} = "
+                        f"{self.expr(value, container)};")
+                    temps.append(temp)
+            for target, temp in zip(targets, temps):
+                lines += self.stmt(
+                    ("assign", target, "=", ("__raw", temp), stmt[3]),
+                    container, indent)
+            return lines
         if kind == "print":
             args = ", ".join(self.expr(a, container) for a in stmt[1])
             return [f"{pad}SahlRT.print({args});"]
@@ -2946,7 +3301,9 @@ class Codegen:
             if op != "=":
                 cur = self.expr(target, container)
                 fn = {"+": "add", "-": "sub", "*": "mul", "/": "div",
-                      "**": "pow"}[op[:-1]]
+                      "**": "pow", "%": "mod", "//": "idiv",
+                      "&": "bitAnd", "|": "bitOr", "^": "bitXor",
+                      "<<": "shiftLeft", ">>": "shiftRight"}[op[:-1]]
                 val = f"SahlRT.{fn}({cur}, {val})"
             if target[0] == "var":
                 if op == "+=" and self._is_string_expr(value):
@@ -4064,7 +4421,10 @@ class Codegen:
                         defaults = stmt_extras(parent_init).get(
                             "param_defaults", {}) if parent_init else {}
                     nodes = self._bind_call_nodes(
-                        "الأب", params, defaults, call[2], kwargs, call[3])
+                        "الأب", params, defaults, call[2], kwargs, call[3],
+                        variadic=(stmt_extras(parent_init).get("variadic")
+                                  if parent["kind"] != "data"
+                                  and parent_init is not None else None))
                     args = ", ".join(self.expr(a, "SahlUI.currentRoot()")
                                      for a in nodes)
                     return f"            super({args});"
@@ -4237,6 +4597,21 @@ class Codegen:
             "        }",
             f"        public Object {self._member_ident('انسخ')}(Object overrides) {{",
         ]
+        field_list = "، ".join(f[0] for f in fields)
+        lines += [
+            "            if (overrides instanceof java.util.Map) {",
+            "                for (Object __k : ((java.util.Map<?, ?>) overrides).keySet()) {",
+            "                    boolean __known = false;",
+        ]
+        for fname, _d, _t in fields:
+            lines.append(
+                f"                    if ({java_string(fname)}.equals(__k)) __known = true;")
+        lines += [
+            "                    if (!__known) throw new RuntimeException(",
+            f"                            \"مفيش حقل «\" + __k + \"» في «{name}» — الحقول: {field_list}\");",
+            "                }",
+            "            }",
+        ]
         for fname, _d, _t in fields:
             lines.append(
                 f"            Object {self._member_ident(fname)}_v = "
@@ -4331,6 +4706,38 @@ class Codegen:
     private static boolean __sahlIsType(Object value, String hint) {
         if (hint == null) return true;
         String h = hint.trim();
+        // اتحاد رقم|نص؟: أي جزء يناسب يكفي (العمق عشان قائمة<رقم|نص>)
+        {
+            int depth = 0;
+            java.util.List<String> parts = new java.util.ArrayList<>();
+            StringBuilder cur = new StringBuilder();
+            for (int i = 0; i < h.length(); i++) {
+                char ch = h.charAt(i);
+                if (ch == '<') depth++;
+                else if (ch == '>') depth--;
+                if (ch == '|' && depth == 0) {
+                    parts.add(cur.toString().trim());
+                    cur.setLength(0);
+                } else {
+                    cur.append(ch);
+                }
+            }
+            if (!parts.isEmpty()) {
+                parts.add(cur.toString().trim());
+                boolean nullable = false;
+                for (String part : parts) {
+                    if (part.endsWith("؟") || part.endsWith("?")) {
+                        nullable = true;
+                    }
+                }
+                if (value == null) return nullable;
+                for (String part : parts) {
+                    String clean = part.replaceAll("[؟?]$", "");
+                    if (__sahlIsType(value, clean)) return true;
+                }
+                return false;
+            }
+        }
         boolean nullable = h.endsWith("؟") || h.endsWith("?");
         String base = __sahlTypeBase(h);
         if (value == null) {
@@ -4573,6 +4980,38 @@ __CASES__
         }
         // حقل مش معلن: سمة ديناميكية زي المفسر (ع.جديد = 5)
         return SahlRT.dynPut(target, name, value);
+    }
+
+    // ++/-- على عنصر/حقل: قراءة وتعديل وتعيين مرة واحدة
+    private static Object __sahlIncDec(Object target, Object key,
+                                       String name, Object delta,
+                                       boolean prefix, boolean safe) {
+        if (target == null) {
+            if (safe) return null;
+            throw new RuntimeException("مش قادر أوصل لعنصر على قيمة فاضية");
+        }
+        Object current = name != null
+                ? __sahlGetMember(target, String.valueOf(key), name)
+                : SahlRT.get(target, key);
+        Object updated = SahlRT.inc(current, delta);
+        if (name != null) {
+            __sahlSetMember(target, String.valueOf(key), name, updated);
+        } else {
+            SahlRT.set(target, key, updated);
+        }
+        return prefix ? updated : current;
+    }
+
+    // تجميع زيادة نداء انتشار لمعامل ...باقي في طريقة معروفة
+    private static Object[] __sahlPackVariadic(Object[] args, int fixed) {
+        Object[] out = new Object[fixed + 1];
+        for (int i = 0; i < fixed; i++) {
+            out[i] = i < args.length ? args[i] : null;
+        }
+        java.util.List<Object> rest = new java.util.ArrayList<>();
+        for (int i = fixed; i < args.length; i++) rest.add(args[i]);
+        out[fixed] = rest;
+        return out;
     }
 
     private static Object __sahlCallMethod(Object target, String method,
@@ -5321,6 +5760,108 @@ __SUBTYPE_CASES__
         return __sahlAwait(value);
     }
 
+    private static java.util.List<Object> __sahlTaskItems(
+            Object[] args, String name) {
+        java.util.List<Object> items = new java.util.ArrayList<>();
+        if (args.length == 1 && args[0] instanceof java.util.List) {
+            items.addAll((java.util.List<?>) args[0]);
+        } else {
+            for (Object arg : args) items.add(arg);
+        }
+        if (items.isEmpty()) {
+            throw new RuntimeException(
+                    "«" + name + "» محتاجة مهمة واحدة على الأقل: "
+                    + name + "([مهمة1، مهمة2])");
+        }
+        return items;
+    }
+
+    private static boolean __sahlTaskDone(Object item) {
+        if (item instanceof __SahlTask) {
+            return ((__SahlTask) item).future.isDone();
+        }
+        if (item instanceof java.util.concurrent.CompletableFuture) {
+            return ((java.util.concurrent.CompletableFuture<?>) item)
+                    .isDone();
+        }
+        return true;
+    }
+
+    private static void __sahlCancelQuietly(Object item) {
+        try { __sahlCancel(item); } catch (Throwable ignored) { }
+    }
+
+    // انتظر_الكل: النتائج بترتيب الإدخال، أول خطأ يلغي الباقي
+    private static Object __sahlAwaitAll(Object... args) {
+        java.util.List<Object> items = __sahlTaskItems(args, "انتظر_الكل");
+        java.util.List<Object> results =
+                new java.util.ArrayList<>(
+                        java.util.Collections.nCopies(items.size(), null));
+        java.util.List<Integer> pending = new java.util.ArrayList<>();
+        for (int i = 0; i < items.size(); i++) pending.add(i);
+        while (!pending.isEmpty()) {
+            boolean progressed = false;
+            for (Integer index : new java.util.ArrayList<>(pending)) {
+                Object item = items.get(index);
+                if (!__sahlTaskDone(item)) continue;
+                try {
+                    results.set(index, __sahlAwait(item));
+                } catch (RuntimeException e) {
+                    for (Integer other : pending) {
+                        __sahlCancelQuietly(items.get(other));
+                    }
+                    throw e;
+                }
+                pending.remove(index);
+                progressed = true;
+            }
+            if (!pending.isEmpty() && !progressed) {
+                __SahlTask waiter = __sahlCurrentTask.get();
+                if (waiter != null && waiter.cancelled) {
+                    for (Integer other : pending) {
+                        __sahlCancelQuietly(items.get(other));
+                    }
+                    throw new __SahlCancelled();
+                }
+                try { Thread.sleep(2); }
+                catch (InterruptedException e) {
+                    if (waiter != null && waiter.cancelled) {
+                        throw new __SahlCancelled();
+                    }
+                }
+            }
+        }
+        return results;
+    }
+
+    // سباق_مهام: أول نتيجة تخلص تكسب والباقي يتلغي
+    private static Object __sahlRace(Object... args) {
+        java.util.List<Object> items = __sahlTaskItems(args, "سباق_مهام");
+        while (true) {
+            for (Object item : items) {
+                if (!__sahlTaskDone(item)) continue;
+                try {
+                    return __sahlAwait(item);
+                } finally {
+                    for (Object other : items) {
+                        if (other != item) __sahlCancelQuietly(other);
+                    }
+                }
+            }
+            __SahlTask waiter = __sahlCurrentTask.get();
+            if (waiter != null && waiter.cancelled) {
+                for (Object other : items) __sahlCancelQuietly(other);
+                throw new __SahlCancelled();
+            }
+            try { Thread.sleep(2); }
+            catch (InterruptedException e) {
+                if (waiter != null && waiter.cancelled) {
+                    throw new __SahlCancelled();
+                }
+            }
+        }
+    }
+
     private static Object __sahlCancel(Object value) {
         if (value instanceof __SahlTask) return ((__SahlTask) value).cancel();
         if (value instanceof java.util.concurrent.CompletableFuture) {
@@ -5670,9 +6211,9 @@ __SUBTYPE_CASES__
             return chars;
         }
         if (value instanceof java.util.List) {
-            @SuppressWarnings("unchecked")
-            java.util.List<Object> list = (java.util.List<Object>) value;
-            return list;
+            // لقطة ثابتة زي المفسر: تعديل القائمة جوه الحلقة
+            // مايغيرش اللفات ولا يوقع ConcurrentModification
+            return new java.util.ArrayList<>((java.util.List<?>) value);
         }
         throw new RuntimeException(
                 "«كرر» محتاجة قائمة أو قاموس أو نص أو قناة أو تدفق، جالها «"

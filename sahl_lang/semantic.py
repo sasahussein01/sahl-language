@@ -3,6 +3,7 @@ import re
 
 from .ast_utils import (COLLECTION_BUILTINS, app_blocks, child_blocks,
                         is_const_decl, literal_type, split_type, stmt_exprs,
+                        union_parts,
                         stmt_extras, stmt_line, top_level_declarations,
                         walk_exprs, walk_stmts)
 from .errors import SahlError, did_you_mean
@@ -42,6 +43,10 @@ def _check_declarations(stmts, errors, scope_label):
              if s[0] in ("let", "class", "type_alias")
              or (s[0] == "fun"
                  and not stmt_extras(s).get("receiver_type"))]
+    for s in stmts:
+        if s[0] == "let_multi":
+            decls += [("let_multi", name, stmt_line(s))
+                      for name, _k, _r in s[2] if name]
     for kind, name, line in decls:
         if name in seen:
             errors.append(SahlError(
@@ -70,6 +75,10 @@ def _collect_declarations(stmts, imported_stmts=None):
 
 
 def _type_known(hint, classes, aliases, type_params):
+    parts, _nullable = union_parts(hint)
+    if parts:
+        return all(_type_known(part, classes, aliases, type_params)
+                   for part in parts)
     base, args, _nullable = split_type(hint)
     if base not in KNOWN_TYPES and base not in classes and base not in aliases \
             and base not in type_params:
@@ -79,7 +88,10 @@ def _type_known(hint, classes, aliases, type_params):
 
 def _check_hint(hint, line, errors, classes, aliases, type_params):
     if hint and not _type_known(hint, classes, aliases, type_params):
-        base = split_type(hint)[0]
+        parts, _n = union_parts(hint)
+        unknown = [part for part in parts or [hint]
+                   if not _type_known(part, classes, aliases, type_params)]
+        base = split_type(unknown[0] if unknown else hint)[0]
         errors.append(SahlError(
             f"نوع مش معروف: «{hint}»"
             + did_you_mean(base, KNOWN_TYPES | set(classes) | set(aliases)
@@ -106,9 +118,14 @@ def _check_types_and_params(stmts, errors, decls=None):
                                              target.endswith("؟") else "")
                     else:
                         break
-                base, _args, nullable = split_type(resolved)
-                want = _TYPE_ALIASES.get(base, base)
-                if got and want not in ("اي", "أي", "عنصر") and got != want \
+                parts, nullable = union_parts(resolved)
+                wants = []
+                for part in parts or [resolved]:
+                    b, _a, n = split_type(part)
+                    wants.append(_TYPE_ALIASES.get(b, b))
+                    nullable = nullable or n
+                if got and not any(w in ("اي", "أي", "عنصر") or got == w
+                                   for w in wants) \
                         and not (got == "فاضي" and nullable):
                     errors.append(SahlError(
                         f"النوع غلط: «{stmt[1]}» مستني «{hint}» بس جاله «{got}»",
@@ -138,9 +155,14 @@ def _check_types_and_params(stmts, errors, decls=None):
                 hint = extras.get("param_types", {}).get(pname)
                 got = literal_type(default)
                 if hint and got:
-                    base, _a, nullable = split_type(hint)
-                    want = _TYPE_ALIASES.get(base, base)
-                    if want not in ("اي", "أي", "عنصر") and got != want \
+                    parts, nullable = union_parts(hint)
+                    wants = []
+                    for part in parts or [hint]:
+                        b, _a, n = split_type(part)
+                        wants.append(_TYPE_ALIASES.get(b, b))
+                        nullable = nullable or n
+                    if not any(w in ("اي", "أي", "عنصر") or got == w
+                               for w in wants) \
                             and not (got == "فاضي" and nullable):
                         errors.append(SahlError(
                             f"القيمة الافتراضية للمعامل «{pname}» في "
@@ -530,9 +552,11 @@ def _check_v10(stmts, errors, decls):
                             errors.append(SahlError(
                                 f"معامل النوع «{param}» في «{callee}» لازم "
                                 f"يرث «{bound}» بس جاله «{arg}»", line))
+                variadic = None
                 if target[0] == "fun":
                     params = target[2]
                     defaults = set(textras.get("param_defaults", {}))
+                    variadic = textras.get("variadic")
                 elif textras.get("kind") == "data":
                     fields = [m for m in target[2] if m[0] == "let"]
                     params = [m[1] for m in fields]
@@ -553,12 +577,18 @@ def _check_v10(stmts, errors, decls):
                     params = init[2] if init else []
                     defaults = set(stmt_extras(init).get(
                         "param_defaults", {})) if init else set()
+                    variadic = stmt_extras(init).get("variadic") \
+                        if init else None
                 args = node[2]
-                if len(args) > len(params):
+                has_spread = any(a[0] == "spread" for a in args)
+                if not variadic and not has_spread and \
+                        len(args) > len(params):
                     errors.append(SahlError(
                         f"«{callee}» بياخد {len(params)} قيمة، "
                         f"جاله {len(args)} موضعية", line))
-                covered = set(params[:len(args)])
+                fixed = params[:-1] if variadic else params
+                covered = set(fixed[:len(args)]) if not has_spread \
+                    else set()  # الانتشار: التغطية تتحسم وقت التشغيل
                 for kname in kwargs:
                     if kname not in params:
                         errors.append(SahlError(
@@ -571,6 +601,8 @@ def _check_v10(stmts, errors, decls):
                             line))
                     covered.add(kname)
                 for pname in params:
+                    if pname == variadic or has_spread:
+                        continue
                     if pname not in covered and pname not in defaults:
                         errors.append(SahlError(
                             f"«{callee}» ناقصه قيمة المعامل «{pname}»", line))
@@ -586,6 +618,10 @@ def _hint_contains(hint, name):
 def _is_nullable_hint(hint, aliases):
     if not hint:
         return True
+    parts, nullable = union_parts(hint)
+    if parts:
+        return nullable or any(
+            _is_nullable_hint(part, aliases) for part in parts)
     base, _a, nullable = split_type(hint)
     if nullable or base in ("اي", "أي", "عنصر", "any", "فاضي"):
         return True
@@ -912,6 +948,12 @@ class _ConstFrame:
                 self.all_decls[stmt[1]] = (
                     self.all_decls.get(stmt[1], False)
                     or is_const_decl(stmt))
+            elif stmt[0] == "let_multi":
+                for name, _k, _r in stmt[2]:
+                    if name:
+                        self.all_decls[name] = (
+                            self.all_decls.get(name, False)
+                            or bool(stmt_extras(stmt).get("const")))
             elif stmt[0] in ("class", "type_alias") or (
                     stmt[0] == "fun"
                     and not stmt_extras(stmt).get("receiver_type")):
@@ -1094,6 +1136,19 @@ def _check_consts(stmts, errors, imported_stmts=None):
             if stmt[2] is not None:
                 visit_expr(stmt[2])
             declare(stmt[1], is_const_decl(stmt), line)
+        elif kind == "let_multi":
+            visit_expr(stmt[3])
+            for name, _k, _r in stmt[2]:
+                if name:
+                    declare(name, bool(stmt_extras(stmt).get("const")),
+                            line)
+        elif kind == "assign_multi":
+            for target in stmt[1]:
+                check_assign_target(target, line)
+            for value in stmt[2]:
+                visit_expr(value)
+            for target in stmt[1]:
+                visit_expr(target)
         elif kind == "fun":
             visit_fun(stmt)
         elif kind == "class":
@@ -1164,6 +1219,8 @@ def _check_consts(stmts, errors, imported_stmts=None):
         if not isinstance(node, tuple) or not node:
             return
         kind = node[0]
+        if kind == "incdec":
+            check_assign_target(node[1], node[4])
         if kind == "lambda":
             extras = stmt_extras(node)
             state["deferred"] += 1

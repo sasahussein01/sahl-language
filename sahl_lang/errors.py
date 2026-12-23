@@ -25,11 +25,14 @@ def suggest_name(name, candidates):
         if norm == target:
             return cand
         score = difflib.SequenceMatcher(None, target, norm).ratio()
-        # بادئة مشتركة طويلة أو احتواء = غالباً غلطة كتابة
-        if norm.startswith(target) or target.startswith(norm):
-            score = max(score, 0.82)
-        elif target in norm or norm in target:
-            score = max(score, 0.72)
+        # بادئة مشتركة أو احتواء = غالباً غلطة كتابة، بس لاسم قصير
+        # (حرف/حرفين) أي اسم طويل بيبدأ بيه مش اقتراح: «س» مش
+        # قصدها «سطح_مكتب_جيكو». الاسم القصير محتاج قرب حقيقي.
+        if min(len(target), len(norm)) >= 3:
+            if norm.startswith(target) or target.startswith(norm):
+                score = max(score, 0.82)
+            elif target in norm or norm in target:
+                score = max(score, 0.72)
         if score > best_score:
             best, best_score = cand, score
     # عتبة أخف للأسماء الطويلة، وأشد للقصيرة (حرف واحد مش اقتراح)

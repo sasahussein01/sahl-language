@@ -167,11 +167,14 @@ member-name     = identifier | (* any keyword word *) contextual-name
 
 (* ------------------------- types --------------------------------- *)
 
-type            = ( identifier | kw-fun ) ,
+type            = union-type ;
+union-type      = single-type , { "|" , single-type } , [ "?" | "؟" ] ;
+single-type     = ( identifier | kw-fun ) ,
                   [ "<" , type , { "," , type } , ">" ] ,
                   [ "?" | "؟" ] ;
-                   (* نص؟ nullable; قائمة<رقم>; دالة as a type name.
-                      No function types, tuples, or union types. *)
+                   (* نص؟ nullable; قائمة<رقم>; دالة as a type name;
+                      رقم|نص union (wave 14), also nested in type
+                      args قائمة<رقم|نص>. No function types/tuples. *)
 type-params     = [ "<" , type-param , { "," , type-param } , ">" ] ;
 type-param      = [ variance ] , identifier ,
                   [ ( kw-extends | ":" ) , type ] ;
@@ -181,9 +184,17 @@ variance        = "منتج" | "out" | "مستهلك" | "in" ;
                       as kw-in. Bound: <نوع يرث حيوان> or <نوع: حيوان>. *)
 
 params          = "(" , [ param , { "," , param } ] , ")" ;
-param           = name , [ ":" , type ] , [ "=" , expression ] ;
+param           = [ "..." ] , name , [ ":" , type ] ,
+                  [ "=" , expression ] ;
                    (* duplicate parameter names are a parse error.
-                      No trailing comma, no varargs/rest parameter. *)
+                      No trailing comma. "...قيم" variadic (wave 14):
+                      last parameter only, no default, collects a
+                      list; its type is the whole list type.
+                      Spread "...ق" in list/dict literals and calls
+                      (node "spread"); destructuring let
+                      ("let_multi") and multi-assign ("assign_multi");
+                      bitwise & | ^ ~ << >>; postfix/prefix ++ --
+                      ("incdec"). *)
 
 annotations     = { "@" , name , [ call-args ] } ;
                    (* only before متغير/ثابت, دالة, صنف-family —

@@ -261,3 +261,36 @@ Three parallel tracks: wave11_android (VPN loopback/work queue/billing/SBRPC, 36
 
 ## 1.2 wave (2026-12-23 night)
 Three tracks: wave12_lang (53 fns money/date/validation/LRU/state machine, 23 tests), wave12_android (share/shortcuts/channels/device/intents, 14 tests), wave12_tools (health/audit/metrics/deadcode/security/a11y/i18n/size/bench, 12 tests). Integrated builtins+codegen+android_plus+cli+runtime Java. Fixed static shortcut labels to @string resources (aapt2). Showcase APK dist/SahlWave12.apk 305KB built. Emulator boot failed: no KVM on VM. Full suite rerun in progress.
+
+## 12-hour update mission start 2026-12-24 00:45 Cairo
+Mostafa ordered 12 full hours continuous development, delivery after ~12:45 Cairo. Waves of real features/tests/proof apps, no early final.
+## 2026-12-24 00:49 Cairo — wave1 core correctness started
+Audit probes (beginner+advanced): found and/or value-vs-bool Java parity
+bug, elvis double-eval in codegen, %= //= unparseable, triple-quoted
+strings silently empty, \u escapes dropped, hex literals missing,
+suggestion absurd for 1-char names, data انسخ named args broken,
+جذر(-1) English leak, for-in mutation infinite loop (interp) /
+ConcurrentModification (Java). Plan: fix those + variadic/spread,
+destructuring/swap, bitwise/shift, ++/--, union types, async
+انتظر_الكل/سباق_مهام, error-message tests, JVM parity program.
+## 2026-12-24 01:18 Cairo — wave1 core correctness done (wave14)
+Fixed: and/or value semantics in Java (was bool), elvis single-eval,
+for-in snapshot iteration, data انسخ named args + unknown-field error
+both sides, %= //= &= |= ^= <<= >>=, triple-quoted strings, \uXXXX
+escapes, 0x/0b/0o/.5 literals, suggestion threshold for short names,
+جذر(-1) Arabic, mixed-compare + generic type messages, capture
+promotion for mutable locals inside و/أو/إلفيس right side (javac
+effectively-final), --3.5 double negation preserved.
+Added (interp+Java): variadic ...قيم (fn/method/extension/ctor/super/
+lambda/async), spread list/dict/call, destructuring list/dict+rest,
+swap/multi-assign, bitwise/shift, ++/--, union types رقم|نص,
+انتظر_الكل/سباق_مهام with structured cancellation.
+Tests: tests/test_core_wave14.py 59 passed incl. real JVM parity
+program; examples/programs3/{grades_flags,stats_async}.sahl exact
+output tested; docs/core-wave14.md + grammar/guide/AGENTS/CHANGELOG.
+Full suite: 49 suites, 1477 passed 0 failed (runner prints 1476/1:
+test_wave13_manifest prints "1 passed" with exit 0, runner regex
+miscounts it; verified manually). Limits: spread+named-args and
+spread-into-builtin are interp-only, codegen raises clear Arabic
+error; postfix ++ huge-float old-value precision in Java; JVM proof,
+not phone proof. No APK built this wave.

@@ -127,6 +127,65 @@ public final class SahlRT {
     }
     public static Object neg(Object a) { return norm(-num(a)); }
 
+    // عمليات بتات وإزاحة (موجة 14): أعداد صحيحة، منطقي = 1/0،
+    // وكسري غير صحيح مرفوض — نفس دلالات المفسر بالظبط.
+    private static long bitInt(Object v, String op) {
+        if (v instanceof Boolean) return (Boolean) v ? 1L : 0L;
+        if (v instanceof Number) {
+            double d = ((Number) v).doubleValue();
+            if (d == Math.floor(d) && Math.abs(d) < 9.3e18) return (long) d;
+        }
+        throw new RuntimeException(
+                "«" + op + "» عملية بتات على أعداد صحيحة بس، جالها «"
+                + text(v) + "»");
+    }
+    public static Object bitAnd(Object a, Object b) {
+        if (a instanceof Boolean && b instanceof Boolean) {
+            return (Boolean) a && (Boolean) b;
+        }
+        return bitInt(a, "&") & bitInt(b, "&");
+    }
+    public static Object bitOr(Object a, Object b) {
+        if (a instanceof Boolean && b instanceof Boolean) {
+            return (Boolean) a || (Boolean) b;
+        }
+        return bitInt(a, "|") | bitInt(b, "|");
+    }
+    public static Object bitXor(Object a, Object b) {
+        if (a instanceof Boolean && b instanceof Boolean) {
+            return (Boolean) a != (Boolean) b;
+        }
+        return bitInt(a, "^") ^ bitInt(b, "^");
+    }
+    public static Object bitNot(Object a) { return ~bitInt(a, "~"); }
+    public static Object shiftLeft(Object a, Object b) {
+        long y = bitInt(b, "<<");
+        if (y < 0) throw new RuntimeException(
+                "«<<» مقدار الإزاحة ماينفعش يكون سالب");
+        if (y > 4096) throw new RuntimeException(
+                "«<<» مقدار الإزاحة كبير قوي (أكتر من 4096)");
+        return bitInt(a, "<<") << y;
+    }
+    public static Object shiftRight(Object a, Object b) {
+        long y = bitInt(b, ">>");
+        if (y < 0) throw new RuntimeException(
+                "«>>» مقدار الإزاحة ماينفعش يكون سالب");
+        if (y > 4096) throw new RuntimeException(
+                "«>>» مقدار الإزاحة كبير قوي (أكتر من 4096)");
+        return bitInt(a, ">>") >> y;
+    }
+    // ++/--: رقم بس (منطقي مرفوض زي المفسر)
+    public static Object inc(Object v, Object delta) {
+        if (!(v instanceof Number) || v instanceof Boolean) {
+            throw new RuntimeException(
+                    "«++/--» بتشتغل على رقم، مش على «" + typeOf(v) + "»");
+        }
+        return norm(num(v) + num(delta));
+    }
+    public static Object incBack(Object updated, Object delta) {
+        return norm(num(updated) - num(delta));
+    }
+
     public static boolean eq(Object a, Object b) {
         if (a instanceof Number && b instanceof Number) return num(a) == num(b);
         if (a == null || b == null) return a == b;
@@ -228,6 +287,130 @@ public final class SahlRT {
         List<Object> l = new ArrayList<>();
         for (Object i : items) l.add(i);
         return l;
+    }
+    // انتشار ...قائمة (موجة 14): علامة داخلية بتتفك في listSpread/
+    // spreadArgs، وقاموس في spreadMap/mapSpread.
+    private static final class Spread {
+        final List<Object> items;
+        Spread(List<Object> items) { this.items = items; }
+    }
+    private static final class SpreadMap {
+        final Map<?, ?> map;
+        SpreadMap(Map<?, ?> map) { this.map = map; }
+    }
+    public static Object spread(Object v) {
+        if (v instanceof List) {
+            return new Spread(new ArrayList<>((List<?>) v));
+        }
+        if (v instanceof String) {
+            List<Object> chars = new ArrayList<>();
+            ((String) v).codePoints().forEach(
+                    cp -> chars.add(new String(Character.toChars(cp))));
+            return new Spread(chars);
+        }
+        if (v instanceof Map) {
+            return new Spread(new ArrayList<>(((Map<?, ?>) v).keySet()));
+        }
+        throw new RuntimeException(
+                "الانتشار (...قيمة) بيشتغل على قائمة أو مدى أو نص أو "
+                + "قاموس، مش على «" + typeOf(v) + "»");
+    }
+    public static List<Object> listSpread(Object... items) {
+        List<Object> out = new ArrayList<>();
+        for (Object item : items) {
+            if (item instanceof Spread) out.addAll(((Spread) item).items);
+            else out.add(item);
+        }
+        return out;
+    }
+    public static Object[] spreadArgs(Object... items) {
+        return listSpread(items).toArray();
+    }
+    public static List<Object> listFrom(Object[] args, int from) {
+        List<Object> out = new ArrayList<>();
+        for (int i = from; i < args.length; i++) out.add(args[i]);
+        return out;
+    }
+    public static Object spreadMap(Object v) {
+        if (!(v instanceof Map)) {
+            throw new RuntimeException(
+                    "انتشار القاموس {...قيمة} محتاج قاموس، مش «"
+                    + typeOf(v) + "»");
+        }
+        return new SpreadMap((Map<?, ?>) v);
+    }
+    public static Map<Object, Object> mapSpread(Object... kv) {
+        Map<Object, Object> m = new LinkedHashMap<>();
+        for (int i = 0; i + 1 < kv.length; i += 2) {
+            if (kv[i] instanceof SpreadMap) {
+                for (Map.Entry<?, ?> e
+                        : ((SpreadMap) kv[i]).map.entrySet()) {
+                    m.put(e.getKey(), e.getValue());
+                }
+            } else {
+                m.put(kv[i], kv[i + 1]);
+            }
+        }
+        return m;
+    }
+    // تفكيك قائمة: عدد ثابت بالظبط أو ...باقي (restIndex >= 0)
+    public static List<Object> destructureList(Object v, int count,
+                                               int restIndex) {
+        List<Object> items;
+        if (v instanceof List) {
+            items = new ArrayList<>((List<?>) v);
+        } else if (v instanceof String) {
+            items = new ArrayList<>();
+            ((String) v).codePoints().forEach(
+                    cp -> items.add(new String(Character.toChars(cp))));
+        } else if (v instanceof Map) {
+            throw new RuntimeException(
+                    "تفكيك القائمة ماينفعش على قاموس — استخدم "
+                    + "متغير {مفتاح} = قاموس");
+        } else {
+            throw new RuntimeException(
+                    "الانتشار (...قيمة) بيشتغل على قائمة أو مدى أو نص أو "
+                    + "قاموس، مش على «" + typeOf(v) + "»");
+        }
+        int fixed = restIndex >= 0 ? count - 1 : count;
+        if (restIndex >= 0 && items.size() < fixed) {
+            throw new RuntimeException(
+                    "التفكيك محتاج " + fixed + " عنصر على الأقل، "
+                    + "القائمة فيها " + items.size());
+        }
+        if (restIndex < 0 && items.size() != count) {
+            throw new RuntimeException(
+                    "التفكيك محتاج " + count + " عنصر بالظبط، "
+                    + "القائمة فيها " + items.size()
+                    + " — ضيف ...باقي لو الزيادة مقصودة أو _ للتخطي");
+        }
+        List<Object> out = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            if (i == restIndex) {
+                out.add(new ArrayList<>(
+                        items.subList(i, items.size())));
+            } else {
+                out.add(items.get(i));
+            }
+        }
+        return out;
+    }
+    public static Object requireMap(Object v) {
+        if (!(v instanceof Map)) {
+            throw new RuntimeException(
+                    "تفكيك القاموس محتاج قاموس، مش «" + typeOf(v) + "»");
+        }
+        return v;
+    }
+    public static Map<Object, Object> dictRest(Object v,
+                                               Object... usedKeys) {
+        Map<Object, Object> out = new LinkedHashMap<>();
+        java.util.Set<Object> used =
+                new java.util.HashSet<>(java.util.Arrays.asList(usedKeys));
+        for (Map.Entry<?, ?> e : ((Map<?, ?>) v).entrySet()) {
+            if (!used.contains(e.getKey())) out.put(e.getKey(), e.getValue());
+        }
+        return out;
     }
     public static Map<Object, Object> map(Object... kv) {
         Map<Object, Object> m = new LinkedHashMap<>();

@@ -586,6 +586,16 @@ def make_modules(call_value=None):
     def num1(f):
         return lambda a, line: f(float(a[0]))
 
+    def _sqrt(a, line):
+        if not a or not isinstance(a[0], (int, float)) or \
+                isinstance(a[0], bool):
+            raise SahlError("«جذر» بتاخد رقم واحد: جذر(9) = 3", line)
+        if a[0] < 0:
+            raise SahlError(
+                "«جذر» لعدد سالب مالهاش ناتج حقيقي — جذر(-1) مش رقم "
+                "حقيقي", line)
+        return math.sqrt(float(a[0]))
+
     def _power(a, line):
         result = float(a[0]) ** float(a[1])
         if isinstance(result, complex):
@@ -594,7 +604,7 @@ def make_modules(call_value=None):
         return result
     modules = {
         "رياضيات": {
-            "جذر": num1(math.sqrt), "مطلق": num1(abs),
+            "جذر": _sqrt, "مطلق": num1(abs),
             "ارضية": num1(math.floor), "سقف": num1(math.ceil),
             "تقريب": lambda a, line: round(float(a[0])),
             "قوة": _power,

@@ -75,7 +75,22 @@ class Parser:
 
     # ---------- أنواع وأصناف متقدمة (0.7) ----------
     def parse_type(self):
-        """نوع: اسم [<نوع، ...>] [؟]  مثال: نص؟ ، صندوق<رقم> ، قائمة<نص>"""
+        """نوع: اسم [<نوع، ...>] [؟] [| نوع ...] — اتحاد موجة 14.
+
+        مثال: نص؟ ، صندوق<رقم> ، قائمة<نص> ، رقم|نص ، رقم|نص؟
+        (؟ على أي جزء أو في الآخر = الاتحاد يقبل فاضي).
+        """
+        name = self._parse_single_type()
+        if self.peek().type == "|":
+            parts = [name]
+            while self.match("|"):
+                parts.append(self._parse_single_type())
+            nullable = any(part.endswith("؟") for part in parts)
+            parts = [part.rstrip("؟") for part in parts]
+            name = "|".join(parts) + ("؟" if nullable else "")
+        return name
+
+    def _parse_single_type(self):
         if self.peek().type == "FUN":  # دالة كنوع: متغير ف: دالة
             name = self.advance().value
         else:
@@ -115,11 +130,21 @@ class Parser:
         return params, bounds, variance
 
     def parse_params(self):
-        """(أ، ب: رقم = 5) -> (أسماء، {اسم: نوع}، {اسم: قيمة_افتراضية})"""
+        """(أ، ب: رقم = 5، ...باقي) -> (أسماء، أنواع، افتراضيات، متغير_العدد).
+
+        معامل متغير العدد ...اسم بيجمع القيم الموضعية الزيادة في
+        قائمة، ولازم يكون آخر معامل ومن غير قيمة افتراضية (الفاضي
+        قائمة فاضية). نوعه نوع القائمة كلها: ...قيم: قائمة<رقم>.
+        """
         self.expect("(", "(")
-        params, param_types, param_defaults = [], {}, {}
+        params, param_types, param_defaults, variadic = [], {}, {}, None
         if self.peek().type != ")":
             while True:
+                is_variadic = bool(self.match("..."))
+                if variadic is not None:
+                    raise SahlError(
+                        "معامل متغير العدد (...اسم) لازم يكون آخر معامل",
+                        self.peek().line)
                 if self.peek().type in ("IDENT",) + _NAME_TOKEN_TYPES:
                     ptok = self.advance()
                 else:
@@ -130,21 +155,29 @@ class Parser:
                         f"المعامل «{pname}» مكرر — كل معامل ليه اسم مختلف",
                         ptok.line)
                 params.append(pname)
+                if is_variadic:
+                    variadic = pname
                 if self.match(":"):
                     param_types[pname] = self.parse_type()
-                if self.match("="):
+                if self.peek().type == "=":
+                    if is_variadic:
+                        raise SahlError(
+                            f"معامل متغير العدد «...{pname}» ماياخدش قيمة "
+                            f"افتراضية — من غير قيم بيبقى قائمة فاضية",
+                            ptok.line)
+                    self.advance()
                     param_defaults[pname] = self.expression()
                 if not self.match(","):
                     break
         self.expect(")", ")")
-        return params, param_types, param_defaults
+        return params, param_types, param_defaults, variadic
 
     @staticmethod
     def _fun_tuple(name, params, body, line, type_params=(), param_types=None,
                    return_type=None, is_async=False, is_abstract=False,
                    param_defaults=None, type_bounds=None, annotations=None,
                    receiver_type=None, extension_property=False,
-                   type_variance=None):
+                   type_variance=None, variadic=None):
         extras = {}
         if type_params:
             extras["type_params"] = list(type_params)
@@ -152,6 +185,8 @@ class Parser:
             extras["type_bounds"] = dict(type_bounds)
         if type_variance:
             extras["type_variance"] = dict(type_variance)
+        if variadic:
+            extras["variadic"] = variadic
         if param_types:
             extras["param_types"] = dict(param_types)
         if param_defaults:
@@ -231,10 +266,11 @@ class Parser:
         name = self.expect_name("اسم دالة الامتداد")
         type_params, type_bounds, type_variance = self.parse_type_params()
         if self.peek().type == "(":
-            params, param_types, param_defaults = self.parse_params()
+            params, param_types, param_defaults, variadic = \
+                self.parse_params()
             is_property = False
         elif self.peek().type == "{":
-            params, param_types, param_defaults = [], {}, {}
+            params, param_types, param_defaults, variadic = [], {}, {}, None
             is_property = True
         else:
             raise SahlError(
@@ -246,7 +282,7 @@ class Parser:
             name, params, body, line, type_params, param_types, return_type,
             is_async, False, param_defaults, type_bounds, annotations,
             receiver_type=receiver, extension_property=is_property,
-            type_variance=type_variance)
+            type_variance=type_variance, variadic=variadic)
 
     def parse_fun(self, line, is_async=False, is_abstract=False,
                   allow_no_body=False, annotations=None):
@@ -258,7 +294,7 @@ class Parser:
             return self.parse_extension_fun(line, is_async, annotations)
         name = self.expect_name("اسم الدالة")
         type_params, type_bounds, type_variance = self.parse_type_params()
-        params, param_types, param_defaults = self.parse_params()
+        params, param_types, param_defaults, variadic = self.parse_params()
         return_type = self.parse_type() if self.match(":") else None
         if allow_no_body and self.peek().type != "{":
             body, is_abstract = None, True
@@ -267,7 +303,8 @@ class Parser:
         return self._fun_tuple(name, params, body, line, type_params,
                                param_types, return_type, is_async, is_abstract,
                                param_defaults, type_bounds, annotations,
-                               type_variance=type_variance)
+                               type_variance=type_variance,
+                               variadic=variadic)
 
     def parse_class_body(self, kind="class"):
         """جسم صنف/واجهة: متغيرات ودوال (مجرد/غير_متزامن مسموحة)."""
@@ -428,6 +465,52 @@ class Parser:
         body = self.parse_class_body("interface" if is_interface else "class")
         return self._class_tuple(name, body, t.line, extras)
 
+    def _parse_let_multi(self, t, is_const):
+        """تفكيك عند التعريف (موجة 14):
+        متغير [أ، ب، ...باقي] = قائمة   /   متغير {مفتاح، مفتاح: اسم} = قاموس
+        «_» بيتخطى عنصر من غير تعريف. الناتج:
+        ("let_multi", "list"|"dict", [(اسم|None, مفتاح|None, باقي؟)], قيمة, سطر)
+        """
+        kind = "list" if self.peek().type == "[" else "dict"
+        closer = "]" if kind == "list" else "}"
+        self.advance()
+        targets, seen_rest = [], False
+        if self.peek().type != closer:
+            while True:
+                if seen_rest:
+                    raise self._err(
+                        "«...باقي» في التفكيك لازم يكون آخر عنصر", t)
+                is_rest = bool(self.match("..."))
+                if is_rest:
+                    seen_rest = True
+                name = self.expect_name("اسم متغير في التفكيك")
+                key = None
+                if kind == "dict" and not is_rest:
+                    key = name
+                    if self.match(":"):
+                        name = self.expect_name("اسم المتغير بعد : في التفكيك")
+                if name == "_":
+                    if is_rest:
+                        raise self._err(
+                            "«..._» مش صالح — سمّي الباقي أو احذفه", t)
+                    name = None
+                targets.append((name, key, is_rest))
+                if not self.match(","):
+                    break
+                if self.peek().type == closer:
+                    break
+        self.expect(closer, closer)
+        if not targets:
+            raise self._err("تفكيك فاضي — اكتب اسم واحد على الأقل", t)
+        names = [name for name, _k, _r in targets if name]
+        if len(set(names)) != len(names):
+            raise self._err("اسم مكرر في التفكيك — كل متغير ليه اسم مختلف", t)
+        if not self.match("="):
+            raise self._err(
+                "التفكيك لازم ياخد قيمة: متغير [أ، ب] = قائمة", t)
+        stmt = ("let_multi", kind, targets, self.expression(), t.line)
+        return stmt + ({"const": True},) if is_const else stmt
+
     def statement(self):
         if self.peek().type == "@":
             annotations = self.parse_annotations()
@@ -456,6 +539,8 @@ class Parser:
         if t.type in ("LET", "CONST"):
             is_const = t.type == "CONST"
             self.advance()
+            if self.peek().type in ("[", "{"):
+                return self._parse_let_multi(t, is_const)
             name = self.expect_name("اسم ثابت" if is_const else "اسم متغير")
             type_hint = None
             if self.match(":"):
@@ -777,7 +862,39 @@ class Parser:
                 return (kind, arg, gap, self.block(), t.line)
         # assignment / index assignment / expression statement
         expr = self.expression()
-        if self.peek().type in ("=", "+=", "-=", "*=", "/=", "**="):
+        if self.peek().type == ",":
+            # تعيين متعدد/تبديل (موجة 14): أ، ب = ب، أ
+            # اليمين بيتقيم كله قبل أي تعيين، فقيمة واحدة تتفكك
+            # وعدد قيم مساوٍ لعدد الأهداف يتعين بالترتيب.
+            targets = [expr]
+            while self.match(","):
+                if self.peek().type == "=":
+                    break
+                targets.append(self.expression())
+            if self.peek().type != "=":
+                raise self._err(
+                    "التعيين المتعدد بيستخدم = بس: أ، ب = ب، أ",
+                    self.peek())
+            op = self.advance()
+            values = [self.expression()]
+            while self.match(","):
+                if self.peek().type in ("}", "EOF"):
+                    break
+                values.append(self.expression())
+            for target in targets:
+                if target[0] not in ("var", "index", "safe_index"):
+                    raise self._err(
+                        "هدف التعيين المتعدد لازم يكون متغير أو عنصر",
+                        op)
+            if len(values) > 1 and len(values) != len(targets):
+                raise self._err(
+                    f"التعيين المتعدد: {len(targets)} هدف و"
+                    f"{len(values)} قيمة — لازم يتساووا أو قيمة واحدة "
+                    f"تتفكك", op)
+            return ("assign_multi", targets, values, op.line)
+        if self.peek().type in ("=", "+=", "-=", "*=", "/=", "**=",
+                                "%=", "//=", "&=", "|=", "^=",
+                                "<<=", ">>="):
             op = self.advance()
             value = self.expression()
             if expr[0] in ("slice", "safe_slice"):
@@ -837,34 +954,65 @@ class Parser:
             left = ("bin", "and", left, self.equality(), op.line)
         return left
 
-    def equality(self):
+    # عمليات بتات (موجة 14) بأسبقية بايثون: | أضعف من ^ أضعف من &
+    # أضعف من المساواة، والإزاحة << >> بين المقارنة والجمع.
+    def bit_or_expr(self):
+        left = self.bit_xor_expr()
+        while self.peek().type == "|":
+            op = self.advance()
+            left = ("bin", "|", left, self.bit_xor_expr(), op.line)
+        return left
+
+    def bit_xor_expr(self):
+        left = self.bit_and_expr()
+        while self.peek().type == "^":
+            op = self.advance()
+            left = ("bin", "^", left, self.bit_and_expr(), op.line)
+        return left
+
+    def bit_and_expr(self):
         left = self.comparison()
+        while self.peek().type == "&":
+            op = self.advance()
+            left = ("bin", "&", left, self.comparison(), op.line)
+        return left
+
+    def shift_expr(self):
+        left = self.range_expr()
+        while self.peek().type in ("<<", ">>"):
+            op = self.advance()
+            left = ("bin", op.type, left, self.range_expr(), op.line)
+        return left
+
+    def equality(self):
+        # المساواة أضعف من البتات: 1 | 2 & 3 == 3 معناها (1 | (2 & 3)) == 3
+        left = self.bit_or_expr()
         while self.peek().type in ("==", "!="):
             op = self.advance()
-            left = ("bin", op.type, left, self.comparison(), op.line)
+            left = ("bin", op.type, left, self.bit_or_expr(), op.line)
         return left
 
     def comparison(self):
         # مقارنات متسلسلة زي بايثون: 1 <= س <= 10 معناها (1 <= س) و (س <= 10)
         # ملحوظة: الحد الأوسط بيتحسب مرتين لو فيه نداء دالة
-        left = self.range_expr()
+        left = self.shift_expr()
         parts = []
         while True:
             t = self.peek()
             if t.type in ("<", ">", "<=", ">="):
                 # < ممكن تكون بداية وسائط نوع لنداء عام اتعالجت في postfix
                 self.advance()
-                right = self.range_expr()
+                right = self.shift_expr()
                 parts.append(("bin", t.type, left, right, t.line))
                 left = right
             elif t.type == "IN":
                 self.advance()
-                right = self.range_expr()
+                right = self.shift_expr()
                 parts.append(("bin", "in", left, right, t.line))
                 left = right
             elif t.type == "NOT" and self.peek(1).type == "IN":
                 self.advance(); self.advance()
-                right = self.range_expr()
+                right = self.shift_expr()
                 parts.append(("bin", "notin", left, right, t.line))
                 left = right
             else:
@@ -918,9 +1066,24 @@ class Parser:
 
     def unary(self):
         t = self.peek()
-        if t.type in ("-", "NOT", "!"):
+        if t.type in ("-", "NOT", "!", "~"):
             self.advance()
             return ("unary", t.type, self.unary(), t.line)
+        if t.type in ("++", "--"):
+            self.advance()
+            target = self.postfix()
+            if target[0] == "num":
+                # --3.5 نفي مزدوج قديم مش نقصان: مايتكسرش
+                if t.type == "--":
+                    return ("unary", "-",
+                            ("unary", "-", target, t.line), t.line)
+                return target
+            if target[0] not in ("var", "index", "safe_index"):
+                raise self._err(
+                    f"«{t.type}» بتشتغل على متغير أو عنصر: {t.type}س أو "
+                    f"ق[0]{t.type}", t)
+            return ("incdec", target, 1 if t.type == "++" else -1,
+                    True, t.line)
         return self.power_expr()
 
     def _prefix_atom(self):
@@ -931,6 +1094,8 @@ class Parser:
             return ("await", self._prefix_atom(), t.line)
         if t.type == "LAUNCH":
             if self.peek(1).type in ("=", "+=", "-=", "*=", "/=", "**=",
+                                     "%=", "//=", "&=", "|=", "^=",
+                                     "<<=", ">>=", "++", "--",
                                      "+", "-", "*", "/", "%", "**", ")", "]",
                                      ",", "}", "EOF", ".", "?", "?:", "?.",
                                      "==", "!=", "<", ">", "<=", ">=",
@@ -956,7 +1121,14 @@ class Parser:
         if self.peek().type != ")":
             while True:
                 t = self.peek()
-                if (t.type == "IDENT" or (isinstance(t.value, str)
+                if t.type == "...":
+                    if kwargs:
+                        raise SahlError(
+                            "الانتشار (...قائمة) لازم ييجي قبل المعاملات "
+                            "المسماة", t.line)
+                    self.advance()
+                    args.append(("spread", self.expression(), t.line))
+                elif (t.type == "IDENT" or (isinstance(t.value, str)
                         and t.value[:1].isalpha())) \
                         and self.peek(1).type in ("=", ":"):
                     self.advance(); self.advance()
@@ -1034,6 +1206,16 @@ class Parser:
         expr = self.primary()
         safe_chain = False
         while True:
+            if self.peek().type in ("++", "--") and \
+                    self.peek().line == self.toks[self.pos - 1].line:
+                op = self.advance()
+                if expr[0] not in ("var", "index", "safe_index"):
+                    raise self._err(
+                        f"«{op.type}» بتشتغل على متغير أو عنصر: س{op.type} "
+                        f"أو ق[0]{op.type}", op)
+                expr = ("incdec", expr, 1 if op.type == "++" else -1,
+                        False, op.line)
+                continue
             generic = self._try_generic_call(expr, safe_chain)
             if generic is not None:
                 expr = generic
@@ -1186,7 +1368,8 @@ class Parser:
             if is_async:
                 self.expect("FUN", "دالة بعد غير_متزامن")
             type_params, type_bounds, type_variance = self.parse_type_params()
-            params, param_types, param_defaults = self.parse_params()
+            params, param_types, param_defaults, variadic = \
+                self.parse_params()
             return_type = self.parse_type() if self.match(":") else None
             extras = {}
             if type_params:
@@ -1203,6 +1386,8 @@ class Parser:
                 extras["return_type"] = return_type
             if is_async:
                 extras["is_async"] = True
+            if variadic:
+                extras["variadic"] = variadic
             base = ("lambda", params, self.block(), t.line)
             return base + (extras,) if extras else base
         if t.type == "(":
@@ -1212,22 +1397,38 @@ class Parser:
         if t.type == "[":
             items = []
             if self.peek().type != "]":
-                items.append(self.expression())
-                while self.match(","):
+                while True:
+                    if self.peek().type == "...":
+                        line = self.advance().line
+                        items.append(("spread", self.expression(), line))
+                    else:
+                        items.append(self.expression())
+                    if not self.match(","):
+                        break
                     if self.peek().type == "]":
                         break
-                    items.append(self.expression())
             self.expect("]", "]")
             return ("list", items, t.line)
         if t.type == "{":
             pairs = []
             if self.peek().type != "}":
                 while True:
-                    k = self.expression()
-                    self.expect(":", ":")
-                    pairs.append((k, self.expression()))
+                    if self.peek().type == "...":
+                        line = self.advance().line
+                        pairs.append((("spread", self.expression(), line),
+                                      None))
+                    else:
+                        k = self.expression()
+                        self.expect(":", ":")
+                        pairs.append((k, self.expression()))
                     if not self.match(","):
+                        break
+                    if self.peek().type == "}":
                         break
             self.expect("}", "}")
             return ("dict", pairs, t.line)
+        if t.type == "...":
+            raise self._err(
+                "الانتشار (...قائمة) بيشتغل جوه قائمة [...ق] أو قاموس "
+                "{...ق} أو نداء دالة ف(...ق) بس", t)
         raise self._err(f"تعبير مش مفهوم عند {t.value!r}", t)
