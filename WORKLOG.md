@@ -62,3 +62,6 @@ StringBuilder 45x (75.5->1.66ms), sorted key+desc, const, slicing, ternary, powe
 
 ## 02:18 wave4 started
 Android completeness (widget/service/deeplink/biometric), debugger/profiler/coverage/package, proof apps bank/music/maps+MCP, interpreter perf+deep fuzz.
+
+## 02:26 wave4 debugger/tools done
+Debugger breakpoints/step/vars, profiler, coverage, local package publish/add, formatter idempotent 159 files. +12 tests.

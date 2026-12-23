@@ -38,6 +38,11 @@ _EPILOG = """أمثلة:
   python3 sahlc.py fmt myapp            # تنسيق ملفات .sahl (--check للفحص بس)
   python3 sahlc.py lint myapp           # تدقيق أسلوبي (--strict: التحذير يفشل)
   python3 sahlc.py test myapp           # تشغيل tests/*.sahl
+  python3 sahlc.py debug app.sahl --break 5   # مصحح: step/next/print/vars/bt/continue
+  python3 sahlc.py profile app.sahl     # محلل أداء: نداءات/زمن دوال وأسطر سخنة
+  python3 sahlc.py coverage myapp       # تغطية tests/*.sahl لأسطر المصدر
+  python3 sahlc.py publish mylib -o mylib.sahlpkg  # حزم مكتبة محلية
+  python3 sahlc.py add mylib.sahlpkg myapp         # تثبيتها في myapp/libs + استورد "libs/mylib"
   python3 sahlc.py repl                 # REPL تفاعلي (:help / :exit)
   python3 sahlc.py lsp                  # خادم لغة LSP على stdio للمحررات
   python3 sahlc.py check myapp --incremental   # تخطي الفحص لو المصادر ثابتة
@@ -293,6 +298,31 @@ def main(argv=None):
                    help="التحذيرات تفشل الأمر كمان")
     p = sub.add_parser("test", help="تشغيل tests/*.sahl بالمفسر")
     p.add_argument("file", nargs="?", default=".")
+    p = sub.add_parser("debug", help="مصحح تفاعلي بنقاط توقف بالسطر (المفسر)")
+    p.add_argument("file")
+    p.add_argument("--break", dest="breakpoints", action="append",
+                   default=[], metavar="LINE",
+                   help="نقطة توقف عند سطر (قابلة للتكرار أو فواصل: 3,7)")
+    p.add_argument("--step", action="store_true",
+                   help="توقف عند أول جملة")
+    p = sub.add_parser("profile", help="محلل أداء: دوال وأسطر سخنة (المفسر)")
+    p.add_argument("file")
+    p.add_argument("--top", type=int, default=20)
+    p.add_argument("--json", action="store_true", help="تقرير JSON")
+    p = sub.add_parser("coverage", help="تغطية tests/*.sahl لأسطر المصدر")
+    p.add_argument("file", nargs="?", default=".")
+    p.add_argument("--json", action="store_true", help="تقرير JSON")
+    p.add_argument("--fail-under", type=float, default=None,
+                   help="يفشل لو التغطية الكلية أقل من النسبة دي")
+    p = sub.add_parser("publish", help="حزم مكتبة .sahl في .sahlpkg محلية")
+    p.add_argument("file", help="مجلد مكتبة أو ملف .sahl واحد")
+    p.add_argument("-o", "--out", default=None)
+    p.add_argument("--name", default=None)
+    p.add_argument("--version", default=None)
+    p.add_argument("--entry", default=None, help="ملف الدخول جوه المكتبة")
+    p = sub.add_parser("add", help="تثبيت حزمة محلية .sahlpkg في libs/ المشروع")
+    p.add_argument("package")
+    p.add_argument("project", nargs="?", default=".")
     sub.add_parser("repl", help="REPL تفاعلي ببيئة ثابتة (:help / :exit)")
     sub.add_parser("lsp", help="خادم لغة LSP على stdio للمحررات")
     args = ap.parse_args(argv)
@@ -305,6 +335,64 @@ def main(argv=None):
             if args.watch:
                 return _run_watch(args.file)
             Interpreter().run_file(args.file)
+        elif args.cmd == "debug":
+            from .debug_tools import DebuggerQuit, SahlDebugger
+            breakpoints = []
+            for chunk in args.breakpoints:
+                for piece in chunk.replace("،", ",").split(","):
+                    piece = piece.strip()
+                    if piece:
+                        breakpoints.append(int(piece))
+            debugger = SahlDebugger(breakpoints=breakpoints,
+                                    stdin=sys.stdin, stdout=sys.stdout,
+                                    step=args.step)
+            try:
+                debugger.run_file(args.file)
+            except DebuggerQuit:
+                print("المصحح: البرنامج اتوقف بـ quit")
+        elif args.cmd == "profile":
+            from .debug_tools import format_profile, profile_file
+            report = profile_file(args.file, top=args.top)
+            if args.json:
+                import json
+                print(json.dumps(report, ensure_ascii=False, indent=2))
+            else:
+                if report["output"]:
+                    print(report["output"], end="")
+                print(format_profile(report))
+        elif args.cmd == "coverage":
+            from .debug_tools import coverage_target, format_coverage
+            report = coverage_target(args.file)
+            if args.json:
+                import json
+                print(json.dumps(report, ensure_ascii=False, indent=2))
+            else:
+                base = os.path.abspath(args.file) \
+                    if os.path.isdir(args.file) else None
+                print(format_coverage(report, base=base))
+            failed = [r for r in report["tests"] if not r["ok"]]
+            if failed:
+                return 1
+            if args.fail_under is not None and \
+                    report["percent"] < args.fail_under:
+                print(f"التغطية {report['percent']}% أقل من "
+                      f"{args.fail_under}%", file=sys.stderr)
+                return 1
+        elif args.cmd == "publish":
+            from .packages import publish_package
+            out, manifest = publish_package(
+                args.file, out=args.out, name=args.name,
+                version=args.version, entry=args.entry)
+            size_kb = os.path.getsize(out) / 1024
+            print(f"اتحزمت مكتبة «{manifest['name']}» "
+                  f"{manifest['version']}: {out} ({size_kb:.1f}KB، "
+                  f"{len(manifest['files'])} ملف، دخول {manifest['entry']})")
+        elif args.cmd == "add":
+            from .packages import add_package
+            added = add_package(args.package, args.project)
+            print(f"اتثبتت «{added['name']}» {added['version']} في "
+                  f"{added['dir']}")
+            print(f"استخدمها: {added['import_line']}")
         elif args.cmd == "repl":
             from .repl import run_repl
             return run_repl()

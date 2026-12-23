@@ -16,6 +16,10 @@ from dataclasses import dataclass, field
 from . import __version__
 from .ast_utils import (app_name_of, component_functions, icon_names,
                         walk_stmts)
+from .android_plus import (activity_filters_xml, app_children_xml,
+                           collect_components, generated_files,
+                           normalize_deep_links, normalize_share_target,
+                           normalize_widgets, runtime_components_xml)
 from .codegen import PERMISSION_MAP, transpile
 from .deps import load_project_deps, resolve_dependencies
 from .native_security import (compile_native, generate_native_java,
@@ -123,6 +127,10 @@ def load_config(project_dir):
             else:
                 raise SahlError(
                     "sahl.json: «وضع_صارم» لازم يكون true/false")
+    # مكونات أندرويد متقدمة: تحقق مبكر من ويدجت/رابط_عميق/هدف_مشاركة
+    normalize_widgets(raw, cfg.name)
+    normalize_deep_links(raw)
+    normalize_share_target(raw)
     cfg.native = parse_native_config(raw, project_dir)
     cfg.security = parse_security_config(raw)
     return cfg
@@ -202,10 +210,62 @@ class MergedProgram:
     imported_stmts: list = field(default_factory=list)  # AST لكل ملف مستورد
     sources: dict = field(default_factory=dict)         # path -> source
     strict: bool = False  # أي ملف فيه توجيه #صارم
+    stmt_files: dict = field(default_factory=dict)      # id(stmt) -> path (للمصحح/التغطية)
 
     @property
     def app_name(self):
         return app_name_of(self.stmts)
+
+
+def _import_entry_in_dir(directory):
+    """ملف دخول مكتبة في مجلد: من sahl-package.json أو أسماء معروفة."""
+    manifest = os.path.join(directory, "sahl-package.json")
+    if os.path.isfile(manifest):
+        try:
+            entry = json.load(open(manifest, encoding="utf-8")).get("entry")
+        except (json.JSONDecodeError, OSError, AttributeError):
+            entry = None
+        if entry:
+            candidate = os.path.normpath(os.path.join(directory, entry))
+            if os.path.isfile(candidate):
+                return candidate
+    for candidate_name in ("main.sahl", "lib.sahl",
+                           os.path.basename(directory) + ".sahl",
+                           os.path.join("src", "main.sahl")):
+        candidate = os.path.join(directory, candidate_name)
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+def _resolve_import(base_dir, import_path):
+    """يحل استورد "ملف.sahl" لملف فعلي أو None.
+
+    الترتيب: نسبي للملف المستورِد، وبعدين «libs/...» من أي مجلد أب
+    (حزم محلية في جذر المشروع حتى لو المستورِد في src/)، ومجلد مكتبة
+    بيتحل لملف دخوله (استورد "libs/حسابيات" من غير اسم ملف).
+    """
+    candidates = [os.path.normpath(os.path.join(base_dir, import_path))]
+    if import_path.replace("\\", "/").startswith("libs/"):
+        parent = os.path.dirname(os.path.abspath(base_dir))
+        for _ in range(8):
+            candidates.append(os.path.normpath(
+                os.path.join(parent, import_path)))
+            upper = os.path.dirname(parent)
+            if upper == parent:
+                break
+            parent = upper
+    for candidate in candidates:
+        if os.path.isfile(candidate):
+            return candidate
+        if os.path.isdir(candidate):
+            entry = _import_entry_in_dir(candidate)
+            if entry:
+                return entry
+        if not candidate.endswith(".sahl") and \
+                os.path.isfile(candidate + ".sahl"):
+            return candidate + ".sahl"
+    return None
 
 
 class _Loader:
@@ -217,6 +277,7 @@ class _Loader:
         self.imported_stmts = []
         self.sources = {}
         self.strict = False
+        self.stmt_files = {}
 
     def load_file(self, path, is_entry=False):
         path = os.path.abspath(path)
@@ -243,6 +304,8 @@ class _Loader:
         if getattr(stmts, "strict", False):
             self.strict = True
         self.sources[name] = source
+        for _stmt in walk_stmts(stmts):
+            self.stmt_files[id(_stmt)] = name
         if name not in self.files:
             self.files.append(name)
         merged = []
@@ -251,8 +314,8 @@ class _Loader:
                 if not is_file_import(stmt[1]):
                     merged.append(stmt)  # الفحص الدلالي هيبلغ عن الاستيراد المجهول
                     continue
-                target = os.path.normpath(os.path.join(base_dir, stmt[1]))
-                if not os.path.isfile(target):
+                target = _resolve_import(base_dir, stmt[1])
+                if target is None:
                     raise SahlError(
                         f"مش لاقي الملف المستورد «{stmt[1]}» (نسبي لـ {os.path.basename(name)})",
                         stmt[2], filename=os.path.basename(name))
@@ -274,7 +337,8 @@ def load_program(entry_path, project_mode=False):
     return MergedProgram(stmts=stmts, files=loader.files,
                          entry=os.path.abspath(entry_path),
                          imported_stmts=loader.imported_stmts,
-                         sources=loader.sources, strict=loader.strict)
+                         sources=loader.sources, strict=loader.strict,
+                         stmt_files=loader.stmt_files)
 
 
 def load_source_program(source, base_dir=None, name="<source>", project_mode=False):
@@ -282,7 +346,8 @@ def load_source_program(source, base_dir=None, name="<source>", project_mode=Fal
     stmts = loader.load_source(source, base_dir, name)
     return MergedProgram(stmts=stmts, files=loader.files, entry=name,
                          imported_stmts=loader.imported_stmts,
-                         sources=loader.sources, strict=loader.strict)
+                         sources=loader.sources, strict=loader.strict,
+                         stmt_files=loader.stmt_files)
 
 
 def check_target(path):
@@ -512,28 +577,33 @@ def _run_tool(cmd):
 
 def manifest_xml(package, app_name, permissions, activity=".MainActivity",
                  icon="@drawable/ic_launcher", extra_top_level="",
-                 extra_app_children=""):
+                 extra_app_children="", activity_filters=""):
+    from xml.sax.saxutils import escape as _esc
     perms = "\n".join(
         f'    <uses-permission android:name="{p}" />' for p in permissions)
+    filters = ("\n" + activity_filters) if activity_filters else ""
+    label = _esc(str(app_name), {'"': "&quot;"})
     return f"""<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="{package}">
 {perms}
 {extra_top_level}
     <application
-        android:label="{app_name}"
+        android:label="{label}"
         android:icon="{icon}"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name="{activity}" android:exported="true"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
+            </intent-filter>{filters}
         </activity>
         <receiver android:name="com.sahl.runtime.SahlMedia$NotifyReceiver"
             android:exported="false" />
+{runtime_components_xml()}
 {extra_app_children}
     </application>
 </manifest>
@@ -952,6 +1022,13 @@ def build_apk(source_path, out_apk, package=None, extra_java_dirs=None,
             normalize_permissions(permissions_extra):
         if perm not in permissions:
             permissions.append(perm)
+    # مكونات أندرويد متقدمة (wave4): ويدجت/رابط عميق/هدف مشاركة
+    # من sahl.json + مسح الكود (رابط_عميق حرفي، عند_مشاركة)
+    android_components = collect_components(
+        cfg.raw if cfg else {}, program.stmts, app_name)
+    for perm in android_components["permissions"]:
+        if perm not in permissions:
+            permissions.append(perm)
 
     # ---- تبعيات Maven/AAR: حل من الكاش (تنزيل بس بطلب صريح) ----
     resolved = None
@@ -1021,6 +1098,15 @@ def build_apk(source_path, out_apk, package=None, extra_java_dirs=None,
               "(GeckoRuntime/GeckoSession)")
     with open(os.path.join(pkg_dir, "MainActivity.java"), "w", encoding="utf-8") as f:
         f.write(final_source)
+    _widget_java, _widget_res = generated_files(android_components, package)
+    for _rel, _content in _widget_java.items():
+        _dest = os.path.join(src_dir, _rel)
+        os.makedirs(os.path.dirname(_dest), exist_ok=True)
+        with open(_dest, "w", encoding="utf-8") as f:
+            f.write(_content)
+    if _widget_java:
+        print(f"ويدجت شاشة رئيسية: {len(_widget_java)} "
+              "(AppWidgetProvider مولد + layout/info XML)")
     java_dirs = [os.path.join(REPO_ROOT, "runtime")]
     if cfg and cfg.integrations:
         # مصادر تكاملات جاهزة: integrations/android في المشروع أو جنب المترجم
@@ -1065,6 +1151,11 @@ def build_apk(source_path, out_apk, package=None, extra_java_dirs=None,
         f.write(ICON_XML)
     icon_ref = generate_app_icon(target.project_dir, cfg, res_dir) \
         or "@drawable/ic_launcher"
+    for _rel, _content in _widget_res.items():
+        _dest = os.path.join(work, "res", _rel)
+        os.makedirs(os.path.dirname(_dest), exist_ok=True)
+        with open(_dest, "w", encoding="utf-8") as f:
+            f.write(_content)
 
     # ---- فك الـAARs وتجميع أجزاء الربط ----
     compile_jars, runtime_jars = [], []
@@ -1122,9 +1213,13 @@ def build_apk(source_path, out_apk, package=None, extra_java_dirs=None,
             print("تحذير مانيفست:", w)
     manifest = os.path.join(work, "AndroidManifest.xml")
     with open(manifest, "w", encoding="utf-8") as f:
-        f.write(manifest_xml(package, app_name, permissions, icon=icon_ref,
-                             extra_top_level=extra_top,
-                             extra_app_children=extra_children))
+        _children = "\n".join(
+            x for x in (app_children_xml(android_components),
+                        extra_children) if x)
+        f.write(manifest_xml(
+            package, app_name, permissions, icon=icon_ref,
+            extra_top_level=extra_top, extra_app_children=_children,
+            activity_filters=activity_filters_xml(android_components)))
 
     # ---- موارد: aapt2 compile لكل res (تطبيق + مكتبات) ثم link واحد ----
     # link بيولد R.java للتطبيق ولكل باكدج مكتبة (--extra-packages)
@@ -1234,6 +1329,12 @@ def build_apk(source_path, out_apk, package=None, extra_java_dirs=None,
         "native_libs_bytes": native_bytes,
         "abi_filters": abi_filters,
         "native": native_info,
+        "android_components": {
+            "widgets": len(android_components["widgets"]),
+            "deep_links": android_components["deep_links"],
+            "share_target": android_components["share"],
+            "used": android_components["used"],
+        },
         "certificate_pinning": sorted(
             (cfg.security.get("pins") or {}).keys()) if cfg else [],
         "counts": {
