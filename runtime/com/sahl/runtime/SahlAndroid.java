@@ -999,7 +999,9 @@ public final class SahlAndroid {
                                                int resultCode, Intent data) {
         if (requestCode != REQ_PICK && requestCode != REQ_PICK_MULTI
                 && requestCode != REQ_CREATE) {
-            return false;
+            // تصدير مشروع الاستوديو zip (SahlDev) له كود طلب خاص
+            return SahlDev.handleActivityResult(act, requestCode,
+                    resultCode, data);
         }
         Object fn = pendingFileFn;
         pendingFileFn = null;

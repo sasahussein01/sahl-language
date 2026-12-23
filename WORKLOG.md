@@ -130,3 +130,6 @@ Checking partial screenshots; will retry emulator in wave7.
 
 ## 04:03 wave7 started
 Emulator retry, stdlib completeness, Studio IDE upgrade, 10 programs + notes/weather apps.
+
+## 04:07 wave7 Studio done
+IDE completion/diagnostics/project tree/GitHub export/git status/terminal tabs/settings. APK 189KB dex verified, not device-run. +50 tests.

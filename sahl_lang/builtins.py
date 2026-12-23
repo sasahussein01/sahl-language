@@ -311,6 +311,66 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
         "ادخال": b_input, "input": b_input,
         "مدى": b_range, "range": b_range,
     }
+
+    # رسم بياني (wave7): نوع/قيم/تسميات/عنوان بتحقق حقيقي في المفسر
+    # زي SahlMedia.Chart في APK — حامل قاموس للمعاينة والاختبار.
+    def _chart_values(values, kind, line):
+        if not isinstance(values, list) or not values:
+            raise SahlError("رسم_بياني مستني قائمة قيم مش فاضية", line)
+        nums = []
+        for v in values:
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                raise SahlError("قيم الرسم البياني لازم تكون أرقام", line)
+            nums.append(v)
+        if kind in ("دائري", "pie") and any(v < 0 for v in nums):
+            raise SahlError("الرسم الدائري مايقبلش قيم سالبة", line)
+        if kind in ("دائري", "pie") and sum(nums) == 0:
+            raise SahlError("الرسم الدائري مجموع قيمه صفر", line)
+        return nums
+
+    def _chart_labels(labels, count, line):
+        if labels is None:
+            return []
+        if not isinstance(labels, list) or len(labels) != count:
+            raise SahlError(
+                f"تسميات الرسم لازم تكون قائمة بنفس عدد القيم ({count})",
+                line)
+        return [to_text(x) for x in labels]
+
+    def b_chart(a, line):
+        if not 2 <= len(a) <= 4:
+            raise SahlError(
+                "رسم_بياني بياخد نوع وقيم وتسميات وعنوان اختياريين: "
+                "رسم_بياني(\"دائري\"، [1، 2]، [\"أ\"، \"ب\"]، \"عنوان\")",
+                line)
+        kind = to_text(a[0])
+        if kind not in ("أعمدة", "اعمدة", "خط", "دائري",
+                        "bar", "line", "pie"):
+            raise SahlError(
+                f"نوع رسم بياني مش معروف «{kind}» — أعمدة/خط/دائري", line)
+        values = _chart_values(a[1], kind, line)
+        labels = _chart_labels(a[2] if len(a) > 2 else None,
+                               len(values), line)
+        title = to_text(a[3]) if len(a) > 3 and a[3] is not None else ""
+        return {"__chart": kind, "__values": values,
+                "__labels": labels, "__title": title}
+
+    def b_chart_update(a, line):
+        if not 2 <= len(a) <= 3:
+            raise SahlError(
+                "حدث_رسم بياخد رسم وقيم وتسميات اختيارية", line)
+        chart = a[0]
+        if not (isinstance(chart, dict) and "__chart" in chart):
+            raise SahlError("حدث_رسم محتاج رسم من رسم_بياني(...)", line)
+        values = _chart_values(a[1], chart["__chart"], line)
+        chart["__values"] = values
+        if len(a) > 2:
+            chart["__labels"] = _chart_labels(a[2], len(values), line)
+        elif chart.get("__labels") and \
+                len(chart["__labels"]) != len(values):
+            chart["__labels"] = []
+        return chart
+
     def b_textview(a, line):
         return {"__text": to_text(a[0]) if a else ""}
     def b_settext(a, line):
@@ -348,12 +408,28 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
         "شغل_كود_سهل": b_noop("تشغيل كود"),
         "بدل_السمة": lambda a, line: a[0] if a else "",
         "السمة_الحالية": lambda a, line: "mono-light",
+        # استوديو wave7 — المفسر: قيم رمزية صادقة (الواجهة الحقيقية في APK)
+        "شجرة_مشروع": lambda a, line: {"__project_tree": True},
+        "اظهر_الاكمال": b_noop("إكمال المحرر"),
+        "اكمال_تلقائي": lambda a, line: a[1] if len(a) > 1 else True,
+        "تشخيص_تلقائي": lambda a, line: a[1] if len(a) > 1 else True,
+        "تشخيص_المحرر": lambda a, line: "التشخيص البصري شغال في تطبيق الاستوديو",
+        "خط_وجه_المحرر": lambda a, line: a[1] if len(a) > 1 else "mono",
+        "احفظ_في_المشروع": lambda a, line: "src/main.sahl",
+        "الملف_المفتوح": lambda a, line: "src/main.sahl",
+        "حالة_جيت": lambda a, line: "حالة جيت بتتحسب في تطبيق الاستوديو",
+        "هيئ_جيت": lambda a, line: "تهيئة جيت بتتم في تطبيق الاستوديو",
+        "لقطة_جيت": lambda a, line: "لقطة جيت بتتاخد في تطبيق الاستوديو",
+        "صدر_لبناء_جيت_هاب": lambda a, line: False,
+        "تبويب_ترمينال_جديد": lambda a, line: 1,
+        "عدد_تبويبات_الترمينال": lambda a, line: 1,
     })
     builtins.update({
         "شريط_تقدم": lambda a, line: {"__progress": a[0] if a else 0},
         "عين_تقدم": lambda a, line: a[1] if len(a) > 1 else 0,
         "مفتاح": lambda a, line: {"__toggle": False, "__label": a[0] if a else ""},
         "قيمة_المفتاح": lambda a, line: a[0].get("__toggle", False) if isinstance(a[0], dict) else False,
+        "عين_قيمة_مفتاح": lambda a, line: a[0].__setitem__("__toggle", a[1]) or a[1] if isinstance(a[0], dict) and len(a) > 1 else (a[1] if len(a) > 1 else False),
         "الان": lambda a, line: int(datetime.datetime.now().timestamp() * 1000),
         "تاريخ": lambda a, line: datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
         "بعد": lambda a, line: after(a, line),
@@ -785,9 +861,9 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
         "اختر_صورة": b_noop("صورة"), "شارك_ملف": b_noop("مشاركة ملف"),
         "عند_حساس": lambda a, line: True, "اوقف_حساس": lambda a, line: True,
         "اشعار_بعد": b_noop("إشعار مجدول"),
-        "رسم_بياني": lambda a, line: {"__chart": a[0] if a else "", "__values": a[1] if len(a) > 1 else []},
-        "chart": lambda a, line: {"__chart": a[0] if a else "", "__values": a[1] if len(a) > 1 else []},
-        "حدث_رسم": lambda a, line: a[0] if a else None,
+        "رسم_بياني": b_chart,
+        "chart": b_chart,
+        "حدث_رسم": b_chart_update,
         "بطارية": lambda a, line: 100, "انسخ": b_noop("نسخ"),
         "اتصل": b_noop("اتصال"), "ابعت_رسالة": b_noop("رسالة"),
         "ابعت_ايميل": b_noop("إيميل"),

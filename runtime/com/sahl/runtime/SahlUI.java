@@ -658,6 +658,16 @@ public final class SahlUI {
         return sw;
     }
 
+    /** عين_قيمة_مفتاح(م، صح/غلط): ضبط حالة المفتاح برمجياً. */
+    public static Object setToggleValue(Object view, Object value) {
+        if (view instanceof android.widget.Switch) {
+            android.widget.Switch sw = (android.widget.Switch) view;
+            boolean v = SahlRT.truthy(value);
+            sw.post(() -> sw.setChecked(v));
+        }
+        return value;
+    }
+
     public static Object toggleValue(Object view) {
         return view instanceof android.widget.Switch
                 && ((android.widget.Switch) view).isChecked();
