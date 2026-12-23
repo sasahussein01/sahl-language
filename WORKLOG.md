@@ -187,3 +187,24 @@ Reflection, serialization, @تحقق validation, Result, timezones, test framewo
 
 ## 06:01 wave8 integration done
 Version 1.0.0, SBOM 19, dist 18 APKs rebuilt, 16 release R8, FULL SUITE 1259 passed 0 failed 37 suites.
+
+## 06:37 wave8 music crash fixed + emulator re-proof
+Root cause: codegen emitted SahlRT.get(instance,"اسم_المقطع") for field
+access via untyped var (returned from fn/list, e.g. مقطع_عند(0).اسم_المقطع);
+SahlRT.get only handles Map/List/String, interpreter handled instance
+fields, so smoke passed and APK crashed in onCreate (pages built eagerly).
+Fix in codegen (dot access -> __sahlGetMember/__sahlSetMember, superclass
+walk + setAccessible; dict-key/instance-field beats collection-op name
+incl. طول) + SahlRT.get/set reflective fallback for dynamic string keys.
+Sibling fixes found by regression: calling local/param callable var and
+function/class-as-value emitted invalid Java. Regression
+tests/test_member_access_wave8.py (3 checks: interpreter run + generated
+Java compiled+executed on JVM, exact match, codegen-shape assert).
+Audit: transpiled 30 examples/templates, zero literal-string SahlRT.get/set
+left; music was the only class-instance receiver (others dicts).
+dist/SahlMusic.apk rebuilt 245KB, release R8 177KB (fresh test keystore
+build/music-release-test.keystore; audit-test password not in env, parent
+rebuild may re-sign). Emulator sahl AVD TCG: fixed dist installed
+(uninstall old first: signature mismatch), launched, pid alive, Displayed
++12s, no FATAL, screenshot assets/emulator-music-wave8.png showing
+«1 من 6 — مقطع تجريبي 1 — SoundHelix». Emulator proof, not A72 proof.
