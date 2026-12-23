@@ -346,7 +346,9 @@ public final class SahlUI {
     public static LinearLayout setup(Activity activity, Object title, Object theme) {
         SahlRT.activity = activity;
         applyTheme(SahlDev.savedThemeOr(theme));
-        PAGES.clear(); NAV_STACK.clear(); NAV_BUTTONS.clear(); currentPage = null;
+        PAGES.clear(); NAV_STACK.clear(); NAV_ARGS_STACK.clear();
+        NAV_ROUTES.clear(); navArgs = new java.util.LinkedHashMap<>();
+        NAV_BUTTONS.clear(); currentPage = null;
         ALL_REGIONS.clear(); TRACKING.clear();
         SahlRT.activity = activity;
         appTitle = title == null ? "" : SahlRT.text(title);
@@ -731,12 +733,42 @@ public final class SahlUI {
     }
 
     private static final int NAV_STACK_MAX = 50;
+    // معاملات تنقل مكتوبة النوع (wave7): عرف_مسار/تنقل_مع/معامل_تنقل
+    private static final java.util.ArrayList<java.util.Map<String, Object>>
+            NAV_ARGS_STACK = new java.util.ArrayList<>();
+    private static java.util.Map<String, Object> navArgs =
+            new java.util.LinkedHashMap<>();
+    private static final java.util.LinkedHashMap<String,
+            java.util.Map<String, String>> NAV_ROUTES =
+            new java.util.LinkedHashMap<>();
+
+    private static void navPushCurrent() {
+        NAV_STACK.add(currentPage);
+        NAV_ARGS_STACK.add(new java.util.LinkedHashMap<>(navArgs));
+        while (NAV_STACK.size() > NAV_STACK_MAX) {
+            NAV_STACK.remove(0);
+            if (!NAV_ARGS_STACK.isEmpty()) NAV_ARGS_STACK.remove(0);
+        }
+    }
+
+    private static void navTrimTo(int existing) {
+        java.util.Map<String, Object> restored =
+                existing < NAV_ARGS_STACK.size()
+                        ? NAV_ARGS_STACK.get(existing)
+                        : new java.util.LinkedHashMap<>();
+        while (NAV_STACK.size() > existing)
+            NAV_STACK.remove(NAV_STACK.size() - 1);
+        while (NAV_ARGS_STACK.size() > existing)
+            NAV_ARGS_STACK.remove(NAV_ARGS_STACK.size() - 1);
+        navArgs = new java.util.LinkedHashMap<>(restored);
+    }
 
     /**
      * تنقل "الاسم": إظهار صفحة وإخفاء الباقي + تحديث العنوان.
      * مكدس رجوع حقيقي: نفس الصفحة متتكررش، ولو الهدف موجود أصلاً في
      * المكدس بنرجع له (pop-to) بدل ما المكدس يكبر للأبد من شريط التنقل،
      * وسقف 50 خطوة. زر رجوع الجهاز بيستخدم نفس المكدس (handleBack).
+     * المعاملات: التنقل العادي بيصفرها (أو يستعيدها عند pop-to).
      */
     public static void navigate(Object name) {
         String key = SahlRT.text(name);
@@ -744,26 +776,163 @@ public final class SahlUI {
         if (key.equals(currentPage)) return;
         int existing = NAV_STACK.lastIndexOf(key);
         if (existing >= 0) {
-            while (NAV_STACK.size() > existing) NAV_STACK.remove(NAV_STACK.size() - 1);
+            navTrimTo(existing);
         } else if (currentPage != null) {
-            NAV_STACK.add(currentPage);
-            while (NAV_STACK.size() > NAV_STACK_MAX) NAV_STACK.remove(0);
+            navPushCurrent();
+            navArgs = new java.util.LinkedHashMap<>();
+        } else {
+            navArgs = new java.util.LinkedHashMap<>();
         }
         showPage(key);
+    }
+
+    private static String navArgKind(String typeName) {
+        String base = typeName.replace("؟", "").replace("?", "").trim();
+        switch (base) {
+            case "رقم": case "number": return "number";
+            case "نص": case "string": return "string";
+            case "منطقي": case "boolean": return "boolean";
+            case "قائمة": case "list": return "list";
+            case "قاموس": case "dict": return "dict";
+            case "اي": case "أي": case "any": return "any";
+            default: return null;
+        }
+    }
+
+    private static boolean navTypeOk(Object value, String kind) {
+        switch (kind) {
+            case "any": return true;
+            case "number": return value instanceof Number;
+            case "string": return value instanceof String;
+            case "boolean": return value instanceof Boolean;
+            case "list": return value instanceof java.util.List;
+            case "dict": return value instanceof java.util.Map;
+            default: return false;
+        }
+    }
+
+    /** عرف_مسار("تفاصيل"، {"معرف": "رقم"، "اسم": "نص؟"}): تعريف
+     *  معاملات صفحة بأنواعها (؟ = اختياري) لفحص تنقل_مع. */
+    public static Object defineRoute(Object... a) {
+        if (a.length != 2)
+            throw new RuntimeException("الدالة «عرف_مسار» بتاخد 2 قيمة، جالها "
+                    + a.length);
+        String page = SahlRT.text(a[0]);
+        if (!(a[1] instanceof java.util.Map))
+            throw new RuntimeException("عرف_مسار مستنية قاموس أنواع: "
+                    + "عرف_مسار(\"تفاصيل\"، {\"معرف\": \"رقم\"، \"اسم\": \"نص؟\"})");
+        java.util.Map<String, String> spec = new java.util.LinkedHashMap<>();
+        for (java.util.Map.Entry<?, ?> e
+                : ((java.util.Map<?, ?>) a[1]).entrySet()) {
+            String typeName = SahlRT.text(e.getValue());
+            if (navArgKind(typeName) == null)
+                throw new RuntimeException("نوع معامل تنقل مش معروف «"
+                        + typeName + "» — المتاح: رقم/نص/منطقي/قائمة/"
+                        + "قاموس/اي (و؟ للاختياري)");
+            spec.put(SahlRT.text(e.getKey()), typeName);
+        }
+        NAV_ROUTES.put(page, spec);
+        return true;
+    }
+
+    /** تنقل_مع("تفاصيل"، {"معرف": 5}): تنقل بمعاملات مفحوصة النوع
+     *  ضد عرف_مسار (ناقص/زائد/نوع غلط = خطأ عربي). */
+    public static Object navigateWith(Object... a) {
+        if (a.length < 1 || a.length > 2)
+            throw new RuntimeException("الدالة «تنقل_مع» بتاخد من 1 لـ 2 "
+                    + "قيمة، جالها " + a.length);
+        String key = SahlRT.text(a[0]);
+        java.util.Map<String, Object> args = new java.util.LinkedHashMap<>();
+        if (a.length > 1 && a[1] != null) {
+            if (!(a[1] instanceof java.util.Map))
+                throw new RuntimeException("تنقل_مع مستنية قاموس معاملات: "
+                        + "تنقل_مع(\"تفاصيل\"، {\"معرف\": 5})");
+            for (java.util.Map.Entry<?, ?> e
+                    : ((java.util.Map<?, ?>) a[1]).entrySet())
+                args.put(SahlRT.text(e.getKey()), e.getValue());
+        }
+        java.util.Map<String, String> spec = NAV_ROUTES.get(key);
+        if (spec != null) {
+            for (String argKey : args.keySet())
+                if (!spec.containsKey(argKey))
+                    throw new RuntimeException("معامل تنقل مش معرف «"
+                            + argKey + "» لصفحة «" + key + "» — المعرف: "
+                            + (spec.isEmpty() ? "مفيش"
+                                    : String.join("، ", spec.keySet())));
+            for (java.util.Map.Entry<String, String> e : spec.entrySet()) {
+                String typeName = e.getValue();
+                boolean optional = typeName.endsWith("؟")
+                        || typeName.endsWith("?");
+                if (!args.containsKey(e.getKey())) {
+                    if (!optional)
+                        throw new RuntimeException("معامل تنقل إجباري ناقص «"
+                                + e.getKey() + "» (" + typeName
+                                + ") لصفحة «" + key + "»");
+                } else if (!navTypeOk(args.get(e.getKey()),
+                        navArgKind(typeName))) {
+                    throw new RuntimeException("معامل التنقل «" + e.getKey()
+                            + "» لصفحة «" + key + "» لازم يكون " + typeName
+                            + "، جاله " + SahlRT.typeOf(args.get(e.getKey())));
+                }
+            }
+        }
+        if (!PAGES.containsKey(key))
+            throw new RuntimeException("مفيش صفحة اسمها «" + key + "»");
+        if (key.equals(currentPage)) {
+            navArgs = args;
+            return true;
+        }
+        int existing = NAV_STACK.lastIndexOf(key);
+        if (existing >= 0) {
+            while (NAV_STACK.size() > existing)
+                NAV_STACK.remove(NAV_STACK.size() - 1);
+            while (NAV_ARGS_STACK.size() > existing)
+                NAV_ARGS_STACK.remove(NAV_ARGS_STACK.size() - 1);
+        } else if (currentPage != null) {
+            navPushCurrent();
+        }
+        navArgs = args;
+        showPage(key);
+        return true;
+    }
+
+    /** معاملات_التنقل(): قاموس معاملات الصفحة الحالية (نسخة). */
+    public static Object navArgs() {
+        return new java.util.LinkedHashMap<>(navArgs);
+    }
+
+    /** معامل_تنقل("معرف"، افتراضي؟) */
+    public static Object navArg(Object... a) {
+        if (a.length < 1 || a.length > 2)
+            throw new RuntimeException("الدالة «معامل_تنقل» بتاخد من 1 لـ 2 "
+                    + "قيمة، جالها " + a.length);
+        String key = SahlRT.text(a[0]);
+        return navArgs.containsKey(key) ? navArgs.get(key)
+                : (a.length > 1 ? a[1] : null);
     }
 
     /** تنقل_بدون_رجوع "الاسم": استبدال الصفحة الحالية من غير دفعها في المكدس. */
     public static void navigateReplace(Object name) {
         String key = SahlRT.text(name);
         if (!PAGES.containsKey(key)) { toast("مفيش صفحة اسمها " + key); return; }
-        NAV_STACK.remove(key);
+        int idx = NAV_STACK.indexOf(key);
+        while (idx >= 0) {
+            NAV_STACK.remove(idx);
+            if (idx < NAV_ARGS_STACK.size()) NAV_ARGS_STACK.remove(idx);
+            idx = NAV_STACK.indexOf(key);
+        }
+        navArgs = new java.util.LinkedHashMap<>();
         showPage(key);
     }
 
-    /** ارجع: الصفحة السابقة في مكدس التنقل. يرجع صح لو رجع فعلاً. */
+    /** ارجع: الصفحة السابقة في مكدس التنقل (بمعاملاتها). */
     public static Object back() {
         if (NAV_STACK.isEmpty()) return false;
-        showPage(NAV_STACK.remove(NAV_STACK.size() - 1));
+        String target = NAV_STACK.remove(NAV_STACK.size() - 1);
+        navArgs = NAV_ARGS_STACK.isEmpty()
+                ? new java.util.LinkedHashMap<>()
+                : NAV_ARGS_STACK.remove(NAV_ARGS_STACK.size() - 1);
+        showPage(target);
         return true;
     }
 
@@ -773,9 +942,11 @@ public final class SahlUI {
         if (!PAGES.containsKey(key)) { toast("مفيش صفحة اسمها " + key); return false; }
         int existing = NAV_STACK.lastIndexOf(key);
         if (existing >= 0) {
-            while (NAV_STACK.size() > existing) NAV_STACK.remove(NAV_STACK.size() - 1);
+            navTrimTo(existing);
         } else {
             NAV_STACK.clear();
+            NAV_ARGS_STACK.clear();
+            navArgs = new java.util.LinkedHashMap<>();
         }
         showPage(key);
         return true;
@@ -784,7 +955,9 @@ public final class SahlUI {
     /** الصفحة_الحالية() / عمق_التنقل() / امسح_مكدس_التنقل() */
     public static Object currentPageName() { return currentPage == null ? "" : currentPage; }
     public static Object navDepth() { return (long) NAV_STACK.size(); }
-    public static Object clearNavStack() { NAV_STACK.clear(); return true; }
+    public static Object clearNavStack() {
+        NAV_STACK.clear(); NAV_ARGS_STACK.clear(); return true;
+    }
 
     /** زر رجوع الجهاز: صح لو المكدس اتعامل معاه، غلط لو التطبيق يقفل. */
     public static boolean handleBack() {

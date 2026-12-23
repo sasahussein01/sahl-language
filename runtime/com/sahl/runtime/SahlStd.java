@@ -1868,6 +1868,13 @@ public final class SahlStd {
                 total += Math.max(0, entry.getSize());
                 if (total > MAX_ZIP_TOTAL)
                     throw new RuntimeException("حجم فك الضغط أكبر من الحد 50MB");
+                String entryName = entry.getName().replace('\\', '/');
+                if (entryName.startsWith("/") || entryName.startsWith("\\")
+                        || java.util.Arrays.asList(entryName.split("/"))
+                                .contains(".."))
+                    throw new RuntimeException("مدخل مضغوط بيهرب بره مجلد "
+                            + "الفك «" + entry.getName()
+                            + "» — مرفوض (zip-slip)");
                 String target = dest.equals(".") ? entry.getName()
                         : dest + "/" + entry.getName();
                 safeFile(target, "فك_ضغط");  // يرفض الهروب والمطلق
@@ -2380,14 +2387,14 @@ public final class SahlStd {
         return new LinkedHashMap<>(storeData(store));
     }
 
-    /** اشترك_مخزن(مخزن، دالة(مفتاح، قيمة، حالة)): رقم اشتراك. */
+    /** اشترك_مخزن(مخزن، دالة(مفتاح، قيمة، لقطة)): رقم اشتراك. */
     @SuppressWarnings("unchecked")
     public static Object storeSubscribe(Object... a) {
         need(a, 2, 2, "اشترك_مخزن");
         Map<String, Object> store = asStore(a[0], "اشترك_مخزن");
         if (!isCallable(a[1]))
             throw new RuntimeException("اشترك_مخزن محتاجة دالة: "
-                    + "اشترك_مخزن(مخزن، دالة(مفتاح، قيمة، حالة) { ... })");
+                    + "اشترك_مخزن(مخزن، دالة(مفتاح، قيمة، لقطة) { ... })");
         long id = ((Number) store.get("__next")).longValue();
         store.put("__next", id + 1);
         ((Map<Object, Object>) store.get("__listeners")).put(id, a[1]);
@@ -2411,11 +2418,11 @@ public final class SahlStd {
         return new LinkedHashMap<>(storeData(asStore(a[0], "حالة_مخزن")));
     }
 
-    /** صفّر_مخزن(مخزن): رجوع للابتدائية + إشعار. */
+    /** صفر_مخزن(مخزن): رجوع للابتدائية + إشعار. */
     @SuppressWarnings("unchecked")
     public static Object storeReset(Object... a) {
-        need(a, 1, 1, "صفّر_مخزن");
-        Map<String, Object> store = asStore(a[0], "صفّر_مخزن");
+        need(a, 1, 1, "صفر_مخزن");
+        Map<String, Object> store = asStore(a[0], "صفر_مخزن");
         Map<String, Object> initial =
                 (Map<String, Object>) store.get("__initial");
         store.put("__data", new LinkedHashMap<>(initial));

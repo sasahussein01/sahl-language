@@ -24,6 +24,9 @@ from .ai_network import (ai_chat, ai_chat_stream, ai_ready,
                          normalize_ai_config)
 from .builtins import to_text
 from .errors import SahlError
+from .stdlib_wave7 import (WAVE7_ALIASES, WAVE7_FUNCTION_DOCS,
+                           WAVE7_MODULE_DOCS, WAVE7_MODULES,
+                           make_wave7_modules)
 
 MODULE_ALIASES = {"math": "رياضيات", "strings": "نصوص",
                   "lists": "قوائم", "time": "وقت",
@@ -31,9 +34,11 @@ MODULE_ALIASES = {"math": "رياضيات", "strings": "نصوص",
                   "json": "جيسون", "regex": "تعبيرات",
                   "crypto": "تشفير", "http": "شبكة",
                   "network": "شبكة", "datetime": "وقت", "date": "وقت",
-                  "ai": "ذكاء_اصطناعي", "ذكاء": "ذكاء_اصطناعي"}
+                  "ai": "ذكاء_اصطناعي", "ذكاء": "ذكاء_اصطناعي",
+                  **WAVE7_ALIASES}
 STDLIB_MODULES = ("رياضيات", "نصوص", "قوائم", "وقت", "تصميم", "محادثة",
-                  "جيسون", "تعبيرات", "تشفير", "شبكة", "ذكاء_اصطناعي")
+                  "جيسون", "تعبيرات", "تشفير", "شبكة", "ذكاء_اصطناعي",
+                  *WAVE7_MODULES)
 
 
 def canonical_module(name):
@@ -555,6 +560,10 @@ FUNCTION_DOCS = {
 }
 
 
+MODULE_DOCS.update(WAVE7_MODULE_DOCS)
+FUNCTION_DOCS.update(WAVE7_FUNCTION_DOCS)
+
+
 def make_modules(call_value=None):
     """قاموس {اسم المكتبة: {اسم الدالة: callable(args, line)}}."""
     def num1(f):
@@ -699,4 +708,7 @@ def make_modules(call_value=None):
                     "هل_ذكاء_جاهز", "ai_ready"),
         },
     }
+    # wave7: تقويم عربي يمتد «وقت» + ملفات/بيانات/صور/مستندات/حقن/حالة
+    for mod_name, fns in make_wave7_modules(call_value).items():
+        modules.setdefault(mod_name, {}).update(fns)
     return modules

@@ -146,7 +146,7 @@ circular detection), state store (استورد مخزن — حالة is reserved
 typed nav args (عرف_مسار/تنقل_مع/معامل_تنقل, restored on back).
 Interpreter + SahlStd/SahlMedia/SahlUI Java + codegen arity.
 tests/test_stdlib_wave7.py +25 incl APK proof 201KB dex verified,
-example examples/programs/stdlib_wave7.sahl run verified,
+example examples/stdlib_wave7.sahl run verified,
 docs/stdlib-wave7.md. No git push.
 
 ## 04:13 wave7 programs+apps done
@@ -169,3 +169,6 @@ permissions + dex verified, not device-run. No git push.
 
 ## 04:13 wave7 programs/apps done
 10 programs, notes-pro 229KB, weather real Open-Meteo 225KB, 5 parity bugs fixed. +21 tests.
+
+## 04:21 wave7 stdlib done
+Calendar, file IO, CSV/XML/ZIP, images, PDF, charts, DI, store, typed nav. APK dex proof 201KB. +25 tests.

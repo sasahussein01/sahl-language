@@ -493,6 +493,9 @@ class Interpreter:
         # واجهة تفاعلية (1.0): نفس دلالات SahlUI على أندرويد، بس بطباعة
         self._nav_pages = []      # صفحات مسجلة بترتيب تعريفها
         self._nav_stack = []      # مكدس الرجوع (أسماء صفحات)
+        self._nav_args = {}       # معاملات الصفحة الحالية (تنقل_مع)
+        self._nav_args_stack = []  # معاملات كل صفحة في المكدس (موازي)
+        self._nav_routes = {}     # مسار -> {معامل: نوع} من عرف_مسار
         self._ui_regions = []     # مناطق تفاعلية حية
         self._ui_tracking = []    # مناطق بتتبني دلوقتي (اعتماديات)
         self._dark_mode = False
@@ -711,25 +714,44 @@ class Interpreter:
     def _nav_known(self, name):
         return not self._nav_pages or name in self._nav_pages
 
-    def _nav_go(self, name, replace=False):
-        """تنقل: دفع الحالية في المكدس (أو pop-to لو الهدف فيه أصلاً)."""
+    def _nav_go(self, name, replace=False, nav_args=None):
+        """تنقل: دفع الحالية في المكدس (أو pop-to لو الهدف فيه أصلاً).
+        nav_args=None تنقل عادي (معاملات فاضية أو مستعادة عند pop-to)،
+        وقاموس من تنقل_مع بعد التحقق من نوعه."""
         if not self._nav_known(name):
             print(f"[مفيش صفحة اسمها {name}]", file=self.out)
             return False
         if replace:
-            self._nav_stack = [p for p in self._nav_stack if p != name]
+            kept = [(p, a) for p, a in zip(self._nav_stack,
+                                           self._nav_args_stack)
+                    if p != name]
+            self._nav_stack = [p for p, _a in kept]
+            self._nav_args_stack = [a for _p, a in kept]
             self.current_page = name
+            self._nav_args = dict(nav_args) if nav_args is not None else {}
             print(f"[تنقل بدون رجوع: {name}]", file=self.out)
             return True
         if name == self.current_page:
+            if nav_args is not None:
+                self._nav_args = dict(nav_args)
             print(f"[تنقل: {name}]", file=self.out)
             return True
         if name in self._nav_stack:
             idx = len(self._nav_stack) - 1 - self._nav_stack[::-1].index(name)
+            restored = self._nav_args_stack[idx] \
+                if idx < len(self._nav_args_stack) else {}
             del self._nav_stack[idx:]
+            del self._nav_args_stack[idx:]
+            self._nav_args = dict(nav_args) if nav_args is not None \
+                else dict(restored)
         elif self.current_page is not None:
             self._nav_stack.append(self.current_page)
+            self._nav_args_stack.append(dict(self._nav_args))
             del self._nav_stack[:-50]  # سقف 50 خطوة زي أندرويد
+            del self._nav_args_stack[:-50]
+            self._nav_args = dict(nav_args) if nav_args is not None else {}
+        else:
+            self._nav_args = dict(nav_args) if nav_args is not None else {}
         self.current_page = name
         print(f"[تنقل: {name}]", file=self.out)
         return True
@@ -739,8 +761,59 @@ class Interpreter:
             print("[رجوع]", file=self.out)
             return False
         self.current_page = self._nav_stack.pop()
+        self._nav_args = self._nav_args_stack.pop() \
+            if self._nav_args_stack else {}
         print(f"[رجوع: {self.current_page}]", file=self.out)
         return True
+
+    # أنواع معاملات التنقل المكتوبة (عرف_مسار/تنقل_مع) — نفس SahlUI
+    _NAV_ARG_TYPES = {"رقم": "number", "number": "number",
+                      "نص": "string", "string": "string",
+                      "منطقي": "boolean", "boolean": "boolean",
+                      "قائمة": "list", "list": "list",
+                      "قاموس": "dict", "dict": "dict",
+                      "اي": "any", "أي": "any", "any": "any"}
+
+    def _nav_type_ok(self, value, kind):
+        if kind == "any":
+            return True
+        if kind == "number":
+            return isinstance(value, (int, float)) \
+                and not isinstance(value, bool)
+        if kind == "string":
+            return isinstance(value, str)
+        if kind == "boolean":
+            return isinstance(value, bool)
+        if kind == "list":
+            return isinstance(value, list)
+        if kind == "dict":
+            return isinstance(value, dict)
+        return False
+
+    def _validate_nav_args(self, page, nav_args, line):
+        spec = self._nav_routes.get(page)
+        if spec is None:
+            return dict(nav_args)
+        for key in nav_args:
+            if key not in spec:
+                raise SahlError(
+                    f"معامل تنقل مش معرف «{key}» لصفحة «{page}» — "
+                    f"المعرف: {'، '.join(spec) or 'مفيش'}", line)
+        for key, type_name in spec.items():
+            optional = type_name.endswith(("؟", "?"))
+            base = type_name.rstrip("؟?").strip()
+            kind = self._NAV_ARG_TYPES[base]
+            if key not in nav_args:
+                if not optional:
+                    raise SahlError(
+                        f"معامل تنقل إجباري ناقص «{key}» ({type_name}) "
+                        f"لصفحة «{page}»", line)
+            elif not self._nav_type_ok(nav_args[key], kind):
+                raise SahlError(
+                    f"معامل التنقل «{key}» لصفحة «{page}» لازم يكون "
+                    f"{type_name}، جاله {self.value_type_name(nav_args[key])}",
+                    line)
+        return dict(nav_args)
 
     def _install_ui_builtins(self):
         def need_range(args, lo, hi, name, line):
@@ -907,9 +980,14 @@ class Interpreter:
             if name in self._nav_stack:
                 idx = len(self._nav_stack) - 1 \
                     - self._nav_stack[::-1].index(name)
+                self._nav_args = self._nav_args_stack[idx] \
+                    if idx < len(self._nav_args_stack) else {}
                 del self._nav_stack[idx:]
+                del self._nav_args_stack[idx:]
             else:
                 self._nav_stack = []
+                self._nav_args_stack = []
+                self._nav_args = {}
             self.current_page = name
             print(f"[رجوع لـ: {name}]", file=self.out)
             return True
@@ -925,7 +1003,52 @@ class Interpreter:
         def b_clear_nav(args, line):
             check_arity(args, 0, "امسح_مكدس_التنقل", line)
             self._nav_stack = []
+            self._nav_args_stack = []
             return True
+
+        def b_define_route(args, line):
+            check_arity(args, 2, "عرف_مسار", line)
+            page = to_text(args[0])
+            if not isinstance(args[1], dict):
+                raise SahlError(
+                    "عرف_مسار مستنية قاموس أنواع: عرف_مسار(\"تفاصيل\"، "
+                    "{\"معرف\": \"رقم\"، \"اسم\": \"نص؟\"})", line)
+            spec = {}
+            for key, type_name in args[1].items():
+                type_name = to_text(type_name)
+                base = type_name.rstrip("؟?").strip()
+                if base not in self._NAV_ARG_TYPES:
+                    raise SahlError(
+                        f"نوع معامل تنقل مش معروف «{type_name}» — المتاح: "
+                        "رقم/نص/منطقي/قائمة/قاموس/اي (و؟ للاختياري)", line)
+                spec[to_text(key)] = type_name
+            self._nav_routes[page] = spec
+            return True
+
+        def b_navigate_with(args, line):
+            need_range(args, 1, 2, "تنقل_مع", line)
+            page = to_text(args[0])
+            nav_args = args[1] if len(args) > 1 else {}
+            if nav_args is None:
+                nav_args = {}
+            if not isinstance(nav_args, dict):
+                raise SahlError(
+                    "تنقل_مع مستنية قاموس معاملات: تنقل_مع(\"تفاصيل\"، "
+                    "{\"معرف\": 5})", line)
+            nav_args = {to_text(k): v for k, v in nav_args.items()}
+            checked = self._validate_nav_args(page, nav_args, line)
+            if not self._nav_known(page):
+                raise SahlError(f"مفيش صفحة اسمها «{page}»", line)
+            return self._nav_go(page, nav_args=checked)
+
+        def b_nav_args(args, line):
+            check_arity(args, 0, "معاملات_التنقل", line)
+            return dict(self._nav_args)
+
+        def b_nav_arg(args, line):
+            need_range(args, 1, 2, "معامل_تنقل", line)
+            key = to_text(args[0])
+            return self._nav_args.get(key, args[1] if len(args) > 1 else None)
 
         def b_describe(args, line):
             check_arity(args, 2, "وصف_وصول", line)
@@ -983,6 +1106,10 @@ class Interpreter:
             "الصفحة_الحالية": b_current_page,
             "عمق_التنقل": b_nav_depth,
             "امسح_مكدس_التنقل": b_clear_nav,
+            "عرف_مسار": b_define_route, "define_route": b_define_route,
+            "تنقل_مع": b_navigate_with, "navigate_with": b_navigate_with,
+            "معاملات_التنقل": b_nav_args, "nav_args": b_nav_args,
+            "معامل_تنقل": b_nav_arg, "nav_arg": b_nav_arg,
             "وصف_وصول": b_describe,
             "عنوان_وصول": b_heading,
             "يدعم_ألوان_النظام": b_dynamic,
@@ -1015,6 +1142,8 @@ class Interpreter:
         if isinstance(v, dict):
             if v.get("__state"):
                 return "حالة"
+            if v.get("__store"):
+                return "مخزن"
             if v.get("__region"):
                 return "منطقة"
             if v.get("__recycling"):
@@ -1158,6 +1287,8 @@ class Interpreter:
                 return "[" + "، ".join(self.fmt(x, _seen) for x in v) + "]"
             if v.get("__state"):
                 return f"<حالة: {self.fmt(v.get('__value'), _seen)}>"
+            if v.get("__store"):
+                return "مخزن"
             if v.get("__region"):
                 return "<منطقة تفاعلية>"
             if v.get("__recycling"):

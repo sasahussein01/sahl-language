@@ -271,79 +271,238 @@ public final class SahlMedia {
         return true;
     }
 
-    // ---------- رسم بياني (أعمدة/خط/دائري) ----------
+    // ---------- رسم بياني (أعمدة/خط/دائري + تسميات وعنوان) ----------
+    // رسم_بياني("دائري"|"خط"|"أعمدة"، قيم، تسميات؟، عنوان؟)
+    // الدائري: أسطورة بتسمية ونسبة. الخط: نقط وقيم وتسميات محور.
+    // الأعمدة: قيمة فوق كل عمود وتسمية تحته. ألوان هادية من السمة.
     public static final class Chart extends View {
         final List<Double> values = new ArrayList<>();
+        final List<String> labels = new ArrayList<>();
         String kind = "أعمدة";
+        String title = "";
         Chart(Context c) { super(c); }
         @Override protected void onMeasure(int w, int h) {
-            setMeasuredDimension(MeasureSpec.getSize(w), dp(getContext(), 180));
+            int height = 180 + (title.isEmpty() ? 0 : 28)
+                    + (labels.isEmpty() ? 0 : 44);
+            setMeasuredDimension(MeasureSpec.getSize(w), dp(getContext(), height));
+        }
+        private String numText(double v) {
+            if (v == Math.floor(v) && Math.abs(v) < 1e15)
+                return String.valueOf((long) v);
+            return String.valueOf(Math.round(v * 10.0) / 10.0);
         }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            if (values.isEmpty()) return;
-            double max = 0;
-            for (double v : values) max = Math.max(max, v);
-            if (max == 0) max = 1;
-            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            Context ctx = getContext();
             int w = getWidth(), h = getHeight();
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+            text.setColor(SahlUI.TEXT);
+            text.setTextSize(dp(ctx, 12));
+            float top = dp(ctx, 8);
+            if (!title.isEmpty()) {
+                Paint titlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                titlePaint.setColor(SahlUI.TEXT);
+                titlePaint.setTextSize(dp(ctx, 15));
+                titlePaint.setFakeBoldText(true);
+                titlePaint.setTextAlign(Paint.Align.CENTER);
+                canvas.drawText(title, w / 2f, top + dp(ctx, 15), titlePaint);
+                top += dp(ctx, 28);
+            }
+            if (values.isEmpty()) return;
+            double max = 0, min = 0, total = 0;
+            for (double v : values) {
+                max = Math.max(max, v);
+                min = Math.min(min, v);
+                total += v;
+            }
+            if (max == min) max = min + 1;
             int[] palette = {SahlUI.ACCENT, 0xFF8FC7B0, 0xFFC9A227,
-                    0xFF5B7C99, 0xFF9B7EBD, 0xFFC97B5A};
+                    0xFF5B7C99, 0xFF7A8B6F, 0xFFC97B5A};
+            float labelSpace = labels.isEmpty() ? 0 : dp(ctx, 20);
+            float plotBottom = h - dp(ctx, 8) - labelSpace;
+            float plotH = Math.max(dp(ctx, 40), plotBottom - top);
             if (kind.equals("دائري") || kind.equals("pie")) {
-                double total = 0;
-                for (double v : values) total += v;
+                float legendH = labels.isEmpty() ? 0
+                        : dp(ctx, 18) * (float) Math.ceil(labels.size() / 2.0);
+                float size = Math.min(w, plotH - legendH) - dp(ctx, 16);
+                if (size < dp(ctx, 40)) size = dp(ctx, 40);
+                float left = (w - size) / 2f;
                 float start = -90f;
-                float size = Math.min(w, h) - dp(getContext(), 24);
-                float left = (w - size) / 2f, top = (h - size) / 2f;
                 for (int i = 0; i < values.size(); i++) {
-                    float sweep = (float) (values.get(i) / total * 360);
+                    float sweep = total == 0 ? 0
+                            : (float) (values.get(i) / total * 360);
                     paint.setColor(palette[i % palette.length]);
+                    paint.setStyle(Paint.Style.FILL);
                     canvas.drawArc(left, top, left + size, top + size,
                             start, sweep, true, paint);
                     start += sweep;
                 }
+                // أسطورة: مربع لون + تسمية + نسبة (عمودين)
+                float legendY = top + size + dp(ctx, 20);
+                for (int i = 0; i < labels.size(); i++) {
+                    int col = i % 2, row = i / 2;
+                    float x = dp(ctx, 12) + col * (w / 2f);
+                    float y = legendY + row * dp(ctx, 18);
+                    paint.setColor(palette[i % palette.length]);
+                    canvas.drawRoundRect(x, y - dp(ctx, 10),
+                            x + dp(ctx, 12), y + dp(ctx, 2),
+                            dp(ctx, 3), dp(ctx, 3), paint);
+                    double pct = total == 0 ? 0 : values.get(i) / total * 100;
+                    text.setTextAlign(Paint.Align.LEFT);
+                    canvas.drawText(labels.get(i) + " "
+                            + numText(Math.round(pct * 10.0) / 10.0) + "%",
+                            x + dp(ctx, 17), y, text);
+                }
             } else if (kind.equals("خط") || kind.equals("line")) {
-                paint.setColor(SahlUI.ACCENT);
-                paint.setStrokeWidth(dp(getContext(), 3));
+                float padX = dp(ctx, 16);
+                float stepX = values.size() > 1
+                        ? (w - 2 * padX) / (values.size() - 1) : 0;
+                // خط أساس هادي
+                paint.setColor(SahlUI.OUTLINE);
+                paint.setStrokeWidth(dp(ctx, 1));
                 paint.setStyle(Paint.Style.STROKE);
-                float stepX = values.size() > 1 ? (float) w / (values.size() - 1) : w;
+                float baseY = top + plotH
+                        - (float) ((0 - min) / (max - min)) * plotH;
+                canvas.drawLine(padX, baseY, w - padX, baseY, paint);
+                paint.setColor(SahlUI.ACCENT);
+                paint.setStrokeWidth(dp(ctx, 3));
+                paint.setStrokeCap(Paint.Cap.ROUND);
                 float prevX = 0, prevY = 0;
                 for (int i = 0; i < values.size(); i++) {
-                    float x = i * stepX;
-                    float y = h - (float) (values.get(i) / max) * (h - dp(getContext(), 24))
-                            - dp(getContext(), 12);
+                    float x = values.size() > 1 ? padX + i * stepX : w / 2f;
+                    float y = top + plotH
+                            - (float) ((values.get(i) - min) / (max - min))
+                            * (plotH - dp(ctx, 16)) - dp(ctx, 4);
                     if (i > 0) canvas.drawLine(prevX, prevY, x, y, paint);
                     prevX = x; prevY = y;
                 }
+                paint.setStyle(Paint.Style.FILL);
+                text.setTextAlign(Paint.Align.CENTER);
+                for (int i = 0; i < values.size(); i++) {
+                    float x = values.size() > 1 ? padX + i * stepX : w / 2f;
+                    float y = top + plotH
+                            - (float) ((values.get(i) - min) / (max - min))
+                            * (plotH - dp(ctx, 16)) - dp(ctx, 4);
+                    paint.setColor(SahlUI.ACCENT);
+                    canvas.drawCircle(x, y, dp(ctx, 4), paint);
+                    paint.setColor(SahlUI.SURFACE);
+                    canvas.drawCircle(x, y, dp(ctx, 2), paint);
+                    canvas.drawText(numText(values.get(i)), x,
+                            y - dp(ctx, 9), text);
+                    if (i < labels.size())
+                        canvas.drawText(labels.get(i), x,
+                                h - dp(ctx, 6), text);
+                }
             } else {
                 float slot = (float) w / values.size();
+                float baseY = top + plotH
+                        - (float) ((0 - min) / (max - min)) * plotH;
+                paint.setColor(SahlUI.OUTLINE);
+                paint.setStrokeWidth(dp(ctx, 1));
+                paint.setStyle(Paint.Style.STROKE);
+                canvas.drawLine(0, baseY, w, baseY, paint);
+                paint.setStyle(Paint.Style.FILL);
+                text.setTextAlign(Paint.Align.CENTER);
                 for (int i = 0; i < values.size(); i++) {
+                    double v = values.get(i);
+                    float barTop = top + plotH
+                            - (float) ((v - min) / (max - min))
+                            * (plotH - dp(ctx, 16)) - dp(ctx, 4);
+                    float y1 = Math.min(barTop, baseY);
+                    float y2 = Math.max(barTop, baseY);
+                    if (y2 - y1 < dp(ctx, 3)) y2 = y1 + dp(ctx, 3);
                     paint.setColor(palette[i % palette.length]);
-                    float barH = (float) (values.get(i) / max) * (h - dp(getContext(), 24));
-                    canvas.drawRoundRect(i * slot + dp(getContext(), 4),
-                            h - barH - dp(getContext(), 8),
-                            (i + 1) * slot - dp(getContext(), 4), h - dp(getContext(), 8),
-                            dp(getContext(), 6), dp(getContext(), 6), paint);
+                    canvas.drawRoundRect(i * slot + dp(ctx, 4), y1,
+                            (i + 1) * slot - dp(ctx, 4), y2,
+                            dp(ctx, 6), dp(ctx, 6), paint);
+                    canvas.drawText(numText(v), i * slot + slot / 2f,
+                            y1 - dp(ctx, 5), text);
+                    if (i < labels.size())
+                        canvas.drawText(labels.get(i),
+                                i * slot + slot / 2f, h - dp(ctx, 6), text);
                 }
             }
         }
     }
 
+    private static void applyChartData(Chart ch, Object kind, Object values,
+                                       Object labels, Object title) {
+        String k = kind == null ? ch.kind : SahlRT.text(kind);
+        if (!k.equals("أعمدة") && !k.equals("اعمدة") && !k.equals("خط")
+                && !k.equals("دائري") && !k.equals("bar")
+                && !k.equals("line") && !k.equals("pie"))
+            throw new RuntimeException("نوع رسم بياني مش معروف «" + k
+                    + "» — أعمدة/خط/دائري");
+        if (!(values instanceof List) || ((List<?>) values).isEmpty())
+            throw new RuntimeException("رسم_بياني مستني قائمة قيم مش فاضية");
+        List<Double> nums = new ArrayList<>();
+        double total = 0;
+        for (Object v : (List<?>) values) {
+            if (!(v instanceof Number))
+                throw new RuntimeException("قيم الرسم البياني لازم تكون أرقام");
+            double d = ((Number) v).doubleValue();
+            if ((k.equals("دائري") || k.equals("pie")) && d < 0)
+                throw new RuntimeException("الرسم الدائري مايقبلش قيم سالبة");
+            nums.add(d);
+            total += d;
+        }
+        if ((k.equals("دائري") || k.equals("pie")) && total == 0)
+            throw new RuntimeException("الرسم الدائري مجموع قيمه صفر");
+        List<String> labs = new ArrayList<>();
+        if (labels != null) {
+            if (!(labels instanceof List)
+                    || ((List<?>) labels).size() != nums.size())
+                throw new RuntimeException("تسميات الرسم لازم تكون قائمة "
+                        + "بنفس عدد القيم (" + nums.size() + ")");
+            for (Object label : (List<?>) labels) labs.add(SahlRT.text(label));
+        }
+        ch.kind = k;
+        ch.values.clear();
+        ch.values.addAll(nums);
+        ch.labels.clear();
+        ch.labels.addAll(labs);
+        if (title != null) ch.title = SahlRT.text(title);
+        ch.requestLayout();
+        ch.invalidate();
+    }
+
     public static Chart chart(ViewGroup parent, Object kind, Object values) {
+        return chart(parent, kind, values, null, null);
+    }
+
+    public static Chart chart(ViewGroup parent, Object kind, Object values,
+                              Object labels) {
+        return chart(parent, kind, values, labels, null);
+    }
+
+    /** رسم_بياني(نوع، قيم، تسميات؟، عنوان؟) */
+    public static Chart chart(ViewGroup parent, Object kind, Object values,
+                              Object labels, Object title) {
         Chart ch = new Chart(parent.getContext());
-        ch.kind = SahlRT.text(kind);
-        setChartValues(ch, values);
+        applyChartData(ch, kind, values, labels, title);
+        ch.setContentDescription(ch.title.isEmpty()
+                ? "رسم بياني " + ch.kind : ch.title);
         parent.addView(ch, SahlUI.lp(parent, 8));
         return ch;
     }
 
+    /** حدث_رسم(رسم، قيم، تسميات؟) */
     public static Object setChartValues(Object view, Object values) {
-        if (view instanceof Chart && values instanceof List) {
-            Chart ch = (Chart) view;
-            ch.values.clear();
-            for (Object v : (List<?>) values) ch.values.add(SahlRT.num(v));
-            ch.invalidate();
-        }
+        return setChartValues(view, values, null);
+    }
+
+    public static Object setChartValues(Object view, Object values,
+                                        Object labels) {
+        if (!(view instanceof Chart))
+            throw new RuntimeException("حدث_رسم محتاج رسم من رسم_بياني(...)");
+        Chart ch = (Chart) view;
+        Object keepLabels = labels;
+        if (keepLabels == null && !ch.labels.isEmpty()
+                && values instanceof List
+                && ch.labels.size() == ((List<?>) values).size())
+            keepLabels = new ArrayList<>(ch.labels);
+        applyChartData(ch, null, values, keepLabels, null);
         return view;
     }
 
