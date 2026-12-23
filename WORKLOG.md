@@ -56,3 +56,6 @@ JNI pipeline (no NDK: freestanding arm64 .so proof, libc needs NDK honest), secu
 
 ## 02:11 wave3 Gecko/AAB done
 GeckoView arm64 real fetch+link APK 94.4MiB (build/ only, NOT sent to Mostafa, not device-run), bridge متصفح_جيكو, R8 9.6.3 d8 fix, deflate fix. AAB real Showcase 45,686B bundletool validate ok. +13 tests.
+
+## 02:16 wave3 lang done
+StringBuilder 45x (75.5->1.66ms), sorted key+desc, const, slicing, ternary, power. 903 checks 21 suites all passing.

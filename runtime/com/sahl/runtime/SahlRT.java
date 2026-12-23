@@ -82,7 +82,13 @@ public final class SahlRT {
     }
 
     public static Object add(Object a, Object b) {
-        if (a instanceof String || b instanceof String) return text(a) + text(b);
+        // مسار سريع للنصوص: من غير تحويل text() على الطرفين كل مرة.
+        // (تجميع حلقة طويل بيتحول لـ StringBuilder في المولّد نفسه.)
+        if (a instanceof String && b instanceof String) {
+            return (String) a + (String) b;
+        }
+        if (a instanceof String) return (String) a + text(b);
+        if (b instanceof String) return text(a) + (String) b;
         if (a instanceof List && b instanceof List) {
             List<Object> r = new ArrayList<>((List<?>) a); r.addAll((List<?>) b); return r;
         }
@@ -117,8 +123,95 @@ public final class SahlRT {
         return a.equals(b);
     }
     public static int cmp(Object a, Object b) {
-        if (a instanceof Number && b instanceof Number) return Double.compare(num(a), num(b));
+        // نفس ترتيب مفتاح فرز المفسر: أرقام، بعدين نصوص، بعدين منطقي
+        int ra = a instanceof Number ? 0 : a instanceof Boolean ? 2 : 1;
+        int rb = b instanceof Number ? 0 : b instanceof Boolean ? 2 : 1;
+        if (ra != rb) return Integer.compare(ra, rb);
+        if (ra == 0) return Double.compare(num(a), num(b));
+        if (ra == 2) return Boolean.compare((Boolean) a, (Boolean) b);
         return text(a).compareTo(text(b));
+    }
+
+    /** شريحة ق[بداية:نهاية:خطوة] لقائمة/نص: نهاية مش شاملة، سالب من
+     *  الآخر، بره الحدود بيتلجم (دلالات بايثون/المفسر بالظبط). */
+    public static Object slice(Object obj, Object start, Object end,
+                               Object step) {
+        int st = sliceBound(step, 1);
+        if (st == 0) {
+            throw new RuntimeException("خطوة الشريحة ماينفعش تكون صفر");
+        }
+        if (obj instanceof List) {
+            List<?> list = (List<?>) obj;
+            int[] range = sliceRange(list.size(), start, end, st);
+            List<Object> out = new ArrayList<>();
+            for (int i = range[0]; st > 0 ? i < range[1] : i > range[1];
+                 i += st) {
+                out.add(list.get(i));
+            }
+            return out;
+        }
+        if (obj instanceof String) {
+            int[] points = ((String) obj).codePoints().toArray();
+            int[] range = sliceRange(points.length, start, end, st);
+            StringBuilder sb = new StringBuilder();
+            for (int i = range[0]; st > 0 ? i < range[1] : i > range[1];
+                 i += st) {
+                sb.appendCodePoint(points[i]);
+            }
+            return sb.toString();
+        }
+        throw new RuntimeException(
+                "الشريحة [أ:ب] بتشتغل على قائمة أو نص، مش على «"
+                + typeOf(obj) + "»");
+    }
+
+    public static Object safeSlice(Object obj, Object start, Object end,
+                                   Object step) {
+        return obj == null ? null : slice(obj, start, end, step);
+    }
+
+    private static int sliceBound(Object value, int fallback) {
+        if (value == null) return fallback;
+        if (!(value instanceof Number)) {
+            throw new RuntimeException(
+                    "حدود الشريحة لازم تكون أرقام صحيحة، جالها «"
+                    + text(value) + "»");
+        }
+        double d = ((Number) value).doubleValue();
+        if (d != Math.floor(d)) {
+            throw new RuntimeException(
+                    "حدود الشريحة لازم تكون أرقام صحيحة، جالها «"
+                    + text(value) + "»");
+        }
+        if (d > Integer.MAX_VALUE) return Integer.MAX_VALUE;
+        if (d < Integer.MIN_VALUE) return Integer.MIN_VALUE;
+        return (int) d;
+    }
+
+    private static int[] sliceRange(int size, Object start, Object end,
+                                    int step) {
+        // تطبيع بايثون: خطوة موجبة حدودها [0, size]، سالبة [-1, size-1].
+        // النهاية المحذوفة مع خطوة سالبة هي الحارس -1 نفسه (قبل أول
+        // عنصر)، مش -1 الصريحة اللي معناها آخر عنصر.
+        int lo = step > 0 ? 0 : -1;
+        int hi = step > 0 ? size : size - 1;
+        int from;
+        if (start == null) {
+            from = step > 0 ? lo : hi;
+        } else {
+            from = sliceBound(start, 0);
+            if (from < 0) from += size;
+            from = Math.max(lo, Math.min(hi, from));
+        }
+        int to;
+        if (end == null) {
+            to = step > 0 ? hi : lo;
+        } else {
+            to = sliceBound(end, 0);
+            if (to < 0) to += size;
+            to = Math.max(lo, Math.min(hi, to));
+        }
+        return new int[]{from, to};
     }
 
     public static List<Object> list(Object... items) {
@@ -318,7 +411,28 @@ public final class SahlRT {
 
     // ---------- standard library: math ----------
     public static Object sqrt(Object v) { return norm(Math.sqrt(num(v))); }
-    public static Object pow(Object a, Object b) { return norm(Math.pow(num(a), num(b))); }
+    public static Object pow(Object a, Object b) {
+        if (!(a instanceof Number) || !(b instanceof Number)) {
+            throw new RuntimeException("«**» قوة للأرقام بس: 2 ** 3 = 8");
+        }
+        double base = num(a), exp = num(b);
+        if (base == 0 && exp < 0) {
+            throw new RuntimeException(
+                    "صفر بأس سالب مالوش ناتج (قسمة على صفر)");
+        }
+        if (base < 0 && exp != Math.floor(exp)) {
+            throw new RuntimeException(
+                    "«**» لعدد سالب بأس كسري مالهاش ناتج حقيقي");
+        }
+        double result = Math.pow(base, exp);
+        if (Double.isNaN(result)) {
+            throw new RuntimeException("«**» مالهاش ناتج حقيقي للقيم دي");
+        }
+        if (Double.isInfinite(result)) {
+            throw new RuntimeException("«**» الناتج كبير قوي (أكبر من أكبر رقم)");
+        }
+        return norm(result);
+    }
     public static Object abs(Object v) { return norm(Math.abs(num(v))); }
     public static Object floor(Object v) { return norm(Math.floor(num(v))); }
     public static Object ceil(Object v) { return norm(Math.ceil(num(v))); }

@@ -331,9 +331,49 @@ class Codegen:
         self.string_vars = set()  # متغيرات معروفة نص (لتحسين التجميع)
         self.global_string_vars = set()
         self.active_string_builders = {}  # id(جملة تجميع) -> (متغير، باني)
+        self.ident_scopes = []  # إعادة تسمية متغيرات مظللة في كتل Java
+
+    def _member_ident(self, name):
+        """اسم حقل/طريقة/صنف في Java — دايماً الاسم القياسي."""
+        return java_ident(name, self.idents)
 
     def ident(self, name):
-        return java_ident(name, self.idents)
+        """اسم متغير في Java مع احترام التظليل في الكتل الداخلية.
+
+        Java مايسمحش بإعادة تعريف متغير محلي في كتلة داخلية، فالمتغير
+        المظلل بياخد اسم فريد في نطاقه، والمراجع جواه بتروح له.
+        الملتقط (promoted) حقل في النشاط/الصنف باسمه القياسي.
+        """
+        if self._is_promoted(name):
+            return self._member_ident(name)
+        for frame in reversed(self.ident_scopes):
+            if name in frame:
+                return frame[name]
+        return self._member_ident(name)
+
+    def _declare_ident(self, name):
+        """اسم Java لتعريف محلي جديد، مع إعادة تسمية لو بيظلل اسم ظاهر."""
+        if not self.locals_stack or self._is_promoted(name):
+            return self.ident(name)
+        if self.is_local(name) or any(
+                name in frame for frame in self.ident_scopes):
+            renamed = self.fresh(self._member_ident(name) + "__s")
+            if not self.ident_scopes:
+                self.ident_scopes.append({})
+            self.ident_scopes[-1][name] = renamed
+            return renamed
+        return self._member_ident(name)
+
+    def _shadow_frame(self, names):
+        """إطار إعادة تسمية لروابط (معامل/حلقة/ربط) بتظلل أسماء ظاهرة."""
+        frame = {}
+        for name in names:
+            if not self._is_promoted(name) and (
+                    self.is_local(name) or any(
+                        name in scope for scope in self.ident_scopes)):
+                frame[name] = self.fresh(
+                    self._member_ident(name) + "__s")
+        return frame
 
     def is_local(self, name):
         return any(name in s for s in self.locals_stack)
@@ -928,7 +968,7 @@ class Codegen:
                     recv = self.expr(obj, container)
                     return f"({recv} == null ? null : SahlRT.len({recv}))"
                 return (f"__sahlSafeGet({self.expr(obj, container)}, "
-                        f"{java_string(self.ident(key[1]))}, "
+                        f"{java_string(self._member_ident(key[1]))}, "
                         f"{java_string(key[1])})")
             return (f"__sahlSafeIndex({self.expr(obj, container)}, "
                     f"{self.expr(key, container)})")
@@ -945,6 +985,8 @@ class Codegen:
             for name in promoted:
                 if name not in self.fields:
                     self.fields.append(name)
+            self.ident_scopes.append(self._shadow_frame(
+                [p for p in params if p not in promoted]))
             self.locals_stack.append(set(params))
             self.promoted_stack.append(promoted)
             saved_scopes = self.scope_stack
@@ -987,6 +1029,7 @@ class Codegen:
                     binds.append(f"                {self.ident(p)} = {value}; // {p}")
                 else:
                     binds.append(f"                Object {self.ident(p)} = {value}; // {p}")
+            self.ident_scopes.pop()
             self.string_vars = saved_strings
             inner = "\n".join(binds + body_lines)
             tail = "\n                return null;" if self._needs_return(body) else ""
@@ -1063,15 +1106,15 @@ class Codegen:
                             f"__sahlColl({recv}, {java_string(op)}, __collArgs)")
             if obj[0] == "var" and key[0] == "str":
                 if obj[1] in ("الأب", "فوق", "super"):
-                    return f"super.{self.ident(key[1])}"
+                    return f"super.{self._member_ident(key[1])}"
                 if obj[1] in ("نفسه", "this"):
                     if self.extension_receiver:
                         hint = self._receiver_hint(obj)
                         if hint in self.classes:
                             cls = self.classes[hint]["java"]
-                            return f"(({cls}) __sahlSelf).{self.ident(key[1])}"
+                            return f"(({cls}) __sahlSelf).{self._member_ident(key[1])}"
                         return (f"__sahlGetMember(__sahlSelf, "
-                                f"{java_string(self.ident(key[1]))}, "
+                                f"{java_string(self._member_ident(key[1]))}, "
                                 f"{java_string(key[1])})")
                     if self.current_class is not None and \
                             self.current_class["kind"] == "enum":
@@ -1082,11 +1125,11 @@ class Codegen:
                             return f"this.{member}"
                         if key[1] in ("الترتيب", "ordinal"):
                             return "((long) this.ordinal())"
-                    return f"this.{self.ident(key[1])}"
+                    return f"this.{self._member_ident(key[1])}"
                 if obj[1] in self.classes:
                     info = self.classes[obj[1]]
                     if info["kind"] in ("enum", "interface"):
-                        return f"{info['java']}.{self.ident(key[1])}"
+                        return f"{info['java']}.{self._member_ident(key[1])}"
                 if obj[1] in self.var_types:
                     cls = self.classes[self.var_types[obj[1]]]["java"]
                     is_enum = self.classes[self.var_types[obj[1]]]["kind"] == "enum"
@@ -1094,8 +1137,8 @@ class Codegen:
                         return f"((long) (({cls}) {self.ident(obj[1])}).ordinal())"
                     member = {"الاسم": "__sahlName", "name": "__sahlName",
                               "القيمة": "__sahlValue", "value": "__sahlValue"}.get(
-                                  key[1], self.ident(key[1])) if is_enum \
-                        else self.ident(key[1])
+                                  key[1], self._member_ident(key[1])) if is_enum \
+                        else self._member_ident(key[1])
                     return f"(({cls}) {self.ident(obj[1])}).{member}"
             if key[0] == "str" and obj[0] in ("call", "index", "await",
                                               "safe_index", "match_expr",
@@ -1103,7 +1146,7 @@ class Codegen:
                                               "safe_slice", "interp",
                                               "list", "dict", "range"):
                 return (f"__sahlGetMember({self.expr(obj, container)}, "
-                        f"{java_string(self.ident(key[1]))}, "
+                        f"{java_string(self._member_ident(key[1]))}, "
                         f"{java_string(key[1])})")
             return f"SahlRT.get({self.expr(obj, container)}, {self.expr(key, container)})"
         if kind == "unary":
@@ -1399,11 +1442,11 @@ class Codegen:
         raise SahlError(f"تعبير مش مدعوم في المحول: {kind}")
 
     def _extension_dispatcher_name(self, name):
-        return f"__sahlExt_{self.ident(name)}"
+        return f"__sahlExt_{self._member_ident(name)}"
 
     def _extension_java_name(self, ext):
         receiver = stmt_extras(ext).get("receiver_type", "")
-        return "__sahlExtFn_" + self.ident(f"{receiver}_{ext[1]}")
+        return "__sahlExtFn_" + self._member_ident(f"{receiver}_{ext[1]}")
 
     def _extension_call_java(self, ext, obj, args, kwargs, line, container):
         extras = stmt_extras(ext)
@@ -1461,29 +1504,29 @@ class Codegen:
                 for iname in self.current_class.get("interfaces", []):
                     iinfo = self.classes.get(iname)
                     if iinfo and any(m[1] == key for m in iinfo["methods"]):
-                        return (f"{iinfo['java']}.super.{self.ident(key)}"
+                        return (f"{iinfo['java']}.super.{self._member_ident(key)}"
                                 f"({bound_str(decl)})")
-            return f"super.{self.ident(key)}({bound_str(decl)})"
+            return f"super.{self._member_ident(key)}({bound_str(decl)})"
         if obj[0] == "var" and obj[1] in ("نفسه", "this"):
             if self.extension_receiver:
                 if decl is not None and hint in self.classes:
                     cls = self.classes[hint]["java"]
-                    return (f"(({cls}) __sahlSelf).{self.ident(key)}"
+                    return (f"(({cls}) __sahlSelf).{self._member_ident(key)}"
                             f"({bound_str(decl)})")
                 # امتداد/مجموعة على نفسه بيكمل تحت
             else:
-                return f"this.{self.ident(key)}({bound_str(decl)})"
+                return f"this.{self._member_ident(key)}({bound_str(decl)})"
         if obj[0] == "var" and obj[1] in self.classes and \
                 self.classes[obj[1]]["kind"] == "enum":
-            return (f"{self.classes[obj[1]]['java']}.{self.ident(key)}"
+            return (f"{self.classes[obj[1]]['java']}.{self._member_ident(key)}"
                     f"({bound_str(decl)})")
         if decl is not None and (hint in self.classes or not kwargs
                                  or True) and hint in self.classes:
             recv = self.expr(obj, container)
             cls = self.classes[hint]["java"]
             if obj[0] == "var" and obj[1] in self.var_types:
-                return f"(({cls}) {self.ident(obj[1])}).{self.ident(key)}({bound_str(decl)})"
-            return f"(({cls}) {recv}).{self.ident(key)}({bound_str(decl)})"
+                return f"(({cls}) {self.ident(obj[1])}).{self._member_ident(key)}({bound_str(decl)})"
+            return f"(({cls}) {recv}).{self._member_ident(key)}({bound_str(decl)})"
         ext = self._extension_decl(key, hint)
         if ext is not None and not own_field:
             return self._extension_call_java(ext, obj, args, kwargs, line,
@@ -1510,14 +1553,14 @@ class Codegen:
             bound = bound_str(decl)
             extra = f", {bound}" if bound else ""
             return (f"__sahlCallMethod({self.expr(obj, container)}, "
-                    f"{java_string(self.ident(key))}{extra})")
+                    f"{java_string(self._member_ident(key))}{extra})")
         if kwargs:
             raise SahlError(
                 f"مش عارف معاملات «{key}» عشان أربط المسماة", line)
         arg_str = ", ".join(self.expr(a, container) for a in args)
         extra = f", {arg_str}" if arg_str else ""
         return (f"__sahlCallMethod({self.expr(obj, container)}, "
-                f"{java_string(self.ident(key))}{extra})")
+                f"{java_string(self._member_ident(key))}{extra})")
 
     def _scope_expr_java(self, node, container):
         """نطاق_متزامن كتعبير -> دالة Java مساعدة (رجع جواه = قيمة النطاق)."""
@@ -1543,17 +1586,20 @@ class Codegen:
         call_args = ", ".join(self.ident(c) for c in captured)
         saved_locals, saved_promoted = self.locals_stack, self.promoted_stack
         saved_scopes = self.scope_stack
+        saved_ident_scopes = self.ident_scopes
         self.locals_stack = [set(captured)]
         self.promoted_stack = []
         self.scope_stack = []
+        self.ident_scopes = []
         lines = [f"    private Object {method_name}("
-                 + ", ".join(f"Object {self.ident(c)}" for c in captured)
+                 + ", ".join(f"Object {self._member_ident(c)}" for c in captured)
                  + f") {{ // نطاق_متزامن كتعبير (سطر {line})"]
         lines += self.stmt(("scope", body, line), "SahlUI.currentRoot()", 2)
         lines.append("        return null;")
         lines.append("    }")
         self.locals_stack, self.promoted_stack = saved_locals, saved_promoted
         self.scope_stack = saved_scopes
+        self.ident_scopes = saved_ident_scopes
         self.methods.append("\n".join(lines))
         return f"{method_name}({call_args})"
 
@@ -1608,12 +1654,14 @@ class Codegen:
         saved_locals = self.locals_stack
         saved_promoted = self.promoted_stack
         saved_receiver = self.extension_receiver
+        saved_ident_scopes = self.ident_scopes
         self.locals_stack = [set(captured) | set(binds)]
         self.promoted_stack = []
+        self.ident_scopes = []
         if uses_self:
             self.extension_receiver = self.extension_receiver or "اي"
         lines = [f"    private Object {method_name}(Object __matchSubject"
-                 + "".join(f", Object {self.ident(c)}" for c in captured)
+                 + "".join(f", Object {self._member_ident(c)}" for c in captured)
                  + (", Object __sahlSelf" if uses_self else "")
                  + ") { // طابق كتعبير"]
         for patterns, guard, result in cases:
@@ -1625,6 +1673,8 @@ class Codegen:
                 if not case_binds:
                     case_binds = pattern_binds
             lines.append(f"        if ({' || '.join(conds)}) {{")
+            self.ident_scopes.append(self._shadow_frame(
+                [bname for bname, _value in case_binds]))
             for bname, value in case_binds:
                 lines.append(
                     f"            Object {self.ident(bname)} = {value}; // {bname}")
@@ -1644,6 +1694,7 @@ class Codegen:
                         f"            return {self.expr(result, 'SahlUI.currentRoot()')};")
             finally:
                 self.const_frames.pop()
+                self.ident_scopes.pop()
             lines.append("        }")
         lines.append(
             '        throw new RuntimeException("طابق مالقاش حالة تناسب «" '
@@ -1652,6 +1703,7 @@ class Codegen:
         self.locals_stack = saved_locals
         self.promoted_stack = saved_promoted
         self.extension_receiver = saved_receiver
+        self.ident_scopes = saved_ident_scopes
         self.methods.append("\n".join(lines))
         return f"{method_name}({', '.join(call_args)})"
 
@@ -1747,7 +1799,7 @@ class Codegen:
             self.expr(node, container),
             extras.get("param_types", {}).get(pname), check_bindings)
             for pname, node in zip(stmt[2], nodes)]
-        java = f"{self.ident(name)}({', '.join(checked)})"
+        java = f"{self._member_ident(name)}({', '.join(checked)})"
         if extras.get("return_type") and not extras.get("is_async"):
             java = self.check_expr(java, extras["return_type"], check_bindings)
         return self._wrap_bound_checks(java, extras.get("type_params", []),
@@ -1773,6 +1825,7 @@ class Codegen:
         pad = "    " * indent
         self.const_frames.append(
             _ConstFrame(stmts, self.deferred_level, seed))
+        self.ident_scopes.append({})
         try:
             for stmt in stmts:
                 line = stmt_line(stmt)
@@ -1780,6 +1833,7 @@ class Codegen:
                     lines.append(f"{pad}// سطر {line}")
                 lines.extend(self.stmt(stmt, container, indent))
         finally:
+            self.ident_scopes.pop()
             self.const_frames.pop()
         return lines
 
@@ -1832,7 +1886,6 @@ class Codegen:
         if kind == "let":
             _, name, value, _ = stmt[:4]
             type_hint = stmt[4] if len(stmt) > 4 else None
-            jname = self.ident(name)
             if type_hint:
                 self.var_hints[name] = type_hint
                 base, _a, _n = split_type(self.resolve_hint(type_hint))
@@ -1859,6 +1912,9 @@ class Codegen:
             self._note_string_var(name, value, type_hint)
             lines = []
             if self.locals_stack and not self._is_promoted(name):
+                # إعادة التسمية بعد تقييم القيمة: المهيئ بيشوف الاسم
+                # الخارجي المظلل، والتعريف الجديد بيظلله بعدها
+                jname = self._declare_ident(name)
                 self.locals_stack[-1].add(name)
                 final = "final " if is_const_decl(stmt) else ""
                 lines.append(f"{pad}{final}Object {jname} = {val}; // {name}")
@@ -1868,7 +1924,7 @@ class Codegen:
                         self.class_field_sink.append(name)
                 elif name not in self.fields:
                     self.fields.append(name)
-                lines.append(f"{pad}{jname} = {val}; // {name}")
+                lines.append(f"{pad}{self.ident(name)} = {val}; // {name}")
             lines += self._annotation_registration_lines(stmt, pad, container)
             return lines
         if kind == "print":
@@ -1925,7 +1981,7 @@ class Codegen:
                 obj = self.expr(tobj, container)
                 if tkey[0] == "str":
                     return [f"{pad}__sahlSafeSet({obj}, "
-                            f"{java_string(self.ident(tkey[1]))}, "
+                            f"{java_string(self._member_ident(tkey[1]))}, "
                             f"{java_string(tkey[1])}, {val});"]
                 return [f"{pad}__sahlSafeSetIndex({obj}, "
                         f"{self.expr(tkey, container)}, {val});"]
@@ -1943,21 +1999,21 @@ class Codegen:
                                    f"{java_string(self.resolve_hint(bound))})")
                         else:
                             val = self.check_expr(val, ftype)
-                return [f"{pad}(({cls}) {self.ident(tobj[1])}).{self.ident(tkey[1])} = {val};"]
+                return [f"{pad}(({cls}) {self.ident(tobj[1])}).{self._member_ident(tkey[1])} = {val};"]
             if tkey[0] == "str" and tobj[0] == "var" and tobj[1] in ("الأب", "فوق", "super"):
-                return [f"{pad}super.{self.ident(tkey[1])} = {val};"]
+                return [f"{pad}super.{self._member_ident(tkey[1])} = {val};"]
             if tkey[0] == "str" and tobj[0] == "var" and tobj[1] in ("نفسه", "this"):
                 if self.extension_receiver:
                     hint = self._receiver_hint(tobj)
                     if hint in self.classes:
                         cls = self.classes[hint]["java"]
                         return [f"{pad}(({cls}) __sahlSelf)."
-                                f"{self.ident(tkey[1])} = {val};"]
+                                f"{self._member_ident(tkey[1])} = {val};"]
                     return [f"{pad}__sahlSafeSet(__sahlSelf, "
-                            f"{java_string(self.ident(tkey[1]))}, "
+                            f"{java_string(self._member_ident(tkey[1]))}, "
                             f"{java_string(tkey[1])}, {val});"]
                 val = self._field_check(val, tkey[1])
-                return [f"{pad}this.{self.ident(tkey[1])} = {val};"]
+                return [f"{pad}this.{self._member_ident(tkey[1])} = {val};"]
             obj = self.expr(tobj, container)
             key = self.expr(tkey, container)
             return [f"{pad}SahlRT.set({obj}, {key}, {val});"]
@@ -1987,20 +2043,46 @@ class Codegen:
                 body, [cond], indent, make_while)
         if kind == "for_range":
             _, name, start, end, step, body, _ = stmt
-            jname = self.ident(name)
 
             def make_for_range(loop_indent):
                 lpad = "    " * loop_indent
+                # الحدود والخطوة بتتقيم مرة واحدة زي المفسر، والاتجاه
+                # الافتراضي نازل لو النهاية أصغر من البداية. العداد
+                # منفصل عن متغير الحلقة: تعيينه جوه الجسم مايغيرش
+                # تسلسل اللفات.
+                start_temp = self.fresh("__forStart")
+                end_temp = self.fresh("__forEnd")
+                step_temp = self.fresh("__forStep")
+                counter = self.fresh("__forI")
+                lines = [
+                    f"{lpad}Object {start_temp} = "
+                    f"{self.expr(start, container)};",
+                    f"{lpad}Object {end_temp} = "
+                    f"{self.expr(end, container)};",
+                    f"{lpad}if (!({start_temp} instanceof Number) || "
+                    f"!({end_temp} instanceof Number)) throw new "
+                    f"RuntimeException(\"«كرر من ... الى ...» بتاخد "
+                    f"أرقام بس\");",
+                    f"{lpad}Object {step_temp} = "
+                    + (f"{self.expr(step, container)};" if step else
+                       f"(SahlRT.cmp({end_temp}, {start_temp}) >= 0 "
+                       f"? 1L : -1L);"),
+                    f"{lpad}if (!({step_temp} instanceof Number)) throw "
+                    f"new RuntimeException(\"خطوة الحلقة لازم تكون رقم\");",
+                    f"{lpad}if (SahlRT.cmp({step_temp}, 0L) == 0) throw "
+                    f"new RuntimeException(\"خطوة الحلقة ماينفعش تكون صفر\");",
+                    f"{lpad}for (Object {counter} = {start_temp}; "
+                    f"SahlRT.cmp({step_temp}, 0L) > 0 "
+                    f"? SahlRT.cmp({counter}, {end_temp}) <= 0 "
+                    f": SahlRT.cmp({counter}, {end_temp}) >= 0; "
+                    f"{counter} = SahlRT.add({counter}, {step_temp})) {{"]
+                self.ident_scopes.append(self._shadow_frame([name]))
                 self.locals_stack.append({name})
                 try:
+                    jname = self.ident(name)
                     decl = "" if self._is_promoted(name) else "Object "
-                    lines = [
-                        f"{lpad}for ({decl}{jname} = "
-                        f"{self.expr(start, container)}; "
-                        f"SahlRT.cmp({jname}, "
-                        f"{self.expr(end, container)}) <= 0; "
-                        f"{jname} = SahlRT.add({jname}, "
-                        f"{self.expr(step, container) if step else '1L'})) {{"]
+                    lines.append(
+                        f"{lpad}    {decl}{jname} = {counter}; // {name}")
                     lines += self.block(
                         body, container, loop_indent + 1,
                         seed={name: False})
@@ -2008,13 +2090,13 @@ class Codegen:
                     return lines
                 finally:
                     self.locals_stack.pop()
+                    self.ident_scopes.pop()
 
             return self._with_string_builders(
                 body, [start, end, step], indent, make_for_range,
                 loop_var=name)
         if kind == "for_in":
             _, name, iterable, body, _ = stmt
-            jname = self.ident(name)
             hint = self._receiver_hint(iterable)
             is_channel = hint in ("قناة", "channel") or (
                 iterable[0] == "call" and iterable[1][0] == "var"
@@ -2022,21 +2104,24 @@ class Codegen:
 
             def make_for_in(loop_indent):
                 lpad = "    " * loop_indent
+                iter_java = self.expr(iterable, container)
                 if is_channel:
                     chan = self.fresh("__chan")
                     item = self.fresh("__chanItem")
+                    self.ident_scopes.append(self._shadow_frame([name]))
                     self.locals_stack.append({name})
                     try:
+                        jname = self.ident(name)
+                        decl = "" if self._is_promoted(name) else "Object "
                         lines = [
                             f"{lpad}{{",
-                            f"{lpad}    Object {chan} = "
-                            f"{self.expr(iterable, container)};",
+                            f"{lpad}    Object {chan} = {iter_java};",
                             f"{lpad}    while (true) {{",
                             f"{lpad}        Object {item} = "
                             f"__sahlChannelNext({chan});",
                             f"{lpad}        if ({item} == __SAHL_CLOSED) "
                             f"break;",
-                            f"{lpad}        Object {jname} = {item}; "
+                            f"{lpad}        {decl}{jname} = {item}; "
                             f"// {name}"]
                         lines += self.block(
                             body, container, loop_indent + 2,
@@ -2045,20 +2130,23 @@ class Codegen:
                         return lines
                     finally:
                         self.locals_stack.pop()
+                        self.ident_scopes.pop()
+                if hint in ("تدفق", "flow") or (
+                        iterable[0] == "call"
+                        and iterable[1][0] == "var"
+                        and iterable[1][1] in (
+                            "تدفق", "flow", "تدفق_من", "flow_of")):
+                    iter_java = f"__sahlFlowList({iter_java})"
+                self.ident_scopes.append(self._shadow_frame([name]))
                 self.locals_stack.append({name})
                 try:
-                    iter_java = self.expr(iterable, container)
-                    if hint in ("تدفق", "flow") or (
-                            iterable[0] == "call"
-                            and iterable[1][0] == "var"
-                            and iterable[1][1] in (
-                                "تدفق", "flow", "تدفق_من", "flow_of")):
-                        iter_java = f"__sahlFlowList({iter_java})"
+                    jname = self.ident(name)
                     if self._is_promoted(name):
+                        item = self.fresh("__item")
                         lines = [
-                            f"{lpad}for (Object __item_{jname} : "
+                            f"{lpad}for (Object {item} : "
                             f"(java.util.List<Object>) {iter_java}) {{",
-                            f"{lpad}    {jname} = __item_{jname};"]
+                            f"{lpad}    {jname} = {item};"]
                     else:
                         lines = [
                             f"{lpad}for (Object {jname} : "
@@ -2070,6 +2158,7 @@ class Codegen:
                     return lines
                 finally:
                     self.locals_stack.pop()
+                    self.ident_scopes.pop()
 
             return self._with_string_builders(
                 body, [iterable], indent, make_for_in, loop_var=name,
@@ -2127,11 +2216,14 @@ class Codegen:
             if catch_body is not None:
                 lines.append(f"{pad}}} catch (RuntimeException __err) {{")
                 if catch_name:
+                    self.ident_scopes.append(
+                        self._shadow_frame([catch_name]))
                     self.locals_stack.append({catch_name})
                     lines.append(f"{pad}    Object {self.ident(catch_name)} = __err.getMessage(); // {catch_name}")
                     lines += self.block(catch_body, container, indent + 1,
                                         seed={catch_name: False})
                     self.locals_stack.pop()
+                    self.ident_scopes.pop()
                 else:
                     lines += self.block(catch_body, container, indent + 1)
             if finally_body:
@@ -2272,8 +2364,14 @@ class Codegen:
         for pname in promoted:
             if pname not in promoted_sink:
                 promoted_sink.append(pname)
-        self.locals_stack.append(set(params))
-        self.promoted_stack.append(promoted)
+        # دالة Java جديدة: نطاقات المحلي/الملتقط/إعادة التسمية بتاعة
+        # اللي بره ماتتسربش جواها
+        saved_locals = self.locals_stack
+        saved_promoted = self.promoted_stack
+        saved_ident_scopes = self.ident_scopes
+        self.locals_stack = [set(params)]
+        self.promoted_stack = [promoted]
+        self.ident_scopes = []
         saved_scopes = self.scope_stack
         self.scope_stack = []
         self.return_type_stack.append((extras.get("return_type"),
@@ -2301,10 +2399,11 @@ class Codegen:
         self.scope_stack = saved_scopes
         self.extension_receiver = saved_receiver
         self.return_type_stack.pop()
-        self.promoted_stack.pop()
-        self.locals_stack.pop()
+        self.promoted_stack = saved_promoted
+        self.locals_stack = saved_locals
+        self.ident_scopes = saved_ident_scopes
         params_java = ", ".join(
-            f"Object {self.ident(p)}{'_arg' if p in promoted else ''}"
+            f"Object {self._member_ident(p)}{'_arg' if p in promoted else ''}"
             for p in params)
         if extras.get("receiver_type"):
             method_name = self._extension_java_name(stmt)
@@ -2312,7 +2411,7 @@ class Codegen:
                 (f", {params_java}" if params_java else "")
             label = f"امتداد {extras['receiver_type']}.{name}"
         else:
-            method_name = self.ident(name)
+            method_name = self._member_ident(name)
             label = name
         method = [f"{pad}{prefix}Object {method_name}({params_java}) "
                   f"{{ // {label} (سطر {stmt[4]})"]
@@ -2323,16 +2422,16 @@ class Codegen:
                 method.append(
                     f"{pad}    __sahlCheckType(__sahlSelf, "
                     f"{java_string(receiver)});")
-        method += [f"{pad}    {self.ident(p)} = {self.ident(p)}_arg; // {p}"
+        method += [f"{pad}    {self._member_ident(p)} = {self._member_ident(p)}_arg; // {p}"
                    for p in params if p in promoted]
         for pname in params:
             hint = extras.get("param_types", {}).get(pname)
             if hint:
                 checked = self.check_expr(
-                    self.ident(pname), hint,
+                    self._member_ident(pname), hint,
                     {p: extras.get("type_bounds", {}).get(p)
                      for p in extras.get("type_params", [])})
-                if checked != self.ident(pname):
+                if checked != self._member_ident(pname):
                     # فحص بس من غير إعادة تعيين (عشان التقاط اللامبدا في async)
                     method.append(f"{pad}    {checked};")
         if extras.get("is_async"):
@@ -2370,7 +2469,7 @@ class Codegen:
         if kind == "enum":
             info = self.classes.get(pattern[1])
             if info is not None:
-                return f"{subject} == {info['java']}.{self.ident(pattern[2])}", []
+                return f"{subject} == {info['java']}.{self._member_ident(pattern[2])}", []
             return "false", []
         if kind == "type":
             resolved = self.resolve_hint(pattern[1])
@@ -2409,6 +2508,8 @@ class Codegen:
                 if not binds:
                     binds = pattern_binds
             out = [f"{ipad}if ({' || '.join(conds)}) {{"]
+            self.ident_scopes.append(self._shadow_frame(
+                [bname for bname, _value in binds]))
             if self.locals_stack:
                 for bname, _value in binds:
                     self.locals_stack[-1].add(bname)
@@ -2427,6 +2528,7 @@ class Codegen:
                     out += self.block(body, container, level + 1)
             finally:
                 self.const_frames.pop()
+                self.ident_scopes.pop()
             if guard is not None:
                 out += gen_case(index + 1, level + 2)
                 out.append(f"{ipad}    }}")
@@ -2508,7 +2610,7 @@ class Codegen:
                     "fields": [(m[1], m[2], m[4] if len(m) > 4 else None)
                                for m in body if m[0] == "let"],
                     "methods": [m for m in body if m[0] == "fun"],
-                    "java": prefix + self.ident(name),
+                    "java": prefix + self._member_ident(name),
                     "kind": kind,
                     "parent": extras.get("parent"),
                     "parent_type_args": extras.get("parent_type_args", []),
@@ -2557,13 +2659,13 @@ class Codegen:
         for method in info["methods"]:
             _, mname, mparams, mbody = method[:4]
             mex = stmt_extras(method)
-            params_java = ", ".join(f"Object {self.ident(p)}" for p in mparams)
+            params_java = ", ".join(f"Object {self._member_ident(p)}" for p in mparams)
             if mbody is None or mex.get("is_abstract"):
                 if info["kind"] == "interface":
-                    chunks.append([f"        Object {self.ident(mname)}"
+                    chunks.append([f"        Object {self._member_ident(mname)}"
                                    f"({params_java}); // {mname}"])
                 elif info["kind"] == "class":
-                    chunks.append([f"        public abstract Object {self.ident(mname)}"
+                    chunks.append([f"        public abstract Object {self._member_ident(mname)}"
                                    f"({params_java}); // {mname}"])
                 continue
             prefix = "default " if info["kind"] == "interface" else default_prefix
@@ -2603,7 +2705,7 @@ class Codegen:
         for const in info["constants"]:
             val = self.expr(const[2], "SahlUI.currentRoot()") \
                 if const[2] is not None else "null"
-            lines.append(f"        Object {self.ident(const[1])} = {val}; "
+            lines.append(f"        Object {self._member_ident(const[1])} = {val}; "
                          f"// {const[1]}")
         extra_fields = []
         for chunk in self._methods_java(info, extra_fields):
@@ -2622,7 +2724,7 @@ class Codegen:
         for ordinal, (mname, mvalue) in enumerate(info["enum_members"]):
             val = self.expr(mvalue, "SahlUI.currentRoot()") \
                 if mvalue is not None else f"{ordinal}L"
-            members.append(f"        {self.ident(mname)}("
+            members.append(f"        {self._member_ident(mname)}("
                            f"{java_string(name + '.' + mname)}, "
                            f"{java_string(mname)}, {val})")
         lines.append(",\n".join(members) + ";")
@@ -2636,12 +2738,12 @@ class Codegen:
             "            this.__sahlValue = value;",
             "        }",
             "        public String toString() { return String.valueOf(__sahlLabel); }",
-            f"        public static Object {self.ident('كل_القيم')}() {{",
+            f"        public static Object {self._member_ident('كل_القيم')}() {{",
             f"            java.util.List<Object> out = new java.util.ArrayList<>();",
             f"            for ({info['java']} v : values()) out.add(v);",
             "            return out;",
             "        }",
-            f"        public static Object {self.ident('من_اسم')}(Object memberName) {{",
+            f"        public static Object {self._member_ident('من_اسم')}(Object memberName) {{",
             f"            for ({info['java']} v : values())",
             "                if (SahlRT.eq(v.__sahlName, memberName)) return v;",
             "            throw new RuntimeException(\"عضو تعداد مش موجود: \" + memberName);",
@@ -2700,7 +2802,7 @@ class Codegen:
                         return f"            super({args});"
             return "            super(" + ", ".join(["null"] * parent_arity) + ");"
         if forward_params is not None:
-            args = ", ".join(self.ident(p) for p in forward_params)
+            args = ", ".join(self._member_ident(p) for p in forward_params)
             return f"            super({args});"
         return "            super(" + ", ".join(["null"] * parent_arity) + ");"
 
@@ -2731,14 +2833,14 @@ class Codegen:
                 final = "final " if fname in info.get(
                     "const_fields", ()) else ""
                 lines.append(
-                    f"        {final}Object {self.ident(fname)}; // {fname}")
+                    f"        {final}Object {self._member_ident(fname)}; // {fname}")
         if info["type_params"] and not any(a["type_params"] for a in ancestors):
             lines.append("        public Object __sahlTypeArgs;")
         field_names = {f[0] for f in self._all_fields(info)}
         for fname in extra_fields:
             if fname not in field_names:
-                lines.append(f"        Object {self.ident(fname)}; // {fname} (ملتقط)")
-        params_java = ", ".join(f"Object {self.ident(p)}" for p in ctor_params)
+                lines.append(f"        Object {self._member_ident(fname)}; // {fname} (ملتقط)")
+        params_java = ", ".join(f"Object {self._member_ident(p)}" for p in ctor_params)
         lines.append(f"        {java}({params_java}) {{")
         super_call = self._super_call_java(
             info, own_init, ctor_params if own_init is None else None)
@@ -2749,11 +2851,11 @@ class Codegen:
         for fname, fvalue, _ftype in info["fields"]:
             val = self.expr(fvalue, "SahlUI.currentRoot()") \
                 if fvalue is not None else "null"
-            lines.append(f"            this.{self.ident(fname)} = {val};")
+            lines.append(f"            this.{self._member_ident(fname)} = {val};")
         self.current_class = previous_class
         if own_init:
-            args = ", ".join(self.ident(p) for p in ctor_params)
-            lines.append(f"            this.{self.ident(own_init[1])}({args});")
+            args = ", ".join(self._member_ident(p) for p in ctor_params)
+            lines.append(f"            this.{self._member_ident(own_init[1])}({args});")
         lines.append("        }")
         for chunk in method_chunks:
             lines += chunk
@@ -2779,25 +2881,25 @@ class Codegen:
                  f"{{ // صنف_بيانات {name}"]
         for fname, _default, _ftype in info["fields"]:
             if fname not in ancestor_field_names:
-                lines.append(f"        Object {self.ident(fname)}; // {fname}")
+                lines.append(f"        Object {self._member_ident(fname)}; // {fname}")
         if info["type_params"] and not any(a["type_params"] for a in ancestors):
             lines.append("        public Object __sahlTypeArgs;")
         field_names = {f[0] for f in fields}
         for fname in extra_fields:
             if fname not in field_names:
-                lines.append(f"        Object {self.ident(fname)}; // {fname} (ملتقط)")
+                lines.append(f"        Object {self._member_ident(fname)}; // {fname} (ملتقط)")
         required = len([f for f in fields if f[1] is None])
         # منشئات بأعداد مختلفة عشان القيم الافتراضية
         for arity in range(required, len(fields)):
-            params = ", ".join(f"Object {self.ident(f[0])}"
+            params = ", ".join(f"Object {self._member_ident(f[0])}"
                                for f in fields[:arity])
-            delegate = [self.ident(f[0]) for f in fields[:arity]]
+            delegate = [self._member_ident(f[0]) for f in fields[:arity]]
             for fname, fdefault, _ftype in fields[arity:]:
                 delegate.append(self.expr(fdefault, "SahlUI.currentRoot()")
                                 if fdefault is not None else "null")
             lines.append(f"        {java}({params}) {{ "
                          f"this({', '.join(delegate)}); }}")
-        params_java = ", ".join(f"Object {self.ident(f[0])}" for f in fields)
+        params_java = ", ".join(f"Object {self._member_ident(f[0])}" for f in fields)
         lines.append(f"        {java}({params_java}) {{")
         super_call = self._super_call_java(info, None, None)
         if super_call:
@@ -2805,19 +2907,19 @@ class Codegen:
             parent = self.classes.get(info["parent"]) if info.get("parent") else None
             if parent is not None and parent["kind"] == "data":
                 parent_fields = self._all_fields(parent)
-                args = ", ".join(self.ident(f[0]) for f in parent_fields)
+                args = ", ".join(self._member_ident(f[0]) for f in parent_fields)
                 super_call = f"            super({args});"
             lines.append(super_call)
         own_names = {f[0] for f in info["fields"]}
         for fname, _fdefault, ftype in fields:
             if fname in own_names and fname not in ancestor_field_names:
-                val = self.check_expr(self.ident(fname), ftype,
+                val = self.check_expr(self._member_ident(fname), ftype,
                                       {p: None for p in info["type_params"]})
-                lines.append(f"            this.{self.ident(fname)} = {val};")
+                lines.append(f"            this.{self._member_ident(fname)} = {val};")
         lines.append("        }")
         # مساواة/بصمة/نص/نسخ
         eq_parts = " && ".join(
-            f"SahlRT.eq(this.{self.ident(f[0])}, other.{self.ident(f[0])})"
+            f"SahlRT.eq(this.{self._member_ident(f[0])}, other.{self._member_ident(f[0])})"
             for f in fields) or "true"
         lines += [
             "        public boolean equals(Object o) {",
@@ -2830,7 +2932,7 @@ class Codegen:
         ]
         for fname, _d, _t in fields:
             lines.append(f"            h = 31 * h + java.util.Objects."
-                         f"hashCode(this.{self.ident(fname)});")
+                         f"hashCode(this.{self._member_ident(fname)});")
         lines.append("            return h;")
         lines.append("        }")
         text_parts = " + ".join(
@@ -2838,24 +2940,24 @@ class Codegen:
             [part for i, (fname, _d, _t) in enumerate(fields)
              for part in ([java_string("، ")] if i else []) +
              [java_string(fname + ": "),
-              f"SahlRT.text(this.{self.ident(fname)})"]] +
+              f"SahlRT.text(this.{self._member_ident(fname)})"]] +
             [java_string(")")])
         lines.append(f"        public String toString() {{ return {text_parts}; }}")
-        all_args = ", ".join(f"this.{self.ident(f[0])}" for f in fields)
+        all_args = ", ".join(f"this.{self._member_ident(f[0])}" for f in fields)
         lines += [
-            f"        public Object {self.ident('انسخ')}() {{",
+            f"        public Object {self._member_ident('انسخ')}() {{",
             f"            return new {java}({all_args});",
             "        }",
-            f"        public Object {self.ident('انسخ')}(Object overrides) {{",
+            f"        public Object {self._member_ident('انسخ')}(Object overrides) {{",
         ]
         for fname, _d, _t in fields:
             lines.append(
-                f"            Object {self.ident(fname)}_v = "
+                f"            Object {self._member_ident(fname)}_v = "
                 f"(overrides instanceof java.util.Map && "
                 f"((java.util.Map<?, ?>) overrides).containsKey({java_string(fname)})) "
                 f"? ((java.util.Map<?, ?>) overrides).get({java_string(fname)}) "
-                f": this.{self.ident(fname)};")
-        copy_args = ", ".join(f"{self.ident(f[0])}_v" for f in fields)
+                f": this.{self._member_ident(fname)};")
+        copy_args = ", ".join(f"{self._member_ident(f[0])}_v" for f in fields)
         lines.append(f"            return new {java}({copy_args});")
         lines.append("        }")
         for chunk in method_chunks:
@@ -4180,7 +4282,7 @@ __SUBTYPE_CASES__
         if registrations:
             body_lines = registrations + body_lines
         fields_java = "\n".join(
-            f"    private Object {self.ident(f)}; // {f}" for f in self.fields)
+            f"    private Object {self._member_ident(f)}; // {f}" for f in self.fields)
         methods_java = "\n\n".join(self.methods)
         return f"""package {self.package};
 

@@ -158,6 +158,7 @@ class SahlClass:
         self.nested = {}         # اسم -> SahlClass متداخل
         self.enum_members = {}   # اسم -> SahlEnumValue
         self.constants = {}      # ثوابت واجهة
+        self.const_fields = set()  # حقول ثابت المعلنة في الصنف ده نفسه
         for fn in self.methods.values():
             fn.owner = self
 
@@ -203,6 +204,14 @@ class SahlClass:
                     order.append(fname)
                 merged[fname] = (fname, fdefault, ftype, cls)
         return [merged[n] for n in order]
+
+    def is_const_field(self, name):
+        """حقل ثابت في الصنف أو أسلافه، أو ثابت واجهة منفذة."""
+        if any(name in cls.const_fields
+               for cls in [self] + self.ancestors()):
+            return True
+        return any(name in iface.constants
+                   for iface in self.all_interfaces())
 
     def is_subtype_of(self, other):
         if self is other:
@@ -482,7 +491,9 @@ class Interpreter:
                         f"الدالة «{name}» بتاخد مجموعة أول قيمة", line)
                 return self.collection_op(op, args[0], args[1:], line, name)
             self.globals.set(_name, ("builtin", _coll))
-            self.builtin_params[_name] = ["مجموعة", "دالة", "ابتدائية"]
+            self.builtin_params[_name] = (
+                ["مجموعة", "دالة", "تنازلي"] if _op == "sorted"
+                else ["مجموعة", "دالة", "ابتدائية"])
         # ---- تزامن منظم (1.0 wave2): مهمة/قناة/تدفق/ابث/نام ----
         def b_task(args, line):
             if not args:
@@ -1325,12 +1336,31 @@ class Interpreter:
             return sum(1 for item in items
                        if truthy(self._call_value(fn, [item], line)))
         if op == "sorted":
-            reverse = False
+            # مرتبة() / مرتبة(مفتاح) / مرتبة(صح) تنازلي /
+            # مرتبة(مفتاح، صح) تنازلي بالمفتاح (الترتيب العكسي للوسيطين
+            # مقبول كمان). فاضي = مش مبعوت (من معاملات مسماة).
+            reverse = None
             key_fn = None
-            if isinstance(fn, bool):
-                reverse = fn
-            elif fn is not None:
-                key_fn = fn
+            for arg in args:
+                if arg is None:
+                    continue
+                if isinstance(arg, bool):
+                    if reverse is not None:
+                        raise SahlError(
+                            "«مرتبة» بتاخد قيمة تنازلي واحدة بس: "
+                            "مرتبة(مفتاح، صح)", line)
+                    reverse = arg
+                elif self._is_callable(arg):
+                    if key_fn is not None:
+                        raise SahlError(
+                            "«مرتبة» بتاخد دالة مفتاح واحدة بس: "
+                            "مرتبة(مفتاح، صح)", line)
+                    key_fn = arg
+                else:
+                    raise SahlError(
+                        "«مرتبة» بتاخد دالة مفتاح و/أو صح للتنازلي: "
+                        "ق.مرتبة(دالة(ع) { رجع ع[1] }، صح)", line)
+            reverse = bool(reverse)
             try:
                 if key_fn is not None:
                     return sorted(
@@ -1682,12 +1712,20 @@ class Interpreter:
                     f"منفذيها المسموحين", line)
             interfaces.append(iface)
         fields, methods, constants, nested_stmts = [], {}, {}, []
+        const_fields = set()
         for member in body:
             if member[0] == "let":
                 if kind == "interface":
                     constants[member[1]] = (self.eval(member[2], env)
                                             if member[2] is not None else None)
                 else:
+                    if parent is not None and parent.is_const_field(member[1]):
+                        raise SahlError(
+                            f"الحقل «{member[1]}» ثابت في الأب "
+                            f"«{parent.name}» ماينفعش يتعاد تعريفه في "
+                            f"«{name}»", line)
+                    if is_const_decl(member):
+                        const_fields.add(member[1])
                     fields.append((member[1], member[2],
                                    member[4] if len(member) > 4 else None))
             elif member[0] == "fun":
@@ -1705,6 +1743,7 @@ class Interpreter:
                     "الصنف بيحتوي متغيرات ودوال وأصناف متداخلة بس", line)
         cls = SahlClass(name, fields, methods, env, extras, parent, interfaces)
         cls.constants = constants
+        cls.const_fields = const_fields
         cls.annotations = self._eval_annotations(extras, env)
         if kind == "enum":
             seen = set()
@@ -1729,6 +1768,8 @@ class Interpreter:
                     raise SahlError(
                         f"الدالة المجردة «{mname}» لازم الصنف «{name}» يبقى "
                         f"مجرد صنف أو الدالة يبقى ليها جسم", line)
+        if outer is None:
+            env.check_not_const(name, line)
         env.set(name, cls)
         self.classes[name] = cls
         for nested in nested_stmts:
@@ -1817,7 +1858,7 @@ class Interpreter:
                 _base, targs, _n = split_type(self.resolve_type(type_hint))
                 if targs and isinstance(val, SahlInstance) and not val.type_args:
                     val.type_args = targs
-            env.set(name, val)
+            env.declare(name, val, is_const_decl(stmt), line)
             env.set_type(name, type_hint)
             annots = self._eval_annotations(stmt_extras(stmt), env)
             if annots:
@@ -1912,6 +1953,7 @@ class Interpreter:
                             f"معرفة قبل كده", stmt[4])
                 self.extensions.append(fn)
             else:
+                env.check_not_const(name, stmt[4])
                 env.set(name, fn)
         elif kind == "type_alias":
             _, name, target, line = stmt
@@ -1974,8 +2016,10 @@ class Interpreter:
                     f"{'، '.join(STDLIB_MODULES)}، "
                     f"أو ملف: استورد \"screens/home.sahl\"", stmt[2])
             for fname, fn in self.modules[mod].items():
+                self.globals.check_not_const(fname, stmt[2])
                 self.globals.set(fname, ("builtin", fn))
             if mod == "رياضيات":
+                self.globals.check_not_const("باي", stmt[2])
                 self.globals.set("باي", math.pi)
         elif kind == "return":
             raise ReturnSignal(self.eval(stmt[1], env) if stmt[1] is not None else None)
@@ -1985,17 +2029,26 @@ class Interpreter:
             raise ContinueSignal()
         elif kind == "assign":
             _, target, op, value, line = stmt
+            if target[0] == "var":
+                # ثابت يترفض قبل تقييم اليمين (مفيش آثار جانبية على الفاضي)
+                env.check_not_const(target[1], line)
             val = self.eval(value, env)
             if op != "=":
                 cur = self.eval(target, env)
-                val = self._binop(op[0], cur, val, line)
+                val = self._binop(op[:-1], cur, val, line)
             if target[0] == "safe_index":
                 obj = self.eval(target[1], env)
                 if obj is None:
                     return  # تعيين آمن على فاضي: ولا حاجة
                 key = self.eval(target[2], env)
+                if isinstance(obj, SuperProxy):
+                    obj = obj.instance
                 if isinstance(obj, SahlInstance):
+                    self._check_const_field(obj, key, line)
                     obj.fields[key] = val
+                elif isinstance(obj, SahlClass):
+                    raise SahlError(
+                        f"«{key}» ثابت في «{obj.name}» ماينفعش يتغير", line)
                 else:
                     try:
                         obj[key] = val
@@ -2013,7 +2066,11 @@ class Interpreter:
                     obj = obj.instance
                 if isinstance(obj, SahlEnumValue):
                     raise SahlError("أعضاء التعداد ثوابت ماينفعش تتغير", line)
+                if isinstance(obj, SahlClass):
+                    raise SahlError(
+                        f"«{key}» ثابت في «{obj.name}» ماينفعش يتغير", line)
                 if isinstance(obj, SahlInstance):
+                    self._check_const_field(obj, key, line)
                     for fname, _d, ftype, _owner in obj.cls.all_fields():
                         if fname == key and ftype:
                             self.check_value_type(
@@ -2100,6 +2157,13 @@ class Interpreter:
             self.eval(stmt[1], env)
         else:
             raise SahlError(f"جملة مش معروفة: {kind}")
+
+    @staticmethod
+    def _check_const_field(instance, key, line):
+        if isinstance(key, str) and instance.cls.is_const_field(key):
+            raise SahlError(
+                f"الحقل «{key}» ثابت في «{instance.cls.name}» "
+                f"ماينفعش يتغير — عرفه بـ «متغير» لو عايز تغيره", line)
 
     def _get_member(self, obj, key, line):
         """وصول لعضو/عنصر: حقل، دالة، عملية مجموعة، امتداد، متداخل..."""
@@ -2335,6 +2399,17 @@ class Interpreter:
         if kind == "elvis":
             value = self.eval(node[1], env)
             return value if value is not None else self.eval(node[2], env)
+        if kind == "ternary":
+            # شرط ? أ : ب — الفرع اللي مش مختار مايتقييمش أصلاً
+            branch = node[2] if truthy(self.eval(node[1], env)) else node[3]
+            return self.eval(branch, env)
+        if kind in ("slice", "safe_slice"):
+            obj = self.eval(node[1], env)
+            if kind == "safe_slice" and obj is None:
+                return None
+            bounds = [self.eval(part, env) if part is not None else None
+                      for part in node[2:5]]
+            return self._slice(obj, bounds, node[5])
         if kind == "match_expr":
             subject = self.eval(node[1], env)
             for patterns, guard, result in node[2]:
@@ -2417,6 +2492,14 @@ class Interpreter:
     def _bind_builtin_kwargs(self, callee_node, args, kwargs, line):
         name = callee_node[1] if callee_node[0] == "var" else None
         params = self.builtin_params.get(name)
+        if params is None and callee_node[0] in ("index", "safe_index") \
+                and callee_node[2][0] == "str" \
+                and callee_node[2][1] in COLLECTION_METHODS:
+            # عملية مجموعة كدالة عضو بمعاملات مسماة: ق.مرتبة(تنازلي = صح)
+            name = callee_node[2][1]
+            params = (["دالة", "تنازلي"]
+                      if COLLECTION_METHODS[name] == "sorted"
+                      else ["دالة", "ابتدائية"])
         if not params:
             raise SahlError(
                 f"الدالة المدمجة «{name or 'دي'}» مابتاخدش معاملات مسماة", line)
@@ -2638,6 +2721,31 @@ class Interpreter:
                                   f"رجوع «{fn.name}»", bindings)
         return result
 
+    def _slice(self, obj, bounds, line):
+        """شريحة ق[بداية:نهاية:خطوة] لنص/قائمة/مدى (نهاية مش شاملة،
+        سالب من الآخر، وبره الحدود بيتلجم زي بايثون)."""
+        if isinstance(obj, SahlRange):
+            obj = obj.to_list(line)
+        if not isinstance(obj, (list, str)):
+            raise SahlError(
+                f"الشريحة [أ:ب] بتشتغل على قائمة أو نص، مش على "
+                f"«{self.value_type_name(obj)}»", line)
+        cleaned = []
+        for value in bounds:
+            if value is None:
+                cleaned.append(None)
+            elif isinstance(value, bool) or not isinstance(
+                    value, (int, float)) or (
+                    isinstance(value, float) and not value.is_integer()):
+                raise SahlError(
+                    f"حدود الشريحة لازم تكون أرقام صحيحة، جالها "
+                    f"«{self.fmt(value)}»", line)
+            else:
+                cleaned.append(int(value))
+        if cleaned[2] == 0:
+            raise SahlError("خطوة الشريحة ماينفعش تكون صفر", line)
+        return obj[slice(*cleaned)]
+
     def _binop(self, op, a, b, line):
         try:
             if op == "+":
@@ -2646,6 +2754,28 @@ class Interpreter:
                 return a + b
             if op == "-": return a - b
             if op == "*": return a * b
+            if op == "**":
+                if isinstance(a, bool) or isinstance(b, bool) or \
+                        not isinstance(a, (int, float)) or \
+                        not isinstance(b, (int, float)):
+                    raise SahlError(
+                        "«**» قوة للأرقام بس: 2 ** 3 = 8", line)
+                if a == 0 and b < 0:
+                    raise SahlError(
+                        "صفر بأس سالب مالوش ناتج (قسمة على صفر)", line)
+                if a < 0 and isinstance(b, float) and not b.is_integer():
+                    raise SahlError(
+                        "«**» لعدد سالب بأس كسري مالهاش ناتج حقيقي", line)
+                if abs(a) > 1 and b > 0 and \
+                        b * math.log2(abs(a)) > 1024:
+                    raise SahlError(
+                        "«**» الناتج كبير قوي (أكبر من أكبر رقم)", line)
+                r = a ** b
+                if isinstance(r, complex):
+                    raise SahlError(
+                        "«**» مالهاش ناتج حقيقي للقيم دي", line)
+                return int(r) if isinstance(r, float) and r.is_integer() \
+                    else r
             if op == "/":
                 if b == 0: raise SahlError("قسمة على صفر!", line)
                 r = a / b

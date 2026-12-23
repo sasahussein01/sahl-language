@@ -2,9 +2,9 @@
 import re
 
 from .ast_utils import (COLLECTION_BUILTINS, app_blocks, child_blocks,
-                        literal_type, split_type, stmt_exprs, stmt_extras,
-                        stmt_line, top_level_declarations, walk_exprs,
-                        walk_stmts)
+                        is_const_decl, literal_type, split_type, stmt_exprs,
+                        stmt_extras, stmt_line, top_level_declarations,
+                        walk_exprs, walk_stmts)
 from .errors import SahlError, did_you_mean
 from .stdlib_registry import STDLIB_MODULES, is_stdlib_module
 
@@ -512,7 +512,8 @@ def _check_v10(stmts, errors, decls):
                 if target is None:
                     if callee in COLLECTION_BUILTINS and kwargs:
                         for kname in kwargs:
-                            if kname not in ("مجموعة", "دالة", "ابتدائية"):
+                            if kname not in ("مجموعة", "دالة", "ابتدائية",
+                                             "تنازلي"):
                                 errors.append(SahlError(
                                     f"«{callee}» مفيهاش معامل اسمه «{kname}»",
                                     line))
@@ -895,6 +896,363 @@ def _check_control_flow(stmts, errors, in_function=False, in_loop=False,
                 in_scope=in_scope or kind == "scope")
 
 
+class _ConstFrame:
+    """نطاق دلالي: declared = اللي اتعرف لحد دلوقتي بالترتيب،
+    all_decls = كل تعريفات الكتلة المباشرة (لأجسام مؤجلة التنفيذ زي
+    دالة/زر/لامبدا ممكن تتنادى بعد ما الثابت يتعرف)."""
+
+    def __init__(self, stmts, level, seed=None):
+        self.level = level
+        self.declared = dict(seed or {})
+        self.all_decls = dict(seed or {})
+        for stmt in stmts or []:
+            if stmt[0] == "let":
+                self.all_decls[stmt[1]] = (
+                    self.all_decls.get(stmt[1], False)
+                    or is_const_decl(stmt))
+            elif stmt[0] in ("class", "type_alias") or (
+                    stmt[0] == "fun"
+                    and not stmt_extras(stmt).get("receiver_type")):
+                self.all_decls.setdefault(stmt[1], False)
+
+
+def _check_consts(stmts, errors, imported_stmts=None):
+    """ثابت مايتغيرش: إعادة تعيين/تعريف في نفس النطاق، وحقول ثابت.
+
+    التظليل في نطاق داخلي بمتغير/معامل/متغير حلقة مسموح، والتعيين
+    من جوه دالة/لامبدا/زر لثابت خارجي ممنوع حتى لو الدالة اتعرفت
+    قبل الثابت (بتتنادى بعده). تعديل محتوى قائمة ثابت مسموح —
+    الثبات على الربط مش على المحتوى.
+    """
+    classes = {}
+    for group in [stmts] + list(imported_stmts or []):
+        for stmt in walk_stmts(group):
+            if stmt[0] == "class":
+                classes.setdefault(stmt[1], stmt)
+
+    def const_fields(name, seen=None):
+        seen = seen or set()
+        if name in seen or name not in classes:
+            return set()
+        seen.add(name)
+        stmt = classes[name]
+        extras = stmt_extras(stmt)
+        out = {m[1] for m in stmt[2] if m[0] == "let" and (
+            is_const_decl(m) or extras.get("kind") == "interface")}
+        if extras.get("parent"):
+            out |= const_fields(extras["parent"], seen)
+        for iface in extras.get("interfaces", []):
+            out |= const_fields(iface, seen)
+        return out
+
+    # إعادة تعريف حقل ثابت الأب في ابن
+    for name, stmt in classes.items():
+        parent = stmt_extras(stmt).get("parent")
+        if parent:
+            inherited = const_fields(parent)
+            for member in stmt[2]:
+                if member[0] == "let" and member[1] in inherited:
+                    errors.append(SahlError(
+                        f"الحقل «{member[1]}» ثابت في الأب «{parent}» "
+                        f"ماينفعش يتعاد تعريفه في «{name}»",
+                        stmt_line(stmt)))
+
+    obj_types = {}
+    for hint_name, hint in _declared_var_types(stmts).items():
+        base = split_type(hint)[0]
+        if base in classes:
+            obj_types[hint_name] = base
+    for stmt in walk_stmts(stmts):
+        if stmt[0] == "let" and isinstance(stmt[2], tuple) \
+                and stmt[2][0] == "call" and stmt[2][1][0] == "var" \
+                and stmt[2][1][1] in classes:
+            obj_types.setdefault(stmt[1], stmt[2][1][1])
+
+    frames = []
+    state = {"deferred": 0, "class": None}
+
+    def lookup_const(name):
+        for frame in reversed(frames):
+            if name in frame.declared:
+                return frame.declared[name]
+            if state["deferred"] > frame.level \
+                    and name in frame.all_decls:
+                return frame.all_decls[name]
+        return None
+
+    def declare(name, is_const, line):
+        frame = frames[-1]
+        if name in frame.declared and (frame.declared[name] or is_const):
+            # المستوى الأعلى/تطبيق: فحص الاسم المكرر بيغطيه أصلاً،
+            # فمانكررش نفس الخطأ بصياغة تانية
+            if len(frames) > 1:
+                errors.append(SahlError(
+                    f"«{name}» معرف قبل كده في نفس النطاق"
+                    + (" وهو ثابت ماينفعش يتعاد تعريفه"
+                       if frame.declared[name]
+                       else " — الثابت ماينفعش يعيد تعريف اسم موجود"),
+                    line))
+            return
+        frame.declared[name] = is_const
+
+    def visit_block(block, seed=None, frame=None):
+        frames.append(frame or _ConstFrame(block, state["deferred"], seed))
+        try:
+            for stmt in block or []:
+                visit_stmt(stmt)
+        finally:
+            frames.pop()
+
+    def visit_deferred(block, seed=None):
+        state["deferred"] += 1
+        try:
+            visit_block(block, seed=seed)
+        finally:
+            state["deferred"] -= 1
+
+    def pattern_binds(pattern):
+        if pattern[0] == "var":
+            return [pattern[1]]
+        if pattern[0] == "type":
+            return [pattern[2]] if pattern[2] != "_" else []
+        if pattern[0] == "list":
+            return [b for sub in pattern[1] for b in pattern_binds(sub)]
+        return []
+
+    def visit_fun(stmt, declare_name=True):
+        if declare_name and not stmt_extras(stmt).get("receiver_type"):
+            declare(stmt[1], False, stmt_line(stmt))
+        extras = stmt_extras(stmt)
+        state["deferred"] += 1
+        try:
+            for default in extras.get("param_defaults", {}).values():
+                visit_expr(default)
+        finally:
+            state["deferred"] -= 1
+        if stmt[3] is not None:
+            visit_deferred(stmt[3],
+                           seed={p: False for p in stmt[2]})
+
+    def visit_class(stmt):
+        declare(stmt[1], False, stmt_line(stmt))
+        extras = stmt_extras(stmt)
+        for _mname, mvalue in extras.get("enum_members", []):
+            if mvalue is not None:
+                visit_expr(mvalue)
+        previous = state["class"]
+        state["class"] = stmt[1]
+        try:
+            for member in stmt[2]:
+                if member[0] == "let":
+                    if member[2] is not None:
+                        state["deferred"] += 1
+                        try:
+                            visit_expr(member[2])
+                        finally:
+                            state["deferred"] -= 1
+                elif member[0] == "fun":
+                    visit_fun(member, declare_name=False)
+                elif member[0] == "class":
+                    visit_class(member)
+                else:
+                    visit_stmt(member)
+        finally:
+            state["class"] = previous
+
+    def check_assign_target(target, line):
+        if target[0] == "var":
+            if lookup_const(target[1]):
+                errors.append(SahlError(
+                    f"«{target[1]}» ثابت ماينفعش يتغير — عرفه بـ "
+                    f"«متغير» لو عايز تغير قيمته", line))
+            return
+        if target[0] in ("index", "safe_index") \
+                and target[2][0] == "str":
+            obj, key = target[1], target[2][1]
+            owner = None
+            if obj[0] == "var" and obj[1] in ("نفسه", "this", "الأب",
+                                              "فوق", "super"):
+                owner = state["class"]
+            elif obj[0] == "var" and obj[1] in classes:
+                owner = obj[1]
+            elif obj[0] == "var" and obj[1] in obj_types:
+                owner = obj_types[obj[1]]
+            if owner and key in const_fields(owner):
+                errors.append(SahlError(
+                    f"الحقل «{key}» ثابت في «{owner}» ماينفعش يتغير "
+                    f"— عرفه بـ «متغير» لو عايز تغيره", line))
+
+    def visit_stmt(stmt):
+        kind, line = stmt[0], stmt_line(stmt)
+        for _aname, aargs, akwargs, _aline in stmt_extras(stmt).get(
+                "annotations", []):
+            for expr in list(aargs) + list(akwargs.values()):
+                visit_expr(expr)
+        if kind == "let":
+            if stmt[2] is not None:
+                visit_expr(stmt[2])
+            declare(stmt[1], is_const_decl(stmt), line)
+        elif kind == "fun":
+            visit_fun(stmt)
+        elif kind == "class":
+            visit_class(stmt)
+        elif kind == "type_alias":
+            declare(stmt[1], False, line)
+        elif kind == "assign":
+            check_assign_target(stmt[1], line)
+            visit_expr(stmt[3])
+            visit_expr(stmt[1])
+        elif kind == "app":
+            for inner in stmt[2]:
+                visit_stmt(inner)
+        elif kind == "if":
+            visit_expr(stmt[1])
+            visit_block(stmt[2])
+            if stmt[3]:
+                visit_block(stmt[3])
+        elif kind == "while":
+            visit_expr(stmt[1])
+            visit_block(stmt[2])
+        elif kind == "for_range":
+            for expr in stmt[2:5]:
+                if expr is not None:
+                    visit_expr(expr)
+            visit_block(stmt[5], seed={stmt[1]: False})
+        elif kind == "for_in":
+            visit_expr(stmt[2])
+            visit_block(stmt[3], seed={stmt[1]: False})
+        elif kind == "try":
+            visit_block(stmt[1])
+            if stmt[3] is not None:
+                visit_block(stmt[3],
+                            seed={stmt[2]: False} if stmt[2] else None)
+            if stmt[4] is not None:
+                visit_block(stmt[4])
+        elif kind == "match":
+            visit_expr(stmt[1])
+            for patterns, guard, body in stmt[2]:
+                seed = {b: False for p in patterns
+                        for b in pattern_binds(p)}
+                frame = _ConstFrame(body, state["deferred"], seed)
+                frames.append(frame)
+                try:
+                    if guard is not None:
+                        visit_expr(guard)
+                    for inner in body:
+                        visit_stmt(inner)
+                finally:
+                    frames.pop()
+        elif kind == "scope":
+            visit_block(stmt[1])
+        elif kind in ("button", "chip", "listitem"):
+            for expr in stmt_exprs(stmt):
+                visit_expr(expr)
+            visit_deferred(stmt[3])
+        elif kind in ("dialog", "confirm"):
+            for expr in stmt_exprs(stmt):
+                visit_expr(expr)
+            visit_deferred(stmt[3])
+        else:
+            for expr in stmt_exprs(stmt):
+                visit_expr(expr)
+            for block in child_blocks(stmt):
+                visit_block(block)
+
+    def visit_expr(node):
+        if not isinstance(node, tuple) or not node:
+            return
+        kind = node[0]
+        if kind == "lambda":
+            extras = stmt_extras(node)
+            state["deferred"] += 1
+            try:
+                for default in extras.get("param_defaults", {}).values():
+                    visit_expr(default)
+            finally:
+                state["deferred"] -= 1
+            visit_deferred(node[2], seed={p: False for p in node[1]})
+            return
+        if kind == "match_expr":
+            visit_expr(node[1])
+            for patterns, guard, result in node[2]:
+                seed = {b: False for p in patterns
+                        for b in pattern_binds(p)}
+                frame = _ConstFrame([], state["deferred"], seed)
+                frames.append(frame)
+                try:
+                    if guard is not None:
+                        visit_expr(guard)
+                    visit_expr(result)
+                finally:
+                    frames.pop()
+            return
+        if kind == "scope_expr":
+            visit_block(node[1])
+            return
+        if kind == "dict":
+            for key, value in node[1]:
+                visit_expr(key)
+                visit_expr(value)
+            return
+        for part in node[1:]:
+            if isinstance(part, dict):
+                for value in part.values():
+                    visit_expr(value)
+            elif isinstance(part, tuple):
+                visit_expr(part)
+            elif isinstance(part, list):
+                for item in part:
+                    if isinstance(item, tuple):
+                        visit_expr(item)
+
+    top = _ConstFrame(stmts, 0)
+    for group in list(imported_stmts or []):
+        for name, flag in _ConstFrame(group, 0).all_decls.items():
+            top.all_decls[name] = top.all_decls.get(name, False) or flag
+    for app in app_blocks(stmts):
+        for name, flag in _ConstFrame(app[2], 0).all_decls.items():
+            top.all_decls[name] = top.all_decls.get(name, False) or flag
+    # المستورد والمحلي نفس النطاق الأعلى بعد الدمج: ثابت مستورد
+    # مايتغيرش من الملف الرئيسي، والعكس في أجسام الدوال المؤجلة
+    frames.append(top)
+    try:
+        for group in list(imported_stmts or []):
+            for stmt in group:
+                visit_stmt(stmt)
+        for stmt in stmts:
+            visit_stmt(stmt)
+    finally:
+        frames.pop()
+
+    # أخطاء حرفية واضحة في الشريحة ومرتبة (الباقي وقت التشغيل)
+    seen_nodes = set()
+    for stmt in walk_stmts(
+            list(stmts) + [s for group in (imported_stmts or [])
+                           for s in group]):
+        for expr in stmt_exprs(stmt):
+            for node in walk_exprs(expr):
+                if id(node) in seen_nodes:
+                    continue
+                seen_nodes.add(id(node))
+                if node[0] in ("slice", "safe_slice") \
+                        and isinstance(node[4], tuple) \
+                        and node[4][0] == "num" and node[4][1] == 0:
+                    errors.append(SahlError(
+                        "خطوة الشريحة ماينفعش تكون صفر", node[5]))
+                if node[0] in ("call", "safe_call") \
+                        and node[1][0] in ("index", "safe_index") \
+                        and node[1][2][0] == "str" \
+                        and node[1][2][1] in ("مرتبة", "sorted"):
+                    for arg in node[2]:
+                        if literal_type(arg) in ("رقم", "نص", "قائمة",
+                                                 "قاموس"):
+                            errors.append(SahlError(
+                                "«مرتبة» بتاخد دالة مفتاح و/أو صح "
+                                "للتنازلي: ق.مرتبة(مفتاح، صح)",
+                                node[3]))
+                            break
+
+
 def analyze(stmts, project_mode=False, imported_stmts=None, strict=None):
     """يرجع قائمة أخطاء دلالية (فاضية = سليم).
 
@@ -921,13 +1279,13 @@ def analyze(stmts, project_mode=False, imported_stmts=None, strict=None):
     # أسماء المستوى الأعلى + تعريفات جوه تطبيق مباشرة (نفس نطاق الحقول/الدوال في Java)
     seen = _check_declarations(stmts, errors, "المستوى الأعلى")
     for app in apps:
-        for kind, name, line in top_level_declarations(app[2]):
+        app_seen = _check_declarations(app[2], errors, "كتلة تطبيق")
+        for name, line in app_seen.items():
             if name in seen:
                 errors.append(SahlError(
                     f"اسم مكرر: «{name}» معرف بره وجوه «تطبيق» (سطر {seen[name]})", line))
             else:
                 seen[name] = line
-        _check_declarations(app[2], errors, "كتلة تطبيق")
     for stmt in walk_stmts(stmts):
         if stmt[0] == "import":
             name = stmt[1]
@@ -941,6 +1299,7 @@ def analyze(stmts, project_mode=False, imported_stmts=None, strict=None):
     _check_v10(stmts, errors, decls)
     _check_variance(stmts, errors, decls)
     _check_concurrency(stmts, errors)
+    _check_consts(stmts, errors, imported_stmts)
     if strict:
         _check_strict(stmts, errors, decls)
     _check_theme_animate(stmts, errors)

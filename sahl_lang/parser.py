@@ -453,16 +453,24 @@ class Parser:
             if nxt.line == t.line and nxt.type in ("IDENT", "("):
                 target = self.expression()
             return ("cancel", target, t.line)
-        if t.type == "LET":
+        if t.type in ("LET", "CONST"):
+            is_const = t.type == "CONST"
             self.advance()
-            name = self.expect_name("اسم متغير")  # قيمة نصية
+            name = self.expect_name("اسم ثابت" if is_const else "اسم متغير")
             type_hint = None
             if self.match(":"):
                 type_hint = self.parse_type()
             value = None
             if self.match("="):
                 value = self.expression()
-            return ("let", name, value, t.line, type_hint)
+            elif is_const:
+                raise self._err(
+                    f"الثابت «{name}» لازم ياخد قيمة عند تعريفه: "
+                    f"ثابت {name} = ...", t)
+            stmt = ("let", name, value, t.line, type_hint)
+            # ثابت = نفس عقدة let مع علم const في الإضافات (توافق خلفي:
+            # كل اللي بيقرا let بيشتغل زي ما هو، والفرض في طبقات التنفيذ)
+            return stmt + ({"const": True},) if is_const else stmt
         if t.type == "PRINT":
             self.advance()
             args = [self.expression()]
@@ -565,8 +573,8 @@ class Parser:
                 guard = self.expression() if self.match("IF") else None
                 if self.match("=>"):
                     if self.peek().type in (
-                            "PRINT", "LET", "IF", "WHILE", "FOR", "RETURN",
-                            "BREAK", "CONTINUE", "THROW", "TRY"):
+                            "PRINT", "LET", "CONST", "IF", "WHILE", "FOR",
+                            "RETURN", "BREAK", "CONTINUE", "THROW", "TRY"):
                         cases.append((patterns, guard, [self.statement()]))
                     else:
                         cases.append((patterns, guard,
@@ -701,9 +709,13 @@ class Parser:
             return ("listview", self.block(), t.line)
         # assignment / index assignment / expression statement
         expr = self.expression()
-        if self.peek().type in ("=", "+=", "-=", "*=", "/="):
+        if self.peek().type in ("=", "+=", "-=", "*=", "/=", "**="):
             op = self.advance()
             value = self.expression()
+            if expr[0] in ("slice", "safe_slice"):
+                raise self._err(
+                    "ماينفعش تعين لشريحة [أ:ب] — عين لعنصر واحد ق[رقم] "
+                    "أو ابن قائمة جديدة", op)
             if expr[0] not in ("var", "index", "safe_index"):
                 raise self._err("التعيين لازم يكون لمتغير أو عنصر قائمة", op)
             return ("assign", expr, op.type, value, op.line)
@@ -711,7 +723,26 @@ class Parser:
 
     # expressions, lowest -> highest precedence
     def expression(self):
-        return self.elvis_expr()
+        return self.ternary_expr()
+
+    def ternary_expr(self):
+        """شرط ? أ : ب (أو ؟ العربية) — الفرع اللي مش مختار مايتقييمش.
+
+        التمييز عن اللي شبهها: «أ ?: ب» إلفيس (؟: لازقة أو ؟ بعدها : على
+        طول) و«نص؟» نوع قابل للفراغ في سياق الأنواع بس، فـ ؟ في تعبير
+        وبعدها قيمة تبقى شرطي ثلاثي. يمين-تجميعي: أ ? ب : ج ? د : هـ.
+        """
+        left = self.elvis_expr()
+        t = self.peek()
+        if t.type == "?":
+            self.advance()
+            then = self.expression()
+            if not self.match(":"):
+                raise self._err(
+                    "الشرطي «شرط ? قيمة : قيمة» ناقصه «:» قبل قيمة "
+                    "الفرع التاني", self.peek())
+            return ("ternary", left, then, self.expression(), t.line)
+        return left
 
     def elvis_expr(self):
         """أ ?: ب — لو أ فاضي خد ب (ب مابتتقييمش لو أ مش فاضي)."""
@@ -804,19 +835,39 @@ class Parser:
             left = ("bin", op.type, left, self.unary(), op.line)
         return left
 
+    def power_expr(self):
+        """أ ** ب: أقوى من * ويمين-تجميعي (2**3**2 = 2**(3**2)).
+
+        الأس بياخد عامل أحادي: 2**-2 شغالة، و-2**2 = -(2**2) لأن
+        السالب الأحادي بره القوة على الشمال (زي بايثون).
+        """
+        left = self._prefix_atom()
+        t = self.peek()
+        if t.type == "**":
+            self.advance()
+            return ("bin", "**", left, self.unary(), t.line)
+        return left
+
     def unary(self):
         t = self.peek()
         if t.type in ("-", "NOT", "!"):
             self.advance()
             return ("unary", t.type, self.unary(), t.line)
+        return self.power_expr()
+
+    def _prefix_atom(self):
+        """انتظر/اطلق/الغاء + postfix، أو postfix عادي (أساس القوة)."""
+        t = self.peek()
         if t.type == "AWAIT":
             self.advance()
-            return ("await", self.unary(), t.line)
+            return ("await", self._prefix_atom(), t.line)
         if t.type == "LAUNCH":
-            if self.peek(1).type in ("=", "+", "-", "*", "/", "%", ")", "]",
-                                     ",", "}", "EOF", ".", "?", "==", "!=",
-                                     "<", ">", "<=", ">=", "AND", "OR",
-                                     ":", "ELSE", "CATCH", "FINALLY"):
+            if self.peek(1).type in ("=", "+=", "-=", "*=", "/=", "**=",
+                                     "+", "-", "*", "/", "%", "**", ")", "]",
+                                     ",", "}", "EOF", ".", "?", "?:", "?.",
+                                     "==", "!=", "<", ">", "<=", ">=",
+                                     "AND", "OR", ":", "ELSE", "CATCH",
+                                     "FINALLY"):
                 return self.postfix()  # متغير اسمه اطلق
             self.advance()
             if self.peek().type == "{":
@@ -887,6 +938,30 @@ class Parser:
         args, kwargs = self.parse_call_args()
         return self._call_node(expr, args, kwargs, line, type_args, safe)
 
+    def _index_or_slice(self, expr, safe, line):
+        """بعد «[»: عنصر ق[رقم] أو شريحة ق[بداية:نهاية:خطوة] (أي جزء اختياري).
+
+        النهاية مش شاملة، والسالب من الآخر: ق[-3:-1]، ق[::-1] عكس.
+        """
+        start = None
+        if self.peek().type not in (":", "]"):
+            start = self.expression()
+        if not self.match(":"):
+            if start is None:
+                raise self._err("كنت مستني رقم عنصر أو شريحة [أ:ب] جوه []",
+                                self.peek())
+            self.expect("]", "]")
+            return ("safe_index" if safe else "index", expr, start, line)
+        end = step = None
+        if self.peek().type not in (":", "]"):
+            end = self.expression()
+        if self.match(":"):
+            if self.peek().type != "]":
+                step = self.expression()
+        self.expect("]", "]")
+        return ("safe_slice" if safe else "slice",
+                expr, start, end, step, line)
+
     def postfix(self):
         expr = self.primary()
         safe_chain = False
@@ -902,9 +977,7 @@ class Parser:
                     expr = self._call_node(expr, args, kwargs, line, safe=True)
                 elif self.peek().type == "[":
                     self.advance()
-                    idx = self.expression()
-                    self.expect("]", "]")
-                    expr = ("safe_index", expr, idx, line)
+                    expr = self._index_or_slice(expr, True, line)
                 else:
                     key = self.peek()
                     if key.type != "IDENT" and key.type not in KEYWORDS.values():
@@ -920,10 +993,7 @@ class Parser:
             elif self.peek().type == "[" and \
                     self.peek().line == self.toks[self.pos - 1].line:
                 line = self.advance().line
-                idx = self.expression()
-                self.expect("]", "]")
-                kind = "safe_index" if safe_chain else "index"
-                expr = (kind, expr, idx, line)
+                expr = self._index_or_slice(expr, safe_chain, line)
             elif self.peek().type == ".":
                 line = self.advance().line
                 key = self.peek()

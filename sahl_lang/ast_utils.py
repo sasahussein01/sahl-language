@@ -63,6 +63,12 @@ def class_kind(stmt):
     return stmt_extras(stmt).get("kind", "class")
 
 
+def is_const_decl(stmt):
+    """هل عقدة let دي تعريف ثابت (ثابت/const) مش متغير؟"""
+    return bool(stmt) and stmt[0] == "let" and bool(
+        stmt_extras(stmt).get("const"))
+
+
 def split_type(hint):
     """«صندوق<رقم>؟» -> (الاسم الأساسي، [وسائط النوع]، قابل_للفراغ)."""
     if not hint:
@@ -95,6 +101,7 @@ _CHILD_BLOCKS = {
     "drawer": (1,), "dialog": (3,), "sheet": (2,), "confirm": (3,),
     "listview": (1,), "listitem": (3,), "chip": (3,),
     "group": (2,), "glass": (1,), "gradientcard": (1,),
+    "scope": (1,),
 }
 
 
@@ -128,6 +135,9 @@ def _lambda_stmts(expr):
     if expr[0] == "lambda":
         yield from walk_stmts(expr[2])
         return
+    if expr[0] == "scope_expr":
+        yield from walk_stmts(expr[1])
+        return
     for part in expr[1:]:
         if isinstance(part, dict):
             for value in part.values():
@@ -158,7 +168,7 @@ def stmt_exprs(stmt):
            "navitem": (1, 2), "dialog": (1, 2), "sheet": (1,), "toast": (1,),
            "confirm": (1, 2), "listitem": (1, 2), "search": (1,),
            "avatar": (1, 2), "chip": (1, 2), "badge": (1,),
-           "group": (1,), "match": (1,)}.get(kind, ())
+           "group": (1,), "match": (1,), "cancel": (1,)}.get(kind, ())
     exprs = [stmt[i] for i in idx if i < len(stmt) and isinstance(stmt[i], tuple)]
     if kind == "print":
         exprs += list(stmt[1])
@@ -204,6 +214,11 @@ def walk_exprs(node):
             if guard is not None:
                 yield from walk_exprs(guard)
             yield from walk_exprs(result)
+        return
+    if node[0] == "scope_expr":
+        for inner in walk_stmts(node[1]):
+            for expr in stmt_exprs(inner):
+                yield from walk_exprs(expr)
         return
     if node[0] == "lambda":
         for default in stmt_extras(node).get("param_defaults", {}).values():

@@ -2,7 +2,7 @@
 
 KEYWORDS = {
     # عربي مصري
-    "متغير": "LET", "ثابت": "LET",
+    "متغير": "LET", "ثابت": "CONST",
     "اطبع": "PRINT",
     "لو": "IF", "ولا": "ELSE", "غير": "ELSE",  # غير كده تُكتب: ولا
     "طالما": "WHILE",
@@ -47,7 +47,7 @@ KEYWORDS = {
     "button": "BUTTON", "icon": "ICON", "spacer": "SPACER",
     "lottie": "LOTTIE", "permission": "PERMISSION",
     # English aliases
-    "let": "LET", "var": "LET", "const": "LET",
+    "let": "LET", "var": "LET", "const": "CONST",
     "print": "PRINT",
     "if": "IF", "else": "ELSE",
     "while": "WHILE",
