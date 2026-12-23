@@ -20,6 +20,8 @@ from .ast_utils import stmt_exprs, walk_exprs, walk_stmts
 from .errors import SahlError
 from .wave11_android import (WAVE11_BUILTIN_PERMISSIONS,
                              collect_wave11, wave11_components_xml)
+from .wave12_android import (WAVE12_BUILTIN_PERMISSIONS,
+                             collect_wave12, wave12_components_xml)
 
 WIDGET_KEYS = ("ويدجت", "ويدجتات", "widget", "widgets")
 DEEP_KEYS = ("رابط_عميق", "روابط_عميقة", "deep_link", "deep_links", "deeplink")
@@ -199,6 +201,7 @@ BUILTIN_PERMISSIONS = {
 
 # موجة 1.1: صلاحيات VPN/عمل محفوظ/فوترة/نداء ثنائي من الاستخدام
 BUILTIN_PERMISSIONS.update(WAVE11_BUILTIN_PERMISSIONS)
+BUILTIN_PERMISSIONS.update(WAVE12_BUILTIN_PERMISSIONS)
 
 
 def _literal_str(node):
@@ -263,9 +266,13 @@ def collect_components(raw_config, stmts, app_name="تطبيق سهل"):
     for perm in wave11["permissions"]:
         if perm not in permissions:
             permissions.append(perm)
+    wave12 = collect_wave12(raw_config, stmts)
+    for perm in wave12["permissions"]:
+        if perm not in permissions:
+            permissions.append(perm)
     return {"widgets": widgets, "deep_links": deep_links, "share": share,
             "permissions": permissions, "used": sorted(scan["used"]),
-            "wave11": wave11}
+            "wave11": wave11, "wave12": wave12}
 
 
 # ---------------- توليد المانيفست والموارد ----------------
@@ -337,13 +344,16 @@ def activity_filters_xml(components):
     return "\n".join(out)
 
 
-def app_children_xml(components):
+def app_children_xml(components, package=""):
     """مستقبلات الويدجت + مكونات wave11 المشروطة (VPN/عمل محفوظ)."""
     parts = [widget_receiver_xml(w)
              for w in components.get("widgets") or []]
     wave11_xml = wave11_components_xml(components.get("wave11"))
     if wave11_xml:
         parts.append(wave11_xml)
+    wave12_xml = wave12_components_xml(components.get("wave12"), package)
+    if wave12_xml:
+        parts.append(wave12_xml)
     return "\n".join(parts)
 
 

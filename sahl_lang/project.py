@@ -1467,6 +1467,21 @@ def build_apk(source_path, out_apk, package=None, extra_java_dirs=None,
         os.makedirs(os.path.dirname(_dest), exist_ok=True)
         with open(_dest, "w", encoding="utf-8") as f:
             f.write(_content)
+    _w12 = android_components.get("wave12") or {}
+    if _w12.get("static_shortcuts") and _w12.get("shortcuts"):
+        from .wave12_android import (wave12_shortcuts_strings_xml,
+                                       wave12_shortcuts_xml)
+        _xml_dir = os.path.join(work, "res", "xml")
+        os.makedirs(_xml_dir, exist_ok=True)
+        with open(os.path.join(_xml_dir, "sahl_shortcuts.xml"), "w",
+                  encoding="utf-8") as f:
+            f.write(wave12_shortcuts_xml(_w12["shortcuts"], package))
+        _values_dir = os.path.join(work, "res", "values")
+        os.makedirs(_values_dir, exist_ok=True)
+        with open(os.path.join(_values_dir,
+                               "sahl_shortcuts_strings.xml"), "w",
+                  encoding="utf-8") as f:
+            f.write(wave12_shortcuts_strings_xml(_w12["shortcuts"]))
     # تحصين (allowBackup/cleartext) + strings.xml من locales
     write_hardening_res(os.path.join(work, "res"))
     write_i18n_res(os.path.join(work, "res"), cfg)
@@ -1528,7 +1543,7 @@ def build_apk(source_path, out_apk, package=None, extra_java_dirs=None,
     manifest = os.path.join(work, "AndroidManifest.xml")
     with open(manifest, "w", encoding="utf-8") as f:
         _children = "\n".join(
-            x for x in (app_children_xml(android_components),
+            x for x in (app_children_xml(android_components, package),
                         extra_children) if x)
         f.write(manifest_xml(
             package, app_name, permissions, icon=icon_ref,

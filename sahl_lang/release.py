@@ -219,7 +219,7 @@ def release_manifest(package, app_name, permissions, icon, version_name,
     """مانيفست إنتاجي: versionCode/Name + debuggable=false صريح."""
     xml = manifest_xml(
         package, app_name, permissions, icon=icon,
-        extra_app_children=app_children_xml(components or {}),
+        extra_app_children=app_children_xml(components or {}, package),
         activity_filters=activity_filters_xml(components or {}))
     xml = xml.replace(
         f'package="{package}">',

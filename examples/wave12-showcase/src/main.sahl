@@ -1,0 +1,24 @@
+# معرض موجة 1.2 — أندرويد وتصميم: مشاركة واختصارات وجهاز ونافذة
+استورد "state.sahl"
+استورد "themes/theme.sahl"
+استورد "models/device_state.sahl"
+استورد "services/device_service.sahl"
+استورد "components/actions.sahl"
+استورد "screens/home.sahl"
+استورد "screens/device.sahl"
+
+تطبيق "معرض موجة 1.2" {
+    سمة "calm-light"
+    طبق_سمة_الموجة()
+    جهز_الموجة()
+    صفحة "الرئيسية" ايقونة "home" {
+        شاشة_الرئيسية()
+    }
+    صفحة "الجهاز" ايقونة "smartphone" {
+        شاشة_الجهاز()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "الرئيسية" ايقونة "home"
+        عنصر_تنقل "الجهاز" ايقونة "smartphone"
+    }
+}

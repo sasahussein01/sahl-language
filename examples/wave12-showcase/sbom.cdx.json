@@ -1,0 +1,55 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:9f5f143b-e03d-49df-a2c1-d471901a7fef",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-23T20:37:40Z",
+    "tools": [
+      {
+        "vendor": "Sahl",
+        "name": "sahlc",
+        "version": "1.2.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "name": "معرض موجة 1.2",
+      "version": "1.2.0",
+      "bom-ref": "app:com.mostafa.sahlwave12"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "sahl-runtime",
+      "bom-ref": "sahl-runtime:1.2.0",
+      "version": "1.2.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "true"
+        },
+        {
+          "name": "sahl:scope",
+          "value": "runtime"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "app:com.mostafa.sahlwave12",
+      "dependsOn": [
+        "sahl-runtime:1.2.0"
+      ]
+    }
+  ]
+}

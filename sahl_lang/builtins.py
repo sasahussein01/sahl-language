@@ -1534,4 +1534,9 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     # ---- موجة 1.1 أندرويد متقدم: VPN/عمل محفوظ/فوترة/نداء ثنائي ----
     from .wave11_android import make_wave11_android_builtins
     builtins.update(make_wave11_android_builtins(out))
+    # ---- موجة 1.2: لغة/مكتبة قياسية + أندرويد متقدم ----
+    from .wave12_lang import make_wave12_builtins
+    builtins.update(make_wave12_builtins())
+    from .wave12_android import make_wave12_android_builtins
+    builtins.update(make_wave12_android_builtins(out))
     return builtins

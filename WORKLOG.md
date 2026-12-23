@@ -258,3 +258,6 @@ Uniform rebuild dist 17 + release 16, audit clean 33 APKs, 1261 tests 38 suites,
 
 ## 1.1 wave (2026-12-23 evening)
 Three parallel tracks: wave11_android (VPN loopback/work queue/billing/SBRPC, 36 tests), wave11_tools (registry/designer/cache ~4x, 8 groups), wave11_lang (grid/absolute blocks/plurals/3D/physics, 29 tests). Showcase APK dist/SahlWave11.apk 261KB built. Full suite rerun in progress at integration.
+
+## 1.2 wave (2026-12-23 night)
+Three tracks: wave12_lang (53 fns money/date/validation/LRU/state machine, 23 tests), wave12_android (share/shortcuts/channels/device/intents, 14 tests), wave12_tools (health/audit/metrics/deadcode/security/a11y/i18n/size/bench, 12 tests). Integrated builtins+codegen+android_plus+cli+runtime Java. Fixed static shortcut labels to @string resources (aapt2). Showcase APK dist/SahlWave12.apk 305KB built. Emulator boot failed: no KVM on VM. Full suite rerun in progress.

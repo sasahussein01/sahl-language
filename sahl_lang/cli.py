@@ -357,6 +357,21 @@ def main(argv=None):
     p.add_argument("--app-name", default=None)
     p.add_argument("--from-json", default=None,
                    help="تصدير كود سهل من ملف تصميم JSON بدل توليد المصمم")
+    for _name, _help in [("health", "تقرير صحة مشروع ودرجة (1.2)"),
+            ("audit", "تدقيق مشروع شامل (1.2)"),
+            ("metrics", "مقاييس كود وتعقيد تقريبي (1.2)"),
+            ("deadcode", "دوال/أصناف غير مستخدمة (1.2)"),
+            ("duplicates", "كتل مكررة (1.2)"),
+            ("security", "مسح أسرار/http/تنفيذ كود (1.2)"),
+            ("a11y", "فحص إمكانية وصول ثابت (1.2)"),
+            ("i18n", "مفاتيح ترجمة ناقصة/زايدة (1.2)"),
+            ("size", "تقدير حجم APK (1.2)"),
+            ("bench", "قياسات مفسر/Python/Java مولّدة (1.2)")]:
+        p = sub.add_parser(_name, help=_help)
+        p.add_argument("target", nargs="?", default=".")
+        p.add_argument("--json", action="store_true")
+        p.add_argument("--quick", action="store_true")
+        p.add_argument("--fail-under", type=float, default=None)
     sub.add_parser("repl", help="REPL تفاعلي ببيئة ثابتة (:help / :exit)")
     sub.add_parser("lsp", help="خادم لغة LSP على stdio للمحررات")
     args = ap.parse_args(argv)
@@ -568,6 +583,18 @@ def main(argv=None):
             return _lint(args.file, strict=args.strict)
         elif args.cmd == "test":
             return _test(args.file)
+        elif args.cmd in ("health", "audit", "metrics", "deadcode",
+                          "duplicates", "security", "a11y", "i18n",
+                          "size", "bench"):
+            from .wave12_tools import cli_main as _wave12_cli
+            _argv = [args.cmd, args.target]
+            if args.json:
+                _argv.append("--json")
+            if args.quick:
+                _argv.append("--quick")
+            if args.fail_under is not None:
+                _argv += ["--fail-under", str(args.fail_under)]
+            return _wave12_cli(_argv)
     except SahlError as e:
         print("خطأ في سهل:", e, file=sys.stderr)
         return 1

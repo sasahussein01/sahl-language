@@ -13,6 +13,8 @@ from .semantic import _ConstFrame
 from .semantic import check as semantic_check
 from .wave11_lang import WAVE11_ARITY, WAVE11_CONTAINER
 from .wave11_android import WAVE11_ANDROID_ARITY
+from .wave12_lang import WAVE12_ARITY
+from .wave12_android import WAVE12_ANDROID_ARITY
 
 
 BUILTINS = {
@@ -830,6 +832,8 @@ ANDROID_ARITY = {
 
 # موجة 1.1 أندرويد متقدم (VPN/عمل محفوظ/فوترة/نداء ثنائي)
 ANDROID_ARITY.update(WAVE11_ANDROID_ARITY)
+ANDROID_ARITY.update(WAVE12_ANDROID_ARITY)
+ANDROID_ARITY.update(WAVE12_ARITY)
 
 
 # دوال محرك الألعاب 2D (wave6) بعدد قيم مضبوط — SahlGame
@@ -5957,6 +5961,8 @@ import com.sahl.runtime.SahlRT;
 import com.sahl.runtime.SahlStd;
 import com.sahl.runtime.SahlWave11Lang;
 import com.sahl.runtime.SahlWave11Android;
+import com.sahl.runtime.SahlWave12Lang;
+import com.sahl.runtime.SahlWave12Android;
 import com.sahl.runtime.SahlWeb;
 import com.sahl.runtime.SahlUI;
 
@@ -5971,6 +5977,7 @@ public class MainActivity extends Activity {{
         SahlI18n.applySaved(this);
         LinearLayout root = SahlUI.setup(this, {java_string(self.app_name)}, {theme_arg});
         SahlWave11Android.init(this);
+        SahlWave12Android.init(this);
 {chr(10).join(body_lines)}
         // رابط عميق / مشاركة واردة / زر إشعار / ويدجت (wave4):
         // بعد جسم التطبيق عشان عند_رابط/عند_مشاركة يكونوا اتسجلوا
@@ -6003,6 +6010,7 @@ public class MainActivity extends Activity {{
         super.onNewIntent(intent);
         setIntent(intent);
         SahlAndroid.handleIntent(this, intent);
+        SahlWave12Android.handleNewIntent(this, intent);
     }}
 
     @Override
@@ -6011,6 +6019,7 @@ public class MainActivity extends Activity {{
         super.onActivityResult(requestCode, resultCode, data);
         SahlAndroid.handleActivityResult(this, requestCode, resultCode, data);
         SahlWave11Android.handleActivityResult(this, requestCode, resultCode, data);
+        SahlWave12Android.handleActivityResult(this, requestCode, resultCode, data);
     }}
 
     @Override
