@@ -92,7 +92,9 @@
 | `geckoview` | `org.mozilla.geckoview:geckoview` | MPL-2.0 | ~90MB |
 
 ملاحظات سريعة: وحدات media3/CameraX/Room منفصلة — ضيف اللي
-محتاجه بس. `room-compiler` وقت بناء بس. Credential Manager غالباً
+محتاجه بس (الجسور تحت بتقول الوحدات المطلوبة بالظبط).
+`room-compiler` مش بيشتغل في سهل (مفيش annotation processing).
+Credential Manager غالباً
 محتاج خدمات جوجل على الجهاز. GeckoView محرك فايرفوكس كامل: حجم
 ضخم لكل ABI وترخيص MPL-2.0 — متضيفوش إلا لو WebView مش مكفي
 فعلاً. إحداثيات ExoPlayer القديمة
@@ -218,6 +220,58 @@ arm64 بس (منهم `libxul.so`) و`assets/omni.ja`، و`apksigner verify`
 الترخيص MPL-2.0 — راجع التزاماته قبل النشر. والمتصفح الخفيف
 الافتراضي لسه `متصفح` (WebView مدمج من غير أي زيادة حجم).
 
+## جسور AndroidX: CameraX/Media3/Room/WorkManager (wave5)
+
+أربعة جسور مولّدة (`com.sahl.deps.Sahl*`) بتُزرع بس لما الدالة
+العربية مستخدمة وتبعياتها مربوطة فعلاً؛ من غير التبعية البناء
+بيقف برسالة عربية فيها الإحداثيات المثبّتة المطلوبة. البرهان
+الكامل `examples/androidx-proof` (الأربعة في تطبيق واحد):
+
+| الدالة | المكتبة المجرّبة | التبعيات المطلوبة |
+|---|---|---|
+| `كاميرا_احترافية("خلفية")` + `التقط_صورة(ك، دالة(مسار){})` + `بدل_كاميرا` + `كشاف_كاميرا` + `اقفل_كاميرا` | CameraX 1.7.0 | `camera-core` + `camera-camera2` + `camera-lifecycle` + `camera-view` (1.7.0) + `androidx.lifecycle:lifecycle-runtime:2.6.2` + `androidx.tracing:tracing-ktx:1.3.0` |
+| `مشغل_احترافي(رابط)` + `شغل_مشغل`/`اوقف_مشغل`/`حمل_مشغل`/`قدم_مشغل`/`موضع_مشغل`/`مدة_مشغل`/`سرعة_مشغل`/`اقفل_مشغل` | Media3 1.11.2 | `media3-exoplayer` + `media3-ui` (1.11.2) |
+| `قاعدة_روم("اسم")` + `روم_احفظ`/`روم_اقرا`/`روم_امسح`/`روم_الكل`/`اقفل_روم` | Room 2.8.5 | `androidx.room:room-runtime:2.8.5` |
+| `عمل_وورك(اسم، تأخير_ثواني، عنوان، نص)` + `عمل_وورك_دوري(اسم، دقائق، عنوان، نص)` + `الغ_وورك` | WorkManager 2.12.0 | `androidx.work:work-runtime:2.12.0` |
+
+تفاصيل وحدود صريحة:
+
+- CameraX: معاينة `PreviewView` حقيقية + `ImageCapture` بيحفظ
+  JPEG في `Pictures` الخاصة بالتطبيق ويرجع المسار لدالة الرد.
+  الـActivity بتاعة سهل مش `LifecycleOwner`، فالجسر بيملك
+  `LifecycleRegistry` (عشان كده `lifecycle-runtime` مطلوبة
+  صراحة) وبيتابعه من `ActivityLifecycleCallbacks`، وبيطلب
+  صلاحية الكاميرا وبيستنى الموافقة قبل الربط. `tracing-ktx:1.3.0`
+  محاذاة لازمة: CameraX بيجيب `tracing-android:1.3.0`
+  وcamera-lifecycle/WorkManager بيجيبوا `tracing-ktx:1.2.0`
+  بنفس كلاسات `TraceKt` (تعارض capabilities بيتحل في Gradle
+  بـ`.module` اللي سهل مش بيقراه).
+- Media3: `PlayerView` بأزرار تحكم رسمية فوق `ExoPlayer`؛
+  الموضع/المدة بالثواني، والمشغل بيتحرر عند تدمير الـActivity
+  أو بـ`اقفل_مشغل`. صيغ HLS/DASH محتاجة وحدات media3 إضافية
+  تعلنها بنفسك.
+- Room: **من غير annotation processing** — مفيش DAO مولّد من
+  room-compiler. الجسر كيان مفتاح/قيمة مولّد (`@Entity`) وجدول
+  بيتنشأ يدوياً في `RoomOpenHelper.Delegate` وSQL صريح عبر
+  `RoomDatabase`/`SupportSQLiteOpenHelper` الحقيقيين (identity
+  hash وmaster table و`InvalidationTracker` من المكتبة نفسها).
+  القيم نصية، والقراءة/الكتابة على الخيط الرئيسي مسموحة
+  (`allowMainThreadQueries`) عشان واجهة سهل متزامنة.
+- WorkManager: `OneTimeWorkRequest`/`PeriodicWorkRequest`
+  حقيقيين بيعدوا موت العملية، بس التنفيذ إشعار مولّد
+  (`SahlNotifyWorker`) — كود سهل مش بيشتغل في الخلفية. الدوري
+  أقل فترة 15 دقيقة. التهيئة تلقائية من
+  `InitializationProvider` المدمج في المانيفست.
+- بناء `release` مش بيربط تبعيات Maven لسه: استخدام جسر هناك
+  بيقف برسالة واضحة بدل خطأ javac، والبناء العادي هو اللي بيربط.
+
+النتيجة المقاسة (2026-12-23): الحل الكلي 86 مكتبة / 21.98MB
+AAR/JAR، والـAPK ‏9,137,552 بايت (8.71MiB) في
+`examples/androidx-proof/build/AndroidXProof.apk` (مش في `dist`
+لأنه فوق 2MB)، 3 dex وكلاسات الجسور والمكتبات في الـdex
+ومانيفست مدمج و`apksigner verify` عدى (v2+v3). مش متثبت على
+جهاز حقيقي لسه — البرهان بناء وفحص dex/مانيفست/توقيع.
+
 ## حدود صريحة
 
 - الحل من POM بس، مش Gradle module metadata (`.module`):
@@ -228,7 +282,8 @@ arm64 بس (منهم `libxul.so`) و`assets/omni.ja`، و`apksigner verify`
   (زي Lottie+AppCompat+Kotlin) بتكبر الـAPK بجد — شوف تقرير
   الحجم اللي البناء بيطبعه و`build-report.json`.
 - مفيش annotation processing: مكتبات محتاجة codegen وقت البناء
-  (Room compiler، Hilt) مش هتشتغل بمجرد الربط.
+  (Hilt، وDAO Room المولّد) مش هتشتغل بمجرد الربط — `قاعدة_روم`
+  جسر يدوي فوق RoomDatabase، مش DAO.
 - أحجام الكتالوج تقديرات تنبيه، والتراخيص للمعروف بس — أي مكتبة
   بره الكتالوج راجع ترخيصها وحجمها من مصدرها وضيف `license`.
 - git إعلان وتثبيت بس: الجلب الفعلي يدوي أو في CI، وبعدين اربط

@@ -372,6 +372,20 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
     for perm in android_components["permissions"]:
         if perm not in permissions:
             permissions.append(perm)
+    # بناء الإصدار مش بيربط تبعيات Maven لسه: جسور AndroidX/Gecko
+    # بتقف هنا برسالة واضحة بدل خطأ javac غامض (استخدم build العادي)
+    from .androidx_bridges import BRIDGES as _ANDROIDX_BRIDGES
+    for _bridge in _ANDROIDX_BRIDGES:
+        if _bridge["marker"] in java_code:
+            raise SahlError(
+                f"«{_bridge['builtin']}» بيحتاج ربط تبعيات Maven، "
+                "وبناء release مش بيربط تبعيات لسه — ابنِ بـ"
+                "python3 sahlc.py build (التبعيات بتتربط هناك) "
+                "لحد ما release يدعمها.")
+    if "com.sahl.deps.SahlGecko." in java_code:
+        raise SahlError(
+            "«متصفح_جيكو» بيحتاج ربط تبعيات Maven، وبناء release "
+            "مش بيربط تبعيات لسه — ابنِ بـpython3 sahlc.py build.")
 
     build_base = target.project_dir or REPO_ROOT
     # مجلد عمل فريد لكل عملية: بناءان متوازيان ميدوسوش على بعض

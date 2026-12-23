@@ -86,8 +86,9 @@ CATALOG = {
         "coordinate": "androidx.media3:media3-exoplayer",
         "prefixes": ("androidx.media3:",),
         "license": "Apache-2.0", "approx_mb": 1.5,
-        "notes": "تشغيل فيديو/صوت (ExoPlayer). كل وحدة media3-* لوحدها؛ "
-                 "متضيفش الكل.",
+        "notes": "مشغل_احترافي (Media3/ExoPlayer) محتاج وحدتين: "
+                 "media3-exoplayer + media3-ui بنفس الإصدار "
+                 "(المجرّب 1.11.2). كل وحدة media3-* لوحدها؛ متضيفش الكل.",
     },
     "exoplayer": {  # اسم قديم لنفس عيلة media3
         "coordinate": "androidx.media3:media3-exoplayer",
@@ -100,21 +101,31 @@ CATALOG = {
         "coordinate": "androidx.camera:camera-camera2",
         "prefixes": ("androidx.camera:",),
         "license": "Apache-2.0", "approx_mb": 2.0,
-        "notes": "كاميرا حديثة؛ محتاجة صلاحية كاميرا وموافقة المستخدم. "
-                 "الوحدات: camera-core/camera2/lifecycle/view منفصلة.",
+        "notes": "كاميرا_احترافية (CameraX) محتاجة 6 وحدات بنفس "
+                 "الإصدار (المجرّب 1.7.0): camera-core + camera-camera2 "
+                 "+ camera-lifecycle + camera-view + "
+                 "androidx.lifecycle:lifecycle-runtime:2.6.2 + "
+                 "androidx.tracing:tracing-ktx:1.3.0 (محاذاة "
+                 "tracing)، "
+                 "وصلاحية كاميرا "
+                 "وموافقة المستخدم.",
     },
     "room": {
         "coordinate": "androidx.room:room-runtime",
         "prefixes": ("androidx.room:",),
         "license": "Apache-2.0", "approx_mb": 0.6,
-        "notes": "قاعدة بيانات SQLite؛ room-compiler بيشتغل وقت البناء "
-                 "بس (annotation processing) ومش بيتحزم في الـAPK.",
+        "notes": "قاعدة_روم: room-runtime بس (المجرّب 2.8.5). مفيش "
+                 "annotation processing في سهل، فمفيش DAO مولّد من "
+                 "room-compiler — كيان مفتاح/قيمة مولّد وSQL صريح "
+                 "فوق RoomDatabase الحقيقي.",
     },
     "workmanager": {
         "coordinate": "androidx.work:work-runtime",
         "prefixes": ("androidx.work:",),
         "license": "Apache-2.0", "approx_mb": 0.6,
-        "notes": "مهام خلفية مجدولة؛ أندرويد بيقيدها بموافقة/بطارية.",
+        "notes": "عمل_وورك: work-runtime بس (المجرّب 2.12.0). "
+                 "العمل إشعار مولّد؛ كود سهل مش بيشتغل في الخلفية. "
+                 "أندرويد بيقيدها بموافقة/بطارية، والدوري ≥15 دقيقة.",
     },
     "credentials": {
         "coordinate": "androidx.credentials:credentials",
@@ -122,6 +133,15 @@ CATALOG = {
         "license": "Apache-2.0", "approx_mb": 0.3,
         "notes": "Credential Manager (passkeys/تسجيل دخول)؛ غالباً محتاج "
                  "credentials-play-services-auth وخدمات جوجل على الجهاز.",
+    },
+    "webkit": {
+        "coordinate": "androidx.webkit:webkit",
+        "prefixes": ("androidx.webkit:",),
+        "license": "Apache-2.0", "approx_mb": 0.2,
+        "notes": "AndroidX WebKit: بيفتح ProxyController لبروكسي "
+                 "WebView (اعداد_بروكسي) وملفات تعريف WebView. "
+                 "من غيره بروكسي WebView بيتحفظ بس ومش بيتطبق، "
+                 "والدالة بترجع غلط بصراحة. البروكسي مش VPN.",
     },
     "geckoview": {
         "coordinate": "org.mozilla.geckoview:geckoview",
@@ -142,6 +162,7 @@ ALIASES = {
     "work-manager": "workmanager", "work": "workmanager",
     "credential-manager": "credentials", "credentialmanager": "credentials",
     "geckkoview": "geckoview", "gecko": "geckoview",
+    "androidx-webkit": "webkit", "web-kit": "webkit",
 }
 
 _COORD_RE = re.compile(r"^([A-Za-z0-9_.\-]+):([A-Za-z0-9_.\-]+):([^\s:]+)$")

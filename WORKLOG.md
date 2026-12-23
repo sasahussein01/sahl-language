@@ -77,3 +77,6 @@ Interpreter 2.14x fib, 2.5x loop; 5000 fuzz zero crashes; differential 270/270; 
 
 ## 02:41 wave5 started
 Browser completeness+WebExtension attempt, CameraX/Media3 bridges, AI client+WebSocket, grammar/release audit.
+
+## 03:09 wave5 AndroidX bridges done
+CameraX/Media3/Room/WorkManager bridges, proof APK 8.71MiB build-only dex verified. +9 tests.

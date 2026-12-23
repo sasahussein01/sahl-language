@@ -25,6 +25,8 @@ BUILTINS = {
     "حدث": "SahlUI.setText",
     "حقل_ادخال": None,   # handled: needs container
     "قيمة_الحقل": "SahlUI.inputValue",
+    "عين_قيمة_حقل": "SahlUI.setInputValue",
+    "set_input_value": "SahlUI.setInputValue",
     "اهتز": "SahlRT.vibrate",
     "اشعار": "SahlRT.notify",
     "معلومات_الجهاز": "SahlRT.deviceInfo",
@@ -98,20 +100,113 @@ BUILTINS = {
     # جيكو (GeckoView): جسر مولّد com.sahl.deps.SahlGecko بيُزرع بس
     # لما تبعية org.mozilla.geckoview مربوطة فعلاً (شوف project.py)
     "متصفح_جيكو": None, "geckoview": None,
+    "متصفح_جيكو_متخفي": None, "gecko_private": None,
     "افتح_في_جيكو": "com.sahl.deps.SahlGecko.load",
     "رجوع_جيكو": "com.sahl.deps.SahlGecko.back",
     "تقدم_جيكو": "com.sahl.deps.SahlGecko.forward",
     "حدث_جيكو": "com.sahl.deps.SahlGecko.reload",
+    "سطح_مكتب_جيكو": "com.sahl.deps.SahlGecko.setDesktop",
+    "ثبت_اضافة_جيكو": "com.sahl.deps.SahlGecko.installExtension",
+    "install_gecko_extension": "com.sahl.deps.SahlGecko.installExtension",
+    "اضافات_جيكو": "com.sahl.deps.SahlGecko.listExtensions",
+    "بروكسي_جيكو": "com.sahl.deps.SahlGecko.setProxy",
+    # جسور AndroidX (wave5): بتُزرع بس لما تبعياتها مربوطة فعلاً
+    # (شوف androidx_bridges.py) — من غيرها خطأ عربي واضح وقت البناء
+    "كاميرا_احترافية": None, "camerax": None,
+    "التقط_صورة": "com.sahl.deps.SahlCameraX.capture",
+    "capture_photo": "com.sahl.deps.SahlCameraX.capture",
+    "بدل_كاميرا": "com.sahl.deps.SahlCameraX.switchLens",
+    "switch_camera": "com.sahl.deps.SahlCameraX.switchLens",
+    "كشاف_كاميرا": "com.sahl.deps.SahlCameraX.torch",
+    "camera_torch": "com.sahl.deps.SahlCameraX.torch",
+    "اقفل_كاميرا": "com.sahl.deps.SahlCameraX.close",
+    "close_camera": "com.sahl.deps.SahlCameraX.close",
+    "مشغل_احترافي": None, "media3_player": None,
+    "شغل_مشغل": "com.sahl.deps.SahlMedia3.play",
+    "play_player": "com.sahl.deps.SahlMedia3.play",
+    "اوقف_مشغل": "com.sahl.deps.SahlMedia3.pause",
+    "pause_player": "com.sahl.deps.SahlMedia3.pause",
+    "حمل_مشغل": "com.sahl.deps.SahlMedia3.load",
+    "load_player": "com.sahl.deps.SahlMedia3.load",
+    "قدم_مشغل": "com.sahl.deps.SahlMedia3.seek",
+    "seek_player": "com.sahl.deps.SahlMedia3.seek",
+    "موضع_مشغل": "com.sahl.deps.SahlMedia3.position",
+    "player_position": "com.sahl.deps.SahlMedia3.position",
+    "مدة_مشغل": "com.sahl.deps.SahlMedia3.duration",
+    "player_duration": "com.sahl.deps.SahlMedia3.duration",
+    "سرعة_مشغل": "com.sahl.deps.SahlMedia3.rate",
+    "player_rate": "com.sahl.deps.SahlMedia3.rate",
+    "اقفل_مشغل": "com.sahl.deps.SahlMedia3.release",
+    "release_player": "com.sahl.deps.SahlMedia3.release",
+    "قاعدة_روم": "com.sahl.deps.SahlRoom.open",
+    "room_db": "com.sahl.deps.SahlRoom.open",
+    "روم_احفظ": "com.sahl.deps.SahlRoom.put",
+    "room_put": "com.sahl.deps.SahlRoom.put",
+    "روم_اقرا": "com.sahl.deps.SahlRoom.get",
+    "room_get": "com.sahl.deps.SahlRoom.get",
+    "روم_امسح": "com.sahl.deps.SahlRoom.remove",
+    "room_remove": "com.sahl.deps.SahlRoom.remove",
+    "روم_الكل": "com.sahl.deps.SahlRoom.all",
+    "room_all": "com.sahl.deps.SahlRoom.all",
+    "اقفل_روم": "com.sahl.deps.SahlRoom.close",
+    "close_room": "com.sahl.deps.SahlRoom.close",
+    "عمل_وورك": "com.sahl.deps.SahlWork.enqueue",
+    "enqueue_work": "com.sahl.deps.SahlWork.enqueue",
+    "عمل_وورك_دوري": "com.sahl.deps.SahlWork.periodic",
+    "periodic_workmanager": "com.sahl.deps.SahlWork.periodic",
+    "الغ_وورك": "com.sahl.deps.SahlWork.cancel",
+    "cancel_workmanager": "com.sahl.deps.SahlWork.cancel",
     "افتح_في_المتصفح": "SahlWeb.load", "web_load": "SahlWeb.load",
     "رجوع_متصفح": "SahlWeb.back", "تقدم_متصفح": "SahlWeb.forward",
     "حدث_المتصفح": "SahlWeb.reload", "اوقف_المتصفح": "SahlWeb.stop",
     "رابط_الحالي": "SahlWeb.currentUrl", "عنوان_الصفحة": "SahlWeb.currentTitle",
-    "تبويب_جديد": "SahlWeb.newTab", "اقفل_تبويب": "SahlWeb.closeTab",
+    "تبويب_جديد": "SahlWeb.newTab", "new_tab": "SahlWeb.newTab",
+    "تبويب_متخفي": "SahlWeb.newIncognitoTab",
+    "incognito_tab": "SahlWeb.newIncognitoTab",
+    "هل_متخفي": "SahlWeb.isIncognito",
+    "اقفل_المتخفي": "SahlWeb.closeIncognito",
+    "close_incognito": "SahlWeb.closeIncognito",
+    "اقفل_تبويب": "SahlWeb.closeTab",
     "بدل_تبويب": "SahlWeb.switchTab", "عدد_التبويبات": "SahlWeb.tabCount",
+    "مجموعة_تبويب": "SahlWeb.setTabGroup", "tab_group": "SahlWeb.setTabGroup",
+    "انقل_تبويب_لمجموعة": "SahlWeb.moveTabToGroup",
+    "مجموعة_التبويب_الحالي": "SahlWeb.currentTabGroup",
+    "مجموعات_التبويبات": "SahlWeb.tabGroups",
+    "tab_groups": "SahlWeb.tabGroups",
+    "اقفل_مجموعة": "SahlWeb.closeGroup",
+    "close_tab_group": "SahlWeb.closeGroup",
     "سجل_المتصفح": "SahlWeb.history", "امسح_السجل": "SahlWeb.clearHistory",
+    "ابحث_في_السجل": "SahlWeb.searchHistory",
+    "search_history": "SahlWeb.searchHistory",
     "ضيف_مفضلة": "SahlWeb.addBookmark", "المفضلة": "SahlWeb.bookmarks",
-    "نزل_رابط": "SahlWeb.downloadUrl", "اعداد_متصفح": "SahlWeb.setting",
-    "ابحث_في_الصفحة": "SahlWeb.findInPage", "امسح_بيانات_المتصفح": "SahlWeb.clearData",
+    "ضيف_مفضلة_في_مجلد": "SahlWeb.addBookmarkToFolder",
+    "مجلدات_المفضلة": "SahlWeb.bookmarkFolders",
+    "bookmark_folders": "SahlWeb.bookmarkFolders",
+    "مفضلة_مجلد": "SahlWeb.bookmarksInFolder",
+    "bookmarks_in_folder": "SahlWeb.bookmarksInFolder",
+    "امسح_مجلد_مفضلة": "SahlWeb.clearBookmarkFolder",
+    "نزل_رابط": "SahlWeb.downloadUrl",
+    "download_url": "SahlWeb.downloadUrl",
+    "التنزيلات": "SahlWeb.downloads", "downloads": "SahlWeb.downloads",
+    "امسح_التنزيلات": "SahlWeb.clearDownloads",
+    "افتح_التنزيلات": "SahlWeb.openDownloads",
+    "open_downloads": "SahlWeb.openDownloads",
+    "اعداد_متصفح": "SahlWeb.setting",
+    "وضع_سطح_المكتب": "SahlWeb.setDesktop",
+    "desktop_mode": "SahlWeb.setDesktop",
+    "هل_سطح_مكتب": "SahlWeb.isDesktop",
+    "ابحث_في_الصفحة": "SahlWeb.findInPage",
+    "التالي_في_الصفحة": "SahlWeb.findNextForward",
+    "السابق_في_الصفحة": "SahlWeb.findNextBack",
+    "اقفل_بحث_الصفحة": "SahlWeb.closeFind",
+    "اعداد_بروكسي": "SahlWeb.setProxy", "set_proxy": "SahlWeb.setProxy",
+    "امسح_بروكسي": "SahlWeb.clearProxy", "البروكسي": "SahlWeb.proxy",
+    "هل_متصل": "SahlWeb.isOnline", "متصل_بالشبكة": "SahlWeb.isOnline",
+    "is_online": "SahlWeb.isOnline",
+    "في_بي_ان_شغال": "SahlWeb.vpnActive", "vpn_active": "SahlWeb.vpnActive",
+    "لعبة_اوفلاين": "SahlWeb.offlineGame",
+    "offline_game": "SahlWeb.offlineGame",
+    "امسح_بيانات_المتصفح": "SahlWeb.clearData",
     "عند_تحميل_صفحة": "SahlWeb.onPage",
     "اضافة_متصفح": "SahlWeb.addExtension",
     "بدل_اضافة": "SahlWeb.toggleExtension", "اضافات_المتصفح": "SahlWeb.extensions",
@@ -267,6 +362,21 @@ STD_ARITY = {
     "احفظ_آمن": (2, 2, "SahlSecure.save"), "secure_save": (2, 2, "SahlSecure.save"),
     "اقرا_آمن": (1, 2, "SahlSecure.load"), "secure_load": (1, 2, "SahlSecure.load"),
     "امسح_آمن": (1, 1, "SahlSecure.remove"), "secure_remove": (1, 1, "SahlSecure.remove"),
+    # ذكاء اصطناعي + مقبس ويب (wave5) — SahlAI
+    "اعداد_ذكاء": (0, 1, "SahlAI.aiConfig"), "ai_config": (0, 1, "SahlAI.aiConfig"),
+    "محادثة_ذكاء": (1, 2, "SahlAI.aiChat"), "ai_chat": (1, 2, "SahlAI.aiChat"),
+    "محادثة_ذكاء_متدفقة": (2, 3, "SahlAI.aiChatStream"),
+    "ai_chat_stream": (2, 3, "SahlAI.aiChatStream"),
+    "هل_ذكاء_جاهز": (0, 1, "SahlAI.aiReady"), "ai_ready": (0, 1, "SahlAI.aiReady"),
+    "مقبس_ويب": (1, 3, "SahlAI.websocket"), "websocket": (1, 3, "SahlAI.websocket"),
+    "ابعت_مقبس": (2, 2, "SahlAI.websocketSend"),
+    "websocket_send": (2, 2, "SahlAI.websocketSend"),
+    "استقبل_مقبس": (1, 2, "SahlAI.websocketReceive"),
+    "websocket_receive": (1, 2, "SahlAI.websocketReceive"),
+    "اقفل_مقبس": (1, 1, "SahlAI.websocketClose"),
+    "websocket_close": (1, 1, "SahlAI.websocketClose"),
+    "حالة_مقبس": (1, 1, "SahlAI.websocketStatus"),
+    "websocket_status": (1, 1, "SahlAI.websocketStatus"),
 }
 
 # دوال أندرويد متقدمة (wave4) بعدد قيم مضبوط — SahlAndroid
@@ -323,6 +433,8 @@ PERMISSION_MAP = {
     "إشعارات": "android.permission.POST_NOTIFICATIONS",
     "notifications": "android.permission.POST_NOTIFICATIONS",
     "انترنت": "android.permission.INTERNET", "internet": "android.permission.INTERNET",
+    "حالة_شبكة": "android.permission.ACCESS_NETWORK_STATE",
+    "network_state": "android.permission.ACCESS_NETWORK_STATE",
     "كاميرا": "android.permission.CAMERA", "camera": "android.permission.CAMERA",
     "موقع": "android.permission.ACCESS_FINE_LOCATION", "location": "android.permission.ACCESS_FINE_LOCATION",
     "ميكروفون": "android.permission.RECORD_AUDIO", "microphone": "android.permission.RECORD_AUDIO",
@@ -1352,6 +1464,8 @@ class Codegen:
                     return f"SahlUI.textView({container}, {arg_str or chr(34) + chr(34)})"
                 if name == "حقل_ادخال":
                     return f"SahlUI.input({container}, {arg_str or chr(34) + chr(34)})"
+                if name in ("حقل_سري", "secret_input"):
+                    return f"SahlUI.secretInput({container}, {arg_str or chr(34) + chr(34)})"
                 if name == "شريط_تقدم":
                     return f"SahlUI.progress({container}, {arg_str or '0L'})"
                 if name == "مفتاح":
@@ -1382,6 +1496,15 @@ class Codegen:
                     return f"SahlWeb.browser({container}, {arg_str or chr(34) + chr(34)})"
                 if name in ("متصفح_جيكو", "geckoview"):
                     return (f"com.sahl.deps.SahlGecko.browser({container}, "
+                            f"{arg_str or chr(34) + chr(34)})")
+                if name in ("متصفح_جيكو_متخفي", "gecko_private"):
+                    return (f"com.sahl.deps.SahlGecko.browserPrivate("
+                            f"{container}, {arg_str or chr(34) + chr(34)})")
+                if name in ("كاميرا_احترافية", "camerax"):
+                    return (f"com.sahl.deps.SahlCameraX.camera({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                if name in ("مشغل_احترافي", "media3_player"):
+                    return (f"com.sahl.deps.SahlMedia3.player({container}, "
                             f"{arg_str or chr(34) + chr(34)})")
                 if name in ("فيديو", "video"):
                     return f"SahlMedia.video({container}, {arg_str})"
@@ -4311,18 +4434,47 @@ __SUBTYPE_CASES__
                 break
         self._register_classes(ast)
         _web_names = {"متصفح", "عارض_ويب", "webview", "browser",
-                      "متصفح_جيكو", "geckoview", "خريطة", "map",
+                      "متصفح_جيكو", "geckoview", "متصفح_جيكو_متخفي",
+                      "gecko_private", "هل_متصل", "متصل_بالشبكة",
+                      "is_online", "في_بي_ان_شغال", "vpn_active",
+                      "خريطة", "map",
                       "اجلب_رابط", "fetch", "طقس", "weather", "فيديو", "video",
                       "شغل_صوت", "نزل_رابط",
                       # مكتبة شبكة 1.0
                       "طلب_ويب", "http_request", "اجلب_جيسون", "http_get_json",
-                      "ارسل_جيسون", "http_post_json"}
+                      "ارسل_جيسون", "http_post_json",
+                      # ذكاء اصطناعي + مقبس ويب (wave5)
+                      "محادثة_ذكاء", "ai_chat", "محادثة_ذكاء_متدفقة",
+                      "ai_chat_stream", "مقبس_ويب", "websocket",
+                      # مشغل_احترافي (Media3) بيبث من الشبكة غالباً
+                      "مشغل_احترافي", "media3_player", "حمل_مشغل",
+                      "load_player"}
+        # صلاحيات جسور AndroidX من الاستخدام الفعلي
+        _bridge_perms = {
+            "كاميرا_احترافية": "android.permission.CAMERA",
+            "camerax": "android.permission.CAMERA",
+            "عمل_وورك": "android.permission.POST_NOTIFICATIONS",
+            "enqueue_work": "android.permission.POST_NOTIFICATIONS",
+            "عمل_وورك_دوري": "android.permission.POST_NOTIFICATIONS",
+            "periodic_workmanager":
+                "android.permission.POST_NOTIFICATIONS",
+        }
         for _st in walk_stmts(ast):
             for _x in stmt_exprs(_st):
                 for _e in walk_exprs(_x):
                     if _e[0] == "call" and _e[1][0] == "var" and _e[1][1] in _web_names:
                         if "android.permission.INTERNET" not in self.permissions:
                             self.permissions.append("android.permission.INTERNET")
+                        # كشف الشبكة/الأوفلاين/VPN في المتصفح
+                        if "android.permission.ACCESS_NETWORK_STATE" \
+                                not in self.permissions:
+                            self.permissions.append(
+                                "android.permission.ACCESS_NETWORK_STATE")
+                    if _e[0] == "call" and _e[1][0] == "var" \
+                            and _e[1][1] in _bridge_perms:
+                        _perm = _bridge_perms[_e[1][1]]
+                        if _perm not in self.permissions:
+                            self.permissions.append(_perm)
         # صلاحيات مكونات أندرويد المتقدمة (wave4) من الاستخدام الفعلي
         from .android_plus import scan_program as _scan_android
         _android_scan = _scan_android(ast)
@@ -4422,6 +4574,7 @@ __SUBTYPE_CASES__
 import android.app.Activity;
 import android.os.Bundle;
 import android.widget.LinearLayout;
+import com.sahl.runtime.SahlAI;
 import com.sahl.runtime.SahlAndroid;
 import com.sahl.runtime.SahlChat;
 import com.sahl.runtime.SahlDesign;

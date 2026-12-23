@@ -493,9 +493,10 @@ class Interpreter:
         self._ui_regions = []     # مناطق تفاعلية حية
         self._ui_tracking = []    # مناطق بتتبني دلوقتي (اعتماديات)
         self._dark_mode = False
-        for name, fn in make_builtins(self.out, self._after, self._background).items():
+        for name, fn in make_builtins(self.out, self._after, self._background,
+                      call_value=self._call_value).items():
             self.globals.set(name, ("builtin", fn))
-        self.modules = make_modules()
+        self.modules = make_modules(call_value=self._call_value)
         self.type_aliases = {}  # اسم_نوع -> نوع
         self.classes = {}       # اسم -> SahlClass (لفحص الأنواع)
         self.extensions = []    # دوال امتداد SahlFunction (receiver_type)
