@@ -116,15 +116,23 @@ def _restore(code, strings):
 
 # ---------------- المنسق ----------------
 
+_PROTECTED_OPS = (("...", "\x00E"), ("..<", "\x00X"), ("..", "\x00R"),
+                  ("?.", "\x00S"), ("?:", "\x00L"))
+
+
 def _space_code(code):
     code = re.sub(r"[ \t]+", " ", code).strip()
     if not code:
         return code
+    # عوامل متعددة الحروف محمية من قواعد النقطة/النقطتين (موجة 17):
+    # انتشار ...ق، مدى 1..5 و1..<5، نداء آمن س?.طول، إلفيس س ?: بديل
+    for op, mark in _PROTECTED_OPS:
+        code = code.replace(op, mark)
     # مسافة بين كلمة ونص ملزوقين: زر"نص" -> زر "نص" (والعكس)
     code = re.sub(r"(?<=[\w])(?=__SAHLSTR\d+__)", " ", code)
     code = re.sub(r"(__SAHLSTR\d+__)(?=[^\W\d])", r"\1 ", code)
-    # عوامل مقارنة/تعيين/قسمة صحيحة: دايماً مسافات حولها
-    code = re.sub(r"\s*(==|!=|<=|>=|<<=|>>=|//=|\*\*=|\+=|-=|\*=|/=|%=|&=|\|=|\^=|<<|>>|//|=)\s*",
+    # عوامل مقارنة/تعيين/قسمة صحيحة/قوة: دايماً مسافات حولها
+    code = re.sub(r"\s*(==|!=|<=|>=|<<=|>>=|//=|\*\*=|\*\*|\+=|-=|\*=|/=|%=|&=|\|=|\^=|<<|>>|//|=)\s*",
                   r" \1 ", code)
     # بتات ثنائية بمسافات (مش && و|| واتحاد الأنواع في سياق نوع:
     # المسافة حول | في النوع مقبولة نحوياً والمنسق ثابت الناتج)
@@ -139,12 +147,26 @@ def _space_code(code):
                   r"\1 \2", code)
     # فواصل (عربي/إنجليزي كما هي) ونقطتين ونقطة
     code = re.sub(r"\s*([,،])\s*", r"\1 ", code)
-    code = re.sub(r"\s*:\s*", ": ", code)
-    code = re.sub(r"\s*\.\s*", ".", code)
+    # شرطي ثلاثي: شرط ? أ : ب (النقطتين بمسافات)؛ غير كده قاموس/نوع
+    # «مفتاح: قيمة» وشريحة «ق[1:3]» من غير مسافة قبل النقطتين
+    if "?" in code:
+        code = re.sub(r"\s*\?\s*", " ? ", code)
+        code = re.sub(r"\s*:\s*", " : ", code)
+    else:
+        code = re.sub(r"\s*:\s*", ": ", code)
+        code = re.sub(r"(\[\s*[\w\x00][^:\]]*?):\s+", r"\1:", code)
+    code = re.sub(r"(?<=[\w\)\]])\s*\.\s*(?=[^\W\d])", ".", code)
     # أقواس الاستدعاء/القوائم من غير مسافات داخلية (الأقواس المعقوفة لا)
     code = re.sub(r"([\(\[])\s+", r"\1", code)
     code = re.sub(r"\s+([\)\]])", r"\1", code)
     code = re.sub(r",\s*([\)\]])", r",\1", code)
+    # استرجاع العوامل المحمية بمسافاتها القانونية
+    code = re.sub(r"\s*\x00R\s*", "..", code)
+    code = re.sub(r"\s*\x00X\s*", "..<", code)
+    code = re.sub(r"\s*\x00S\s*", "?.", code)
+    code = re.sub(r"\s*\x00L\s*", " ?: ", code)
+    code = re.sub(r"\x00E\s+", "...", code)
+    code = code.replace("\x00E", "...")
     code = re.sub(r"[ ]{2,}", " ", code)
     return code.strip()
 
@@ -279,7 +301,122 @@ def lint_source(source, filename=None):
                           whole)) <= 1:
             add("S012", lineno, "warning",
                 f"متغير «{name}» معلن ومش مستخدم في الملف ده")
+    _lint_wave17(source, add)
     return sorted(issues, key=lambda i: (i.line, i.code))
+
+
+_BUILTIN_NAME_CACHE = None
+
+
+def _builtin_name_set():
+    global _BUILTIN_NAME_CACHE
+    if _BUILTIN_NAME_CACHE is None:
+        try:
+            _BUILTIN_NAME_CACHE = set(builtin_names())
+        except Exception:
+            _BUILTIN_NAME_CACHE = set()
+    return _BUILTIN_NAME_CACHE
+
+
+def _lint_wave17(source, add):
+    """قواعد موجة 17 (S016..S022) من AST + تكرار بنفس المسافة البادئة."""
+    # S016: إعلان مكرر بنفس الاسم ونفس مستوى الإزاحة (تظليل أعمق مشروع)
+    seen_decl = {}
+    decl_re = re.compile(
+        r"^(\s*)(?:متغير|ثابت|let|var|const|دالة|fun|صنف|class)\s+"
+        r"([^\s=:(،,]+)")
+    for lineno, raw in enumerate(source.split("\n"), 1):
+        m = decl_re.match(raw)
+        if not m:
+            continue
+        key = (len(m.group(1).expandtabs(4)), m.group(2))
+        if key in seen_decl:
+            add("S016", lineno, "warning",
+                f"إعلان مكرر لـ«{m.group(2)}» في نفس المستوى "
+                f"(الأول في سطر {seen_decl[key]}) — الثاني بيغطي الأول")
+        else:
+            seen_decl[key] = lineno
+    try:
+        from .lexer import tokenize
+        from .parser import Parser
+        stmts = Parser(tokenize(source)).parse()
+    except Exception:
+        return                      # خطأ تحليل: التشخيص الأساسي كفاية
+
+    def var_names(node, out):
+        if isinstance(node, tuple):
+            if len(node) >= 2 and node[0] == "var" and \
+                    isinstance(node[1], str):
+                out.add(node[1])
+            for part in node[1:]:
+                var_names(part, out)
+        elif isinstance(node, list):
+            for part in node:
+                var_names(part, out)
+        elif isinstance(node, dict):
+            for part in node.values():
+                var_names(part, out)
+
+    def line_of(node, fallback=1):
+        for part in reversed(node):
+            if isinstance(part, int):
+                return part
+        return fallback
+
+    def visit(node):
+        if isinstance(node, list):
+            # S018: جمل بعد رجع/ارمي/اقطع/كمل في نفس الكتلة
+            dead = None
+            for stmt in node:
+                if not isinstance(stmt, tuple) or not stmt:
+                    continue
+                if dead is not None:
+                    add("S018", line_of(stmt), "warning",
+                        f"كود مش هيتوصل له أبداً (بعد «{dead}» في نفس الكتلة)")
+                    dead = None         # تحذير واحد لكل مقطع ميت
+                if stmt[0] in ("return", "throw", "break", "continue"):
+                    dead = {"return": "رجع", "throw": "ارمي",
+                            "break": "اقطع", "continue": "كمل"}[stmt[0]]
+                visit(stmt)
+            return
+        if not isinstance(node, tuple) or not node:
+            if isinstance(node, dict):
+                for part in node.values():
+                    visit(part)
+            return
+        kind = node[0]
+        if kind == "fun" and len(node) >= 4:
+            params, body = node[2] or [], node[3] or []
+            used = set()
+            var_names(body, used)
+            for param in params:        # S017 معامل غير مستخدم
+                if isinstance(param, str) and not param.startswith("_") \
+                        and param not in used:
+                    add("S017", line_of(node), "info",
+                        f"معامل «{param}» في دالة «{node[1]}» مش مستخدم "
+                        "— سمّيه _" + param + " لو مقصود")
+            if not body:                # S021 دالة فاضية
+                add("S021", line_of(node), "info",
+                    f"دالة «{node[1]}» فاضية — جسمها لسه ما اتكتبش؟")
+        if kind in ("if", "while") and len(node) >= 2 and \
+                isinstance(node[1], tuple) and node[1][:1] == ("bool",):
+            add("S019", line_of(node), "warning",   # شرط ثابت
+                "شرط ثابت دايماً " + ("صح" if node[1][1] else "غلط") +
+                " — الفرع التاني مش هيتنفذ أبداً")
+        if kind == "bin" and len(node) >= 4 and node[1] in ("/", "%", "//") \
+                and isinstance(node[3], tuple) and node[3][:1] == ("num",) \
+                and node[3][1] == 0:
+            add("S020", line_of(node), "error",     # قسمة على صفر حرفي
+                "قسمة على صفر حرفية — هتقع وقت التشغيل أكيد")
+        if kind == "let" and len(node) >= 2 and isinstance(node[1], str):
+            if node[1] in _builtin_name_set():
+                add("S022", line_of(node), "warning",
+                    f"«{node[1]}» اسم دالة مدمجة — الإعلان ده بيغطيها "
+                    "في الملف كله")
+        for part in node[1:]:
+            visit(part)
+
+    visit(stmts)
 
 
 def lint_file(path):
@@ -296,11 +433,118 @@ def lint_file(path):
     return sorted(issues, key=lambda i: (i.line, i.code))
 
 
-def lint_target(target):
+def lint_target(target, config=None):
+    """تدقيق ملف/مشروع مع إعدادات sahl.json الاختيارية (موجة 17)::
+
+        "lint": {"disable": ["S015"], "max_line": 100}
+
+    disable بتشيل أكواد بعينها، وmax_line بتغير حد S004. إعدادات
+    غلط بتتجاهل بصمت (التدقيق مايقعش بسبب إعداد) ما عدا disable
+    غير القائمة.
+    """
+    if config is None and os.path.isdir(target):
+        config = _load_lint_config(target)
+    config = config or {}
+    disabled = {str(c).upper() for c in config.get("disable") or []} \
+        if isinstance(config.get("disable"), (list, tuple)) else set()
     issues = []
     for path in iter_sahl_files(target):
         issues.extend(lint_file(path))
+    if disabled:
+        issues = [i for i in issues if i.code not in disabled]
+    max_line = config.get("max_line")
+    if isinstance(max_line, (int, float)) and max_line > 0:
+        kept = []
+        for issue in issues:
+            if issue.code == "S004":
+                m = re.search(r"\((\d+) حرف\)", issue.message)
+                if m and int(m.group(1)) <= max_line:
+                    continue
+            kept.append(issue)
+        issues = kept
     return issues
+
+
+def _load_lint_config(project_dir):
+    import json
+    path = os.path.join(project_dir, "sahl.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            config = json.load(f)
+        lint = config.get("lint") if isinstance(config, dict) else None
+        return lint if isinstance(lint, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def fix_source(source):
+    """إصلاحات lint الآمنة بس (موجة 17): مسافات آخر السطر، Tab في
+    الإزاحة، أكتر من سطرين فاضيين، وسطر جديد في الآخر.
+
+    أسطر جوه نص متعدد الأسطر مبتتلمسش حرفياً. يرجع (نص، [أكواد اتصلحت]).
+    """
+    fixed = set()
+    out, in_string, blanks = [], None, 0
+    for raw in source.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        if in_string:
+            out.append(raw)
+            _c, _cm, _s, in_string = _split_line(raw, in_string)
+            blanks = 0
+            continue
+        line = raw
+        if not line.strip():
+            blanks += 1
+            if blanks > 2:
+                fixed.add("S006")
+                continue
+            out.append("")
+            continue
+        blanks = 0
+        indent = line[:len(line) - len(line.lstrip())]
+        if "\t" in indent:
+            fixed.add("S003")
+            line = indent.expandtabs(4) + line[len(indent):]
+        if line != line.rstrip():
+            fixed.add("S002")
+            line = line.rstrip()
+        out.append(line)
+        _c, _cm, _s, in_string = _split_line(line)
+    while out and out[-1] == "":
+        out.pop()
+    text = "\n".join(out) + "\n" if out else ""
+    if source and not source.endswith("\n") and text:
+        fixed.add("S005")
+    return text, sorted(fixed)
+
+
+def fix_target(target):
+    """يصلح ملفات الهدف في مكانها؛ يرجع [{file, codes}] للي اتغير بس."""
+    results = []
+    for path in iter_sahl_files(target):
+        with open(path, encoding="utf-8") as f:
+            source = f.read()
+        text, codes = fix_source(source)
+        if text != source:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            results.append({"file": path, "codes": codes})
+    return results
+
+
+def format_diff(target):
+    """فرق موحد (unified diff) للي fmt هيغيره، من غير كتابة."""
+    import difflib
+    chunks = []
+    for path in iter_sahl_files(target):
+        with open(path, encoding="utf-8") as f:
+            source = f.read()
+        formatted = format_source(source)
+        if formatted != source:
+            chunks.extend(difflib.unified_diff(
+                source.splitlines(keepends=True),
+                formatted.splitlines(keepends=True),
+                fromfile=path, tofile=path + " (منسق)"))
+    return "".join(chunks)
 
 
 # ---------------- اختبارات المشروع ----------------

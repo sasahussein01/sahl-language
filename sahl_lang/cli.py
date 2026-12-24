@@ -60,10 +60,24 @@ _EPILOG = """أمثلة:
   python3 sahlc.py agent pipeline myapp -o app.apk --screenshot build/screen.png --json  # بناء+تثبيت+لقطة adb
   python3 sahlc.py screenshot -o build/screen.png --json       # لقطة محاكي/جهاز عبر adb
   python3 sahlc.py agent tools --json                          # مانيفست أدوات الوكلاء
+  python3 sahlc.py check myapp --json    # فحص/doctor/fmt/lint/test/tree/deps كلها --json
+  python3 sahlc.py doctor myapp --fix    # إنشاء الناقص من الشجرة (من غير لمس الموجود)
+  python3 sahlc.py fmt myapp --diff      # فرق التنسيق من غير كتابة
+  python3 sahlc.py lint myapp --fix      # إصلاحات lint الآمنة بس
+  python3 sahlc.py cache status myapp --json  # كاش البناء: status/prune/clean
+  python3 sahlc.py registry info maps-lib --index registry.json --json
+  python3 sahlc.py registry outdated myapp --index registry.json --json
+  python3 sahlc.py registry add maps-lib@^1.2 myapp --index registry.json --json
 إعدادات المشروع في sahl.json: name/package/entry/version/permissions/theme
 (theme: sage|night|sand|ocean أو قاموس ألوان) و hot_reload
 ({"enabled": true, "watch": ["src"], "debounce_ms": 300}) و dependencies
 (Maven مثبّت/محلي/git — شوف docs/dependencies.md)."""
+
+
+def _emit_json(report):
+    import json
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0 if report.get("ok", True) else 1
 
 
 def _tree(path):
@@ -278,6 +292,7 @@ def main(argv=None):
     p.add_argument("file")
     p.add_argument("--incremental", action="store_true",
                    help="تخطي الفحص لو بصمات المصادر ثابتة (كاش تزايدي)")
+    p.add_argument("--json", action="store_true", help="مخرجات JSON للوكلاء")
     p = sub.add_parser("preview", help="كتابة build/preview.json للمعاينة الحية")
     p.add_argument("file")
     p.add_argument("-o", "--out", default=None)
@@ -286,6 +301,7 @@ def main(argv=None):
     p.add_argument("-o", "--out", default=None)
     p = sub.add_parser("tree", help="عرض هيكل المشروع وعدّاداته")
     p.add_argument("file")
+    p.add_argument("--json", action="store_true", help="مخرجات JSON للوكلاء")
     p = sub.add_parser("build", help="بناء APK حقيقي من ملف أو مشروع")
     p.add_argument("file")
     p.add_argument("-o", "--out", default="app.apk")
@@ -309,6 +325,9 @@ def main(argv=None):
     p.add_argument("--aab-out", default=None)
     p = sub.add_parser("doctor", help="فحص شجرة المشروع الكاملة (مش ملف واحد)")
     p.add_argument("file")
+    p.add_argument("--fix", action="store_true",
+                   help="إنشاء الناقص من الشجرة القياسية (من غير لمس الموجود)")
+    p.add_argument("--json", action="store_true", help="مخرجات JSON للوكلاء")
     p = sub.add_parser("all", help="doctor + check + build بأمر واحد")
     p.add_argument("file")
     p.add_argument("-o", "--out", default="app.apk")
@@ -335,6 +354,7 @@ def main(argv=None):
     p.add_argument("--fetch", action="store_true",
                    help="تنزيل التبعيات (+المتعدية) من google()/mavenCentral() "
                         "للكاش وكتابة بصماتها في sahl.lock.json")
+    p.add_argument("--json", action="store_true", help="مخرجات JSON للوكلاء")
     p = sub.add_parser("lock", help="كتابة sahl.lock.json من التبعيات")
     p.add_argument("file")
     p = sub.add_parser("sbom", help="توليد SBOM بصيغة CycloneDX من التبعيات والقفل")
@@ -345,12 +365,19 @@ def main(argv=None):
     p.add_argument("file")
     p.add_argument("--check", action="store_true",
                    help="فحص بس: يفشل لو فيه ملف محتاج تنسيق")
+    p.add_argument("--diff", action="store_true",
+                   help="عرض فرق التنسيق من غير كتابة (يفشل لو فيه فرق)")
+    p.add_argument("--json", action="store_true", help="مخرجات JSON للوكلاء")
     p = sub.add_parser("lint", help="تدقيق أسلوبي لملفات .sahl")
     p.add_argument("file")
     p.add_argument("--strict", action="store_true",
                    help="التحذيرات تفشل الأمر كمان")
+    p.add_argument("--fix", action="store_true",
+                   help="إصلاحات آمنة بس (مسافات/Tab/أسطر فاضية/سطر أخير)")
+    p.add_argument("--json", action="store_true", help="مخرجات JSON للوكلاء")
     p = sub.add_parser("test", help="تشغيل tests/*.sahl بالمفسر")
     p.add_argument("file", nargs="?", default=".")
+    p.add_argument("--json", action="store_true", help="مخرجات JSON للوكلاء")
     p = sub.add_parser("debug", help="مصحح تفاعلي بنقاط توقف بالسطر (المفسر)")
     p.add_argument("file")
     p.add_argument("--break", dest="breakpoints", action="append",
@@ -381,7 +408,9 @@ def main(argv=None):
     reg = p.add_subparsers(dest="registry_cmd", required=True)
     for _name, _help in (("list", "عرض حزم الفهرس"),
                          ("search", "بحث في الفهرس"),
-                         ("add", "تنزيل حزمة والتحقق من sha256 وتثبيتها")):
+                         ("info", "كل إصدارات حزمة وتبعياتها"),
+                         ("outdated", "حزم المشروع القديمة مقابل السجل"),
+                         ("add", "تنزيل حزمة وتبعياتها والتحقق من sha256 وتثبيتها")):
         rp = reg.add_parser(_name, help=_help)
         rp.add_argument("--index", default=None,
                         help="ملف فهرس JSON أو رابط HTTPS "
@@ -395,16 +424,35 @@ def main(argv=None):
         elif _name == "search":
             rp.add_argument("query")
             rp.add_argument("--json", action="store_true")
-        else:
+        elif _name == "info":
             rp.add_argument("name")
+            rp.add_argument("--json", action="store_true")
+        elif _name == "outdated":
             rp.add_argument("project", nargs="?", default=".")
-            rp.add_argument("--version", default=None)
+            rp.add_argument("--json", action="store_true")
+        else:
+            rp.add_argument("name", help="اسم الحزمة أو name@^1.2 بقيد إصدار")
+            rp.add_argument("project", nargs="?", default=".")
+            rp.add_argument("--version", default=None,
+                            help="إصدار دقيق أو قيد (^1.2، ~1.2، >=1.0 <2.0، 1.x)")
+            rp.add_argument("--json", action="store_true")
     p = sub.add_parser("designer",
                        help="مصمم واجهة بصري: HTML مستقل سحب/إفلات يصدّر كود سهل")
     p.add_argument("-o", "--out", default=None)
     p.add_argument("--app-name", default=None)
     p.add_argument("--from-json", default=None,
                    help="تصدير كود سهل من ملف تصميم JSON بدل توليد المصمم")
+    p.add_argument("--json", action="store_true", help="مخرجات JSON للوكلاء")
+    p = sub.add_parser("cache", help="كاش البناء التزايدي: status/prune/clean")
+    cache_sub = p.add_subparsers(dest="cache_cmd", required=True)
+    for _name, _help in (("status", "حالة الكاش وخطواته"),
+                         ("prune", "شيل تسجيلات قديمة أو مخرجاتها اختفت"),
+                         ("clean", "مسح كل تسجيلات الكاش")):
+        cp = cache_sub.add_parser(_name, help=_help)
+        cp.add_argument("file", nargs="?", default=".")
+        cp.add_argument("--max-age-days", type=float, default=None,
+                        help="لـprune: أقصى عمر للتسجيل بالأيام")
+        cp.add_argument("--json", action="store_true")
     for _name, _help in [("health", "تقرير صحة مشروع ودرجة (1.2)"),
             ("audit", "تدقيق مشروع شامل (1.2)"),
             ("metrics", "مقاييس كود وتعقيد تقريبي (1.2)"),
@@ -509,15 +557,33 @@ def main(argv=None):
             return serve()
         elif args.cmd == "check":
             cache = None
+            plan = None
             if args.incremental:
                 from .cache import BuildCache, format_plan
                 cache = BuildCache(args.file)
                 plan = cache.plan("check")
-                print(format_plan("check", plan))
+                if not args.json:
+                    print(format_plan("check", plan))
                 if plan["fresh"]:
+                    if args.json:
+                        return _emit_json({"ok": True, "command": "check",
+                                           "target": args.file,
+                                           "cached": True, "plan": plan,
+                                           "errors": []})
                     print("سليم (من الكاش): المصادر ثابتة من آخر فحص ناجح")
                     return 0
             _target, program, errors = check_target(args.file)
+            if args.json:
+                if not errors and cache is not None:
+                    cache.record("check")
+                return _emit_json({
+                    "ok": not errors, "command": "check",
+                    "target": args.file, "files": len(program.files),
+                    "cached": False, "plan": plan,
+                    "errors": [{"file": getattr(e, "filename", None),
+                                "line": getattr(e, "line", None),
+                                "message": getattr(e, "msg", str(e))}
+                               for e in errors]})
             if errors:
                 for e in errors:
                     print("خطأ دلالي:", e, file=sys.stderr)
@@ -545,9 +611,53 @@ def main(argv=None):
                 f.write(gallery_source())
             print(f"معرض المكونات: {out}")
         elif args.cmd == "tree":
+            if args.json:
+                from .tools import iter_sahl_files
+                target = resolve_target(args.file)
+                root = target.project_dir or os.path.dirname(target.entry)
+                files = []
+                for dirpath, dirs, filenames in os.walk(root):
+                    dirs[:] = sorted(d for d in dirs if d not in
+                                     ("build", ".git", "__pycache__",
+                                      ".toolchain", ".sahl-cache"))
+                    for fn in sorted(filenames):
+                        files.append(os.path.relpath(
+                            os.path.join(dirpath, fn), root))
+                program = load_program(target.entry,
+                                       project_mode=target.is_project)
+                from .ast_utils import component_functions, icon_names, walk_stmts
+                return _emit_json({
+                    "ok": True, "command": "tree", "root": root,
+                    "files": files,
+                    "counts": {"files": len(files),
+                               "sahl_files": len(iter_sahl_files(root)),
+                               "loaded_files": len(program.files),
+                               "pages": sum(1 for st in
+                                            walk_stmts(program.stmts)
+                                            if st[0] == "page"),
+                               "components": len(component_functions(
+                                   program.stmts)),
+                               "icons": len(icon_names(program.stmts))},
+                    "project": ({"name": target.config.name,
+                                 "package": target.config.package,
+                                 "version": target.config.version,
+                                 "theme": target.config.theme,
+                                 "entry": target.config.entry}
+                                if target.config else None)})
             return _tree(args.file)
         elif args.cmd == "doctor":
+            fixed = []
+            if args.fix:
+                from .project import fix_tree
+                fixed = fix_tree(args.file)
             problems, warnings, stats = _doctor_all(args.file)
+            if args.json:
+                return _emit_json({"ok": not problems, "command": "doctor",
+                                   "target": args.file, "fixed": fixed,
+                                   "problems": problems,
+                                   "warnings": warnings, "stats": stats})
+            for rel in fixed:
+                print("اتعمل الناقص:", rel)
             for w in warnings:
                 print("تحذير:", w)
             if problems:
@@ -603,6 +713,36 @@ def main(argv=None):
         elif args.cmd == "export":
             export_project(args.file, args.out)
         elif args.cmd == "deps":
+            if args.json and not args.fetch and not args.preset:
+                if args.catalog:
+                    return _emit_json({"ok": True, "command": "deps catalog",
+                                       "catalog": {k: CATALOG[k] for k in
+                                                   sorted(CATALOG)}})
+                if args.presets:
+                    return _emit_json({"ok": True, "command": "deps presets",
+                                       "presets": PRESETS})
+                if not args.file or not os.path.isdir(args.file):
+                    return _emit_json({"ok": False, "command": "deps",
+                                       "error": "deps محتاجة مجلد مشروع فيه sahl.json"})
+                report = load_project_deps(args.file)
+                cached = {c["coordinate"]: c
+                          for c in cache_status(report, args.file)}
+                return _emit_json({
+                    "ok": not report.errors, "command": "deps",
+                    "project": args.file,
+                    "dependencies": [
+                        {"name": d.name, "kind": d.kind,
+                         "coordinate": d.coordinate, "path": d.path,
+                         "url": d.url, "license": d.license,
+                         "approx_mb": d.approx_mb,
+                         "cached": cached.get(d.coordinate, {}).get(
+                             "cached") if d.kind == "maven" else None}
+                        for d in report.dependencies],
+                    "repositories": report.repositories,
+                    "approx_mb": report.approx_mb,
+                    "offline_cache": offline_cache_dir(args.file),
+                    "warnings": report.warnings,
+                    "errors": report.errors})
             return _deps(args.file, catalog=args.catalog, fetch=args.fetch,
                          presets=args.presets, preset=args.preset)
         elif args.cmd == "lock":
@@ -624,19 +764,89 @@ def main(argv=None):
             print(f"SBOM: {out} — {len(sbom['components'])} مكوّن "
                   f"(CycloneDX {sbom['specVersion']})")
         elif args.cmd == "fmt":
-            changed = format_target(args.file, check=args.check)
-            for path in changed:
-                print(("محتاج تنسيق: " if args.check else "اتنسق: ") + path)
-            if not changed:
+            if args.diff:
+                from .tools import format_diff
+                diff = format_diff(args.file)
+                if args.json:
+                    return _emit_json({"ok": not diff, "command": "fmt",
+                                       "target": args.file, "diff": diff})
+                if diff:
+                    print(diff, end="")
+                    return 1
                 print("كل الملفات منسقة")
-            elif args.check:
-                return 1
             else:
-                print(f"fmt: اتنسق {len(changed)} ملف")
+                changed = format_target(args.file, check=args.check)
+                if args.json:
+                    return _emit_json({
+                        "ok": not (args.check and changed),
+                        "command": "fmt", "target": args.file,
+                        "check": args.check, "changed": changed})
+                for path in changed:
+                    print(("محتاج تنسيق: " if args.check else "اتنسق: ") + path)
+                if not changed:
+                    print("كل الملفات منسقة")
+                elif args.check:
+                    return 1
+                else:
+                    print(f"fmt: اتنسق {len(changed)} ملف")
         elif args.cmd == "lint":
-            return _lint(args.file, strict=args.strict)
+            fixed = []
+            if args.fix:
+                from .tools import fix_target
+                fixed = fix_target(args.file)
+            issues = lint_target(args.file)
+            errors = sum(1 for i in issues if i.severity == "error")
+            warnings = sum(1 for i in issues if i.severity == "warning")
+            ok = not errors and not (args.strict and warnings)
+            if args.json:
+                return _emit_json({
+                    "ok": ok, "command": "lint", "target": args.file,
+                    "strict": args.strict, "fixed": fixed,
+                    "counts": {"errors": errors, "warnings": warnings,
+                               "info": len(issues) - errors - warnings},
+                    "issues": [{"file": i.file, "line": i.line,
+                                "code": i.code, "severity": i.severity,
+                                "message": i.message} for i in issues]})
+            for item in fixed:
+                print(f"اتصلح: {item['file']} ({'، '.join(item['codes'])})")
+            for issue in issues:
+                print(issue)
+            print(f"lint: {errors} خطأ، {warnings} تحذير، "
+                  f"{len(issues) - errors - warnings} ملحوظة")
+            return 0 if ok else 1
         elif args.cmd == "test":
+            if args.json:
+                results = run_project_tests(args.file)
+                failed = [r for r in results if not r["ok"]]
+                return _emit_json({
+                    "ok": bool(results) and not failed, "command": "test",
+                    "target": args.file, "total": len(results),
+                    "passed": len(results) - len(failed),
+                    "results": results})
             return _test(args.file)
+        elif args.cmd == "cache":
+            from .cache import BuildCache
+            cache = BuildCache(args.file)
+            if args.cache_cmd == "status":
+                report = cache.status()
+            elif args.cache_cmd == "prune":
+                removed = cache.prune(max_age_days=args.max_age_days)
+                report = dict(cache.status(), command="cache prune",
+                              removed=removed)
+            else:
+                cache.invalidate()
+                report = dict(cache.status(), command="cache clean",
+                              removed="all")
+            if args.json:
+                return _emit_json(report)
+            print(f"الكاش: {report['cache_dir']} ({report['bytes']} بايت، "
+                  f"إصدار {report['version']})")
+            for step in report["steps"]:
+                print(f"  {step['step']}: {step['sources']} مصدر، "
+                      f"منذ {step['age_seconds']} ثانية")
+            if report.get("removed"):
+                print("اتشال:", report["removed"])
+            return 0
         elif args.cmd in ("health", "audit", "metrics", "deadcode",
                           "duplicates", "security", "a11y", "i18n",
                           "size", "bench"):
@@ -650,23 +860,54 @@ def main(argv=None):
                 _argv += ["--fail-under", str(args.fail_under)]
             return _wave12_cli(_argv)
     except SahlError as e:
+        if getattr(args, "json", False):
+            return _emit_json({"ok": False, "command": args.cmd,
+                               "error": str(e),
+                               "line": getattr(e, "line", None),
+                               "file": getattr(e, "filename", None)})
         print("خطأ في سهل:", e, file=sys.stderr)
         return 1
     except FileNotFoundError as e:
+        if getattr(args, "json", False):
+            return _emit_json({"ok": False, "command": args.cmd,
+                               "error": f"الملف مش موجود: {e.filename}"})
         print(f"الملف مش موجود: {e.filename}", file=sys.stderr)
         return 1
     return 0
 
 
+_INTERPRETER_HELP = """مفسر لغة سهل Sahl
+
+الاستخدام:
+  python3 sahl.py ملف.sahl        تشغيل ملف (أو مجلد مشروع)
+  python3 sahl.py -e "اطبع 1 + 2"  تنفيذ كود مباشر
+  python3 sahl.py                  REPL تفاعلي (:help للمساعدة)
+  python3 sahl.py --version        الإصدار
+  python3 sahl.py --help           المساعدة دي
+
+لأوامر المشاريع والبناء والأدوات: python3 sahlc.py --help"""
+
+
 def interpreter_main(argv):
-    """CLI المفسر القديم: sahl.py [-e كود | ملف] أو REPL."""
+    """CLI المفسر: sahl.py [--help | -e كود | ملف] أو REPL."""
+    if len(argv) >= 2 and argv[1] in ("--help", "-h", "help"):
+        print(_INTERPRETER_HELP)
+        return 0
     if "--version" in argv or "-v" in argv:
         print(f"Sahl سهل {__version__}")
         return 0
     interp = Interpreter()
     try:
-        if len(argv) >= 3 and argv[1] == "-e":
+        if len(argv) >= 2 and argv[1] == "-e":
+            if len(argv) < 3:
+                print("خطأ: -e محتاجة كود بعدها، مثال: "
+                      'python3 sahl.py -e "اطبع 1"', file=sys.stderr)
+                return 2
             interp.run(argv[2])
+        elif len(argv) >= 2 and argv[1].startswith("-"):
+            print(f"خيار مش معروف: {argv[1]}\n\n{_INTERPRETER_HELP}",
+                  file=sys.stderr)
+            return 2
         elif len(argv) >= 2:
             interp.run_file(argv[1])
         else:

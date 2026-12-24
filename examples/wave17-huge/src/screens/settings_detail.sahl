@@ -1,0 +1,8 @@
+# صفحة إضافية: Settings Detail
+دالة screen_settings_detail() {
+    بطاقة {
+        عنوان "Settings Detail"
+        وصف "صفحة Settings Detail — املأها بمنطقك في سهل."
+        زر "ارجع للرئيسية" ايقونة "home" { تنقل "الرئيسية" }
+    }
+}

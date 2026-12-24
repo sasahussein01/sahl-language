@@ -95,15 +95,45 @@ def hash_sources(paths):
     return out
 
 
-def target_sources(target):
-    """ملفات مصدر هدف (ملف .sahl أو مجلد مشروع) اللي الكاش بيراقبها."""
+_BUILD_INPUT_DIRS = ("assets", "config", "design", "libs", "native",
+                     "src", "tests")
+_BUILD_INPUT_FILES = ("sahl.json", "sahl.lock.json")
+_SKIP_INPUT_DIRS = ("build", ".git", "__pycache__", ".sahl-cache",
+                    ".toolchain", ".sahl")
+
+
+def target_sources(target, step=None):
+    """ملفات مصدر هدف اللي الكاش بيراقبها حسب الخطوة (موجة 17).
+
+    check: ملفات .sahl + sahl.json بس (الأصول مبتأثرش على الفحص).
+    build (وأي خطوة تانية): كل مدخلات البناء الحقيقية — .sahl في
+    كل المشروع + assets/config/design/libs/native + sahl.json
+    والقفل. قبل موجة 17 تغيير صورة أو خط أو مكتبة محلية ماكانش
+    بيبطل كاش البناء، فالـAPK القديم كان بيتسلم على إنه جديد.
+    """
     if os.path.isfile(target):
         return [os.path.abspath(target)]
     files = iter_sahl_files(target)
     config = os.path.join(target, "sahl.json")
     if os.path.isfile(config):
         files.append(os.path.abspath(config))
-    return sorted(files)
+    if step == "check":
+        return sorted(set(files))
+    root = os.path.abspath(target)
+    for name in _BUILD_INPUT_FILES:
+        path = os.path.join(root, name)
+        if os.path.isfile(path):
+            files.append(path)
+    for dirname in _BUILD_INPUT_DIRS:
+        base = os.path.join(root, dirname)
+        if not os.path.isdir(base):
+            continue
+        for dirpath, dirs, filenames in os.walk(base):
+            dirs[:] = sorted(d for d in dirs
+                             if d not in _SKIP_INPUT_DIRS)
+            for fn in sorted(filenames):
+                files.append(os.path.join(dirpath, fn))
+    return sorted(set(files))
 
 
 def cache_dir_for(target, cache_dir=None):
@@ -151,22 +181,24 @@ class BuildCache:
         fresh=True بس لو: الخطوة متسجلة، نفس المفتاح وإصدار
         المترجم، كل المصادر بنفس البصمة، وكل المخرجات موجودة.
         """
-        sources = target_sources(self.target) if sources is None else sources
+        sources = target_sources(self.target, step) if sources is None else sources
         paths = [os.path.abspath(p) for p in sources]
         record = self.data["steps"].get(step)
         # قرارات فورية من غير تهشيم أي ملف
         if not record:
             return {"fresh": False, "changed": sorted(paths),
                     "added": [], "removed": [],
-                    "reason": "مفيش تسجيل سابق للخطوة دي"}
+                    "code": "no_record", "reason": "مفيش تسجيل سابق للخطوة دي"}
         if self.data.get("version") != __version__:
             return {"fresh": False, "changed": sorted(paths),
                     "added": [], "removed": [],
+                    "code": "version_changed",
                     "reason": f"إصدار المترجم اتغير ({self.data.get('version')} "
                               f"-> {__version__})"}
         if record.get("key", "") != key:
             return {"fresh": False, "changed": sorted(paths),
                     "added": [], "removed": [],
+                    "code": "key_changed",
                     "reason": "مفتاح الخطوة اتغير (مخرج/حزمة مختلفة)"}
         old = record.get("sources") or {}
         changed, added = [], []
@@ -200,23 +232,45 @@ class BuildCache:
             if removed:
                 parts.append(f"{len(removed)} ملف اتشال")
             return {"fresh": False, "changed": changed, "added": added,
-                    "removed": removed, "reason": "، ".join(parts)}
+                    "removed": removed, "code": "sources_changed",
+                    "reason": "، ".join(parts)}
         if missing:
             return {"fresh": False, "changed": [], "added": [],
-                    "removed": [],
+                    "removed": [], "code": "output_missing",
                     "reason": f"المخرج مش موجود: {missing[0]}"}
+        # سلامة المخرج نفسه (موجة 17): APK اتعدل/اتقطع بعد البناء
+        # ميتسلمش على إنه طازج لمجرد إنه موجود
+        recorded_outputs = record.get("output_entries") or {}
+        for out in outputs:
+            entry = recorded_outputs.get(os.path.abspath(out))
+            if not isinstance(entry, dict) or not entry.get("sha256"):
+                continue            # تسجيل قديم: الوجود بس هو المتاح
+            try:
+                st = os.stat(out)
+            except OSError:
+                continue
+            if not self.strict_hash and entry.get("size") == st.st_size \
+                    and entry.get("mtime_ns") == st.st_mtime_ns:
+                continue
+            if hash_file(out, memo=not self.strict_hash) != entry["sha256"]:
+                return {"fresh": False, "changed": [], "added": [],
+                        "removed": [], "code": "output_changed",
+                        "reason": f"المخرج اتغير بعد آخر بناء: {out}"}
         return {"fresh": True, "changed": [], "added": [], "removed": [],
+                "code": "fresh",
                 "reason": f"{len(paths)} ملف مصدر من غير تغيير"}
 
     def record(self, step, key="", sources=None, outputs=()):
         """تسجيل خطوة نجحت ببصمات مصادرها الحالية."""
-        sources = target_sources(self.target) if sources is None else sources
+        sources = target_sources(self.target, step) if sources is None else sources
         self.data["version"] = __version__
         self.data["steps"][step] = {
             "key": key,
             "sources": {os.path.abspath(p): _source_entry(p)
                         for p in sources},
             "outputs": [os.path.abspath(o) for o in outputs],
+            "output_entries": {os.path.abspath(o): _source_entry(o)
+                               for o in outputs},
             "recorded_at": int(time.time()),
         }
         self._save()
@@ -229,6 +283,50 @@ class BuildCache:
         else:
             self.data["steps"].pop(step, None)
         self._save()
+
+    def status(self):
+        """حالة الكاش للعرض/JSON: خطوات وأعمار ومصادر ومخرجات."""
+        now = int(time.time())
+        steps = []
+        for name in sorted(self.data.get("steps") or {}):
+            record = self.data["steps"][name] or {}
+            recorded = record.get("recorded_at") or 0
+            steps.append({
+                "step": name, "key": record.get("key", ""),
+                "sources": len(record.get("sources") or {}),
+                "outputs": record.get("outputs") or [],
+                "recorded_at": recorded,
+                "age_seconds": max(0, now - recorded) if recorded else None,
+            })
+        size = os.path.getsize(self.path) if os.path.isfile(self.path) else 0
+        return {"ok": True, "command": "cache status",
+                "cache_dir": self.dir, "cache_file": self.path,
+                "bytes": size, "version": self.data.get("version"),
+                "compiler_version": __version__,
+                "strict_hash": self.strict_hash, "steps": steps}
+
+    def prune(self, max_age_days=None, now=None):
+        """يشيل تسجيلات أقدم من max_age_days (أو مخرجاتها اختفت).
+
+        يرجع أسماء الخطوات اللي اتشالت. من غير max_age_days بيشيل
+        بس الخطوات اللي كل مخرجاتها المسجلة مش موجودة.
+        """
+        now = int(time.time()) if now is None else now
+        removed = []
+        for name in list(self.data.get("steps") or {}):
+            record = self.data["steps"][name] or {}
+            recorded = record.get("recorded_at") or 0
+            too_old = max_age_days is not None and recorded and \
+                now - recorded > max_age_days * 86400
+            outputs = record.get("outputs") or []
+            outputs_gone = bool(outputs) and not any(
+                os.path.isfile(o) for o in outputs)
+            if too_old or outputs_gone:
+                removed.append(name)
+                del self.data["steps"][name]
+        if removed:
+            self._save()
+        return sorted(removed)
 
 
 def format_plan(step, plan):

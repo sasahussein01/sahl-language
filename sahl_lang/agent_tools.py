@@ -810,7 +810,7 @@ def scaffold_huge(name, parent=".", features=None, preset=None, pages=None,
 
 
 # ---------------------------------------------------------------- التحقق
-def verify_project(path, run_tests=True, lint=False):
+def verify_project(path, run_tests=True, lint=False, fmt=False):
     """doctor + check + test (+lint اختياري) في تقرير واحد من غير طباعة."""
     from .deps import doctor_report as deps_doctor
     from .project import check_target, doctor
@@ -840,7 +840,12 @@ def verify_project(path, run_tests=True, lint=False):
     def _check():
         _target, program, errors = check_target(path)
         return not errors, {"files": len(program.files),
-                            "errors": [str(e) for e in errors]}
+                            "errors": [str(e) for e in errors],
+                            "structured_errors": [
+                                {"file": getattr(e, "filename", None),
+                                 "line": getattr(e, "line", None),
+                                 "message": getattr(e, "msg", str(e))}
+                                for e in errors]}
 
     ok = step("doctor", _doctor)
     ok = step("check", _check) and ok
@@ -855,11 +860,22 @@ def verify_project(path, run_tests=True, lint=False):
                 "output": "\n".join(r["output"].strip() for r in results
                                     if r["output"].strip())}
         ok = step("test", _tests) and ok
+    if fmt:
+        def _fmt():
+            from .tools import format_target
+            changed = format_target(path, check=True)
+            return not changed, {"unformatted": changed}
+        ok = step("fmt", _fmt) and ok
     if lint:
         def _lint():
             issues = lint_target(path)
             errors = [str(i) for i in issues if i.severity == "error"]
             return not errors, {"errors": errors,
+                                "issues": [{"file": i.file, "line": i.line,
+                                            "code": i.code,
+                                            "severity": i.severity,
+                                            "message": i.message}
+                                           for i in issues],
                                 "warnings": sum(1 for i in issues
                                                 if i.severity == "warning")}
         ok = step("lint", _lint) and ok
@@ -981,7 +997,20 @@ def capture_screenshot(out, serial=None, adb=None, runner=None, timeout=30):
         fh.write(data)
     result.update(ok=True, bytes=len(data),
                   note="لقطة شاشة الجهاز/المحاكي الحالية عبر adb screencap")
+    dims = png_dimensions(data)
+    if dims:
+        result["width"], result["height"] = dims
     return result
+
+
+def png_dimensions(data):
+    """(عرض، ارتفاع) من ترويسة IHDR في PNG، أو None لو مش سليمة."""
+    import struct
+    if len(data) < 24 or not data.startswith(b"\x89PNG\r\n\x1a\n") \
+            or data[12:16] != b"IHDR":
+        return None
+    width, height = struct.unpack(">II", data[16:24])
+    return (width, height) if width and height else None
 
 
 def install_and_launch(apk, package, serial=None, adb=None, runner=None,
@@ -1026,7 +1055,8 @@ def install_and_launch(apk, package, serial=None, adb=None, runner=None,
 # ---------------------------------------------------------------- الخط الكامل
 def pipeline(path, out_apk="app.apk", do_build=True, do_test=True,
              screenshot=None, serial=None, adb=None, install=True,
-             wait_seconds=3, fetch_deps=False, offline=False, runner=None):
+             wait_seconds=3, fetch_deps=False, offline=False, runner=None,
+             incremental=False, report_path=None, lint=False, fmt=False):
     """verify -> build -> (install+launch) -> screenshot، بتقرير واحد.
 
     أي خطوة مطلوبة تفشل = ``ok: False`` مع سببها؛ اللقطة الفاشلة
@@ -1036,13 +1066,14 @@ def pipeline(path, out_apk="app.apk", do_build=True, do_test=True,
 
     report = {"ok": True, "command": "agent pipeline",
               "project": os.path.abspath(path), "steps": []}
-    verify = verify_project(path, run_tests=do_test)
+    verify = verify_project(path, run_tests=do_test, lint=lint,
+                            fmt=fmt)
     report["steps"].append({"name": "verify", "ok": verify["ok"],
                             "detail": verify["steps"]})
     if not verify["ok"]:
         report["ok"] = False
         report["error"] = "التحقق فشل — صلح الأخطاء فوق وكرر"
-        return report
+        return _finish_pipeline(report, report_path)
 
     package = None
     if os.path.isdir(path):
@@ -1055,18 +1086,41 @@ def pipeline(path, out_apk="app.apk", do_build=True, do_test=True,
     if do_build:
         buffer = io.StringIO()
         started = time.time()
+        cache = None
+        cache_key = f"out={os.path.abspath(out_apk)}|package="
         try:
-            with contextlib.redirect_stdout(buffer):
-                apk, size, app_name = build_apk(
-                    path, out_apk, fetch_deps=fetch_deps, offline=offline)
-            report["steps"].append({
-                "name": "build", "ok": True,
-                "detail": {"apk": os.path.abspath(apk), "bytes": size,
-                           "app_name": app_name,
-                           "log_tail": buffer.getvalue()[-2000:]},
-                "seconds": round(time.time() - started, 3)})
-            report["apk"] = os.path.abspath(apk)
-            report["apk_bytes"] = size
+            if incremental:
+                from .cache import BuildCache
+                cache = BuildCache(path)
+                plan = cache.plan("build", key=cache_key,
+                                  outputs=[out_apk])
+                if plan["fresh"]:
+                    report["steps"].append({
+                        "name": "build", "ok": True,
+                        "detail": {"apk": os.path.abspath(out_apk),
+                                   "bytes": os.path.getsize(out_apk),
+                                   "cached": True, "plan": plan},
+                        "seconds": round(time.time() - started, 3)})
+                    report["apk"] = os.path.abspath(out_apk)
+                    report["apk_bytes"] = os.path.getsize(out_apk)
+                    do_build = False
+            if do_build:
+                with contextlib.redirect_stdout(buffer):
+                    apk, size, app_name = build_apk(
+                        path, out_apk, fetch_deps=fetch_deps,
+                        offline=offline)
+                if cache is not None:
+                    cache.record("build", key=cache_key,
+                                 outputs=[out_apk])
+            if do_build:
+                report["steps"].append({
+                    "name": "build", "ok": True,
+                    "detail": {"apk": os.path.abspath(apk), "bytes": size,
+                               "app_name": app_name, "cached": False,
+                               "log_tail": buffer.getvalue()[-2000:]},
+                    "seconds": round(time.time() - started, 3)})
+                report["apk"] = os.path.abspath(apk)
+                report["apk_bytes"] = size
         except (Exception, SystemExit) as exc:
             report["steps"].append({
                 "name": "build", "ok": False,
@@ -1075,7 +1129,7 @@ def pipeline(path, out_apk="app.apk", do_build=True, do_test=True,
                 "seconds": round(time.time() - started, 3)})
             report["ok"] = False
             report["error"] = "بناء APK فشل"
-            return report
+            return _finish_pipeline(report, report_path)
     elif os.path.isfile(out_apk):
         report["apk"] = os.path.abspath(out_apk)
         report["apk_bytes"] = os.path.getsize(out_apk)
@@ -1091,7 +1145,7 @@ def pipeline(path, out_apk="app.apk", do_build=True, do_test=True,
                 report["ok"] = False
                 report["error"] = ("اللقطة متاخدتش: " +
                                    launched.get("error", "تثبيت/فتح فشل"))
-                return report
+                return _finish_pipeline(report, report_path)
             serial = launched.get("serial", serial)
         shot = capture_screenshot(screenshot, serial=serial, adb=adb,
                                   runner=runner)
@@ -1102,6 +1156,26 @@ def pipeline(path, out_apk="app.apk", do_build=True, do_test=True,
         else:
             report["ok"] = False
             report["error"] = "اللقطة فشلت: " + shot.get("error", "")
+    return _finish_pipeline(report, report_path)
+
+
+def _finish_pipeline(report, report_path):
+    """يكتب تقرير JSON لو اتطلب، ويضيف بصمة APK للتقرير."""
+    apk = report.get("apk")
+    if apk and os.path.isfile(apk):
+        import hashlib
+        digest = hashlib.sha256()
+        with open(apk, "rb") as fh:
+            for chunk in iter(lambda: fh.read(262144), b""):
+                digest.update(chunk)
+        report["apk_sha256"] = digest.hexdigest()
+    if report_path:
+        parent = os.path.dirname(os.path.abspath(report_path))
+        os.makedirs(parent, exist_ok=True)
+        with open(report_path, "w", encoding="utf-8") as fh:
+            json.dump(report, fh, ensure_ascii=False, indent=2)
+            fh.write("\n")
+        report["report"] = os.path.abspath(report_path)
     return report
 
 
@@ -1175,9 +1249,37 @@ def tools_manifest():
             _tool("sahl_test", "تشغيل tests/*.sahl بالمفسر",
                   "python3 sahlc.py test <project>", {"project": _STR},
                   ["project"]),
-            _tool("sahl_doctor", "فحص شجرة المشروع الكاملة",
-                  "python3 sahlc.py doctor <project>", {"project": _STR},
+            _tool("sahl_doctor", "فحص شجرة المشروع الكاملة (+ --fix لإنشاء الناقص)",
+                  "python3 sahlc.py doctor <project> [--fix] [--json]",
+                  {"project": _STR, "fix": _BOOL}, ["project"]),
+            _tool("sahl_check_json", "فحص دلالي بمخرجات JSON منظمة",
+                  "python3 sahlc.py check <project> --json",
+                  {"project": _STR}, ["project"]),
+            _tool("sahl_fmt", "تنسيق ملفات سهل (--check/--diff/--json)",
+                  "python3 sahlc.py fmt <project> [--check] [--diff] [--json]",
+                  {"project": _STR, "check": _BOOL, "diff": _BOOL},
                   ["project"]),
+            _tool("sahl_lint", "تدقيق أسلوبي S001-S022 (--fix الآمن/--strict/--json)",
+                  "python3 sahlc.py lint <project> [--fix] [--strict] [--json]",
+                  {"project": _STR, "fix": _BOOL, "strict": _BOOL},
+                  ["project"]),
+            _tool("sahl_test_json", "اختبارات المشروع بمخرجات JSON",
+                  "python3 sahlc.py test <project> --json",
+                  {"project": _STR}, ["project"]),
+            _tool("sahl_cache", "كاش البناء التزايدي: حالة/تنظيف",
+                  "python3 sahlc.py cache status|prune|clean <project> --json",
+                  {"project": _STR, "action": _STR}, ["project"]),
+            _tool("sahl_registry", "سجل حزم: list/search/info/outdated/add بقيود إصدار وتبعيات متعدية",
+                  "python3 sahlc.py registry add <name>@^1.2 <project> --index <index> --json",
+                  {"name": _STR, "project": _STR, "index": _STR},
+                  ["name"]),
+            _tool("sahl_designer", "مصمم واجهة بصري / تصدير تصميم JSON (متعدد الصفحات) لكود سهل",
+                  "python3 sahlc.py designer [--from-json design.json] -o out --json",
+                  {"from_json": _STR, "out": _STR}),
+            _tool("sahl_lsp", "خادم لغة LSP: تشخيص/إكمال/تعريف/مراجع/إعادة تسمية/تنسيق",
+                  "python3 sahlc.py lsp", {}),
+            _tool("sahl_repl", "REPL تفاعلي (:history/:type/:load/:doc/:complete)",
+                  "python3 sahlc.py repl", {}),
         ],
     }
 
@@ -1237,6 +1339,8 @@ def add_cli(sub):
     pv = agent_sub.add_parser("verify", help="doctor + check + test بتقرير واحد")
     pv.add_argument("project", nargs="?", default=".")
     pv.add_argument("--lint", action="store_true")
+    pv.add_argument("--fmt", action="store_true",
+                    help="زود خطوة fmt --check للتحقق")
     pv.add_argument("--no-test", action="store_true")
     pv.add_argument("--json", action="store_true")
     pp = agent_sub.add_parser(
@@ -1255,6 +1359,12 @@ def add_cli(sub):
                     help="صوّر الشاشة الحالية من غير تثبيت/فتح")
     pp.add_argument("--fetch-deps", action="store_true")
     pp.add_argument("--offline", action="store_true")
+    pp.add_argument("--incremental", action="store_true",
+                    help="تخطي البناء لو كاش البناء طازج (أصول وكل المدخلات)")
+    pp.add_argument("--report", default=None, metavar="JSON",
+                    help="اكتب تقرير الخط الكامل في ملف JSON")
+    pp.add_argument("--lint", action="store_true")
+    pp.add_argument("--fmt", action="store_true")
     pp.add_argument("--json", action="store_true")
     _add_screenshot_args(agent_sub.add_parser(
         "screenshot", help="لقطة PNG من محاكي/جهاز عبر adb"))
@@ -1313,7 +1423,8 @@ def cli_main(args):
         if cmd == "verify":
             report = verify_project(args.project,
                                     run_tests=not args.no_test,
-                                    lint=args.lint)
+                                    lint=args.lint,
+                                    fmt=getattr(args, "fmt", False))
             lines = [f"{'✓' if s['ok'] else '✗'} {s['name']}"
                      for s in report["steps"]]
             lines.append("التحقق " + ("ناجح" if report["ok"] else "فشل"))
@@ -1324,7 +1435,11 @@ def cli_main(args):
                 do_test=not args.no_test, screenshot=args.screenshot,
                 serial=args.serial, adb=args.adb,
                 install=not args.no_install, wait_seconds=args.wait,
-                fetch_deps=args.fetch_deps, offline=args.offline)
+                fetch_deps=args.fetch_deps, offline=args.offline,
+                incremental=getattr(args, "incremental", False),
+                report_path=getattr(args, "report", None),
+                lint=getattr(args, "lint", False),
+                fmt=getattr(args, "fmt", False))
             lines = [f"{'✓' if s['ok'] else '✗'} {s['name']}"
                      for s in report["steps"]]
             if report.get("apk"):

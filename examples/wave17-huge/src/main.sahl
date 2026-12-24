@@ -1,0 +1,231 @@
+# wave17-huge — نقطة الدخول (الملف الوحيد اللي فيه كتلة تطبيق)
+استورد "state.sahl"
+استورد "themes/theme.sahl"
+استورد "utils/format.sahl"
+استورد "utils/validate.sahl"
+استورد "models/item.sahl"
+استورد "models/user.sahl"
+استورد "services/storage.sahl"
+استورد "services/api.sahl"
+استورد "services/analytics.sahl"
+استورد "components/header.sahl"
+استورد "components/empty_state.sahl"
+استورد "components/stat_card.sahl"
+استورد "components/action_row.sahl"
+استورد "features/onboarding/model.sahl"
+استورد "features/onboarding/service.sahl"
+استورد "features/onboarding/component.sahl"
+استورد "features/onboarding/screen.sahl"
+استورد "features/auth/model.sahl"
+استورد "features/auth/service.sahl"
+استورد "features/auth/component.sahl"
+استورد "features/auth/screen.sahl"
+استورد "features/profile/model.sahl"
+استورد "features/profile/service.sahl"
+استورد "features/profile/component.sahl"
+استورد "features/profile/screen.sahl"
+استورد "features/search/model.sahl"
+استورد "features/search/service.sahl"
+استورد "features/search/component.sahl"
+استورد "features/search/screen.sahl"
+استورد "features/favorites/model.sahl"
+استورد "features/favorites/service.sahl"
+استورد "features/favorites/component.sahl"
+استورد "features/favorites/screen.sahl"
+استورد "features/notifications/model.sahl"
+استورد "features/notifications/service.sahl"
+استورد "features/notifications/component.sahl"
+استورد "features/notifications/screen.sahl"
+استورد "features/store/model.sahl"
+استورد "features/store/service.sahl"
+استورد "features/store/component.sahl"
+استورد "features/store/screen.sahl"
+استورد "features/cart/model.sahl"
+استورد "features/cart/service.sahl"
+استورد "features/cart/component.sahl"
+استورد "features/cart/screen.sahl"
+استورد "features/checkout/model.sahl"
+استورد "features/checkout/service.sahl"
+استورد "features/checkout/component.sahl"
+استورد "features/checkout/screen.sahl"
+استورد "features/orders/model.sahl"
+استورد "features/orders/service.sahl"
+استورد "features/orders/component.sahl"
+استورد "features/orders/screen.sahl"
+استورد "features/chat/model.sahl"
+استورد "features/chat/service.sahl"
+استورد "features/chat/component.sahl"
+استورد "features/chat/screen.sahl"
+استورد "features/ai/model.sahl"
+استورد "features/ai/service.sahl"
+استورد "features/ai/component.sahl"
+استورد "features/ai/screen.sahl"
+استورد "features/browser/model.sahl"
+استورد "features/browser/service.sahl"
+استورد "features/browser/component.sahl"
+استورد "features/browser/screen.sahl"
+استورد "features/maps/model.sahl"
+استورد "features/maps/service.sahl"
+استورد "features/maps/component.sahl"
+استورد "features/maps/screen.sahl"
+استورد "features/camera/model.sahl"
+استورد "features/camera/service.sahl"
+استورد "features/camera/component.sahl"
+استورد "features/camera/screen.sahl"
+استورد "features/media/model.sahl"
+استورد "features/media/service.sahl"
+استورد "features/media/component.sahl"
+استورد "features/media/screen.sahl"
+استورد "features/music/model.sahl"
+استورد "features/music/service.sahl"
+استورد "features/music/component.sahl"
+استورد "features/music/screen.sahl"
+استورد "features/files/model.sahl"
+استورد "features/files/service.sahl"
+استورد "features/files/component.sahl"
+استورد "features/files/screen.sahl"
+استورد "features/charts/model.sahl"
+استورد "features/charts/service.sahl"
+استورد "features/charts/component.sahl"
+استورد "features/charts/screen.sahl"
+استورد "features/tasks/model.sahl"
+استورد "features/tasks/service.sahl"
+استورد "features/tasks/component.sahl"
+استورد "features/tasks/screen.sahl"
+استورد "features/notes/model.sahl"
+استورد "features/notes/service.sahl"
+استورد "features/notes/component.sahl"
+استورد "features/notes/screen.sahl"
+استورد "features/expenses/model.sahl"
+استورد "features/expenses/service.sahl"
+استورد "features/expenses/component.sahl"
+استورد "features/expenses/screen.sahl"
+استورد "features/weather/model.sahl"
+استورد "features/weather/service.sahl"
+استورد "features/weather/component.sahl"
+استورد "features/weather/screen.sahl"
+استورد "features/game/model.sahl"
+استورد "features/game/service.sahl"
+استورد "features/game/component.sahl"
+استورد "features/game/screen.sahl"
+استورد "features/database/model.sahl"
+استورد "features/database/service.sahl"
+استورد "features/database/component.sahl"
+استورد "features/database/screen.sahl"
+استورد "features/help/model.sahl"
+استورد "features/help/service.sahl"
+استورد "features/help/component.sahl"
+استورد "features/help/screen.sahl"
+استورد "components/hero_banner.sahl"
+استورد "components/price_tag.sahl"
+استورد "screens/home.sahl"
+استورد "screens/reports.sahl"
+استورد "screens/settings_detail.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "wave17-huge" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صلاحية "انترنت"
+    صلاحية "موقع"
+    صلاحية "كاميرا"
+    صلاحية "موقع_تقريبي"
+
+    صفحة "الرئيسية" ايقونة "home" {
+        screen_home()
+    }
+    صفحة "البداية" ايقونة "rocket_launch" {
+        screen_onboarding()
+    }
+    صفحة "تسجيل الدخول" ايقونة "security" {
+        screen_auth()
+    }
+    صفحة "البروفايل" ايقونة "contacts" {
+        screen_profile()
+    }
+    صفحة "البحث" ايقونة "search" {
+        screen_search()
+    }
+    صفحة "المفضلة" ايقونة "favorite" {
+        screen_favorites()
+    }
+    صفحة "الإشعارات" ايقونة "notifications" {
+        screen_notifications()
+    }
+    صفحة "المتجر" ايقونة "apps" {
+        screen_store()
+    }
+    صفحة "سلة الشراء" ايقونة "add" {
+        screen_cart()
+    }
+    صفحة "إتمام الشراء" ايقونة "check_circle" {
+        screen_checkout()
+    }
+    صفحة "الطلبات" ايقونة "schedule" {
+        screen_orders()
+    }
+    صفحة "المحادثة" ايقونة "send" {
+        screen_chat()
+    }
+    صفحة "المساعد الذكي" ايقونة "bolt" {
+        screen_ai()
+    }
+    صفحة "المتصفح" ايقونة "wifi" {
+        screen_browser()
+    }
+    صفحة "الخرائط" ايقونة "map" {
+        screen_maps()
+    }
+    صفحة "الكاميرا" ايقونة "photo_library" {
+        screen_camera()
+    }
+    صفحة "الوسائط" ايقونة "play_arrow" {
+        screen_media()
+    }
+    صفحة "الموسيقى" ايقونة "mic" {
+        screen_music()
+    }
+    صفحة "الملفات" ايقونة "folder_open" {
+        screen_files()
+    }
+    صفحة "الرسوم والإحصائيات" ايقونة "calculate" {
+        screen_charts()
+    }
+    صفحة "المهام" ايقونة "check_circle" {
+        screen_tasks()
+    }
+    صفحة "الملاحظات" ايقونة "edit" {
+        screen_notes()
+    }
+    صفحة "المصروفات" ايقونة "calculate" {
+        screen_expenses()
+    }
+    صفحة "الطقس" ايقونة "cloud" {
+        screen_weather()
+    }
+    صفحة "اللعبة" ايقونة "touch_app" {
+        screen_game()
+    }
+    صفحة "البيانات المحلية" ايقونة "storage" {
+        screen_database()
+    }
+    صفحة "المساعدة" ايقونة "info" {
+        screen_help()
+    }
+    صفحة "Reports" ايقونة "apps" {
+        screen_reports()
+    }
+    صفحة "Settings Detail" ايقونة "apps" {
+        screen_settings_detail()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        screen_settings()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "الرئيسية" ايقونة "home"
+        عنصر_تنقل "البداية" ايقونة "rocket_launch"
+        عنصر_تنقل "تسجيل الدخول" ايقونة "security"
+        عنصر_تنقل "البروفايل" ايقونة "contacts"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

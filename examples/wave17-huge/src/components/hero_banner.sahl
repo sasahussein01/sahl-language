@@ -1,0 +1,7 @@
+# مكون إضافي: Hero Banner
+دالة component_hero_banner() {
+    بطاقة {
+        عنوان "Hero Banner"
+        وصف "مكون Hero Banner قابل لإعادة الاستخدام."
+    }
+}

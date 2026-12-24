@@ -1,6 +1,6 @@
 {
   "name": "sahl-agent-tools",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "protocol": "mcp-like manifest (discovery only, not a live MCP server)",
   "features": [
     "ai",
@@ -353,8 +353,28 @@
     },
     {
       "name": "sahl_doctor",
-      "description": "فحص شجرة المشروع الكاملة",
-      "command": "python3 sahlc.py doctor <project>",
+      "description": "فحص شجرة المشروع الكاملة (+ --fix لإنشاء الناقص)",
+      "command": "python3 sahlc.py doctor <project> [--fix] [--json]",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "fix": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sahl_check_json",
+      "description": "فحص دلالي بمخرجات JSON منظمة",
+      "command": "python3 sahlc.py check <project> --json",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -365,6 +385,152 @@
         "required": [
           "project"
         ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sahl_fmt",
+      "description": "تنسيق ملفات سهل (--check/--diff/--json)",
+      "command": "python3 sahlc.py fmt <project> [--check] [--diff] [--json]",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "check": {
+            "type": "boolean"
+          },
+          "diff": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sahl_lint",
+      "description": "تدقيق أسلوبي S001-S022 (--fix الآمن/--strict/--json)",
+      "command": "python3 sahlc.py lint <project> [--fix] [--strict] [--json]",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "fix": {
+            "type": "boolean"
+          },
+          "strict": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sahl_test_json",
+      "description": "اختبارات المشروع بمخرجات JSON",
+      "command": "python3 sahlc.py test <project> --json",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sahl_cache",
+      "description": "كاش البناء التزايدي: حالة/تنظيف",
+      "command": "python3 sahlc.py cache status|prune|clean <project> --json",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sahl_registry",
+      "description": "سجل حزم: list/search/info/outdated/add بقيود إصدار وتبعيات متعدية",
+      "command": "python3 sahlc.py registry add <name>@^1.2 <project> --index <index> --json",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "index": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sahl_designer",
+      "description": "مصمم واجهة بصري / تصدير تصميم JSON (متعدد الصفحات) لكود سهل",
+      "command": "python3 sahlc.py designer [--from-json design.json] -o out --json",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from_json": {
+            "type": "string"
+          },
+          "out": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sahl_lsp",
+      "description": "خادم لغة LSP: تشخيص/إكمال/تعريف/مراجع/إعادة تسمية/تنسيق",
+      "command": "python3 sahlc.py lsp",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sahl_repl",
+      "description": "REPL تفاعلي (:history/:type/:load/:doc/:complete)",
+      "command": "python3 sahlc.py repl",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
         "additionalProperties": false
       }
     }

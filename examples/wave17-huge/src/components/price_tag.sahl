@@ -1,0 +1,7 @@
+# مكون إضافي: Price Tag
+دالة component_price_tag() {
+    بطاقة {
+        عنوان "Price Tag"
+        وصف "مكون Price Tag قابل لإعادة الاستخدام."
+    }
+}

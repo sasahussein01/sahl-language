@@ -422,6 +422,55 @@ def doctor(path):
     return problems, warnings, stats
 
 
+def fix_tree(path):
+    """ينشئ الناقص من شجرة المشروع القياسية من غير ما يلمس الموجود.
+
+    يرجع قائمة المسارات النسبية اللي اتعملت. ملفات البداية آمنة
+    وصريحة (sahl.json/README/AGENTS/src/main.sahl لو ناقصين) —
+    مفيش كتابة فوق أي ملف موجود أبداً (موجة 17).
+    """
+    if not os.path.isdir(path):
+        raise SahlError(f"«{path}» مش مجلد مشروع — اعمله الأول بـ "
+                        "python3 sahlc.py new <name> --template app")
+    root = os.path.abspath(path)
+    name = os.path.basename(root) or "sahl-app"
+    starters = {
+        "sahl.json": json.dumps(
+            {"name": name, "package": "com.example." + slugify(name).replace("-", ""),
+             "entry": "src/main.sahl", "version": "1.0.0",
+             "theme": "calm-light", "permissions": []},
+            ensure_ascii=False, indent=2) + "\n",
+        "README.md": f"# {name}\n\nمشروع سهل — شغّله: "
+                     "`python3 sahlc.py run .` وابنيه: "
+                     "`python3 sahlc.py all . -o app.apk`\n",
+        "AGENTS.md": "# دليل الوكلاء\n\nالمشروع كله سهل بس، شجرة كاملة "
+                     "مش ملف واحد. قبل التسليم: "
+                     "`python3 sahlc.py agent pipeline . -o app.apk --json`\n",
+        "src/main.sahl": f'تطبيق "{name}" {{\n    صفحة "الرئيسية" {{\n'
+                         '        بطاقة {\n'
+                         f'            عنوان "{name}"\n'
+                         '            وصف "ابدأ من هنا"\n'
+                         "        }\n    }\n}\n",
+    }
+    created = []
+    for rel in REQUIRED_TREE:
+        full = os.path.join(root, rel)
+        if os.path.exists(full):
+            continue
+        if "." in os.path.basename(rel):        # ملف
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "w", encoding="utf-8") as f:
+                f.write(starters.get(rel, ""))
+        else:                                   # مجلد
+            os.makedirs(full, exist_ok=True)
+            keep = os.path.join(full, "README.md")
+            if not os.path.exists(keep):
+                with open(keep, "w", encoding="utf-8") as f:
+                    f.write(f"# {rel}\n")
+        created.append(rel)
+    return created
+
+
 def slugify(name, fallback="sahl-app"):
     slug = re.sub(r"[^a-z0-9]+", "-", str(name).lower()).strip("-")
     return slug or fallback

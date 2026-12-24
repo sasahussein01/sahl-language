@@ -1,0 +1,44 @@
+{
+  "features": [
+    "onboarding",
+    "auth",
+    "profile",
+    "search",
+    "favorites",
+    "notifications",
+    "store",
+    "cart",
+    "checkout",
+    "orders",
+    "chat",
+    "ai",
+    "browser",
+    "maps",
+    "camera",
+    "media",
+    "music",
+    "files",
+    "charts",
+    "tasks",
+    "notes",
+    "expenses",
+    "weather",
+    "game",
+    "database",
+    "help"
+  ],
+  "extra_pages": [
+    "reports",
+    "settings_detail"
+  ],
+  "extra_components": [
+    "hero_banner",
+    "price_tag"
+  ],
+  "suggested_dependencies": [
+    "workmanager",
+    "webkit",
+    "media3",
+    "room"
+  ]
+}

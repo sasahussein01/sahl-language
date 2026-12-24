@@ -1,0 +1,76 @@
+{
+  "name": "wave17-huge",
+  "package": "com.mostafa.sahlwave17",
+  "entry": "src/main.sahl",
+  "version": "1.0.0",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات",
+    "انترنت",
+    "موقع",
+    "كاميرا",
+    "موقع_تقريبي"
+  ],
+  "theme": "calm-light",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "integrations": [],
+  "assets": "assets",
+  "icon": {
+    "letter": "w",
+    "gradient": [
+      "#0F766E",
+      "#F59E0B"
+    ]
+  },
+  "agent": {
+    "generated_by": "sahlc agent scaffold",
+    "features": [
+      "onboarding",
+      "auth",
+      "profile",
+      "search",
+      "favorites",
+      "notifications",
+      "store",
+      "cart",
+      "checkout",
+      "orders",
+      "chat",
+      "ai",
+      "browser",
+      "maps",
+      "camera",
+      "media",
+      "music",
+      "files",
+      "charts",
+      "tasks",
+      "notes",
+      "expenses",
+      "weather",
+      "game",
+      "database",
+      "help"
+    ],
+    "extra_pages": [
+      "reports",
+      "settings_detail"
+    ],
+    "extra_components": [
+      "hero_banner",
+      "price_tag"
+    ],
+    "suggested_dependencies": [
+      "workmanager",
+      "webkit",
+      "media3",
+      "room"
+    ]
+  }
+}

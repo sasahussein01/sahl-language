@@ -4675,18 +4675,36 @@ class Codegen:
         # صنف مستخدم بنفس اسم نوع مدمج (مهمة/قناة/تدفق...) كان بيولد
         # case مكررة في switch وjavac بيرفضها؛ الحل: نشيل اسم المدمج
         # من القالب وحالة الصنف تقبل الاتنين (اتحاد المعنيين)
+        # كل تسميات case المدمجة في switch تحت (موجة 17: «عنصر» اسم
+        # صنف في قالب app نفسه كان بيولد case مكررة وjavac يرفض)
         builtin_type_java = {
+            "اي": "true", "أي": "true", "عنصر": "true", "any": "true",
             "مهمة": "(value instanceof __SahlTask || value instanceof "
+                    "java.util.concurrent.CompletableFuture)",
+            "task": "(value instanceof __SahlTask || value instanceof "
                     "java.util.concurrent.CompletableFuture)",
             "مستقبل": "(value instanceof __SahlTask || value instanceof "
                       "java.util.concurrent.CompletableFuture)",
+            "future": "(value instanceof __SahlTask || value instanceof "
+                      "java.util.concurrent.CompletableFuture)",
             "قناة": "value instanceof __SahlChannel",
+            "channel": "value instanceof __SahlChannel",
             "تدفق": "value instanceof __SahlFlow",
+            "flow": "value instanceof __SahlFlow",
             "رقم": "(value instanceof Number && "
                    "!(value instanceof Boolean))",
+            "number": "(value instanceof Number && "
+                      "!(value instanceof Boolean))",
             "نص": "value instanceof String",
+            "string": "value instanceof String",
             "منطقي": "value instanceof Boolean",
+            "bool": "value instanceof Boolean",
+            "قائمة": "value instanceof java.util.List",
+            "list": "value instanceof java.util.List",
+            "قاموس": "value instanceof java.util.Map",
+            "dict": "value instanceof java.util.Map",
             "نتيجة": "SahlStd.isResultValue(value)",
+            "result": "SahlStd.isResultValue(value)",
         }
         cases, shadowed = [], []
         for name, info in self.classes.items():

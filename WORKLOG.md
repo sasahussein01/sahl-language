@@ -367,3 +367,50 @@ regex indices UTF-16 (Java) vs code points (Python) differ
 outside BMP. Emulator not run this wave (none booted); APK
 build-verified, NOT A72 proof. Docs docs/data-wave16.md +
 CHANGELOG + AGENTS row.
+
+## 2026-12-24 02:23 Cairo — wave4 tools/agent experience started (wave17)
+Scope: CLI --json/doctor --fix, LSP definition/references/rename/
+formatting/incremental sync, REPL history/type/load/doc/complete,
+formatter ternary/spread/range spacing + --diff, linter new rules +
+--fix + config, build-cache asset inputs + output hash + status/prune,
+registry constraints/transitive/outdated/info + Arabic search,
+designer wave15 components + multi-page, agent verify/pipeline
+fmt+incremental+report, huge scaffold proof + APK, full suite, push.
+Baseline ~1509 tests (wave16). No A72 claim.
+
+## 2026-12-24 02:40 Cairo — wave4 tools/agent done (wave17)
+CLI: check/doctor/fmt/lint/test/tree/deps --json (pure JSON, structured
+errors), doctor --fix (creates missing tree, never overwrites),
+fmt --diff, lint --fix, sahl.py --help/-e usage exit 2.
+Formatter: ternary/spread/range/safe-call/elvis/power/slice spacing.
+Linter S016-S022 (dup decl, unused param, unreachable, constant cond,
+div-by-zero literal, empty fn, builtin shadow) + safe fix + sahl.json
+lint config (disable/max_line).
+LSP: definition/references/prepareRename/rename/formatting/folding,
+incremental didChange (UTF-16 ranges) + full-text compat, didSave,
+prefix-filtered completion, hover range. Same-document only.
+REPL: :history/:type/:doc/:complete/:load/:save/:time/:cancel (+Arabic),
+last result _/النتيجة, trailing-operator + triple-quote continuation,
+readline Tab completion + history file.
+Cache: build step watches assets/config/design/libs/native+lockfile
+(asset change previously did NOT invalidate build), output sha256
+integrity (output_changed), plan reason codes, cache status/prune/clean.
+Registry: version constraints (^ ~ >=< x, name@constraint), transitive
+deps with cycle/conflict detection, yanked/deprecated, info/outdated,
+Arabic-normalized multi-token search, JSON-clean warnings to stderr.
+Designer: 20 components (wave15 set) Python+JS mirror, multi-page
+export_design (pages + bottom nav), validate_design; HTML UI still
+single-page. VS Code snippets 12->18 + LSP description.
+Agent: verify --fmt + structured errors, pipeline --incremental/
+--report/apk_sha256, screenshot PNG dimensions, manifest 19 tools.
+Fix: user class named like builtin type (عنصر in app template itself)
+generated duplicate Java switch case and broke template APK build;
+all builtin aliases now shadow-safe.
+Proof: examples/wave17-huge scaffold preset huge +2 pages +2 comps
+(197 files, 151 sahl, 30 pages), verify doctor/check/test/fmt/lint ok,
+dist/SahlWave17.apk 419KB via pipeline --incremental --lint --fmt;
+second run build cached (<1s). Screenshot attempted: no_device
+(no emulator/device attached), no fake image. Build proof, NOT A72.
+Tests: tests/test_wave17_tools.py 15 passed. Full suite: 52 suites
+all exit 0 (1509 prior counting + 15 = 1524; 1 pre-existing skip in
+wave16 Java HTTP). Docs docs/tools-wave17.md + AGENTS + CHANGELOG.
