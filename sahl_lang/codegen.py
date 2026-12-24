@@ -296,6 +296,10 @@ BUILTINS = {
     "قناة": "__sahlChannel", "channel": "__sahlChannel",
     "مولد": "__sahlGeneratorOf", "generator": "__sahlGeneratorOf",
     "هل_مولد": "__sahlIsGenerator", "is_generator": "__sahlIsGenerator",
+    "مولد_غير_متزامن": "__sahlAsyncGeneratorOf",
+    "async_generator": "__sahlAsyncGeneratorOf",
+    "هل_مولد_غير_متزامن": "__sahlIsAsyncGenerator",
+    "is_async_generator": "__sahlIsAsyncGenerator",
     "تدفق": "__sahlFlow", "flow": "__sahlFlow",
     "تدفق_من": "__sahlFlowOf", "flow_of": "__sahlFlowOf",
     "مهمة": "__sahlTaskOf", "task": "__sahlTaskOf",
@@ -1950,19 +1954,26 @@ class Codegen:
             _, params, body = node[:3]
             extras = stmt_extras(node)
             is_gen = body_is_generator(body)
-            if is_gen and extras.get("is_async"):
-                raise SahlError(
-                    "الدالة المجهولة غير_متزامن وفيها ولد — "
-                    "المولدات غير المتزامنة مش مدعومة لسه", node[3])
             gen_hint = None
             if is_gen and extras.get("return_type"):
                 _base, _args, _n = split_type(
                     self.resolve_hint(extras["return_type"]))
-                if _base not in ("مولد", "generator"):
+                _wanted = (("مولد_غير_متزامن", "async_generator")
+                           if extras.get("is_async")
+                           else ("مولد", "generator"))
+                if _base not in _wanted:
                     raise SahlError(
                         "الدالة المولدة نوع رجوعها لازم يكون "
-                        "مولد<نوع_القيم>", node[3])
+                        f"{_wanted[0]}<نوع_القيم>", node[3])
                 gen_hint = _args[0] if _args else None
+            if not is_gen and extras.get("return_type") and \
+                    split_type(self.resolve_hint(
+                        extras["return_type"]))[0] in (
+                        "مولد", "generator", "مولد_غير_متزامن",
+                        "async_generator"):
+                raise SahlError(
+                    "الدالة المجهولة نوع رجوعها مولد بس جسمها "
+                    "مفيهوش ولد", node[3])
             promoted = self._captured_locals(params, body)
             gen_cells = {}
             if is_gen:
@@ -2084,7 +2095,10 @@ class Codegen:
                     for q in gen_cells if q not in params]
                 inner = "\n".join(
                     binds + holder_lines
-                    + ["                return __sahlGenerator("
+                    + ["                return "
+                       + ("__sahlAsyncGenerator("
+                          if extras.get("is_async")
+                          else "__sahlGenerator(")
                        + java_string("مولد")
                        + ", (SahlRT.SahlFn) (__genArgs) -> {"]
                     + body_lines + ["                });"])
@@ -3058,7 +3072,8 @@ class Codegen:
             # حول/صفي على تدفق بيعدوا من طريق المجموعات تحت لو مش تدفق
             if hint not in self.classes or hint in (
                     "قناة", "تدفق", "مهمة", "مستقبل", "مولد",
-                    "channel", "flow", "task", "future", "generator"):
+                    "مولد_غير_متزامن", "channel", "flow", "task",
+                    "future", "generator", "async_generator"):
                 recv = self.expr(obj, container)
                 extra = "".join(f", {self.expr(a, container)}" for a in args)
                 return (f"__sahlMemberCall({recv}, {java_string(key)}"
@@ -3496,7 +3511,11 @@ class Codegen:
             extras.get("param_types", {}).get(pname), check_bindings)
             for pname, node in zip(stmt[2], nodes)]
         java = f"{java_name}({', '.join(checked)})"
-        if extras.get("return_type") and not extras.get("is_async"):
+        if extras.get("return_type") and (
+                not extras.get("is_async")
+                or body_is_generator(stmt[3])):
+            # غير_متزامن عادية بترجع مستقبل فمفيش فحص؛ مولدة
+            # غير متزامنة بترجع المولد نفسه فبيتفحص نوعه
             java = self.check_expr(java, extras["return_type"], check_bindings)
         return self._wrap_bound_checks(java, extras.get("type_params", []),
                                        extras.get("type_bounds", {}), bindings)
@@ -4328,11 +4347,16 @@ class Codegen:
         pad = "    " * indent
         is_gen = body_is_generator(body)
         gen_hint = None
+        if not is_gen and extras.get("return_type") and \
+                split_type(self.resolve_hint(
+                    extras["return_type"]))[0] in (
+                    "مولد", "generator", "مولد_غير_متزامن",
+                    "async_generator"):
+            raise SahlError(
+                f"الدالة «{name}» نوع رجوعها "
+                f"«{extras['return_type']}» بس جسمها مفيهوش ولد",
+                stmt[4])
         if is_gen:
-            if extras.get("is_async"):
-                raise SahlError(
-                    f"الدالة «{name}» غير_متزامن وفيها ولد — "
-                    f"المولدات غير المتزامنة مش مدعومة لسه", stmt[4])
             if name in ("انشئ", "بناء"):
                 raise SahlError(
                     "دالة «انشئ» ماينفعش تولد (ولد) — البناء لازم "
@@ -4343,10 +4367,13 @@ class Codegen:
             if extras.get("return_type"):
                 _base, _args, _n = split_type(
                     self.resolve_hint(extras["return_type"]))
-                if _base not in ("مولد", "generator"):
+                _wanted = (("مولد_غير_متزامن", "async_generator")
+                           if extras.get("is_async")
+                           else ("مولد", "generator"))
+                if _base not in _wanted:
                     raise SahlError(
                         f"الدالة المولدة «{name}» نوع رجوعها لازم "
-                        f"يكون مولد<نوع_القيم>، مش "
+                        f"يكون {_wanted[0]}<نوع_القيم>، مش "
                         f"«{extras['return_type']}»", stmt[4])
                 gen_hint = _args[0] if _args else None
         promoted = self._captured_locals(params, body)
@@ -4468,8 +4495,10 @@ class Codegen:
             # مع أول سحبة على خيط المولد. الخلايا لكل نسخة مولد
             # لوحدها فمولدين متداخلين مايشاركوش معاملات/محليات.
             method.append(
-                f"{pad}    return __sahlGenerator("
-                f"{java_string(name)}, (SahlRT.SahlFn) (__genArgs) -> {{")
+                f"{pad}    return "
+                + ("__sahlAsyncGenerator(" if extras.get("is_async")
+                   else "__sahlGenerator(")
+                + f"{java_string(name)}, (SahlRT.SahlFn) (__genArgs) -> {{")
             for _n, _holder in gen_cells.items():
                 _init = (self._member_ident(_n) if _n in params
                          else "null")
@@ -4739,6 +4768,7 @@ class Codegen:
                 f'"abstract", {str(bool(mex.get("is_abstract"))).lower()}, '
                 f'"static", {str(bool(mex.get("is_static"))).lower()}, '
                 f'"async", {str(bool(mex.get("is_async"))).lower()}, '
+                f'"generator", {str(body_is_generator(method[3])).lower()}, '
                 f'"owner", {java_string(name)}, '
                 f'"annotations", '
                 f'{self._annotations_java(mex.get("annotations", []), root)})')
@@ -5367,6 +5397,10 @@ class Codegen:
             "flow": "value instanceof __SahlFlow",
             "مولد": "value instanceof SahlRT.Generator",
             "generator": "value instanceof SahlRT.Generator",
+            "مولد_غير_متزامن":
+                "value instanceof SahlRT.AsyncGenerator",
+            "async_generator":
+                "value instanceof SahlRT.AsyncGenerator",
             "رقم": "(value instanceof Number && "
                    "!(value instanceof Boolean))",
             "number": "(value instanceof Number && "
@@ -5510,6 +5544,8 @@ class Codegen:
             case "تدفق": case "flow": return value instanceof __SahlFlow;
             case "مولد": case "generator":
                 return value instanceof SahlRT.Generator;
+            case "مولد_غير_متزامن": case "async_generator":
+                return value instanceof SahlRT.AsyncGenerator;
 __CASES__
             default: return true; // معامل نوع ممحو (erasure)
         }
@@ -5628,6 +5664,21 @@ __CASES__
     }
 
     private static Object __sahlGetMember(Object target, String field, String name) {
+        if (target instanceof SahlRT.AsyncGenerator) {
+            SahlRT.AsyncGenerator gen =
+                    (SahlRT.AsyncGenerator) target;
+            switch (name) {
+                case "منتهي": case "منتهية": case "خلص":
+                case "done": case "finished": case "بدأ":
+                case "بدا": case "started": case "نتيجة":
+                case "result": case "اسم": case "name":
+                case "حالة": case "state":
+                    return SahlRT.asyncGeneratorProperty(gen, name);
+                default:
+                    return (SahlRT.SahlFn) (__genArgs) ->
+                            __sahlAsyncGenMethod(gen, name, __genArgs);
+            }
+        }
         if (target instanceof SahlRT.Generator) {
             SahlRT.Generator gen = (SahlRT.Generator) target;
             switch (name) {
@@ -5810,16 +5861,37 @@ __CASES__
     }
 
     private static Object __sahlAwait(Object value) {
+        if (value instanceof SahlRT.AsyncGenerator) {
+            throw new RuntimeException(
+                "«انتظر» مايستناش مولد غير متزامن نفسه — استنى "
+                + "خطوته: انتظر م.التالي() أو انتظر م.الى_قائمة()");
+        }
         if (value instanceof __SahlTask) {
             return ((__SahlTask) value).awaitValue();
         }
         if (value instanceof java.util.concurrent.CompletableFuture) {
+            java.util.concurrent.CompletableFuture<?> future =
+                    (java.util.concurrent.CompletableFuture<?>) value;
+            // إغلاق مولد وهو منتظر: الغي المنتظر واقفل (اخيرا)
+            while (!future.isDone()) {
+                SahlRT.Generator gen = SahlRT.currentGenerator();
+                if (gen != null && gen.closeRequested()) {
+                    future.cancel(true);
+                    throw new SahlRT.GeneratorClose();
+                }
+                try { Thread.sleep(2); }
+                catch (InterruptedException e) {
+                    __sahlCheckpoint();
+                }
+            }
             try {
-                return ((java.util.concurrent.CompletableFuture<?>) value).join();
+                return future.join();
             } catch (java.util.concurrent.CompletionException e) {
                 Throwable cause = e.getCause() != null ? e.getCause() : e;
                 if (cause instanceof RuntimeException) throw (RuntimeException) cause;
                 throw new RuntimeException(String.valueOf(cause.getMessage()));
+            } catch (java.util.concurrent.CancellationException e) {
+                throw new RuntimeException("المهمة اتلغت قبل ما تخلص");
             }
         }
         return value;
@@ -5930,6 +6002,11 @@ __CASES__
     }
 
     private static boolean __sahlContains(Object container, Object item) {
+        if (container instanceof SahlRT.AsyncGenerator) {
+            throw new RuntimeException(
+                "«في» مابتشتغلش على مولد غير متزامن — استخدم "
+                + "انتظر م.يوجد(دالة(س) { رجع س == قيمة }) أو كرر في");
+        }
         if (container instanceof SahlRT.Generator) {
             SahlRT.Generator gen = (SahlRT.Generator) container;
             while (true) {
@@ -6011,6 +6088,10 @@ __CASES__
             out.addAll(((java.util.Map<Object, Object>) receiver).keySet());
         } else if (receiver instanceof java.util.Set) {
             out.addAll((java.util.Set<Object>) receiver);
+        } else if (receiver instanceof SahlRT.AsyncGenerator) {
+            throw new RuntimeException(
+                    "عملية المجموعة دي محتاجة تجميع — على مولد "
+                    + "غير متزامن استخدم انتظر م.الى_قائمة() الأول");
         } else if (receiver instanceof SahlRT.Generator) {
             out.addAll(((SahlRT.Generator) receiver).drain());
         } else {
@@ -6032,6 +6113,16 @@ __CASES__
         if (receiver instanceof java.util.Map
                 && ((java.util.Map<?, ?>) receiver).containsKey(name)) {
             return ((java.util.Map<?, ?>) receiver).get(name);
+        }
+        if (receiver instanceof SahlRT.AsyncGenerator) {
+            if (op.equals("length")) {
+                throw new RuntimeException(
+                    "المولد غير المتزامن طوله مش معروف قبل ما "
+                    + "يخلص — حوله قائمة بـ انتظر م.الى_قائمة() "
+                    + "لو متأكد إنه بيخلص");
+            }
+            return (SahlRT.SahlFn) (__collArgs) ->
+                    __sahlColl(receiver, op, __collArgs);
         }
         if (receiver instanceof SahlRT.Generator) {
             if (op.equals("length")) {
@@ -6076,6 +6167,9 @@ __CASES__
                 return SahlRT.callFn(value, args);
             throw new RuntimeException("ده مش دالة عشان تتنادى");
         }
+        if (receiver instanceof SahlRT.AsyncGenerator) {
+            return __sahlColl(receiver, op, args);
+        }
         if (receiver instanceof SahlRT.Generator) {
             return __sahlColl(receiver, op, args);
         }
@@ -6108,6 +6202,56 @@ __CASES__
 
     private static Object __sahlColl(Object receiver, String op, Object... args) {
         Object fn = args.length > 0 ? args[0] : null;
+        if (receiver instanceof SahlRT.AsyncGenerator) {
+            SahlRT.AsyncGenerator gen =
+                    (SahlRT.AsyncGenerator) receiver;
+            if (op.equals("length")) {
+                throw new RuntimeException(
+                    "المولد غير المتزامن طوله مش معروف قبل ما "
+                    + "يخلص — حوله قائمة بـ انتظر م.الى_قائمة() "
+                    + "لو متأكد إنه بيخلص");
+            }
+            if (op.equals("map") || op.equals("filter")
+                    || op.equals("distinct")) {
+                String arName = op.equals("map") ? "حول"
+                        : op.equals("filter") ? "صفي" : "فريدة";
+                return __sahlAsyncGenMethod(gen, arName, args);
+            }
+            if (op.equals("first") || op.equals("any")
+                    || op.equals("all")) {
+                return gen.submit(a -> {
+                    while (true) {
+                        SahlRT.Generator.Step step =
+                                gen.core.resume("next", null);
+                        if (step.done) {
+                            if (op.equals("first")) {
+                                throw new RuntimeException(
+                                    "المجموعة فاضية، مفيهاش "
+                                    + "أول عنصر");
+                            }
+                            return op.equals("all");
+                        }
+                        if (op.equals("first")) return step.value;
+                        Object r = fn == null ? step.value
+                                : __sahlAwait(
+                                        SahlRT.callFn(fn, step.value));
+                        if (op.equals("any") && SahlRT.truthy(r)) {
+                            return true;
+                        }
+                        if (op.equals("all") && !SahlRT.truthy(r)) {
+                            return false;
+                        }
+                    }
+                });
+            }
+            if (op.equals("contains")) {
+                return __sahlContains(receiver, fn);
+            }
+            // باقي العمليات بتجمع الباقي جوه مهمة وبعدين نفس
+            // دلالات القائمة
+            return gen.submit(a -> __sahlColl(
+                    gen.core.drain(), op, args));
+        }
         if (receiver instanceof SahlRT.Generator) {
             SahlRT.Generator gen = (SahlRT.Generator) receiver;
             if (op.equals("length")) {
@@ -6445,8 +6589,8 @@ __SUBTYPE_CASES__
     def _helpers_generator_java(self):
         return r"""
     // ---------- مساعدات مولدات كسولة (موجة 31) ----------
-    private static Object __sahlGenerator(
-            String name, SahlRT.SahlFn body) {
+    private static SahlRT.SahlFn __sahlGeneratorBody(
+            SahlRT.SahlFn body) {
         // سياق المنشئ (مهمة/باعث) بيتنقل لخيط الجسم عند أول سحبة؛
         // الجسم نفسه مايشتغلش هنا خالص
         __SahlTask task = __sahlCurrentTask.get();
@@ -6454,7 +6598,7 @@ __SUBTYPE_CASES__
                 __sahlEmitterStack.get();
         java.util.ArrayDeque<Object> emitterCopy = emitters == null
                 ? null : new java.util.ArrayDeque<>(emitters);
-        return new SahlRT.Generator(name, args -> {
+        return args -> {
             __SahlTask prevTask = __sahlCurrentTask.get();
             java.util.ArrayDeque<Object> prevEmitters =
                     __sahlEmitterStack.get();
@@ -6476,12 +6620,42 @@ __SUBTYPE_CASES__
                 if (prevScopes == null) __sahlScopeStack.remove();
                 else __sahlScopeStack.set(prevScopes);
             }
-        });
+        };
+    }
+
+    private static Object __sahlGenerator(
+            String name, SahlRT.SahlFn body) {
+        return new SahlRT.Generator(
+                name, __sahlGeneratorBody(body));
+    }
+
+    private static Object __sahlAsyncGenerator(
+            String name, SahlRT.SahlFn body) {
+        // نفس نقل سياق المنشئ، بس الخطوات مهام قابلة للانتظار
+        return new SahlRT.AsyncGenerator(new SahlRT.Generator(
+                name, __sahlGeneratorBody(body), true));
     }
 
     private static Object __sahlYieldChecked(Object value, String hint) {
         return SahlRT.yieldValue(hint == null ? value
                 : __sahlCheckType(value, hint));
+    }
+
+    private static SahlRT.Generator.Step __sahlSubResume(
+            Object source, String kind, Object payload) {
+        if (source instanceof SahlRT.AsyncGenerator) {
+            return ((SahlRT.AsyncGenerator) source)
+                    .resumeLocked(kind, payload);
+        }
+        return ((SahlRT.Generator) source).resume(kind, payload);
+    }
+
+    private static void __sahlSubClose(Object source) {
+        if (source instanceof SahlRT.AsyncGenerator) {
+            ((SahlRT.AsyncGenerator) source).closeLocked();
+        } else {
+            ((SahlRT.Generator) source).close();
+        }
     }
 
     /** ولد من: تفويض كسول مع تمرير ارسل/ارمي_في/اقفل للمولد الفرعي. */
@@ -6491,34 +6665,36 @@ __SUBTYPE_CASES__
             throw new RuntimeException(
                 "«ولد من» لازم تكون جوه دالة مولدة شغالة");
         }
-        if (source instanceof SahlRT.Generator) {
-            SahlRT.Generator sub = (SahlRT.Generator) source;
+        if (source instanceof SahlRT.AsyncGenerator
+                && !outer.async) {
+            throw new RuntimeException(
+                "«ولد من» على مولد غير متزامن لازم تكون جوه دالة "
+                + "غير_متزامن مولدة — المولد العادي مايقدرش يستنى "
+                + "خطوات غير متزامنة");
+        }
+        if (source instanceof SahlRT.Generator
+                || source instanceof SahlRT.AsyncGenerator) {
+            // مصدر عادي أو غير متزامن (الخارجي غير متزامن): نفس
+            // تمرير ارسل/ارمي_في/اقفل، والفرعي تحت قفل خطواته
             Object send = null;
+            Object pendingThrow = null;
+            boolean hasThrow = false;
             while (true) {
-                SahlRT.Generator.Step step;
-                try {
-                    step = sub.resume("send", send);
-                } catch (SahlRT.SahlThrow thrown) {
-                    // الفرعي رمى/اترمى فيه ومامسكش: القيمة بتطلع
-                    // للمستهلك بنوعها والمولد الخارجي بيخلص
-                    throw thrown;
-                }
+                SahlRT.Generator.Step step = hasThrow
+                        ? __sahlSubResume(
+                                source, "throw", pendingThrow)
+                        : __sahlSubResume(source, "send", send);
+                hasThrow = false;
                 if (step.done) return step.value;
                 try {
+                    // قيمة مسك الخطأ من نفس نقطة الولد، فالقفل
+                    // عندها بيقفل الفرعي برضه
                     send = __sahlYieldChecked(step.value, hint);
                 } catch (SahlRT.GeneratorThrow thrown) {
-                    // مرر الرمي للفرعي: لو مسك وولد، بنكمل من هناك
-                    try {
-                        SahlRT.Generator.Step recovered =
-                                sub.resume("throw", thrown.value);
-                        if (recovered.done) return recovered.value;
-                        send = __sahlYieldChecked(
-                                recovered.value, hint);
-                    } catch (SahlRT.GeneratorThrow again) {
-                        throw new SahlRT.SahlThrow(again.value);
-                    }
+                    pendingThrow = thrown.value;
+                    hasThrow = true;
                 } catch (SahlRT.GeneratorClose close) {
-                    sub.close();
+                    __sahlSubClose(source);
                     throw close;
                 }
             }
@@ -6616,6 +6792,159 @@ __SUBTYPE_CASES__
         }
     }
 
+    // طرق المولد غير المتزامن: الخطوات مستقبلات تتنتظر،
+    // حول/صفي/فريدة/خد/اسقط كسولة، والباقي مهام (اول/يوجد/
+    // الكل بتقف بدري). رد نداء غير متزامن بيتنتظر.
+    private static Object __sahlAsyncGenMethod(
+            SahlRT.AsyncGenerator gen, String name, Object... args) {
+        switch (name) {
+            case "التالي": case "next":
+                if (args.length > 1) {
+                    throw new RuntimeException(
+                        "«التالي» بتاخد بديل اختياري واحد بس");
+                }
+                return gen.submit(a -> {
+                    SahlRT.Generator.Step step =
+                            gen.core.resume("next", null);
+                    if (!step.done) return step.value;
+                    if (args.length == 1) return args[0];
+                    throw new RuntimeException(
+                        "المولد غير المتزامن «" + gen.name()
+                        + "» خلص ومفيهوش قيم تانية — استخدم "
+                        + "خطوة() أو التالي(بديل) أو كرر في");
+                });
+            case "خطوة": case "step":
+                if (args.length != 0) {
+                    throw new RuntimeException(
+                        "«خطوة» مابتاخدش معاملات");
+                }
+                return gen.stepMap();
+            case "ارسل": case "أرسل": case "ابعت": case "send":
+                if (args.length < 1 || args.length > 2) {
+                    throw new RuntimeException(
+                        "«ارسل» بتاخد قيمة وبديل اختياري");
+                }
+                return gen.submit(a -> {
+                    SahlRT.Generator.Step step =
+                            gen.core.resume("send", args[0]);
+                    if (!step.done) return step.value;
+                    if (args.length == 2) return args[1];
+                    throw new RuntimeException(
+                        "المولد غير المتزامن «" + gen.name()
+                        + "» خلص ومفيهوش قيم تانية");
+                });
+            case "ارمي_في": case "ارمي": case "throw":
+                if (args.length != 1) {
+                    throw new RuntimeException(
+                        "«ارمي_في» بتاخد قيمة واحدة");
+                }
+                return gen.throwValue(args[0]);
+            case "اقفل": case "اغلق": case "أغلق": case "close":
+                if (args.length != 0) {
+                    throw new RuntimeException(
+                        "«اقفل» مابتاخدش معاملات");
+                }
+                return gen.closeAsync();
+            case "الى_قائمة": case "اجمع_قائمة": case "قائمة":
+            case "to_list": case "toList":
+                if (args.length != 0) {
+                    throw new RuntimeException(
+                        "«الى_قائمة» مابتاخدش معاملات");
+                }
+                return gen.drainAsync();
+            case "اجمع": case "collect": {
+                if (args.length != 1) {
+                    throw new RuntimeException(
+                        "«اجمع» بتاخد دالة واحدة");
+                }
+                Object fn = args[0];
+                return gen.submit(a -> {
+                    long count = 0;
+                    while (true) {
+                        SahlRT.Generator.Step step =
+                                gen.core.resume("next", null);
+                        if (step.done) return count;
+                        count++;
+                        __sahlAwait(SahlRT.callFn(fn, step.value));
+                    }
+                });
+            }
+            case "خد": case "خذ": case "take":
+                if (args.length != 1) {
+                    throw new RuntimeException(
+                        "«خد» بتاخد عدد واحد");
+                }
+                return gen.takeDrop("خد", args[0], true);
+            case "اسقط": case "تخطى": case "drop":
+                if (args.length != 1) {
+                    throw new RuntimeException(
+                        "«اسقط» بتاخد عدد واحد");
+                }
+                return gen.takeDrop("اسقط", args[0], false);
+            case "حول": case "map": case "صفي": case "filter": {
+                if (args.length != 1) {
+                    throw new RuntimeException(
+                        "«" + name + "» بتاخد دالة واحدة");
+                }
+                boolean isMap = name.equals("حول")
+                        || name.equals("map");
+                Object fn = args[0];
+                return gen.derived(name + "(" + gen.name() + ")",
+                        a -> {
+                            while (true) {
+                                SahlRT.Generator.Step step =
+                                        gen.resumeLocked(
+                                                "next", null);
+                                if (step.done) return null;
+                                if (isMap) {
+                                    SahlRT.yieldValue(__sahlAwait(
+                                            SahlRT.callFn(
+                                                    fn, step.value)));
+                                } else if (SahlRT.truthy(
+                                        __sahlAwait(SahlRT.callFn(
+                                                fn, step.value)))) {
+                                    SahlRT.yieldValue(step.value);
+                                }
+                            }
+                        });
+            }
+            case "فريدة": case "unique": case "distinct":
+                return gen.derived(name + "(" + gen.name() + ")",
+                        a -> {
+                            java.util.List<Object> seen =
+                                    new java.util.ArrayList<>();
+                            while (true) {
+                                SahlRT.Generator.Step step =
+                                        gen.resumeLocked(
+                                                "next", null);
+                                if (step.done) return null;
+                                boolean dup = false;
+                                for (Object x : seen) {
+                                    if (SahlRT.eq(x, step.value)) {
+                                        dup = true;
+                                        break;
+                                    }
+                                }
+                                if (!dup) {
+                                    seen.add(step.value);
+                                    SahlRT.yieldValue(step.value);
+                                }
+                            }
+                        });
+            case "طول": case "length": case "size":
+                throw new RuntimeException(
+                    "المولد غير المتزامن طوله مش معروف قبل ما "
+                    + "يخلص — اسحب بـ انتظر م.التالي() أو حوله "
+                    + "قائمة بـ انتظر م.الى_قائمة() لو متأكد إنه "
+                    + "بيخلص");
+            default:
+                throw new RuntimeException(
+                    "المولد غير المتزامن مفيهوش «" + name
+                    + "» — جرّب التالي/خطوة/ارسل/ارمي_في/اقفل/"
+                    + "الى_قائمة/حول/صفي/خد/اسقط");
+        }
+    }
+
     private static Object __sahlIsGenerator(Object... args) {
         if (args.length != 1) {
             throw new RuntimeException("«هل_مولد» بتاخد قيمة واحدة");
@@ -6629,6 +6958,11 @@ __SUBTYPE_CASES__
                 "«مولد» بياخد مجموعة واحدة يحولها");
         }
         Object value = args[0];
+        if (value instanceof SahlRT.AsyncGenerator) {
+            throw new RuntimeException(
+                "«مولد» مايحولش مولد غير متزامن لمولد عادي — "
+                + "اسحب منه بـ انتظر م.التالي() أو كرر في");
+        }
         if (value instanceof SahlRT.Generator) return value;
         if (value instanceof java.util.List
                 || value instanceof java.util.Set
@@ -6645,8 +6979,42 @@ __SUBTYPE_CASES__
             + SahlRT.typeOf(value) + "»");
     }
 
+    private static Object __sahlIsAsyncGenerator(Object... args) {
+        if (args.length != 1) {
+            throw new RuntimeException(
+                "«هل_مولد_غير_متزامن» بتاخد قيمة واحدة");
+        }
+        return args[0] instanceof SahlRT.AsyncGenerator;
+    }
+
+    private static Object __sahlAsyncGeneratorOf(Object... args) {
+        if (args.length != 1) {
+            throw new RuntimeException(
+                "«مولد_غير_متزامن» بياخد مجموعة واحدة يحولها");
+        }
+        Object value = args[0];
+        if (value instanceof SahlRT.AsyncGenerator) return value;
+        if (value instanceof SahlRT.Generator
+                || value instanceof java.util.List
+                || value instanceof java.util.Set
+                || value instanceof java.util.Map
+                || value instanceof String
+                || value instanceof __SahlChannel
+                || value instanceof __SahlFlow) {
+            return __sahlAsyncGenerator("مولد_غير_متزامن",
+                    a -> __sahlYieldFrom(value, null));
+        }
+        throw new RuntimeException(
+            "«مولد_غير_متزامن» بيحول قائمة أو نص أو قاموس أو "
+            + "طقم أو مدى أو قناة أو تدفق أو مولد عادي لمولد "
+            + "غير متزامن كسول، مش «"
+            + SahlRT.typeOf(value) + "»");
+    }
+
     private static void __sahlCloseIfGenerator(Object value) {
-        if (value instanceof SahlRT.Generator) {
+        if (value instanceof SahlRT.AsyncGenerator) {
+            ((SahlRT.AsyncGenerator) value).closeLocked();
+        } else if (value instanceof SahlRT.Generator) {
             ((SahlRT.Generator) value).close();
         }
     }
@@ -6691,6 +7059,11 @@ __SUBTYPE_CASES__
 
         Object awaitValue() {
             while (!future.isDone()) {
+                SahlRT.Generator gen = SahlRT.currentGenerator();
+                if (gen != null && gen.closeRequested()) {
+                    cancel();
+                    throw new SahlRT.GeneratorClose();
+                }
                 __SahlTask waiter = __sahlCurrentTask.get();
                 if (waiter != null && waiter.cancelled) {
                     cancel();
@@ -6763,6 +7136,12 @@ __SUBTYPE_CASES__
     }
 
     private static Object __sahlCheckpoint() {
+        // إغلاق مولد مطلوب وهو شغال بيتحقن عند نقاط الفحص
+        // (نام/قناة) فـ اخيرا تشتغل
+        SahlRT.Generator gen = SahlRT.currentGenerator();
+        if (gen != null && gen.closeRequested()) {
+            throw new SahlRT.GeneratorClose();
+        }
         __SahlTask task = __sahlCurrentTask.get();
         if (task != null && task.cancelled) throw new __SahlCancelled();
         return Boolean.TRUE;
@@ -6920,7 +7299,12 @@ __SUBTYPE_CASES__
         if (value instanceof __SahlChannel) {
             return ((__SahlChannel) value).close();
         }
-        throw new RuntimeException("«الغاء» بياخد مهمة (أو قناة يقفلها)");
+        if (value instanceof SahlRT.AsyncGenerator) {
+            ((SahlRT.AsyncGenerator) value).closeAsync();
+            return true;
+        }
+        throw new RuntimeException(
+            "«الغاء» بياخد مهمة (أو قناة/مولد غير متزامن يقفله)");
     }
 
     private static Object __sahlCancelCurrent() {
@@ -7209,6 +7593,8 @@ __SUBTYPE_CASES__
             return "مستقبل";
         if (value instanceof __SahlChannel) return "قناة";
         if (value instanceof __SahlFlow) return "تدفق";
+        if (value instanceof SahlRT.AsyncGenerator)
+            return "مولد_غير_متزامن";
         if (value instanceof SahlRT.Generator) return "مولد";
         if (value instanceof SahlUI.State) return "حالة";
         if (value instanceof SahlRT.SahlFn) return "دالة";
@@ -7251,6 +7637,22 @@ __SUBTYPE_CASES__
                     (java.util.List<Object>) __sahlFlowList(value);
             return list;
         }
+        if (value instanceof SahlRT.AsyncGenerator) {
+            // كرر في = async-for: كل خطوة بتتنتظر تحت قفل
+            // الخطوات، والخروج بدري بيقفل (finally بره)
+            final SahlRT.AsyncGenerator gen =
+                    (SahlRT.AsyncGenerator) value;
+            return () -> new java.util.Iterator<Object>() {
+                private SahlRT.Generator.Step step =
+                        gen.resumeLocked("next", null);
+                public boolean hasNext() { return !step.done; }
+                public Object next() {
+                    Object current = step.value;
+                    step = gen.resumeLocked("next", null);
+                    return current;
+                }
+            };
+        }
         if (value instanceof SahlRT.Generator) {
             // سحب كسول عنصر عنصر — مايتجمعش الأول (مولد لا نهائي)
             final SahlRT.Generator gen = (SahlRT.Generator) value;
@@ -7290,6 +7692,9 @@ __SUBTYPE_CASES__
 
     private static Object __sahlMemberGet(Object target, String field,
                                           String name) {
+        if (target instanceof SahlRT.AsyncGenerator) {
+            return __sahlGetMember(target, field, name);
+        }
         if (target instanceof SahlRT.Generator) {
             return __sahlGetMember(target, field, name);
         }
@@ -7333,6 +7738,10 @@ __SUBTYPE_CASES__
 
     private static Object __sahlMemberCall(Object target, String name,
                                            Object... args) {
+        if (target instanceof SahlRT.AsyncGenerator) {
+            return __sahlAsyncGenMethod(
+                    (SahlRT.AsyncGenerator) target, name, args);
+        }
         if (target instanceof SahlRT.Generator) {
             return __sahlGenMethod(
                     (SahlRT.Generator) target, name, args);

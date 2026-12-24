@@ -25,10 +25,12 @@ KNOWN_TYPES = {"رقم", "نص", "منطقي", "قائمة", "قاموس", "فا
                # تزامن منظم: مهمة<رقم>، قناة<نص>، تدفق<رقم>
                "مهمة", "قناة", "تدفق", "مستقبل",
                "task", "channel", "flow", "future", "نتيجة", "result",
-               "مولد", "generator"}
+               "مولد", "generator", "مولد_غير_متزامن",
+               "async_generator"}
 _TYPE_ALIASES = {"number": "رقم", "string": "نص", "bool": "منطقي",
                  "list": "قائمة", "dict": "قاموس", "any": "اي",
-                 "set": "طقم", "range": "مدى", "generator": "مولد"}
+                 "set": "طقم", "range": "مدى", "generator": "مولد",
+                 "async_generator": "مولد_غير_متزامن"}
 THEME_NAMES = ("sage", "night", "sand", "ocean", "هادي", "ليلي", "رملي", "بحري",
                "mono-light", "mono-dark", "ابيض", "أبيض", "اسود", "أسود",
                "aurora-light", "aurora-dark", "نور", "نور_داكن",
@@ -1384,7 +1386,8 @@ def _check_consts(stmts, errors, imported_stmts=None):
 
 
 def _check_generators(stmts, errors):
-    """مولدات كسولة (موجة 31): ولد في مكانه الصح بس."""
+    """مولدات كسولة (موجة 31) وغير متزامنة (موجة 34): ولد في
+    مكانه الصح بس، ونوع الرجوع على قد نوع المولد."""
     for line, reason in find_stray_yields(stmts):
         if reason == "ui":
             errors.append(SahlError(
@@ -1403,14 +1406,17 @@ def _check_generators(stmts, errors):
     for stmt in walk_stmts(stmts):
         if stmt[0] != "fun" or stmt[3] is None:
             continue
-        if not body_is_generator(stmt[3]):
-            continue
         extras = stmt_extras(stmt)
-        if extras.get("is_async"):
-            errors.append(SahlError(
-                f"الدالة «{stmt[1]}» غير_متزامن وفيها ولد — "
-                f"المولدات غير المتزامنة مش مدعومة لسه؛ شيل "
-                f"غير_متزامن أو استخدم تدفق/قناة", stmt[4]))
+        if not body_is_generator(stmt[3]):
+            return_type = extras.get("return_type")
+            if return_type and split_type(return_type)[0] in (
+                    "مولد", "generator", "مولد_غير_متزامن",
+                    "async_generator"):
+                errors.append(SahlError(
+                    f"الدالة «{stmt[1]}» نوع رجوعها "
+                    f"«{return_type}» بس جسمها مفيهوش ولد — ضيف "
+                    f"ولد أو غير نوع الرجوع", stmt[4]))
+            continue
         if stmt[1] in ("انشئ", "بناء"):
             errors.append(SahlError(
                 "دالة «انشئ» ماينفعش تولد (ولد) — البناء لازم "
@@ -1422,21 +1428,40 @@ def _check_generators(stmts, errors):
         return_type = extras.get("return_type")
         if return_type:
             base = split_type(return_type)[0]
-            if base not in ("مولد", "generator"):
+            wanted = (("مولد_غير_متزامن", "async_generator")
+                      if extras.get("is_async")
+                      else ("مولد", "generator"))
+            if base not in wanted:
                 errors.append(SahlError(
                     f"الدالة المولدة «{stmt[1]}» نوع رجوعها لازم "
-                    f"يكون مولد<نوع_القيم>، مش «{return_type}»",
-                    stmt[4]))
-    # لامبدا غير متزامنة مولدة
+                    f"يكون {wanted[0]}<نوع_القيم>، مش "
+                    f"«{return_type}»", stmt[4]))
+    # لامبدا مولدة: نوع رجوعها على قد غير_متزامن ولا لأ
     for stmt in walk_stmts(stmts):
         for expr in stmt_exprs(stmt):
             for node in walk_exprs(expr):
-                if node[0] == "lambda" and \
-                        stmt_extras(node).get("is_async") and \
-                        body_is_generator(node[2]):
+                if node[0] != "lambda":
+                    continue
+                extras = stmt_extras(node)
+                return_type = extras.get("return_type")
+                if not return_type:
+                    continue
+                base = split_type(return_type)[0]
+                if body_is_generator(node[2]):
+                    wanted = (("مولد_غير_متزامن", "async_generator")
+                              if extras.get("is_async")
+                              else ("مولد", "generator"))
+                    if base not in wanted:
+                        errors.append(SahlError(
+                            "الدالة المجهولة المولدة نوع رجوعها "
+                            f"لازم يكون {wanted[0]}<نوع_القيم>، مش "
+                            f"«{return_type}»", node[3]))
+                elif base in ("مولد", "generator",
+                              "مولد_غير_متزامن",
+                              "async_generator"):
                     errors.append(SahlError(
-                        "الدالة المجهولة غير_متزامن وفيها ولد — "
-                        "المولدات غير المتزامنة مش مدعومة لسه",
+                        "الدالة المجهولة نوع رجوعها "
+                        f"«{return_type}» بس جسمها مفيهوش ولد",
                         node[3]))
 
 

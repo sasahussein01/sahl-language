@@ -1,0 +1,22 @@
+# wave34-showcase — نقطة الدخول (الملف الوحيد اللي فيه كتلة تطبيق)
+استورد "themes/theme.sahl"
+استورد "services/storage.sahl"
+استورد "services/async_generators.sahl"
+استورد "models/item.sahl"
+استورد "components/header.sahl"
+استورد "screens/home.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "مولدات غير متزامنة" {
+    صفحة "الرئيسية" ايقونة "home" {
+        ترويسة()
+        شاشة_الرئيسية()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "الرئيسية" ايقونة "home"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

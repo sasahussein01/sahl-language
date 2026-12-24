@@ -61,6 +61,7 @@ public final class SahlRT {
 
     private static String textInner(Object v) {
         if (v == null) return "فاضي";
+        if (v instanceof AsyncGenerator) return v.toString();
         if (v instanceof Generator) return v.toString();
         if (v instanceof Boolean) return (Boolean) v ? "صح" : "غلط";
         if (v instanceof Double) {
@@ -542,6 +543,12 @@ public final class SahlRT {
         if (v instanceof java.util.Set) {
             return new Spread(new ArrayList<>((java.util.Set<?>) v));
         }
+        if (v instanceof AsyncGenerator) {
+            throw new RuntimeException(
+                "الانتشار (...قيمة) مايشتغلش على مولد غير متزامن "
+                + "— اجمعه الأول بـ انتظر م.الى_قائمة() وبعدين "
+                + "انشر القائمة");
+        }
         if (v instanceof Generator) {
             return new Spread(((Generator) v).drain());
         }
@@ -599,6 +606,10 @@ public final class SahlRT {
                     cp -> items.add(new String(Character.toChars(cp))));
         } else if (v instanceof java.util.Set) {
             items = new ArrayList<>((java.util.Set<?>) v);
+        } else if (v instanceof AsyncGenerator) {
+            throw new RuntimeException(
+                "التفكيك مايشتغلش على مولد غير متزامن — اجمعه "
+                + "الأول بـ انتظر م.الى_قائمة()");
         } else if (v instanceof Generator) {
             Generator gen = (Generator) v;
             items = new ArrayList<>();
@@ -791,6 +802,17 @@ public final class SahlRT {
         } else throw new RuntimeException("مش قادر أعين العنصر ده");
     }
     public static Object len(Object v) {
+        if (v instanceof AsyncGenerator) {
+            throw new RuntimeException(
+                "المولد غير المتزامن طوله مش معروف قبل ما يخلص "
+                + "— حوله قائمة بـ انتظر م.الى_قائمة() لو متأكد "
+                + "إنه بيخلص");
+        }
+        if (v instanceof Generator) {
+            throw new RuntimeException(
+                "المولد الكسول طوله مش معروف قبل ما يخلص — "
+                + "حوله قائمة بـ قائمة(م) لو متأكد إنه بيخلص");
+        }
         if (v instanceof java.util.Set)
             return (long) ((java.util.Set<?>) v).size();
         if (v instanceof List) return (long) ((List<?>) v).size();
@@ -914,6 +936,11 @@ public final class SahlRT {
                         setAdd(out, new String(Character.toChars(cp))));
                 return out;
             }
+            if (v instanceof AsyncGenerator) {
+                throw new RuntimeException(
+                    "«طقم» مايحولش مولد غير متزامن — اجمعه بـ "
+                    + "انتظر م.الى_قائمة() وبعدين طقم(القائمة)");
+            }
             if (v instanceof Generator) {
                 for (Object x : ((Generator) v).drain()) setAdd(out, x);
                 return out;
@@ -946,6 +973,11 @@ public final class SahlRT {
                 ((String) v).codePoints().forEach(cp ->
                         out.add(new String(Character.toChars(cp))));
                 return out;
+            }
+            if (v instanceof AsyncGenerator) {
+                throw new RuntimeException(
+                    "«قائمة» ماتحولش مولد غير متزامن — استخدم "
+                    + "انتظر م.الى_قائمة()");
             }
             if (v instanceof Generator) {
                 out.addAll(((Generator) v).drain());
@@ -1009,6 +1041,7 @@ public final class SahlRT {
                 && Boolean.TRUE.equals(((Map<?, ?>) v).get("__result")))
             return "نتيجة";
         if (v instanceof Map) return "قاموس";
+        if (v instanceof AsyncGenerator) return "مولد_غير_متزامن";
         if (v instanceof Generator) return "مولد";
         return "عنصر واجهة";
     }
@@ -1267,6 +1300,11 @@ public final class SahlRT {
         return r;
     }
     public static Object containsItem(Object list, Object val) {
+        if (list instanceof AsyncGenerator) {
+            throw new RuntimeException(
+                "«في» مابتشتغلش على مولد غير متزامن — استخدم "
+                + "انتظر م.يوجد(دالة(س) { رجع س == قيمة }) أو كرر في");
+        }
         if (list instanceof Generator) {
             Generator gen = (Generator) list;
             while (true) {
@@ -1350,6 +1388,8 @@ public final class SahlRT {
      */
     public static final class Generator {
         public final String name;
+        /** مولد غير متزامن (موجة 34): خطواته عبر AsyncGenerator. */
+        public final boolean async;
         private final SahlFn body;
         private final Object lock = new Object();
         private String state = "new";  // new|suspended|running|finished
@@ -1358,13 +1398,23 @@ public final class SahlRT {
         private Object outcomeKind;    // yield|return|error
         private Object outcomeValue;
         private boolean closing;
+        /** إغلاق مطلوب وهو شغال: يتحقن عند انتظر/نام/ولد. */
+        private volatile boolean closeRequested;
         private Object returnValue;
         private Thread thread;
 
         public Generator(String name, SahlFn body) {
+            this(name, body, false);
+        }
+
+        public Generator(String name, SahlFn body, boolean async) {
             this.name = name == null ? "مولد" : name;
             this.body = body;
+            this.async = async;
         }
+
+        public void requestClose() { closeRequested = true; }
+        public boolean closeRequested() { return closeRequested; }
 
         public boolean finished() {
             synchronized (lock) { return state.equals("finished"); }
@@ -1379,7 +1429,8 @@ public final class SahlRT {
             synchronized (lock) { return returnValue; }
         }
         @Override public String toString() {
-            return "<مولد " + name + ">";
+            return async ? "<مولد غير متزامن " + name + ">"
+                    : "<مولد " + name + ">";
         }
 
         private void runBody() {
@@ -1414,6 +1465,12 @@ public final class SahlRT {
                     "«ولد» بره دالة مولدة شغالة");
             }
             synchronized (lock) {
+                if (closeRequested && !closing) {
+                    // إغلاق مطلوب وهو شغال (إلغاء خطوة): الولد
+                    // مايتنشرش والإغلاق يتحقن هنا
+                    closing = true;
+                    throw new GeneratorClose();
+                }
                 if (closing) {
                     state = "finished";
                     outcomeKind = "error";
@@ -1579,6 +1636,195 @@ public final class SahlRT {
                 if (step.done) return out;
                 out.add(step.value);
             }
+        }
+    }
+
+    /**
+     * مولد غير متزامن (موجة 34): غير_متزامن دالة فيها ولد.
+     * النداء كسول (الجسم وخيطه مايبدأوش غير مع أول خطوة)، وكل
+     * خطوة بترجع CompletableFuture يتنتظر بـ انتظر. الخطوات
+     * بتتسلسل FIFO على منفذ أحادي الخيط. إلغاء خطوة شغالة
+     * بيطلب إغلاق المولد عند أول انتظر/نام/ولد فـ اخيرا تشتغل؛
+     * إلغاء خطوة في الطابور بيلغيها من غير ما يلمس المولد.
+     */
+    public static final class AsyncGenerator {
+        public final Generator core;
+        private final java.util.concurrent.ExecutorService steps;
+        private final Object stepLock = new Object();
+
+        public AsyncGenerator(String name, SahlFn body) {
+            this(new Generator(name, body, true));
+        }
+
+        public AsyncGenerator(Generator core) {
+            this.core = core;
+            this.steps = java.util.concurrent.Executors
+                    .newSingleThreadExecutor(runnable -> {
+                        Thread thread = new Thread(runnable,
+                                "sahl-async-generator-" + core.name);
+                        thread.setDaemon(true);
+                        return thread;
+                    });
+        }
+
+        public String name() { return core.name; }
+        public boolean finished() { return core.finished(); }
+        public boolean started() { return core.started(); }
+        public String state() { return core.state(); }
+        public Object returnValue() { return core.returnValue(); }
+        @Override public String toString() { return core.toString(); }
+
+        /** مستقبل خطوة: إلغاؤه وهو شغال بيقفل المولد. */
+        public final class StepFuture
+                extends java.util.concurrent
+                        .CompletableFuture<Object> {
+            private boolean startedStep;
+
+            synchronized boolean markStarted() {
+                if (isCancelled()) return false;
+                startedStep = true;
+                return true;
+            }
+
+            @Override
+            public boolean cancel(boolean mayInterruptIfRunning) {
+                boolean wasStarted;
+                synchronized (this) { wasStarted = startedStep; }
+                boolean cancelled = super.cancel(false);
+                if (cancelled && wasStarted) core.requestClose();
+                return cancelled;
+            }
+        }
+
+        /** يشغل شغل خطوة في الطابور ويرجع مستقبله. */
+        public java.util.concurrent.CompletableFuture<Object>
+                submit(SahlFn work) {
+            StepFuture future = new StepFuture();
+            steps.execute(() -> {
+                if (!future.markStarted()) return;
+                // قفل الخطوات طول الشغل: خطوة يدوية ومشتق/تفويض
+                // مايسحبوش في نفس اللحظة. الشغل نفسه يستخدم
+                // core.resume مباشرة مش resumeLocked (القفل معاه).
+                synchronized (stepLock) {
+                    try {
+                        future.complete(work.call());
+                    } catch (Throwable error) {
+                        future.completeExceptionally(error);
+                    }
+                }
+            });
+            return future;
+        }
+
+        /** خطوة متزامنة تحت قفل الخطوات (تفويض/مشتق/كرر في). */
+        public Generator.Step resumeLocked(String kind,
+                                           Object payload) {
+            synchronized (stepLock) {
+                return core.resume(kind, payload);
+            }
+        }
+
+        public Object closeLocked() {
+            synchronized (stepLock) {
+                return core.close();
+            }
+        }
+
+        public java.util.concurrent.CompletableFuture<Object>
+                nextValue(Object[] args) {
+            return submit(a -> core.nextValue(args));
+        }
+
+        public java.util.concurrent.CompletableFuture<Object>
+                stepMap() {
+            return submit(a -> core.stepMap());
+        }
+
+        public java.util.concurrent.CompletableFuture<Object>
+                sendValue(Object[] args) {
+            return submit(a -> core.sendValue(args));
+        }
+
+        public java.util.concurrent.CompletableFuture<Object>
+                throwValue(Object payload) {
+            return submit(a -> core.throwValue(payload));
+        }
+
+        public java.util.concurrent.CompletableFuture<Object>
+                closeAsync() {
+            return submit(a -> core.close());
+        }
+
+        public java.util.concurrent.CompletableFuture<Object>
+                drainAsync() {
+            return submit(a -> core.drain());
+        }
+
+        /** مولد غير متزامن مشتق كسول: قفله بيقفل المصدر. */
+        public AsyncGenerator derived(String name, SahlFn transform) {
+            return new AsyncGenerator(new Generator(name, args -> {
+                try {
+                    return transform.call();
+                } finally {
+                    closeLocked();
+                }
+            }, true));
+        }
+
+        public AsyncGenerator takeDrop(String name, Object countArg,
+                                       boolean take) {
+            if (!(countArg instanceof Number)
+                    || countArg instanceof Boolean) {
+                throw new RuntimeException(
+                    "«" + name + "» بتاخد عدد صحيح صفر أو أكتر");
+            }
+            double d = ((Number) countArg).doubleValue();
+            if (d < 0 || d != Math.floor(d)) {
+                throw new RuntimeException(
+                    "«" + name + "» بتاخد عدد صحيح صفر أو أكتر");
+            }
+            long n = (long) d;
+            return derived(name + "(" + core.name + ")", args -> {
+                long skipped = 0, taken = 0;
+                while (true) {
+                    if (take && taken >= n) return null;
+                    Generator.Step step =
+                            resumeLocked("next", null);
+                    if (step.done) return null;
+                    if (!take && skipped < n) {
+                        skipped++;
+                        continue;
+                    }
+                    taken++;
+                    yieldValue(step.value);
+                }
+            });
+        }
+    }
+
+    /** خصائص المولد غير المتزامن بالاسم (زي generatorProperty). */
+    public static Object asyncGeneratorProperty(
+            AsyncGenerator gen, String name) {
+        switch (name) {
+            case "منتهي": case "منتهية": case "خلص":
+            case "done": case "finished":
+                return gen.finished();
+            case "بدأ": case "بدا": case "started":
+                return gen.started();
+            case "نتيجة": case "result":
+                return gen.returnValue();
+            case "اسم": case "name":
+                return gen.name();
+            case "حالة": case "state":
+                switch (gen.state()) {
+                    case "new": return "جديد";
+                    case "suspended": return "واقف";
+                    case "running": return "شغال";
+                    default: return "خلص";
+                }
+            default:
+                throw new RuntimeException(
+                    "المولد غير المتزامن مفيهوش «" + name + "»");
         }
     }
 

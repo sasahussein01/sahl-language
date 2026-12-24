@@ -3,3 +3,4 @@ build/
 __pycache__/
 *.idsig
 .sahl/
+dist/SahlWave34.apk

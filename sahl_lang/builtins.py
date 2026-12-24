@@ -72,6 +72,8 @@ def to_text(v, _seen=None):
                             "SahlFuture"):
         return {"SahlChannel": "<قناة>", "SahlFlow": "<تدفق>",
                 "SahlTask": "<مهمة>", "SahlFuture": "<مستقبل>"}[type(v).__name__]
+    if type(v).__name__ == "SahlAsyncGenerator":
+        return f"<مولد غير متزامن {v.name}>"
     if type(v).__name__ == "SahlGenerator":
         return f"<مولد {v.name}>"
     return str(v)
@@ -404,6 +406,11 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     """يبني قاموس الدوال المدمجة؛ after/background من المفسر (خيوط)."""
     def b_len(a, line):
         check_arity(a, 1, "طول", line)
+        if type(a[0]).__name__ == "SahlAsyncGenerator":
+            raise SahlError(
+                "المولد غير المتزامن طوله مش معروف قبل ما يخلص "
+                "— حوله قائمة بـ انتظر م.الى_قائمة() لو متأكد "
+                "إنه بيخلص", line)
         if type(a[0]).__name__ == "SahlGenerator":
             raise SahlError(
                 "المولد الكسول طوله مش معروف قبل ما يخلص — "
@@ -447,6 +454,10 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
                 return SahlSet(list(v))
             if type(v).__name__ == "SahlRange":
                 return SahlSet(v.to_list(line))
+            if type(v).__name__ == "SahlAsyncGenerator":
+                raise SahlError(
+                    "«طقم» مايحولش مولد غير متزامن — اجمعه بـ "
+                    "انتظر م.الى_قائمة() وبعدين طقم(القائمة)", line)
             if type(v).__name__ == "SahlGenerator":
                 return SahlSet(_drain_gen(v, line))
             raise SahlError(
@@ -468,6 +479,10 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
                 return list(v)
             if type(v).__name__ == "SahlRange":
                 return v.to_list(line)
+            if type(v).__name__ == "SahlAsyncGenerator":
+                raise SahlError(
+                    "«قائمة» ماتحولش مولد غير متزامن — استخدم "
+                    "انتظر م.الى_قائمة()", line)
             if type(v).__name__ == "SahlGenerator":
                 return _drain_gen(v, line)
             raise SahlError(

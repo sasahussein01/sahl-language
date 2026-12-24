@@ -1098,3 +1098,36 @@ tests (wave32). Async generators remain deferred honestly.
   (65 files).
 - Deferred honestly: async generators.
 - Push non-force via tools/push_branch.py.
+
+## 2026-12-24 11:05 Cairo — wave21 async generators started (wave34)
+Scope: async generators proper (غير_متزامن دالة + ولد):
+lazy call, awaitable next/step/send/throw/close steps
+serialized FIFO, await inside body, yield-from async/sync/
+iterable/channel/flow, lazy derived ops, cancellation of an
+in-flight step closes the generator (finally runs), async-for
+via كرر في, type مولد_غير_متزامن<...>, interpreter+Java
+parity, proof app, full suite, docs/CHANGELOG, push
+non-force. Baseline 1789 tests (wave33).
+
+## 2026-12-24 11:24 Cairo — wave21 async generators done (wave34)
+غير_متزامن دالة + ولد = مولد غير متزامن كسول (الجسم ما بيبدأش غير
+مع أول خطوة): التالي/خطوة/ارسل/ارمي_في/اقفل/الى_قائمة/اجمع كلها
+مهام بتتنتظر، الخطوات بتتصف FIFO، انتظر/نام جوه الجسم، ولد من
+بيفوض لمولد غير متزامن/متزامن/قائمة/قناة/تدفق مع تمرير
+ارسال/رمي/قفل، عمليات مشتقة كسولة (حول/صفي/فريدة/خد/اسقط،
+القفل بيقفل المصدر)، عمليات نهائية كمهام (اول/يوجد/الكل بيقفوا
+بدري)، كرر في = async-for بيقفل عند break/رجوع/خطأ، إلغاء خطوة
+شغالة بيقفل المولد عند نقطة التفتيش الجاية (اخيرا بتشتغل)
+وإلغاء خطوة في الطابور ما بيلمسش المولد، الغاء م بيقفله، نوع
+مولد_غير_متزامن<نوع> بيتفحص (نوع الولدات)، مولد_غير_متزامن(مجموعة)
+تحويل كسول، الاستهلاك المتزامن (قائمة/طول/نشر/في/انتظر م) مرفوض
+بالعربي مع البديل. باريتي مفسر+جافا (AsyncGenerator في SahlRT
+بمنفذ خيط واحد FIFO). اختبارات +31 (test_wave34) = 1820،
+الحزمة الكاملة 69 suite خضراء (فشلين أثناء التشغيل اتصلحوا:
+sbom للعرض، واختبار رفض wave31 القديم بقى سلوك جديد). 5 برامج
+programs8 + تطبيق عرض wave34-showcase (APK 504,707 بايت،
+apk-audit --strict نضيف، doctor/check/test/fmt نضاف) — من غير
+محاكي ولا A72. حدود: الإلغاء تعاوني (حساب طويل بلا نقطة تفتيش
+ما بيوقفش)، كرر في بيحجب الخيط الحالي أثناء انتظار كل خطوة
+(شغله في مهمة)، خيط جسم لكل مولد بدأ، عمليات واجهة جوه الجسم
+مش آمنة.

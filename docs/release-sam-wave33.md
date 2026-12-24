@@ -83,4 +83,4 @@ SAHL_KEYSTORE_PASSWORD=... python3 sahlc.py release myapp \
 (bundletool validate ok) و`apk-audit --strict`، وJVM مضيف
 لـSAM في `tests/test_wave33_release_sam.py`. برهان بناء
 وتدقيق، مش تشغيل هاتف A72 ولا محاكي في الموجة دي.
-المولدات غير المتزامنة لسه مؤجلة بصراحة.
+المولدات غير المتزامنة كانت مؤجلة هنا واتعملت في موجة 34.
