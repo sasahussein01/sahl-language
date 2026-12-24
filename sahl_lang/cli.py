@@ -27,7 +27,7 @@ _EPILOG = """أمثلة:
   python3 sahlc.py build myapp --fetch-deps  # بناء مع تنزيل الناقص
   python3 sahlc.py build myapp --offline     # بناء من الكاش بس (افتراضي)
   python3 sahlc.py deps --catalog       # كتالوج المكتبات المعروفة
-  python3 sahlc.py deps --presets       # إعدادات مكتبات جاهزة (lottie/media3/camerax/room)
+  python3 sahlc.py deps --presets       # إعدادات مكتبات جاهزة (lottie/media3/camerax/room/workmanager/gecko)
   python3 sahlc.py deps myapp --preset media3  # ضيف إحداثياتها المثبّتة لـsahl.json (من غير تنزيل)
   python3 sahlc.py lock myapp           # كتابة sahl.lock.json
   python3 sahlc.py sbom myapp           # قائمة مكونات CycloneDX (sbom.cdx.json)
@@ -357,7 +357,7 @@ def main(argv=None):
                    help="عرض كتالوج المكتبات المعروفة")
     p.add_argument("--presets", action="store_true",
                    help="عرض إعدادات المكتبات الجاهزة "
-                        "(lottie/media3/camerax/room)")
+                        "(lottie/media3/camerax/room/workmanager/gecko)")
     p.add_argument("--preset", default=None, metavar="NAME",
                    help="تطبيق إعداد مكتبة جاهز على sahl.json المشروع "
                         "(من غير تنزيل؛ التنزيل بـ--fetch)")

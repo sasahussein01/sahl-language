@@ -508,3 +508,34 @@ New tests/test_wave19_perf_fuzz.py (7 groups, differential 227
 programs, mutation fuzz 1500, unicode 1000, perf guards).
 Docs docs/perf-fuzz-wave19.md + benchmarks.md + CHANGELOG +
 AGENTS row + README perf line.
+
+## 2026-12-24 03:54 Cairo — wave7 libraries/deps started (wave20)
+Scope: Maven/AAR presets depth (workmanager/gecko + config merge),
+typed Java interop (reflection w/ explicit signatures), proof APK
+with real library from cache, full suite, docs/CHANGELOG, push.
+Baseline 1543 tests (wave19). Existing: presets lottie/media3/
+camerax/room, bridges CameraX/Media3/Room/Work/Lottie/Gecko.
+
+## 2026-12-24 04:11 Cairo — wave20 libraries/deps done (wave7)
+Presets complete: workmanager (work-runtime 2.12.0) + gecko
+(geckoview-arm64-v8a 162.0.20261218144139 + Mozilla repo +
+abiFilters/permissions union-merge, explicit abi conflict error)
+beside lottie/media3/camerax/room; alias gecko->geckoview no
+longer breaks preset_lookup. Typed Java interop SahlJava
+(reflection): صنف_جافا/جافا_ثابت/نادي/انشئ + *_مكتوب explicit
+signatures, جافا_حقل/عين_حقل, كتالوج_جافا API discovery,
+جافا_نوع/هل_من; Sahl<->Java value conversion, opaque handles,
+ambiguity = Arabic error, denied Runtime/ProcessBuilder/
+System/reflect; semantic literal name/type checks; interpreter
+validates + unavailable_in_interpreter. Limits: public only,
+no Sahl->Java SAM callbacks, reflection slower than direct.
+Proof examples/wave20-showcase (presets applied via CLI,
+Room+Work bridges, interop on WorkRequest/Room/UUID/ArrayList)
++ dist/SahlWave20.apk 2,993,554B, 39 libs linked 7.73MB
+AAR/JAR, dex verified SahlJava/SahlRoom/SahlWork; 4 transitive
+deps fetched explicitly (kotlin-stdlib 2.1.20 etc. not in
+androidx cache), rest from cache. Build/dex/JVM proof, NOT
+emulator/A72 this wave. Full suite 55 suites: runner 1554+1
+miscount (test_wave13_manifest "1 passed" exit 0, verified
+manually) = 1555 real = 1543 + 12 new tests/test_wave20_libs.
+Docs docs/libs-wave20.md + dependencies/CHANGELOG/AGENTS.

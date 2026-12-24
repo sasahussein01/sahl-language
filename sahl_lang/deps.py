@@ -229,6 +229,36 @@ PRESETS = {
                  "مفتاح/قيمة مولّد وSQL صريح فوق RoomDatabase "
                  "الحقيقي. البديل الخفيف: «احفظ_في_قاعدة» (SQLite).",
     },
+    "workmanager": {
+        "title": "WorkManager — عمل خلفي مضمون",
+        "dependencies": ["androidx.work:work-runtime:2.12.0"],
+        "repositories": ["google()", "mavenCentral()"],
+        "approx_mb": 0.6,
+        "usage": 'عمل_وورك("تذكير", 60, "عنوان", "نص")\n'
+                 'عمل_وورك_دوري("مزامنة", 15, "عنوان", "نص")',
+        "notes": "work-runtime بس (المجرّب 2.12.0 في "
+                 "examples/androidx-proof). التنفيذ إشعار مولّد؛ "
+                 "كود سهل مش بيشتغل في الخلفية. الدوري 15 دقيقة "
+                 "على الأقل وأندرويد بيقيده بالبطارية. البديل "
+                 "الخفيف: عمل_مجدول (JobScheduler مدمج).",
+    },
+    "gecko": {
+        "title": "GeckoView — محرك فايرفوكس كامل (ضخم)",
+        "dependencies": [
+            "org.mozilla.geckoview:geckoview-arm64-v8a:"
+            "162.0.20261218144139"],
+        "repositories": ["https://maven.mozilla.org/maven2",
+                         "google()", "mavenCentral()"],
+        "approx_mb": 94.0,
+        "config": {"abiFilters": ["arm64-v8a"],
+                   "permissions": ["انترنت"]},
+        "usage": 'متغير م = متصفح_جيكو("https://example.com")',
+        "notes": "تحذير حجم: حوالي 94MB لarm64 لوحده (اتقاس HEAD "
+                 "على maven.mozilla.org) وترخيص MPL-2.0. الإعداد "
+                 "بيضيف abiFilters arm64-v8a وصلاحية انترنت "
+                 "تلقائياً. برهان بناء examples/gecko-proof، مش "
+                 "جهاز. البديل الخفيف: متصفح (WebView مدمج).",
+    },
 }
 
 _COORD_RE = re.compile(r"^([A-Za-z0-9_.\-]+):([A-Za-z0-9_.\-]+):([^\s:]+)$")
@@ -313,11 +343,13 @@ def catalog_lookup(name_or_coordinate):
 
 
 def preset_lookup(name):
-    """اسم إعداد جاهز (lottie/media3/camerax/room + أسماء بديلة)
+    """اسم إعداد جاهز (lottie/media3/camerax/room/workmanager/gecko + أسماء بديلة)
     -> (مفتاح, إعداد) أو None."""
     if not name:
         return None
     key = str(name).strip().lower()
+    if key in PRESETS:
+        return key, PRESETS[key]
     key = ALIASES.get(key, key)
     if key in PRESETS:
         return key, PRESETS[key]
@@ -394,6 +426,25 @@ def apply_preset(config, name):
         if repo not in repos and url not in repos:
             repos.append(repo)
     config["repositories"] = repos
+    # إعدادات إضافية من الـpreset (abiFilters/صلاحيات): دمج اتحادي،
+    # وتعارض abiFilters صريح بيقف بدل تغيير صامت.
+    for cfg_key, cfg_val in (preset.get("config") or {}).items():
+        existing_val = config.get(cfg_key)
+        if existing_val is None:
+            config[cfg_key] = list(cfg_val)
+        elif isinstance(existing_val, list):
+            if cfg_key == "abiFilters" and existing_val != list(cfg_val):
+                raise SahlError(
+                    f"تعارض: abiFilters معلنة أصلاً {existing_val} "
+                    f"وإعداد {key} محتاج {list(cfg_val)} — عدّلها "
+                    "بإيدك في sahl.json لو قاصد.")
+            for item in cfg_val:
+                if item not in existing_val:
+                    existing_val.append(item)
+        else:
+            raise SahlError(
+                f"«{cfg_key}» في sahl.json لازم تكون قائمة عشان "
+                f"إعداد {key} يدمج فيها.")
     report = parse_dependencies(config)
     if report.errors:
         raise SahlError("بعد تطبيق الإعداد فيه مشاكل: "

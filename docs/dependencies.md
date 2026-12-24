@@ -105,7 +105,7 @@ Credential Manager غالباً
 وقت `--fetch` سهل بيتحقق من وجوده فعلاً وبيفشل برسالة واضحة لو
 مش موجود في أي مستودع.
 
-## إعدادات جاهزة (presets): Lottie / Media3 / CameraX / Room
+## إعدادات جاهزة (presets): Lottie / Media3 / CameraX / Room / WorkManager / Gecko
 
 بدل نسخ إحداثيات كل جسر بإيدك (CameraX لوحده 6 وحدات)، فيه
 إعداد جاهز لكل مكتبة بالإصدارات المثبّتة المجرّبة في براهين
@@ -123,6 +123,8 @@ python3 sahlc.py deps myapp --fetch              # التنزيل الصريح �
 | `media3` | `media3-exoplayer` + `media3-ui` ‏1.11.2 | `مشغل_احترافي(رابط)` |
 | `camerax` | ‏4 وحدات camera ‏1.7.0 + `lifecycle-runtime:2.6.2` + `tracing-ktx:1.3.0` | `كاميرا_احترافية("خلفية")` |
 | `room` | `androidx.room:room-runtime:2.8.5` | `قاعدة_روم("اسم")` |
+| `workmanager` | `androidx.work:work-runtime:2.12.0` | `عمل_وورك(...)` |
+| `gecko` | `geckoview-arm64-v8a:162.0.20261218144139` + مستودع Mozilla + abiFilters/انترنت (~94MB) | `متصفح_جيكو(url)` |
 
 التطبيق بيضيف `repositories` الناقصة (`google()`/`mavenCentral()`)
 وبيحافظ على تبعياتك الموجودة. الموجود بنفس الإصدار بيعدي من غير
@@ -132,6 +134,7 @@ python3 sahlc.py deps myapp --fetch              # التنزيل الصريح �
 و`apply_preset_to_project(dir, name)`. الحدود زي ما هي: Room من
 غير DAO مولّد، وCameraX محتاج موافقة كاميرا وقت التشغيل،
 والأحجام تقريبية للمكتبة نفسها قبل تبعياتها المتعدية.
+تداخل جافا مكتوب النوع لأي مكتبة مربوطة: `docs/libs-wave20.md`.
 
 ## التنزيل والربط (fetch + link)
 

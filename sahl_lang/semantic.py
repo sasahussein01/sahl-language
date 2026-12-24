@@ -11,6 +11,7 @@ from .stdlib_registry import STDLIB_MODULES, is_stdlib_module
 from .wave11_lang import check_wave11
 from .wave13_design import check_wave13
 from .wave15_ui import check_wave15
+from .wave20_libs import check_wave20
 
 KNOWN_TYPES = {"رقم", "نص", "منطقي", "قائمة", "قاموس", "فاضي", "اي", "أي",
                "عنصر", "مدى", "دالة", "number", "string", "bool", "list",
@@ -1414,6 +1415,7 @@ def analyze(stmts, project_mode=False, imported_stmts=None, strict=None):
     check_wave11(stmts, errors)
     check_wave13(stmts, errors)
     check_wave15(stmts, errors)
+    check_wave20(stmts, errors)
     _check_pages(stmts, errors)
     _check_control_flow(stmts, errors)
     return errors

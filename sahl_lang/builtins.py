@@ -1652,4 +1652,7 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     # ---- موجة 18 أندرويد متقدم: وسائط/خرائط/إشعارات/خلفية/أمان ----
     from .wave18_android import make_wave18_builtins
     builtins.update(make_wave18_builtins(out))
+    # ---- موجة 20 مكتبات: تداخل جافا مكتوب النوع ----
+    from .wave20_libs import make_wave20_builtins
+    builtins.update(make_wave20_builtins())
     return builtins
