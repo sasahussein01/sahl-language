@@ -387,6 +387,9 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
    مشتركة `مشترك` (static)، نوع طقم `{1، 2}` بعمليات
    مجموعات، وkwargs بجامع `**خيارات` ومعاملات مسماة بس —
    `docs/lang-wave30.md` وبرامج `examples/programs6/`.
+   ومولدات كسولة حقيقية (موجة 31): `ولد`/`ولد من`/`ارسل`/
+   `ارمي_في`/`اقفل` بكسل مثبت وتسلسلات لا نهائية آمنة —
+   `docs/generators-wave31.md` وبرامج `examples/programs7/`.
 
 ## الملفات
 

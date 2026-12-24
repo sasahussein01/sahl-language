@@ -8,8 +8,8 @@ import time
 from concurrent.futures import Future
 
 from .ast_utils import (COLLECTION_BUILTINS, COLLECTION_METHODS,
-                        is_const_decl, split_type, stmt_extras, stmt_line,
-                        union_parts)
+                        body_is_generator, is_const_decl, split_type,
+                        stmt_extras, stmt_line, union_parts)
 from .builtins import (SahlCancelled, SahlChannel, SahlEmitter, SahlFlow,
                        SahlSet,
                        check_arity, make_builtins, to_text, truthy)
@@ -164,7 +164,7 @@ class SahlFunction:
                  "owner", "param_defaults", "type_bounds", "type_variance",
                  "annotations", "receiver_type", "extension_property",
                  "variadic", "kwargs_param", "keyword_only", "is_static",
-                 "simple")
+                 "simple", "is_generator")
 
     def __init__(self, name, params, body, closure, extras=None, owner=None):
         self.name, self.params, self.body, self.closure = name, params, body, closure
@@ -185,10 +185,13 @@ class SahlFunction:
         self.kwargs_param = extras.get("kwargs_param")  # **خيارات أو None
         self.keyword_only = list(extras.get("keyword_only", []))
         self.is_static = bool(extras.get("is_static"))
+        # مولد كسول (موجة 31): جسمه فيه ولد بتاعه هو
+        self.is_generator = bool(body) and body_is_generator(body)
         # دالة «بسيطة»: مفيش أنواع/حدود/رجوع/غير متزامن — نداؤها الكامل
         # الموضعي بيتنفذ على المسار السريع من غير ربط وفحص أنواع.
         # (الافتراضيات مسموحة: المسار السريع بيشترط كل المعاملات موجودة)
         self.simple = (body is not None and not self.is_async
+                       and not self.is_generator
                        and not self.is_abstract and not self.type_params
                        and not self.param_types and not self.return_type
                        and not self.type_bounds and not self.variadic
@@ -521,6 +524,222 @@ class SahlRange:
         return f"{self.start}{op}{self.end}{step}"
 
 
+class _GeneratorClose(Exception):
+    """إغلاق مولد عند نقطة ولد: اخيرا بتشتغل، امسك مابتمسكوش."""
+
+
+class _GeneratorThrow(Exception):
+    """خطأ محقون بـ ارمي_في عند نقطة ولد (للتفويض يميزه)."""
+
+    def __init__(self, value):
+        self.value = value
+        super().__init__(to_text(value))
+
+
+class _GeneratorAbort(Exception):
+    """إنهاء قسري: المولد ولد أثناء الإغلاق."""
+
+
+class SahlGenerator:
+    """مولد كسول (موجة 31): الجسم بيشتغل في خيطه الخاص بس لما
+    المستهلك يسحب، وبيقف عند كل ولد لحد السحبة الجاية.
+
+    النداء بيربط المعاملات والافتراضيات والأنواع بس، والجسم
+    مايبدأش أصلاً (ولا خيطه) غير مع أول سحبة. مستهلك واحد في
+    المرة: سحبة والمولد شغال (إعادة دخول) خطأ عربي.
+    """
+
+    def __init__(self, interp, name, thunk, yield_hint=None,
+                 bindings=None, line=None):
+        self.interp = interp
+        self.name = name or "مجهولة"
+        self.thunk = thunk
+        self.yield_hint = yield_hint
+        self.bindings = bindings or {}
+        self.line = line
+        self.state = "new"  # new|suspended|running|finished
+        self.return_value = None
+        self._cond = threading.Condition()
+        self._request = None   # (kind, payload) للمستهلك -> المولد
+        self._outcome = None   # (kind, payload) المولد -> المستهلك
+        self._closing = False
+        self._thread = None
+        # سياق المنشئ (مهمة/باث تدفق) بيتنقل لخيط الجسم
+        local = interp._local
+        self._creator_task = getattr(local, "current_task", None)
+        self._creator_emitters = list(
+            getattr(local, "emitter_stack", []) or [])
+
+    @property
+    def finished(self):
+        return self.state == "finished"
+
+    @property
+    def started(self):
+        return self.state != "new"
+
+    def __repr__(self):
+        return f"<مولد {self.name}>"
+
+    # ----- جهة المولد (خيط الجسم) -----
+    def _run(self):
+        local = self.interp._local
+        local.current_task = self._creator_task
+        local.scope_stack = []
+        local.call_stack = []
+        local.emitter_stack = list(self._creator_emitters)
+        local.finally_depth = 0
+        local.generator = self
+        try:
+            result = self.thunk()
+        except _GeneratorClose:
+            self._finish(("done", None))
+        except _GeneratorAbort:
+            pass  # النتيجة اتنشرت خلاص في yield_value
+        except BaseException as exc:  # noqa: BLE001 — بتتسلم للساحب
+            self._finish(("error", exc))
+        else:
+            self._finish(("done", result))
+        finally:
+            local.generator = None
+            local.current_task = None
+            self.thunk = None
+
+    def _finish(self, outcome):
+        with self._cond:
+            if self.state == "finished":
+                return
+            self.state = "finished"
+            if outcome[0] == "done":
+                self.return_value = outcome[1]
+            self._outcome = outcome
+            self._cond.notify_all()
+
+    def yield_value(self, value, line=None):
+        """من جوه الجسم: انشر قيمة واقف لحد ما المستهلك يبعت/يرمي/يقفل."""
+        if self.yield_hint:
+            self.interp.check_value_type(
+                value, self.yield_hint, line,
+                f"قيمة مولدة من «{self.name}»", self.bindings)
+        with self._cond:
+            if self._closing:
+                # ولد جوه اخيرا أثناء الإغلاق: خطأ، والمولد بيخلص
+                self.state = "finished"
+                self._outcome = ("error", SahlError(
+                    f"المولد «{self.name}» ولد قيمة أثناء الإغلاق — "
+                    f"اخيرا وقت الإغلاق للتنضيف بس، مش لتوليد قيم",
+                    line))
+                self._cond.notify_all()
+                raise _GeneratorAbort()
+            self.state = "suspended"
+            self._outcome = ("yield", value)
+            self._request = None
+            self._cond.notify_all()
+            while self._request is None:
+                self._cond.wait()
+            kind, payload = self._request
+            self._request = None
+            self.state = "running"
+        if kind == "close":
+            with self._cond:
+                self._closing = True
+            raise _GeneratorClose()
+        if kind == "throw":
+            raise _GeneratorThrow(payload)
+        return payload
+
+    # ----- جهة المستهلك -----
+    def _resume(self, kind, payload, line=None):
+        """يرجع (خلص؟، قيمة) — القيمة مولدة أو قيمة الرجوع."""
+        with self._cond:
+            if self.state == "finished":
+                if kind == "close":
+                    return True, self.return_value
+                if kind == "throw":
+                    raise SahlThrow(payload)
+                return True, self.return_value
+            if self.state == "running":
+                raise SahlError(
+                    f"المولد «{self.name}» شغال دلوقتي — ماينفعش "
+                    f"تسحب منه وهو بيتنفذ (إعادة دخول)", line)
+            if self.state == "new":
+                if kind == "close":
+                    self.state = "finished"
+                    self.thunk = None
+                    return True, None
+                if kind == "throw":
+                    self.state = "finished"
+                    self.thunk = None
+                    raise SahlThrow(payload)
+                if kind == "send" and payload is not None:
+                    raise SahlError(
+                        f"المولد «{self.name}» لسه مابدأش — أول سحبة "
+                        f"بـ التالي() أو ارسل(فاضي)، وبعدين ابعت قيم",
+                        line)
+                self.state = "running"
+                self._outcome = None
+                self._thread = threading.Thread(
+                    target=self._run, daemon=True,
+                    name=f"sahl-generator-{self.name}")
+                self._thread.start()
+            else:  # suspended
+                self.state = "running"
+                self._outcome = None
+                self._request = (kind, payload)
+                self._cond.notify_all()
+            while self._outcome is None:
+                self._cond.wait()
+            outcome_kind, outcome_value = self._outcome
+            self._outcome = None
+        if outcome_kind == "yield":
+            return False, outcome_value
+        if outcome_kind == "done":
+            if kind == "throw":
+                # الجسم مسك الخطأ ورجع: ارمي_في بترميه للمستهلك
+                raise SahlThrow(payload)
+            return True, outcome_value
+        # error
+        exc = outcome_value
+        if isinstance(exc, _GeneratorThrow):
+            raise SahlThrow(exc.value)
+        if isinstance(exc, SahlCancelled):
+            raise SahlError("المولد اتلغى قبل ما يخلص", line)
+        raise exc
+
+    def next_value(self, line=None, default=_MISSING):
+        done, value = self._resume("next", None, line)
+        if done:
+            if default is not _MISSING:
+                return default
+            raise SahlError(
+                f"المولد «{self.name}» خلص ومفيهوش قيم تانية — "
+                f"استخدم خطوة() أو التالي(بديل) أو كرر في", line)
+        return value
+
+    def send_value(self, payload, line=None, default=_MISSING):
+        done, value = self._resume("send", payload, line)
+        if done:
+            if default is not _MISSING:
+                return default
+            raise SahlError(
+                f"المولد «{self.name}» خلص ومفيهوش قيم تانية", line)
+        return value
+
+    def throw_value(self, payload, line=None):
+        done, value = self._resume("throw", payload, line)
+        # done هنا مستحيلة (بتترمي فوق) إلا لو الجسم رجع بعد مسك
+        return value
+
+    def close(self, line=None):
+        _done, value = self._resume("close", None, line)
+        return value
+
+    def step(self, line=None):
+        done, value = self._resume("next", None, line)
+        return {"قيمة": value, "خلص": done, "منتهي": done,
+                "value": value, "done": done}
+
+
 class Interpreter:
     def __init__(self, out=None, trace=None):
         # trace: callable(event dict) اختياري للمصحح/المحلل/التغطية.
@@ -579,6 +798,7 @@ class Interpreter:
         self._local.call_stack = []
         self._local.emitter_stack = []
         self._local.finally_depth = 0
+        self._local.generator = None
         # نوع() يعرف الأصناف والتعداد والمستقبل، مش بس القيم الأساسية
         def b_type(args, line):
             check_arity(args, 1, "نوع", line)
@@ -600,6 +820,33 @@ class Interpreter:
             return self.fmt(args[0])
         self.globals.set("نص", ("builtin", b_text))
         self.globals.set("str", ("builtin", b_text))
+        def b_is_generator(args, line):
+            check_arity(args, 1, "هل_مولد", line)
+            return isinstance(args[0], SahlGenerator)
+        self.globals.set("هل_مولد", ("builtin", b_is_generator))
+        self.globals.set("is_generator", ("builtin", b_is_generator))
+        self.builtin_params.update({"هل_مولد": ["قيمة"],
+                                    "is_generator": ["value"]})
+
+        def b_generator(args, line):
+            check_arity(args, 1, "مولد", line)
+            value = args[0]
+            if isinstance(value, SahlGenerator):
+                return value
+            if isinstance(value, (list, str, dict, SahlSet,
+                                  SahlRange, SahlChannel, SahlFlow)):
+                def thunk(value=value, line=line):
+                    gen = self._current_generator()
+                    return self._yield_from(gen, value, line)
+                return SahlGenerator(self, "مولد", thunk, line=line)
+            raise SahlError(
+                "«مولد» بيحول قائمة أو نص أو قاموس أو طقم أو مدى "
+                "أو قناة أو تدفق لمولد كسول، مش «"
+                + self.value_type_name(value) + "»", line)
+        self.globals.set("مولد", ("builtin", b_generator))
+        self.globals.set("generator", ("builtin", b_generator))
+        self.builtin_params.update({"مولد": ["مجموعة"],
+                                    "generator": ["items"]})
         self.globals.set("من_نوع", ("builtin", b_is_type))
         self.globals.set("is_type", ("builtin", b_is_type))
         self.builtin_params.update({"من_نوع": ["قيمة", "نوع"],
@@ -1423,6 +1670,8 @@ class Interpreter:
             return "قناة"
         if isinstance(v, SahlFlow):
             return "تدفق"
+        if isinstance(v, SahlGenerator):
+            return "مولد"
         if isinstance(v, SahlFuture):
             return "مستقبل"
         return "دالة"
@@ -1506,6 +1755,7 @@ class Interpreter:
                       "مهمة": (SahlTask, SahlFuture), "task": (SahlTask, SahlFuture),
                       "قناة": SahlChannel, "channel": SahlChannel,
                       "تدفق": SahlFlow, "flow": SahlFlow,
+                      "مولد": SahlGenerator, "generator": SahlGenerator,
                       "مستقبل": (SahlTask, SahlFuture)}
         ok = None
         if base in primitives:
@@ -1601,6 +1851,8 @@ class Interpreter:
                 return (f"<قائمة معاد تدويرها: "
                         f"{len(v.get('__items') or [])} عنصر>")
             return to_text(v)
+        if isinstance(v, SahlGenerator):
+            return f"<مولد {v.name}>"
         if isinstance(v, (SahlFuture, SahlTask, SahlChannel, SahlFlow)):
             return to_text(v)
         if isinstance(v, SahlRange):
@@ -3011,9 +3263,19 @@ class Interpreter:
             return list(receiver.keys())
         if isinstance(receiver, SahlSet):
             return list(receiver.items)
+        if isinstance(receiver, SahlGenerator):
+            return self._drain_generator(receiver, line)
         raise SahlError(
-            f"«{name}» بتشتغل على قائمة أو مدى أو نص أو طقم، مش على "
+            f"«{name}» بتشتغل على قائمة أو مدى أو نص أو طقم أو مولد، مش على "
             f"«{self.value_type_name(receiver)}»", line)
+
+    def _sum_items(self, items, line):
+        total = 0
+        for item in items:
+            if not isinstance(item, (int, float)) or isinstance(item, bool):
+                raise SahlError("«مجموع» بيجمع أرقام بس", line)
+            total += item
+        return total
 
     def collection_op(self, op, receiver, args, line, name="مجموعة"):
         # عدد قيم صارم: قيمة زايدة غلطة بتتقال، مش بتتبلع بصمت
@@ -3034,6 +3296,10 @@ class Interpreter:
                 raise SahlError(
                     f"«{name}» بتاخد {want} قيمة، جالها {len(args)}", line)
         if op == "length":
+            if isinstance(receiver, SahlGenerator):
+                raise SahlError(
+                    "المولد الكسول طوله مش معروف قبل ما يخلص — "
+                    "حوله قائمة بـ قائمة(م) لو متأكد إنه بيخلص", line)
             if isinstance(receiver, (list, str, dict, SahlRange, SahlSet)):
                 return len(receiver)
             raise SahlError(f"«طول» مابتشتغلش على «{self.value_type_name(receiver)}»",
@@ -3078,6 +3344,57 @@ class Interpreter:
             if not args:
                 raise SahlError(f"«{name}» بتاخد قيمة تدور عليها", line)
             return self._contains(receiver, args[0], line)
+        if isinstance(receiver, SahlGenerator) and op in (
+                "map", "filter", "distinct", "first", "any", "all"):
+            # عمليات كسولة/مبكرة الوقوف على مولد: حول/صفي/فريدة
+            # بترجع مولد مشتق مايسحبش غير عند الطلب، واول/يوجد/
+            # الكل بتقف بدري (مهم مع مولد لا نهائي)
+            fn0 = args[0] if args else None
+            if op in ("map", "filter") and not self._is_callable(fn0):
+                raise SahlError(
+                    f"«{name}» بتاخد دالة", line)
+            if op == "first":
+                done, value = receiver._resume("next", None, line)
+                if done:
+                    raise SahlError(
+                        "المجموعة فاضية، مفيهاش أول عنصر", line)
+                return value
+            if op in ("any", "all"):
+                if fn0 is not None and not self._is_callable(fn0):
+                    raise SahlError(
+                        f"«{name}» بتاخد دالة شرط اختيارية", line)
+                while True:
+                    done, item = receiver._resume("next", None, line)
+                    if done:
+                        return op == "all"
+                    hit = truthy(item) if fn0 is None else truthy(
+                        self._call_value(fn0, [item], line))
+                    if op == "any" and hit:
+                        return True
+                    if op == "all" and not hit:
+                        return False
+            def transform(outer, receiver=receiver, op=op,
+                          fn0=fn0, line=line):
+                seen = []
+                while True:
+                    done, item = receiver._resume("next", None, line)
+                    if done:
+                        return
+                    if op == "map":
+                        outer.yield_value(
+                            self._call_value(fn0, [item], line), line)
+                    elif op == "filter":
+                        if truthy(self._call_value(
+                                fn0, [item], line)):
+                            outer.yield_value(item, line)
+                    else:  # distinct
+                        if not any(self._values_equal(item, x)
+                                   for x in seen):
+                            seen.append(item)
+                            outer.yield_value(item, line)
+            return self._derived_generator(
+                receiver, f"{name}({receiver.name})", transform, line)
+
         items = self._as_items(receiver, line, name)
         fn = args[0] if args else None
         if op == "map":
@@ -3180,16 +3497,11 @@ class Interpreter:
                     out.append(item)
             return out
         if op == "sum":
-            total = 0
-            for item in items:
-                if not isinstance(item, (int, float)) or isinstance(item, bool):
-                    raise SahlError("«مجموع» بيجمع أرقام بس", line)
-                total += item
-            return total
+            return self._sum_items(items, line)
         if op == "avg":
             if not items:
                 return 0
-            return self.collection_op("sum", receiver, [], line, name) / len(items)
+            return self._sum_items(items, line) / len(items)
         if op in ("first", "last"):
             if not items:
                 raise SahlError(
@@ -3215,6 +3527,13 @@ class Interpreter:
              and value[0] == "builtin")
 
     def _contains(self, container, item, line):
+        if isinstance(container, SahlGenerator):
+            while True:
+                done, value = container._resume("next", None, line)
+                if done:
+                    return False
+                if self._values_equal(item, value):
+                    return True
         if isinstance(container, SahlRange):
             return container.contains(item)
         if isinstance(container, SahlSet):
@@ -4037,6 +4356,30 @@ class Interpreter:
                 items = items.to_list(
                     line, cancel_check=self._check_cancelled,
                     on_emit=self._push_emitter)
+            if isinstance(items, SahlGenerator):
+                shared = self._loop_scope(body, env)
+                completed = False
+                try:
+                    while True:
+                        done, value = items._resume("next", None, line)
+                        if done:
+                            completed = True
+                            break
+                        scope = shared if shared is not None else Env(env)
+                        scope.vars[name] = value
+                        try:
+                            for _stmt in body:
+                                self.exec_stmt(_stmt, scope)
+                        except ContinueSignal:
+                            continue
+                        except BreakSignal:
+                            break
+                finally:
+                    if not completed:
+                        # خروج بدري (اقطع/رجع/خطأ) بيقفل المولد
+                        # فاخيرا بتاعته تشتغل ومايفضلش خيط واقف
+                        items.close(line)
+                return
             shared = self._loop_scope(body, env)
             if isinstance(items, SahlChannel):
                 while True:
@@ -4058,7 +4401,7 @@ class Interpreter:
             if not isinstance(items, (list, str, dict, SahlSet)):
                 raise SahlError(
                     "«كرر في» بتشتغل على قائمة أو مدى أو نص أو قاموس "
-                    "أو طقم أو قناة أو تدفق", line)
+                    "أو طقم أو قناة أو تدفق أو مولد", line)
             # لقطة ثابتة: تعديل القائمة/القاموس جوه الحلقة مايغيرش
             # اللفات (قبل كده ضيف جوه الحلقة = حلقة لا نهائية، وفي
             # Java كان ConcurrentModification) — نفس دلالة Java.
@@ -4102,7 +4445,7 @@ class Interpreter:
             try:
                 try:
                     self.exec_block(body, Env(env))
-                except SahlThrow as thrown:
+                except (SahlThrow, _GeneratorThrow) as thrown:
                     if catch_body is None:
                         raise
                     scope = Env(env)
@@ -4341,6 +4684,97 @@ class Interpreter:
             raise SahlError(
                 f"القناة مفيهاش «{key}»" + did_you_mean(
                     key, ["ابعت", "استقبل", "اقفل", "مقفولة", "طول"]), line)
+        if isinstance(obj, SahlGenerator) and isinstance(key, str):
+            gen = obj
+            if key in ("منتهي", "منتهية", "خلص", "done", "finished"):
+                return gen.finished
+            if key in ("بدأ", "بدا", "started"):
+                return gen.started
+            if key in ("نتيجة", "result"):
+                return gen.return_value
+            if key in ("اسم", "name"):
+                return gen.name
+            if key in ("حالة", "state"):
+                return {"new": "جديد", "suspended": "واقف",
+                        "running": "شغال",
+                        "finished": "خلص"}[gen.state]
+            if key in ("طول", "length", "size"):
+                raise SahlError(
+                    "المولد الكسول طوله مش معروف قبل ما يخلص — "
+                    "اسحب بـ التالي/خطوة أو حوله قائمة بـ قائمة(م) "
+                    "لو متأكد إنه بيخلص", line)
+            def _gen_method(a, ln, k=key, g=gen):
+                if k in ("التالي", "next"):
+                    if len(a) > 1:
+                        raise SahlError(
+                            "«التالي» بتاخد بديل اختياري واحد بس", ln)
+                    return g.next_value(
+                        ln, a[0] if a else _MISSING)
+                if k in ("خطوة", "step"):
+                    check_arity(a, 0, k, ln)
+                    return g.step(ln)
+                if k in ("ارسل", "أرسل", "ابعت", "send"):
+                    if not 1 <= len(a) <= 2:
+                        raise SahlError(
+                            "«ارسل» بتاخد قيمة وبديل اختياري", ln)
+                    return g.send_value(
+                        a[0], ln, a[1] if len(a) > 1 else _MISSING)
+                if k in ("ارمي_في", "ارمي", "throw"):
+                    check_arity(a, 1, k, ln)
+                    return g.throw_value(a[0], ln)
+                if k in ("اقفل", "اغلق", "أغلق", "close"):
+                    check_arity(a, 0, k, ln)
+                    return g.close(ln)
+                if k in ("الى_قائمة", "اجمع_قائمة", "قائمة",
+                         "to_list", "toList"):
+                    check_arity(a, 0, k, ln)
+                    return self._drain_generator(g, ln)
+                if k in ("اجمع", "collect"):
+                    check_arity(a, 1, k, ln)
+                    count = 0
+                    while True:
+                        done, item = g._resume("next", None, ln)
+                        if done:
+                            return count
+                        count += 1
+                        self._call_value(a[0], [item], ln)
+                if k in ("خد", "خذ", "take", "اسقط", "تخطى", "drop"):
+                    check_arity(a, 1, k, ln)
+                    n = a[0]
+                    if not isinstance(n, (int, float)) or \
+                            isinstance(n, bool) or n < 0 or \
+                            (isinstance(n, float)
+                             and not n.is_integer()):
+                        raise SahlError(
+                            f"«{k}» بتاخد عدد صحيح صفر أو أكتر", ln)
+                    n = int(n)
+                    take = k in ("خد", "خذ", "take")
+                    def transform(outer, g=g, n=n, take=take, ln=ln):
+                        skipped = 0
+                        taken = 0
+                        while True:
+                            if take and taken >= n:
+                                return
+                            done, item = g._resume("next", None, ln)
+                            if done:
+                                return
+                            if not take and skipped < n:
+                                skipped += 1
+                                continue
+                            taken += 1
+                            outer.yield_value(item, ln)
+                    return self._derived_generator(
+                        g, f"{k}({g.name})", transform, ln)
+                if k in COLLECTION_METHODS:
+                    return self.collection_op(
+                        COLLECTION_METHODS[k], g, a, ln, k)
+                raise SahlError(
+                    f"المولد مفيهوش «{k}»" + did_you_mean(
+                        k, ["التالي", "خطوة", "ارسل", "ارمي_في",
+                            "اقفل", "الى_قائمة", "حول", "صفي",
+                            "خد", "اسقط", "منتهي", "نتيجة"]), ln)
+            return ("builtin", _gen_method)
+
         if isinstance(obj, SahlFlow) and isinstance(key, str):
             if key in ("اجمع", "collect"):
                 def _collect(a, line, fl=obj):
@@ -4549,9 +4983,12 @@ class Interpreter:
             return list(value.keys())
         if isinstance(value, SahlSet):
             return list(value.items)
+        if isinstance(value, SahlGenerator):
+            return self._drain_generator(value, line)
         raise SahlError(
             f"الانتشار (...قيمة) بيشتغل على قائمة أو مدى أو نص أو "
-            f"قاموس أو طقم، مش على «{self.value_type_name(value)}»", line)
+            f"قاموس أو طقم أو مولد، مش على "
+            f"«{self.value_type_name(value)}»", line)
 
     def _assign_target(self, target, value, env, line, obj_key=None):
         """تعيين لقيمة جاهزة لهدف var/index/safe_index (تفكيك/تبديل/++).
@@ -4928,6 +5365,8 @@ class Interpreter:
                              inclusive,
                              self.eval(step, env) if step is not None else None,
                              line)
+        if kind == "yield":
+            return self._eval_yield(node, env)
         if kind == "await":
             return self._await_value(self.eval(node[1], env), node[2])
         if kind == "launch":
@@ -4982,6 +5421,91 @@ class Interpreter:
                 f"طابق مالقاش حالة تناسب «{self.fmt(subject)}» — "
                 f"ضيف حالة شاملة: حالة _ => ...", node[3])
         raise SahlError(f"تعبير مش معروف: {kind}")
+
+    # ---------- مولدات كسولة (موجة 31) ----------
+    def _current_generator(self):
+        return getattr(self._local, "generator", None)
+
+    def _eval_yield(self, node, env):
+        _kind, value_node, line, delegate = node
+        gen = self._current_generator()
+        if gen is None:
+            raise SahlError(
+                "«ولد» بتشتغل جوه دالة مولدة بس — الدالة اللي فيها "
+                "ولد بتتنادى فترجع مولد، والمستهلك يسحب بـ التالي() "
+                "أو كرر في", line)
+        value = self.eval(value_node, env) \
+            if value_node is not None else None
+        if delegate:
+            return self._yield_from(gen, value, line)
+        return gen.yield_value(value, line)
+
+    def _drain_generator(self, gen, line=None):
+        out = []
+        while True:
+            done, value = gen._resume("next", None, line)
+            if done:
+                return out
+            out.append(value)
+
+    def _derived_generator(self, source, name, transform, line=None):
+        """مولد مشتق كسول (حول/صفي/خد/اسقط/فريدة) فوق مصدر مولد."""
+        def thunk():
+            gen = self._current_generator()
+            try:
+                return transform(gen)
+            finally:
+                source.close(line)
+        return SahlGenerator(self, name, thunk, line=line)
+
+    def _yield_from(self, gen, value, line):
+        """ولد من: تفويض كسول مع تمرير ارسل/ارمي_في/اقفل للمصدر."""
+        if isinstance(value, SahlGenerator):
+            send = None
+            while True:
+                try:
+                    done, item = value._resume("send", send, line)
+                except SahlThrow:
+                    raise
+                if done:
+                    return item
+                try:
+                    send = gen.yield_value(item, line)
+                except _GeneratorThrow as thrown:
+                    try:
+                        done, item = value._resume(
+                            "throw", thrown.value, line)
+                    except SahlThrow:
+                        raise
+                    if done:
+                        return item
+                    # القيمة اللي طلعت من مسك الخطأ بتتولد للمستهلك
+                    send = gen.yield_value(item, line)
+                except _GeneratorClose:
+                    value.close(line)
+                    raise
+        if isinstance(value, SahlChannel):
+            while True:
+                item = value._receive(
+                    line, cancel_check=self._check_cancelled)
+                from .builtins import _CLOSED
+                if item is _CLOSED:
+                    return None
+                gen.yield_value(item, line)
+        if isinstance(value, SahlFlow):
+            def deliver(item):
+                return gen.yield_value(item, line)
+            marker = ("builtin", lambda a, ln: deliver(a[0]))
+            value.collect(marker, line,
+                          cancel_check=self._check_cancelled,
+                          on_emit=self._push_emitter)
+            return None
+        items = self._spread_items(value, line) \
+            if not isinstance(value, dict) else list(value.keys())
+        for item in items:
+            gen.yield_value(item, line)
+        return None
+
 
     def _bind_builtin_kwargs(self, callee_node, args, kwargs, line):
         name = callee_node[1] if callee_node[0] == "var" else None
@@ -5110,6 +5634,13 @@ class Interpreter:
                 self.check_value_type(value, ftype, line, f"«{fname}»", bindings)
             instance.fields[fname] = value
         own_init = cls.methods.get("انشئ") or cls.methods.get("بناء")
+        _any_init = own_init or cls.lookup_method("انشئ") \
+            or cls.lookup_method("بناء")
+        if _any_init is not None and _any_init.is_generator:
+            raise SahlError(
+                f"دالة «انشئ» في «{cls.name}» ماينفعش تولد (ولد) — "
+                f"البناء لازم يخلص ويرجع نسخة؛ اعمل دالة مولدة "
+                f"منفصلة", line)
         init = own_init or cls.lookup_method("انشئ") or cls.lookup_method("بناء")
         if init is not None:
             if not instance.type_args and cls.type_params:
@@ -5230,6 +5761,28 @@ class Interpreter:
                 self.check_value_type(bound[pname], hint, line,
                                       f"معامل «{pname}» في «{fn.name}»",
                                       check_bindings)
+        if fn.is_async and fn.is_generator:
+            raise SahlError(
+                f"الدالة «{fn.name}» غير_متزامن وفيها ولد — المولدات "
+                f"غير المتزامنة مش مدعومة لسه؛ شيل غير_متزامن أو "
+                f"استخدم تدفق/قناة", line)
+        if fn.is_generator:
+            yield_hint = None
+            if fn.return_type:
+                resolved = self.resolve_type(fn.return_type,
+                                             check_bindings)
+                base, type_args, _nullable = split_type(resolved)
+                if base not in ("مولد", "generator"):
+                    raise SahlError(
+                        f"الدالة المولدة «{fn.name}» نوع رجوعها لازم "
+                        f"يكون مولد<نوع_القيم>، مش «{resolved}»", line)
+                yield_hint = type_args[0] if type_args else None
+            return SahlGenerator(
+                self, fn.name,
+                lambda: self._exec_function_body(
+                    fn, ordered, line, instance, check_bindings),
+                yield_hint=yield_hint, bindings=check_bindings,
+                line=line)
         if fn.is_async:
             task = self._launch_callable(
                 lambda: self._exec_function_body(
@@ -5285,7 +5838,7 @@ class Interpreter:
                 self.trace({"kind": "return", "name": fn.name,
                             "line": line, "env": scope, "interp": self})
             stack.pop()
-        if fn.return_type:
+        if fn.return_type and not fn.is_generator:
             self.check_value_type(result, fn.return_type, line,
                                   f"رجوع «{fn.name}»", bindings)
         return result

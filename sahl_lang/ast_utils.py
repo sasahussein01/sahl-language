@@ -353,3 +353,166 @@ def literal_type(expr):
             "list": "قائمة", "dict": "قاموس", "set": "طقم",
             "null": "فاضي",
             "range": "مدى"}.get(expr[0])
+
+
+# ---------- مولدات كسولة (موجة 31): ولد/yield ----------
+# عقدة التعبير: ("yield", قيمة|None, سطر, من؟) — «ولد من ق» تفويض.
+# كجملة بتتغلف ("expr", عقدة_ولد, سطر) زي أي تعبير، فالمشي العام
+# بيشوفها من غير نوع جملة جديد.
+_YIELD_BARRIER_STMTS = frozenset(
+    ("fun", "class"))  # جسمهم مولد/سياق مستقل، مش بتاع اللي بره
+_YIELD_UI_STMTS = frozenset(UI_KINDS) | {"app"}
+
+
+def _yield_in_expr(node):
+    """هل التعبير فيه ولد بتاع الدالة الحالية (مش لامبدا داخلية)؟"""
+    if type(node) is not tuple or not node:
+        return False
+    kind = node[0]
+    if kind == "yield":
+        return True
+    if kind == "lambda":
+        return False  # اللامبدا مولدها لوحدها لو فيها ولد
+    if kind == "scope_expr":
+        return body_is_generator(node[1])
+    if kind == "match_expr":
+        if _yield_in_expr(node[1]):
+            return True
+        return any((guard is not None and _yield_in_expr(guard))
+                   or _yield_in_expr(result)
+                   for _p, guard, result in node[2])
+    for part in node[1:]:
+        if type(part) is tuple and _yield_in_expr(part):
+            return True
+        if type(part) is list:
+            for item in part:
+                if type(item) is tuple:
+                    if len(item) == 2 and type(item[0]) is tuple:
+                        if _yield_in_expr(item[0]) or \
+                                _yield_in_expr(item[1]):
+                            return True
+                    elif _yield_in_expr(item):
+                        return True
+        elif type(part) is dict:
+            # إضافات عقدة (افتراضيات/تعليقات): مش جسم الدالة الحالية
+            continue
+    return False
+
+
+def body_is_generator(body):
+    """هل جسم دالة/لامبدا فيه «ولد» بتاعه هو (فيخليه مولد كسول)؟
+
+    ماينزلش لدالة/صنف/لامبدا داخلية (كل واحد مولده لوحده)، ولا
+    لكتل واجهة (زر/صفحة: رد نداء مؤجل، ولد فيها خطأ دلالي)،
+    وبينزل لنطاق_متزامن وطابق وحلقات وحاول عادي.
+    """
+    for stmt in body or ():
+        if type(stmt) is not tuple or not stmt:
+            continue
+        kind = stmt[0]
+        if kind in _YIELD_BARRIER_STMTS or kind in _YIELD_UI_STMTS:
+            continue
+        if kind == "match":
+            if _yield_in_expr(stmt[1]):
+                return True
+            for _patterns, guard, case_body in stmt[2]:
+                if guard is not None and _yield_in_expr(guard):
+                    return True
+                if body_is_generator(case_body):
+                    return True
+            continue
+        for expr in stmt_exprs(stmt):
+            if _yield_in_expr(expr):
+                return True
+        for block in child_blocks(stmt):
+            if body_is_generator(block):
+                return True
+    return False
+
+
+def find_stray_yields(stmts, in_generator=False):
+    """[(سطر، سبب)] لولد في مكان غلط: بره دالة مولدة، أو جوه واجهة،
+    أو في افتراضية معامل. الدالة/اللامبدا اللي فيها ولد سياق مولد
+    صحيح لأولادها المباشرين بس."""
+    out = []
+
+    def expr_yields(node):
+        if type(node) is not tuple or not node:
+            return
+        if node[0] == "yield":
+            yield node
+            if node[1] is not None:
+                yield from expr_yields(node[1])
+            return
+        if node[0] == "lambda":
+            for default in stmt_extras(node).get(
+                    "param_defaults", {}).values():
+                for bad in expr_yields(default):
+                    out.append((bad[2], "default"))
+            out.extend(find_stray_yields(
+                node[2], in_generator=body_is_generator(node[2])))
+            return
+        if node[0] == "scope_expr":
+            out.extend(find_stray_yields(node[1],
+                                         in_generator=in_generator))
+            return
+        if node[0] == "match_expr":
+            yield from expr_yields(node[1])
+            for _p, guard, result in node[2]:
+                if guard is not None:
+                    yield from expr_yields(guard)
+                yield from expr_yields(result)
+            return
+        for part in node[1:]:
+            if type(part) is tuple:
+                yield from expr_yields(part)
+            elif type(part) is list:
+                for item in part:
+                    if type(item) is tuple:
+                        if len(item) == 2 and type(item[0]) is tuple:
+                            yield from expr_yields(item[0])
+                            yield from expr_yields(item[1])
+                        else:
+                            yield from expr_yields(item)
+
+    def visit(block, gen_ctx, ui_ctx=False):
+        for stmt in block or ():
+            if type(stmt) is not tuple or not stmt:
+                continue
+            kind = stmt[0]
+            if kind == "fun":
+                extras = stmt_extras(stmt)
+                for default in extras.get("param_defaults",
+                                          {}).values():
+                    for bad in expr_yields(default):
+                        out.append((bad[2], "default"))
+                if stmt[3] is not None:
+                    visit(stmt[3],
+                          gen_ctx=body_is_generator(stmt[3]))
+                continue
+            if kind == "class":
+                for member in stmt[2]:
+                    visit([member], gen_ctx=False)
+                continue
+            here_ui = ui_ctx or kind in _YIELD_UI_STMTS
+            for expr in stmt_exprs(stmt):
+                for bad in expr_yields(expr):
+                    if here_ui:
+                        out.append((bad[2], "ui"))
+                    elif not gen_ctx:
+                        out.append((bad[2], "outside"))
+            if kind == "match":
+                for _p, guard, case_body in stmt[2]:
+                    if guard is not None:
+                        for bad in expr_yields(guard):
+                            if here_ui:
+                                out.append((bad[2], "ui"))
+                            elif not gen_ctx:
+                                out.append((bad[2], "outside"))
+                    visit(case_body, gen_ctx, here_ui)
+                continue
+            for child in child_blocks(stmt):
+                visit(child, gen_ctx, here_ui)
+
+    visit(stmts, in_generator)
+    return out

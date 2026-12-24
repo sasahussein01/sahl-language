@@ -61,6 +61,7 @@ public final class SahlRT {
 
     private static String textInner(Object v) {
         if (v == null) return "فاضي";
+        if (v instanceof Generator) return v.toString();
         if (v instanceof Boolean) return (Boolean) v ? "صح" : "غلط";
         if (v instanceof Double) {
             double d = (Double) v;
@@ -541,9 +542,12 @@ public final class SahlRT {
         if (v instanceof java.util.Set) {
             return new Spread(new ArrayList<>((java.util.Set<?>) v));
         }
+        if (v instanceof Generator) {
+            return new Spread(((Generator) v).drain());
+        }
         throw new RuntimeException(
                 "الانتشار (...قيمة) بيشتغل على قائمة أو مدى أو نص أو "
-                + "قاموس أو طقم، مش على «" + typeOf(v) + "»");
+                + "قاموس أو طقم أو مولد، مش على «" + typeOf(v) + "»");
     }
     public static List<Object> listSpread(Object... items) {
         List<Object> out = new ArrayList<>();
@@ -595,6 +599,15 @@ public final class SahlRT {
                     cp -> items.add(new String(Character.toChars(cp))));
         } else if (v instanceof java.util.Set) {
             items = new ArrayList<>((java.util.Set<?>) v);
+        } else if (v instanceof Generator) {
+            Generator gen = (Generator) v;
+            items = new ArrayList<>();
+            int want = restIndex >= 0 ? Integer.MAX_VALUE : count + 1;
+            while (items.size() < want) {
+                Generator.Step step = gen.resume("next", null);
+                if (step.done) break;
+                items.add(step.value);
+            }
         } else if (v instanceof Map) {
             throw new RuntimeException(
                     "تفكيك القائمة ماينفعش على قاموس — استخدم "
@@ -901,8 +914,12 @@ public final class SahlRT {
                         setAdd(out, new String(Character.toChars(cp))));
                 return out;
             }
+            if (v instanceof Generator) {
+                for (Object x : ((Generator) v).drain()) setAdd(out, x);
+                return out;
+            }
             throw new RuntimeException(
-                    "«طقم» بيحول قائمة أو طقم أو نص أو قاموس أو مدى، مش "
+                    "«طقم» بيحول قائمة أو طقم أو نص أو قاموس أو مدى أو مولد، مش "
                     + text(v));
         }
         for (Object x : args) setAdd(out, x);
@@ -930,8 +947,12 @@ public final class SahlRT {
                         out.add(new String(Character.toChars(cp))));
                 return out;
             }
+            if (v instanceof Generator) {
+                out.addAll(((Generator) v).drain());
+                return out;
+            }
             throw new RuntimeException(
-                    "«قائمة» بتحول طقم أو قائمة أو نص أو قاموس أو مدى، مش "
+                    "«قائمة» بتحول طقم أو قائمة أو نص أو قاموس أو مدى أو مولد، مش "
                     + text(v));
         }
         for (Object x : args) out.add(x);
@@ -988,6 +1009,7 @@ public final class SahlRT {
                 && Boolean.TRUE.equals(((Map<?, ?>) v).get("__result")))
             return "نتيجة";
         if (v instanceof Map) return "قاموس";
+        if (v instanceof Generator) return "مولد";
         return "عنصر واجهة";
     }
     public static List<Object> range(Object... a) {
@@ -1245,6 +1267,14 @@ public final class SahlRT {
         return r;
     }
     public static Object containsItem(Object list, Object val) {
+        if (list instanceof Generator) {
+            Generator gen = (Generator) list;
+            while (true) {
+                Generator.Step step = gen.resume("next", null);
+                if (step.done) return false;
+                if (eq(step.value, val)) return true;
+            }
+        }
         if (list instanceof java.util.Set) return setContains(list, val);
         for (Object x : (List<?>) list) if (eq(x, val)) return true;
         return false;
@@ -1295,6 +1325,415 @@ public final class SahlRT {
     }
 
     // ---------- functions as values + async ----------
+    // ---------- مولدات كسولة (موجة 31) ----------
+    /** حقن اقفل() عند ولد: اخيرا بتشتغل وامسك مابيمسكهاش. */
+    public static final class GeneratorClose extends RuntimeException {
+        public GeneratorClose() { super("المولد اتقفل"); }
+    }
+    /** حقن ارمي_في(قيمة) عند ولد: امسك بيمسكها بالقيمة بنوعها. */
+    public static final class GeneratorThrow extends RuntimeException {
+        public final Object value;
+        public GeneratorThrow(Object value) {
+            super(text(value));
+            this.value = value;
+        }
+    }
+    private static final class GeneratorAbort extends RuntimeException {
+        GeneratorAbort() { super("المولد وقف"); }
+    }
+
+    /**
+     * مولد كسول حقيقي: جسم الدالة بيشتغل على خيط خاص بيه، وبيقف
+     * عند كل ولد لحد ما المستهلك يسحب تاني. النداء نفسه مايشغلش
+     * الجسم ولا حتى الخيط — الخيط بيبدأ مع أول سحبة. مولد لا
+     * نهائي آمن طالما المستهلك بيقف (خد/اول/اقطع/اقفل).
+     */
+    public static final class Generator {
+        public final String name;
+        private final SahlFn body;
+        private final Object lock = new Object();
+        private String state = "new";  // new|suspended|running|finished
+        private Object requestKind;
+        private Object requestValue;
+        private Object outcomeKind;    // yield|return|error
+        private Object outcomeValue;
+        private boolean closing;
+        private Object returnValue;
+        private Thread thread;
+
+        public Generator(String name, SahlFn body) {
+            this.name = name == null ? "مولد" : name;
+            this.body = body;
+        }
+
+        public boolean finished() {
+            synchronized (lock) { return state.equals("finished"); }
+        }
+        public boolean started() {
+            synchronized (lock) { return !state.equals("new"); }
+        }
+        public String state() {
+            synchronized (lock) { return state; }
+        }
+        public Object returnValue() {
+            synchronized (lock) { return returnValue; }
+        }
+        @Override public String toString() {
+            return "<مولد " + name + ">";
+        }
+
+        private void runBody() {
+            CURRENT.set(this);
+            Object result = null;
+            RuntimeException error = null;
+            try {
+                result = body.call();
+            } catch (GeneratorClose close) {
+                result = null;
+            } catch (GeneratorAbort abort) {
+                return;  // الخطأ اتبعت خلاص من yieldValue
+            } catch (RuntimeException e) {
+                error = e;
+            } finally {
+                CURRENT.remove();
+            }
+            synchronized (lock) {
+                returnValue = result;
+                state = "finished";
+                outcomeKind = error == null ? "return" : "error";
+                outcomeValue = error == null ? result : error;
+                lock.notifyAll();
+            }
+        }
+
+        /** من خيط الجسم عند ولد: ابعت القيمة واقف لحد الطلب الجاي. */
+        Object yieldValue(Object value) {
+            Generator gen = CURRENT.get();
+            if (gen != this) {
+                throw new RuntimeException(
+                    "«ولد» بره دالة مولدة شغالة");
+            }
+            synchronized (lock) {
+                if (closing) {
+                    state = "finished";
+                    outcomeKind = "error";
+                    outcomeValue = new RuntimeException(
+                        "المولد «" + name + "» حاول يولد وهو بيتقفل — "
+                        + "اخيرا للتنضيف بس، مش لتوليد قيم جديدة");
+                    lock.notifyAll();
+                    throw new GeneratorAbort();
+                }
+                state = "suspended";
+                outcomeKind = "yield";
+                outcomeValue = value;
+                lock.notifyAll();
+                while (requestKind == null) {
+                    try {
+                        lock.wait();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new RuntimeException(
+                            "المولد «" + name + "» اتقاطع وهو واقف");
+                    }
+                }
+                String kind = (String) requestKind;
+                Object payload = requestValue;
+                requestKind = null;
+                requestValue = null;
+                state = "running";
+                if (kind.equals("close")) {
+                    closing = true;
+                    throw new GeneratorClose();
+                }
+                if (kind.equals("throw")) {
+                    throw new GeneratorThrow(payload);
+                }
+                return payload;
+            }
+        }
+
+        /** نتيجة سحبة: {done, value}. */
+        public static final class Step {
+            public final boolean done;
+            public final Object value;
+            Step(boolean done, Object value) {
+                this.done = done;
+                this.value = value;
+            }
+        }
+
+        public Step resume(String kind, Object payload) {
+            synchronized (lock) {
+                if (state.equals("finished")) {
+                    if (kind.equals("close")) {
+                        return new Step(true, returnValue);
+                    }
+                    if (kind.equals("throw")) {
+                        throw new SahlThrow(payload);
+                    }
+                    return new Step(true, returnValue);
+                }
+                if (state.equals("running")) {
+                    throw new RuntimeException(
+                        "المولد «" + name + "» شغال دلوقتي — ماينفعش "
+                        + "تسحب منه وهو بيولد (دخول متداخل)");
+                }
+                if (state.equals("new")) {
+                    if (kind.equals("close")) {
+                        state = "finished";
+                        return new Step(true, null);
+                    }
+                    if (kind.equals("throw")) {
+                        state = "finished";
+                        throw new SahlThrow(payload);
+                    }
+                    if (kind.equals("send") && payload != null) {
+                        throw new RuntimeException(
+                            "ماينفعش تبعت قيمة لمولد لسه مابدأش — "
+                            + "اسحب أول قيمة بـ التالي() وبعدين ارسل");
+                    }
+                    state = "running";
+                    thread = new Thread(this::runBody,
+                                        "sahl-generator-" + name);
+                    thread.setDaemon(true);
+                    thread.start();
+                } else {  // suspended
+                    state = "running";
+                    requestKind = kind;
+                    requestValue = payload;
+                    lock.notifyAll();
+                }
+                while (outcomeKind == null) {
+                    try {
+                        lock.wait();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new RuntimeException(
+                            "السحب من المولد «" + name + "» اتقاطع");
+                    }
+                }
+                String outcome = (String) outcomeKind;
+                Object value = outcomeValue;
+                outcomeKind = null;
+                outcomeValue = null;
+                if (outcome.equals("yield")) {
+                    return new Step(false, value);
+                }
+                if (outcome.equals("return")) {
+                    return new Step(true, value);
+                }
+                RuntimeException error = (RuntimeException) value;
+                if (error instanceof GeneratorThrow) {
+                    throw new SahlThrow(((GeneratorThrow) error).value);
+                }
+                throw error;
+            }
+        }
+
+        public Object nextValue(Object[] args) {
+            if (args.length > 1) {
+                throw new RuntimeException(
+                    "«التالي» بتاخد بديل اختياري واحد بس");
+            }
+            Step step = resume("next", null);
+            if (!step.done) return step.value;
+            if (args.length == 1) return args[0];
+            throw new RuntimeException(
+                "المولد «" + name + "» خلص، مفيش قيمة تالية — "
+                + "استخدم التالي(بديل) أو خطوة()");
+        }
+        public Object sendValue(Object[] args) {
+            if (args.length < 1 || args.length > 2) {
+                throw new RuntimeException(
+                    "«ارسل» بتاخد قيمة وبديل اختياري");
+            }
+            Step step = resume("send", args[0]);
+            if (!step.done) return step.value;
+            if (args.length == 2) return args[1];
+            throw new RuntimeException(
+                "المولد «" + name + "» خلص، مفيش قيمة تالية — "
+                + "استخدم ارسل(قيمة، بديل) أو خطوة()");
+        }
+        public Object throwValue(Object payload) {
+            Step step = resume("throw", payload);
+            if (!step.done) return step.value;
+            throw new SahlThrow(payload);
+        }
+        public Object close() {
+            return resume("close", null).value;
+        }
+        public Map<Object, Object> stepMap() {
+            Step step = resume("next", null);
+            Map<Object, Object> out = new LinkedHashMap<>();
+            out.put("قيمة", step.value);
+            out.put("خلص", step.done);
+            out.put("منتهي", step.done);
+            out.put("value", step.value);
+            out.put("done", step.done);
+            return out;
+        }
+        public List<Object> drain() {
+            List<Object> out = new ArrayList<>();
+            while (true) {
+                Step step = resume("next", null);
+                if (step.done) return out;
+                out.add(step.value);
+            }
+        }
+    }
+
+    private static final ThreadLocal<Generator> CURRENT =
+            new ThreadLocal<>();
+
+    public static Generator currentGenerator() { return CURRENT.get(); }
+
+    public static Object yieldValue(Object value) {
+        Generator gen = CURRENT.get();
+        if (gen == null) {
+            throw new RuntimeException(
+                "«ولد» لازم تكون جوه دالة مولدة شغالة");
+        }
+        return gen.yieldValue(value);
+    }
+
+    /** مولد مشتق كسول (حول/صفي/فريدة/خد/اسقط): قفله بيقفل المصدر. */
+    public static Generator derivedGenerator(
+            String name, Generator source, SahlFn transform) {
+        return new Generator(name, args -> {
+            try {
+                return transform.call();
+            } finally {
+                source.close();
+            }
+        });
+    }
+
+    public static Generator generatorTakeDrop(
+            Generator source, String name, Object countArg,
+            boolean take) {
+        if (!(countArg instanceof Number)
+                || countArg instanceof Boolean) {
+            throw new RuntimeException(
+                "«" + name + "» بتاخد عدد صحيح صفر أو أكتر");
+        }
+        double d = ((Number) countArg).doubleValue();
+        if (d < 0 || d != Math.floor(d)) {
+            throw new RuntimeException(
+                "«" + name + "» بتاخد عدد صحيح صفر أو أكتر");
+        }
+        long n = (long) d;
+        return derivedGenerator(name + "(" + source.name + ")", source,
+                args -> {
+                    long skipped = 0, taken = 0;
+                    while (true) {
+                        if (take && taken >= n) return null;
+                        Generator.Step step =
+                                source.resume("next", null);
+                        if (step.done) return null;
+                        if (!take && skipped < n) {
+                            skipped++;
+                            continue;
+                        }
+                        taken++;
+                        yieldValue(step.value);
+                    }
+                });
+    }
+
+    /** طرق المولد اللي مش محتاجة مساعدات MainActivity. */
+    public static Object generatorMethod(
+            Generator gen, String name, Object... args) {
+        switch (name) {
+            case "التالي": case "next":
+                return gen.nextValue(args);
+            case "خطوة": case "step":
+                if (args.length != 0) {
+                    throw new RuntimeException(
+                        "«خطوة» مابتاخدش معاملات");
+                }
+                return gen.stepMap();
+            case "ارسل": case "أرسل": case "ابعت": case "send":
+                return gen.sendValue(args);
+            case "ارمي_في": case "ارمي": case "throw":
+                if (args.length != 1) {
+                    throw new RuntimeException(
+                        "«ارمي_في» بتاخد قيمة واحدة");
+                }
+                return gen.throwValue(args[0]);
+            case "اقفل": case "اغلق": case "أغلق": case "close":
+                if (args.length != 0) {
+                    throw new RuntimeException(
+                        "«اقفل» مابتاخدش معاملات");
+                }
+                return gen.close();
+            case "الى_قائمة": case "اجمع_قائمة": case "قائمة":
+            case "to_list": case "toList":
+                if (args.length != 0) {
+                    throw new RuntimeException(
+                        "«الى_قائمة» مابتاخدش معاملات");
+                }
+                return gen.drain();
+            case "اجمع": case "collect": {
+                if (args.length != 1) {
+                    throw new RuntimeException(
+                        "«اجمع» بتاخد دالة واحدة");
+                }
+                long count = 0;
+                while (true) {
+                    Generator.Step step = gen.resume("next", null);
+                    if (step.done) return count;
+                    count++;
+                    callFn(args[0], step.value);
+                }
+            }
+            case "خد": case "خذ": case "take":
+                if (args.length != 1) {
+                    throw new RuntimeException(
+                        "«خد» بتاخد عدد واحد");
+                }
+                return generatorTakeDrop(gen, "خد", args[0], true);
+            case "اسقط": case "تخطى": case "drop":
+                if (args.length != 1) {
+                    throw new RuntimeException(
+                        "«اسقط» بتاخد عدد واحد");
+                }
+                return generatorTakeDrop(gen, "اسقط", args[0], false);
+            case "طول": case "length": case "size":
+                throw new RuntimeException(
+                    "المولد الكسول طوله مش معروف قبل ما يخلص — "
+                    + "اسحب بـ التالي/خطوة أو حوله قائمة بـ قائمة(م) "
+                    + "لو متأكد إنه بيخلص");
+            default:
+                throw new RuntimeException(
+                    "المولد مفيهوش «" + name + "» — جرّب التالي/خطوة/"
+                    + "ارسل/ارمي_في/اقفل/الى_قائمة/حول/صفي/خد/اسقط");
+        }
+    }
+
+    public static Object generatorProperty(Generator gen, String name) {
+        switch (name) {
+            case "منتهي": case "منتهية": case "خلص":
+            case "done": case "finished":
+                return gen.finished();
+            case "بدأ": case "بدا": case "started":
+                return gen.started();
+            case "نتيجة": case "result":
+                return gen.returnValue();
+            case "اسم": case "name":
+                return gen.name;
+            case "حالة": case "state":
+                switch (gen.state()) {
+                    case "new": return "جديد";
+                    case "suspended": return "واقف";
+                    case "running": return "شغال";
+                    default: return "خلص";
+                }
+            default:
+                throw new RuntimeException(
+                    "المولد مفيهوش «" + name + "»");
+        }
+    }
+
     public interface SahlFn { Object call(Object... args); }
 
     public static Object callFn(Object fn, Object... args) {

@@ -1,9 +1,10 @@
 """فحص دلالي (semantic): أسماء مكررة، استيراد مجهول، قواعد تطبيق/صفحات، أنواع، سمة/حركة."""
 import re
 
-from .ast_utils import (COLLECTION_BUILTINS, app_blocks, child_blocks,
-                        is_const_decl, literal_type, split_type, stmt_exprs,
-                        union_parts,
+from .ast_utils import (COLLECTION_BUILTINS, app_blocks,
+                        body_is_generator, child_blocks,
+                        find_stray_yields, is_const_decl, literal_type,
+                        split_type, stmt_exprs, union_parts,
                         stmt_extras, stmt_line, top_level_declarations,
                         walk_exprs, walk_stmts)
 from .errors import SahlError, did_you_mean
@@ -23,10 +24,11 @@ KNOWN_TYPES = {"رقم", "نص", "منطقي", "قائمة", "قاموس", "فا
                "dict", "any", "range", "function", "طقم", "set",
                # تزامن منظم: مهمة<رقم>، قناة<نص>، تدفق<رقم>
                "مهمة", "قناة", "تدفق", "مستقبل",
-               "task", "channel", "flow", "future", "نتيجة", "result"}
+               "task", "channel", "flow", "future", "نتيجة", "result",
+               "مولد", "generator"}
 _TYPE_ALIASES = {"number": "رقم", "string": "نص", "bool": "منطقي",
                  "list": "قائمة", "dict": "قاموس", "any": "اي",
-                 "set": "طقم", "range": "مدى"}
+                 "set": "طقم", "range": "مدى", "generator": "مولد"}
 THEME_NAMES = ("sage", "night", "sand", "ocean", "هادي", "ليلي", "رملي", "بحري",
                "mono-light", "mono-dark", "ابيض", "أبيض", "اسود", "أسود",
                "aurora-light", "aurora-dark", "نور", "نور_داكن",
@@ -1381,6 +1383,63 @@ def _check_consts(stmts, errors, imported_stmts=None):
                             break
 
 
+def _check_generators(stmts, errors):
+    """مولدات كسولة (موجة 31): ولد في مكانه الصح بس."""
+    for line, reason in find_stray_yields(stmts):
+        if reason == "ui":
+            errors.append(SahlError(
+                "«ولد» ماينفعش جوه واجهة (زر/صفحة) — رد النداء "
+                "بيتنفذ بعدين؛ اعمل دالة مولدة واسحب منها في الزر",
+                line))
+        elif reason == "default":
+            errors.append(SahlError(
+                "«ولد» ماينفعش في قيمة افتراضية لمعامل — "
+                "الافتراضية بتتقييم عند النداء قبل ما المولد يبدأ",
+                line))
+        else:
+            errors.append(SahlError(
+                "«ولد» لازم تكون جوه دالة (الدالة اللي فيها ولد "
+                "بتبقى مولدة كسولة)", line))
+    for stmt in walk_stmts(stmts):
+        if stmt[0] != "fun" or stmt[3] is None:
+            continue
+        if not body_is_generator(stmt[3]):
+            continue
+        extras = stmt_extras(stmt)
+        if extras.get("is_async"):
+            errors.append(SahlError(
+                f"الدالة «{stmt[1]}» غير_متزامن وفيها ولد — "
+                f"المولدات غير المتزامنة مش مدعومة لسه؛ شيل "
+                f"غير_متزامن أو استخدم تدفق/قناة", stmt[4]))
+        if stmt[1] in ("انشئ", "بناء"):
+            errors.append(SahlError(
+                "دالة «انشئ» ماينفعش تولد (ولد) — البناء لازم "
+                "يخلص ويرجع نسخة؛ اعمل دالة مولدة منفصلة", stmt[4]))
+        if extras.get("extension_property"):
+            errors.append(SahlError(
+                f"خاصية الامتداد «{stmt[1]}» ماينفعش تولد — "
+                f"اعملها دالة امتداد بمعاملات ()", stmt[4]))
+        return_type = extras.get("return_type")
+        if return_type:
+            base = split_type(return_type)[0]
+            if base not in ("مولد", "generator"):
+                errors.append(SahlError(
+                    f"الدالة المولدة «{stmt[1]}» نوع رجوعها لازم "
+                    f"يكون مولد<نوع_القيم>، مش «{return_type}»",
+                    stmt[4]))
+    # لامبدا غير متزامنة مولدة
+    for stmt in walk_stmts(stmts):
+        for expr in stmt_exprs(stmt):
+            for node in walk_exprs(expr):
+                if node[0] == "lambda" and \
+                        stmt_extras(node).get("is_async") and \
+                        body_is_generator(node[2]):
+                    errors.append(SahlError(
+                        "الدالة المجهولة غير_متزامن وفيها ولد — "
+                        "المولدات غير المتزامنة مش مدعومة لسه",
+                        node[3]))
+
+
 def analyze(stmts, project_mode=False, imported_stmts=None, strict=None):
     """يرجع قائمة أخطاء دلالية (فاضية = سليم).
 
@@ -1427,6 +1486,7 @@ def analyze(stmts, project_mode=False, imported_stmts=None, strict=None):
     _check_v10(stmts, errors, decls)
     _check_variance(stmts, errors, decls)
     _check_concurrency(stmts, errors)
+    _check_generators(stmts, errors)
     _check_consts(stmts, errors, imported_stmts)
     if strict:
         _check_strict(stmts, errors, decls)

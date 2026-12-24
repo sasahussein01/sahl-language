@@ -932,3 +932,59 @@ both sides, not faked eager.
 - Generators/yield still deferred honestly (thread-per-generator
   design needed both sides, no eager fake).
 - Push non-force via tools/push_branch.py.
+
+## 2026-12-24 09:46 Cairo — wave18 generators/lazy sequences started (wave31)
+Scope: proper lazy generators (ولد/yield + ولد من/yield from),
+thread-per-generator interpreter+Java (no eager fake), send/throw/
+close, delegation, iteration/spread/collection/conversion parity,
+type مولد<...>, methods, proof programs/app APK, full suite,
+docs/CHANGELOG, push non-force. Baseline 1716 tests (wave30).
+Design: calling a generator function binds args/defaults/types
+but does not run body; body runs on its own daemon thread only
+when consumer pulls, suspending at each ولد. Async generators
+(غير_متزامن + ولد) rejected explicitly this wave.
+
+## 2026-12-24 10:20 Cairo — wave18 generators done (wave31)
+- Proper lazy generators, no eager fake: ولد/yield + ولد من/yield
+  from, thread-per-generator in interpreter AND Java
+  (SahlRT.Generator). Calling a generator function binds
+  args/defaults/kwargs/variadic/keyword-only and checks param
+  types, but does not run the body or even start its thread;
+  each pull runs to the next ولد. Infinite sequences safe with
+  خد/اول/اقطع. Interleaved instances independent (per-instance
+  cells in Java codegen).
+- Consumer API: التالي(بديل?)/خطوة/ارسل/ارمي_في/اقفل/الى_قائمة/
+  اجمع, properties منتهي/بدأ/نتيجة/اسم/حالة, هل_مولد/مولد(x),
+  type مولد<رقم> with per-yield checks, نوع()="مولد".
+  ارسل value becomes the ولد expression value; ارمي_في injects
+  at the suspended ولد (catchable, type preserved); اقفل runs
+  اخيرا, امسك never catches close, yield-during-close is an
+  Arabic error. ولد من forwards send/throw/close to a
+  sub-generator (return value = expression value) and pulls
+  lazily from channel/flow, snapshot from list/set/dict/string.
+- Lazy derived ops حول/صفي/فريدة/خد/اسقط (close propagates to
+  source); early-stop اول/يوجد/الكل/في; draining قائمة/طقم/
+  spread/destructure/عدد/مجموع/مرتبة; طول(generator) Arabic
+  error. كرر في pulls lazily and early exit closes the
+  generator (documented, differs from Python resume-after-break).
+- Rejected honestly: async generators, ولد in انشئ/extension
+  property/default/UI/outside function (semantic + codegen
+  guards), reentrant pull. Pulling on UI thread blocks it until
+  next ولد; cancellation cooperative at ولد; suspended
+  generator holds a sleeping thread.
+- Proof: examples/programs7/ (5 programs) + examples/
+  wave31-showcase full tree (live Fibonacci generator pulled 5
+  at a time from a button, lazy pipeline card);
+  doctor/check/test/fmt clean, dist/SahlWave31.apk 496,515B,
+  apk-audit --strict min26/target34 debuggable=false 1 perm
+  (VIBRATE), SBOM generated. Host JVM: generated Java compiles
+  with runtime+android.jar, SahlRT.Generator exercised directly
+  (laziness/send/throw/close/take). No emulator, A72 NOT verified.
+- Tests: +39 tests/test_wave31_generators.py; full suite 66
+  suites all exit 0 (3 regressions found and fixed: for_range
+  wrap anchor, فريدة/الى_قائمة member dispatch on non-generator,
+  mutation anchors after sum/avg refactor) => 1755 by wave
+  counting (1716+39). Docs docs/generators-wave31.md +
+  language-guide/grammar/coverage/README/AGENTS/CHANGELOG/
+  lang-wave30 deferred note; docs_audit clean (63 files).
+- Push non-force via tools/push_branch.py.

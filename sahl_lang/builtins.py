@@ -72,6 +72,8 @@ def to_text(v, _seen=None):
                             "SahlFuture"):
         return {"SahlChannel": "<قناة>", "SahlFlow": "<تدفق>",
                 "SahlTask": "<مهمة>", "SahlFuture": "<مستقبل>"}[type(v).__name__]
+    if type(v).__name__ == "SahlGenerator":
+        return f"<مولد {v.name}>"
     return str(v)
 
 
@@ -402,6 +404,10 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     """يبني قاموس الدوال المدمجة؛ after/background من المفسر (خيوط)."""
     def b_len(a, line):
         check_arity(a, 1, "طول", line)
+        if type(a[0]).__name__ == "SahlGenerator":
+            raise SahlError(
+                "المولد الكسول طوله مش معروف قبل ما يخلص — "
+                "حوله قائمة بـ قائمة(م) لو متأكد إنه بيخلص", line)
         try:
             return len(a[0])  # قائمة/نص/قاموس/مدى
         except TypeError:
@@ -417,6 +423,13 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
                 f"«ضيف» بتضيف لقائمة أو طقم بس، مش لـ {to_text(a[0])}",
                 line)
         a[0].append(a[1]); return a[0]
+    def _drain_gen(v, line):
+        out = []
+        while True:
+            done, item = v._resume("next", None, line)
+            if done:
+                return out
+            out.append(item)
     def b_set(a, line):
         # طقم() فاضي، طقم(قائمة/طقم/نص/قاموس) من عناصرها،
         # طقم(1، 2، 3) من قيم مباشرة
@@ -434,8 +447,10 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
                 return SahlSet(list(v))
             if type(v).__name__ == "SahlRange":
                 return SahlSet(v.to_list(line))
+            if type(v).__name__ == "SahlGenerator":
+                return SahlSet(_drain_gen(v, line))
             raise SahlError(
-                f"«طقم» بيحول قائمة أو طقم أو نص أو قاموس أو مدى، "
+                f"«طقم» بيحول قائمة أو طقم أو نص أو قاموس أو مدى أو مولد، "
                 f"مش {to_text(v)}", line)
         return SahlSet(a)
     def b_list(a, line):
@@ -453,8 +468,10 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
                 return list(v)
             if type(v).__name__ == "SahlRange":
                 return v.to_list(line)
+            if type(v).__name__ == "SahlGenerator":
+                return _drain_gen(v, line)
             raise SahlError(
-                f"«قائمة» بتحول طقم أو قائمة أو نص أو قاموس أو مدى، "
+                f"«قائمة» بتحول طقم أو قائمة أو نص أو قاموس أو مدى أو مولد، "
                 f"مش {to_text(v)}", line)
         return list(a)
     def b_str(a, line):

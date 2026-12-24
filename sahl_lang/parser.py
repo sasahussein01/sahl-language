@@ -1033,7 +1033,29 @@ class Parser:
         return ("expr", expr, t.line)
 
     # expressions, lowest -> highest precedence
+    _YIELD_OPERAND_STARTS = frozenset((
+        "NUMBER", "STRING", "IDENT", "TRUE", "FALSE", "NULL", "(", "[",
+        "{", "-", "NOT", "!", "~", "++", "--", "FUN", "ASYNC", "AWAIT",
+        "LAUNCH", "CANCEL", "SCOPE", "MATCH", "SEARCH", "HEADING",
+        "SUBTITLE", "CARD", "ROW", "COLUMN", "BUTTON", "ICON", "SPACER",
+        "PAGE", "CHIP", "BADGE", "AVATAR", "DIALOG", "SHEET", "TOAST",
+        "GROUP"))
+
     def expression(self):
+        t = self.peek()
+        if t.type == "YIELD":
+            # ولد قيمة / ولد من قابل_للتكرار / ولد لوحدها (فاضي).
+            # تعبير بأضعف أسبقية: «س = ولد 1 + 2» بيولد 3، و«1 + ولد 2»
+            # محتاجة أقواس «1 + (ولد 2)» زي بايثون.
+            self.advance()
+            delegate = bool(self.match("FROM"))
+            nxt = self.peek()
+            if delegate:
+                return ("yield", self.expression(), t.line, True)
+            if nxt.line == t.line and \
+                    nxt.type in self._YIELD_OPERAND_STARTS:
+                return ("yield", self.expression(), t.line, False)
+            return ("yield", None, t.line, False)
         return self.ternary_expr()
 
     def ternary_expr(self):

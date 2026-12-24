@@ -8,6 +8,7 @@ KEYWORDS = {
     "طالما": "WHILE",
     "كرر": "FOR", "من": "FROM", "الى": "TO", "إلى": "TO", "في": "IN", "خطوة": "STEP",
     "دالة": "FUN", "رجع": "RETURN",
+    "ولد": "YIELD", "yield": "YIELD",  # مولد كسول (موجة 31)
     "اقطع": "BREAK", "كمل": "CONTINUE",
     "صح": "TRUE", "غلط": "FALSE", "فاضي": "NULL",
     "صنف": "CLASS", "حاول": "TRY", "امسك": "CATCH",

@@ -89,6 +89,9 @@ kw-enum       = "تعداد" | "enum" ;
 kw-dataclass  = "صنف_بيانات" | "dataclass" ;
 kw-abstract   = "مجرد" | "abstract" ;
 kw-static     = "مشترك" | "static" ;
+kw-yield      = "ولد" | "yield" ;  (* wave31: lazy generator;
+                      "ولد من" = yield from, bare ولد yields فاضي;
+                      expression, very low precedence *)
 kw-typealias  = "اسم_نوع" | "typealias" ;
 kw-sealed     = "مختوم" | "sealed" ;
 kw-extension  = "امتداد" | "extension" ;
