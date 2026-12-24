@@ -1,0 +1,32 @@
+{
+  "name": "travel",
+  "nameAr": "رحلاتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.travel",
+  "theme": "ocean",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "انترنت",
+    "اهتزاز"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ر",
+    "gradient": [
+      "#1F5F6B",
+      "#D3E8EC"
+    ]
+  },
+  "description": "قالب سفر: وجهات وميزانية رحلة يومية، حاسبة تكلفة وتحويل عملة تقريبي، وقائمة تجهيزات محفوظة."
+}

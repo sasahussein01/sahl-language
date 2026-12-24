@@ -1,0 +1,32 @@
+{
+  "name": "weather",
+  "nameAr": "طقسي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.weather",
+  "theme": "ocean",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "انترنت",
+    "موقع"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ط",
+    "gradient": [
+      "#1F5F6B",
+      "#D3E8EC"
+    ]
+  },
+  "description": "قالب طقس: مدن بحرارة وحالة عينة، رسم حرارة ساعات، تحويل مئوية لفهرنهايت ونصيحة لبس حسب الحرارة."
+}
