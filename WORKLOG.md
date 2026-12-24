@@ -1235,3 +1235,12 @@ docs/CHANGELOG, push non-force. Delivery after 12:45.
 - Push non-force via tools/push_branch.py (README + WORKLOG).
 
 - 2026-12-24 16:11 Cairo wave39+40 exhaustive coverage complete, version 2.5.0, 3377 files 190722 lines, wave tests + docs audit clean.
+
+- 2026-12-24 wave41 templates/examples/tools: +4 templates (40), +30 programs15 (254), +3 tools, tests test_wave41 11 OK, wave40 9 OK, catalog/docs_audit clean. GitHub upload retry blocked by API rate limit 403 after one successful repo read; no new commit, pending manifest tool added. A72 not verified.
+- 2026-12-24 wave41 Android/design: 16 new components (stacked/multi-line/funnel/heatmap charts, duration + month-year pickers, Egyptian phone/currency/tags/form-steps, media gallery/playlist/story viewer, glass weather/player/stats), interpreter+Java parity, 10 wave tests incl JVM, proof examples/wave41-studio, dist/SahlWave41.apk 1,332,674B sha256 0b04e3b676cce943f8d1e4d9c737d26e2022a7c9e25d90c7e44f3bcad6d9824b, apk-audit --strict clean. Version 2.6.0. A72 NOT verified.
+
+- 2026-12-24 17:13 Cairo 3-hour mission started, waves A/B/C launched, no final before 20:13.
+
+- 2026-12-24 20:06 Cairo 3-hour mission stage: waves A-AZ + AX/AY complete (stdlib 435 modules incl. parallel partial BB, templates 240 dirs, 59 SahlWave APKs in dist), BA/BC still running, BB errored on restart drain, AW interrupted; integration/version/GitHub after 20:13. A72 NOT verified.
+
+- 2026-12-24 20:27 Cairo 3-hour mission integrated as Sahl 3.0.0: waves A-BD complete (BB verified complete by BD), 435 stdlib modules, 240 templates, 14587 text files / 554210 lines (stats_counter, excl toolchain/build/dist/binaries), 4816 example .sahl, 128 tools, 149 test files, 80 dist APKs, latest proof dist/SahlWaveBC.apk 1308096B. test_compiler 13/13, test_wave_bd_review 21/21 at integration. GitHub retry next. A72 NOT verified.
