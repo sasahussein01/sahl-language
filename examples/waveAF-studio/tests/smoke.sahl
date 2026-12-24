@@ -1,0 +1,4 @@
+# دخان استوديو موجة AF
+استورد "../src/services/calc.sahl"
+اطبع حساب_lanterns_استوديو_AF()
+اطبع حساب_manuscripts_استوديو_AF()

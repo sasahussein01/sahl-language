@@ -116,7 +116,7 @@ def template_files(name):
 
 class RegistrationTest(unittest.TestCase):
     def test_thirty_six_registered_with_variants(self):
-        self.assertEqual(len(TEMPLATES), 36)
+        self.assertEqual(len(TEMPLATES), 58)
         for name in TEMPLATES:
             self.assertIn(name, _VARIANTS, name)
             self.assertTrue(_VARIANTS[name]["home"].strip(), name)
@@ -229,9 +229,9 @@ class WaveTemplatesTest(unittest.TestCase):
 class CoverageAuditTest(unittest.TestCase):
     def test_template_catalog_all_full_tree(self):
         catalog = load_tool("template_catalog").build_catalog()
-        self.assertEqual(catalog["registered"], 36)
-        self.assertEqual(catalog["on_disk"], 36)
-        self.assertEqual(catalog["full_tree"], 36)
+        self.assertEqual(catalog["registered"], 58)
+        self.assertEqual(catalog["on_disk"], 58)
+        self.assertEqual(catalog["full_tree"], 58)
         self.assertEqual(catalog["variant_only"], [])
         self.assertEqual(catalog["unregistered_dirs"], [])
         self.assertEqual(catalog["problems"], [])
@@ -295,7 +295,7 @@ class Programs14Test(unittest.TestCase):
                 total += len([f for f in os.listdir(
                     os.path.join(examples, entry))
                     if f.endswith(".sahl")])
-        self.assertEqual(total, 224)
+        self.assertEqual(total, 368)
 
 
 class DocsTest(unittest.TestCase):

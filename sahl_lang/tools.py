@@ -56,6 +56,23 @@ def _split_line(line, in_string=None):
     """
     strings, code, i, n = [], [], 0, len(line)
     quote = in_string
+    if quote and quote.startswith("/*"):
+        # جوه تعليق كتلة متعدد الأسطر (موجة M): السطر حرفي،
+        # والحالة "/*<عمق التداخل>" لحد ما يقفل
+        depth = int(quote[2:] or 1)
+        while i < n and depth:
+            if line[i:i + 2] == "/*":
+                depth += 1; i += 2
+            elif line[i:i + 2] == "*/":
+                depth -= 1; i += 2
+            else:
+                i += 1
+        if depth:
+            return None, None, [line], f"/*{depth}"
+        # قفل في السطر ده: الباقي كود عادي والجزء المقفول محمي
+        strings.append(line[:i])
+        code.append(f"__SAHLSTR{len(strings) - 1}__")
+        quote = None
     if quote:
         start = 0
         while i < n:
@@ -75,15 +92,46 @@ def _split_line(line, in_string=None):
         c = line[i]
         if c == "#":
             return "".join(code), line[i:], strings, None
+        if line[i:i + 2] == "/*":
+            # تعليق كتلة (موجة M): محمي كقطعة حرفية عشان أقواسه
+            # ماتبوظش المسافة البادئة ومحتواه مايتلمسش
+            depth, j = 1, i + 2
+            while j < n and depth:
+                if line[j:j + 2] == "/*":
+                    depth += 1; j += 2
+                elif line[j:j + 2] == "*/":
+                    depth -= 1; j += 2
+                else:
+                    j += 1
+            strings.append(line[i:j])
+            code.append(f"__SAHLSTR{len(strings) - 1}__")
+            if depth:
+                return "".join(code), None, strings, f"/*{depth}"
+            i = j
+            continue
         if c in "\"'":
+            # بادئة نص خام r"..." / خام"..." (موجة M) جزء من
+            # النص نفسه — فصلها بمسافة بيغير المعنى
+            prefix = ""
+            joined = "".join(code)
+            if joined.endswith("خام") and (
+                    len(joined) == 3
+                    or not (joined[-4].isalnum() or joined[-4] == "_")):
+                prefix = "خام"
+                code = [joined[:-3]]
+            elif joined[-1:] in ("r", "R") and (
+                    len(joined) == 1
+                    or not (joined[-2].isalnum() or joined[-2] == "_")):
+                prefix = joined[-1]
+                code = [joined[:-1]]
             # نص ثلاثي التنصيص """...""" (موجة 14)
             if line[i:i + 3] == c * 3:
                 end = line.find(c * 3, i + 3)
                 if end < 0:
-                    strings.append(line[i:])
+                    strings.append(prefix + line[i:])
                     code.append(f"__SAHLSTR{len(strings) - 1}__")
                     return "".join(code), None, strings, c * 3
-                strings.append(line[i:end + 3])
+                strings.append(prefix + line[i:end + 3])
                 code.append(f"__SAHLSTR{len(strings) - 1}__")
                 i = end + 3
                 continue
@@ -96,10 +144,10 @@ def _split_line(line, in_string=None):
                     break
                 j += 1
             if j >= n:  # نص مفتوح بيكمل في السطر اللي بعده
-                strings.append(line[i:])
+                strings.append(prefix + line[i:])
                 code.append(f"__SAHLSTR{len(strings) - 1}__")
                 return "".join(code), None, strings, c
-            strings.append(line[i:j + 1])
+            strings.append(prefix + line[i:j + 1])
             code.append(f"__SAHLSTR{len(strings) - 1}__")
             i = j + 1
             continue
@@ -117,7 +165,11 @@ def _restore(code, strings):
 # ---------------- المنسق ----------------
 
 _PROTECTED_OPS = (("...", "\x00E"), ("..<", "\x00X"), ("..", "\x00R"),
-                  ("?.", "\x00S"), ("?:", "\x00L"))
+                  ("?.", "\x00S"), ("?:", "\x00L"),
+                  # موجة 42: أنبوب وسهم وبديل فراغ وتعيينه — من غير
+                  # حماية كان المنسق بيكسرهم (= > و? ? =)
+                  ("??=", "\x00Q"), ("؟؟=", "\x00W"), ("=>", "\x00A"),
+                  ("|>", "\x00P"), ("??", "\x00N"), ("؟؟", "\x00M"))
 
 
 def _space_code(code):
@@ -165,6 +217,12 @@ def _space_code(code):
     code = re.sub(r"\s*\x00X\s*", "..<", code)
     code = re.sub(r"\s*\x00S\s*", "?.", code)
     code = re.sub(r"\s*\x00L\s*", " ?: ", code)
+    code = re.sub(r"\s*\x00Q\s*", " ??= ", code)
+    code = re.sub(r"\s*\x00W\s*", " ؟؟= ", code)
+    code = re.sub(r"\s*\x00A\s*", " => ", code)
+    code = re.sub(r"\s*\x00P\s*", " |> ", code)
+    code = re.sub(r"\s*\x00N\s*", " ?? ", code)
+    code = re.sub(r"\s*\x00M\s*", " ؟؟ ", code)
     code = re.sub(r"\x00E\s+", "...", code)
     code = code.replace("\x00E", "...")
     code = re.sub(r"[ ]{2,}", " ", code)
@@ -302,6 +360,7 @@ def lint_source(source, filename=None):
             add("S012", lineno, "warning",
                 f"متغير «{name}» معلن ومش مستخدم في الملف ده")
     _lint_wave17(source, add)
+    _lint_wave_m(source, add)
     return sorted(issues, key=lambda i: (i.line, i.code))
 
 
@@ -417,6 +476,23 @@ def _lint_wave17(source, add):
             visit(part)
 
     visit(stmts)
+
+
+def _lint_wave_m(source, add):
+    """قواعد موجة M في المدقق: تشخيصات المراجعة الثابتة بأكوادها
+    M001.. ما عدا المكرر مع قواعد S القائمة (M005=S020 قسمة صفر،
+    M016=S022 تغطية مدمجة، M020=S018 كود ميت، M023=S019 شرط ثابت)
+    عشان نفس المشكلة ماتتبلغش مرتين."""
+    try:
+        from .wave_m import review_source
+        diags = review_source(source)
+    except Exception:
+        return
+    for diag in diags:
+        if diag.code in ("M000", "M005", "M016", "M020", "M023"):
+            continue
+        add(diag.code, diag.line, diag.severity,
+            diag.message + (f" — {diag.hint}" if diag.hint else ""))
 
 
 def lint_file(path):

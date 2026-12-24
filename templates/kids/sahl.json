@@ -1,0 +1,31 @@
+{
+  "name": "kids",
+  "nameAr": "صغاري",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.kids",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ص",
+    "gradient": [
+      "#9A6B2F",
+      "#F3E5C3"
+    ]
+  },
+  "description": "قالب أطفال وأبوة: أنشطة وقصص ونجوم تشجيع وهدف قراءة محفوظ محلياً."
+}

@@ -1,0 +1,31 @@
+# نقطة دخول قالب صالوني — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/salon_visit.sahl"
+استورد "services/storage.sahl"
+استورد "services/beautysalon.sahl"
+استورد "components/header.sahl"
+استورد "components/salon_visit_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "صالوني" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "صالوني" ايقونة "face_retouching_natural" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "صالوني" ايقونة "face_retouching_natural"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

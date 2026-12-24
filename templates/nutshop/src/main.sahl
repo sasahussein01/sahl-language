@@ -1,0 +1,31 @@
+# نقطة دخول قالب مكسراتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/nut_bag.sahl"
+استورد "services/storage.sahl"
+استورد "services/nutshop.sahl"
+استورد "components/header.sahl"
+استورد "components/nut_bag_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "مكسراتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "مكسراتي" ايقونة "nutrition" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "مكسراتي" ايقونة "nutrition"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

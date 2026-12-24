@@ -1,0 +1,32 @@
+{
+  "name": "pearlinlay",
+  "nameAr": "صدفتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.pearlinlay",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ص",
+    "gradient": [
+      "#2F5F6E",
+      "#E6F0F2"
+    ]
+  },
+  "description": "قالب تطعيم صدف: علب وصدف وخيوط فضة وتلميع محفوظة محلياً."
+}

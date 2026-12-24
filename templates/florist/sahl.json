@@ -1,0 +1,32 @@
+{
+  "name": "florist",
+  "nameAr": "وردي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.florist",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "و",
+    "gradient": [
+      "#8A4A5E",
+      "#F4E6EB"
+    ]
+  },
+  "description": "قالب ورد: سيقان بوكيه وشرائط وعمر مزهرية وباقي طلب محفوظة محلياً."
+}

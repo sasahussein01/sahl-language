@@ -1,0 +1,32 @@
+{
+  "name": "media",
+  "nameAr": "وسائطي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.media",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "انترنت",
+    "اهتزاز"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "و",
+    "gradient": [
+      "#38618C",
+      "#DCE8F2"
+    ]
+  },
+  "description": "قالب وسائط: رسوم بيانية وكاميرا واختيار ملفات وخريطة، ودفتر عناصر وسائط محفوظ محلياً."
+}

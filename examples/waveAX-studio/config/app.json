@@ -1,0 +1,14 @@
+{
+  "appName": "استوديو موجة AX",
+  "package": "com.mostafa.sahlwaveax",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#2C4A5E",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "entry": "src/main.sahl"
+}

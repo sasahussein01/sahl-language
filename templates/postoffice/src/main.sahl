@@ -1,0 +1,31 @@
+# نقطة دخول قالب بريدي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/parcel_item.sahl"
+استورد "services/storage.sahl"
+استورد "services/postoffice.sahl"
+استورد "components/header.sahl"
+استورد "components/parcel_item_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "بريدي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "بريدي" ايقونة "local_post_office" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "بريدي" ايقونة "local_post_office"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

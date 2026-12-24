@@ -1,0 +1,15 @@
+{
+  "appName": "كتبي",
+  "package": "com.mostafa.bookshop",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#3D4E6B",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

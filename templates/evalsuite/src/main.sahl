@@ -1,0 +1,31 @@
+# نقطة دخول قالب تقييمي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/eval_case.sahl"
+استورد "services/storage.sahl"
+استورد "services/evalsuite.sahl"
+استورد "components/header.sahl"
+استورد "components/eval_case_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "تقييمي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "تقييمي" ايقونة "fact_check" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "تقييمي" ايقونة "fact_check"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

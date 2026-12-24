@@ -1,0 +1,52 @@
+# استوديو موجة Z — إثبات اثني عشر قالب ورش وحرف (سهل بس)
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "services/storage.sahl"
+استورد "services/calc.sahl"
+استورد "services/app.sahl"
+استورد "models/item.sahl"
+استورد "components/header.sahl"
+استورد "components/item_card.sahl"
+استورد "components/empty_state.sahl"
+استورد "components/bottom_nav.sahl"
+استورد "screens/home.sahl"
+استورد "screens/crafts_a.sahl"
+استورد "screens/crafts_b.sahl"
+استورد "screens/crafts_c.sahl"
+استورد "screens/crafts_d.sahl"
+استورد "screens/crafts_e.sahl"
+استورد "screens/crafts_f.sahl"
+
+تطبيق "استوديو موجة Z" {
+    صلاحية "اهتزاز"
+    صفحة "الرئيسية" ايقونة "home" {
+        شاشة_الرئيسية_Z()
+    }
+    صفحة "خراطة وزجاج معشق" ايقونة "apps" {
+        شاشة_crafts_a_Z()
+    }
+    صفحة "نحاس وفضة" ايقونة "apps" {
+        شاشة_crafts_b_Z()
+    }
+    صفحة "تنجيد ولحف" ايقونة "apps" {
+        شاشة_crafts_c_Z()
+    }
+    صفحة "مكرمية وريزن" ايقونة "apps" {
+        شاشة_crafts_d_Z()
+    }
+    صفحة "جبن وزيتون" ايقونة "apps" {
+        شاشة_crafts_e_Z()
+    }
+    صفحة "قهوة وعود" ايقونة "apps" {
+        شاشة_crafts_f_Z()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "الرئيسية" ايقونة "home"
+        عنصر_تنقل "خراطة وزجاج معشق" ايقونة "apps"
+        عنصر_تنقل "نحاس وفضة" ايقونة "apps"
+        عنصر_تنقل "تنجيد ولحف" ايقونة "apps"
+        عنصر_تنقل "مكرمية وريزن" ايقونة "apps"
+        عنصر_تنقل "جبن وزيتون" ايقونة "apps"
+        عنصر_تنقل "قهوة وعود" ايقونة "apps"
+    }
+}

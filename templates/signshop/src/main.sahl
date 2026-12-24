@@ -1,0 +1,31 @@
+# نقطة دخول قالب لافتاتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/sign_order.sahl"
+استورد "services/storage.sahl"
+استورد "services/signshop.sahl"
+استورد "components/header.sahl"
+استورد "components/sign_order_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "لافتاتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "لافتاتي" ايقونة "signpost" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "لافتاتي" ايقونة "signpost"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

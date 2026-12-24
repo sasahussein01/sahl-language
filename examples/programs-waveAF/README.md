@@ -1,0 +1,106 @@
+# برامج موجة AF — 96 برنامج إثبات
+
+كل برنامج بيستورد خدمة قالب من قوالب موجة AF الستة عشر فعلياً من
+`templates/<template>/src/services/` وبيطبع ناتجين ثابتين.
+المجالات: فوانيسي، برديتي، مرمري، صدفتي، شراعي، مركبتي، ناياتي، طربوشي، قصبي، فولي، مخللي، سبحتي، كحكي، بخوري، حصيري، مخطوطاتي —
+6 برامج لكل مجال (4 حسابات مجال ونقاط وتقدم/عد تنازلي).
+التشغيل من جذر الريبو:
+`python3 sahlc.py run examples/programs-waveAF/01-lanterns-calc1.sahl`
+والاختبار الكامل: `python3 tests/test_waveAF_templates.py`
+
+- `01-lanterns-calc1.sahl`
+- `02-lanterns-calc2.sahl`
+- `03-lanterns-calc3.sahl`
+- `04-lanterns-calc4.sahl`
+- `05-lanterns-points.sahl`
+- `06-lanterns-progress.sahl`
+- `07-papyrus-calc1.sahl`
+- `08-papyrus-calc2.sahl`
+- `09-papyrus-calc3.sahl`
+- `10-papyrus-calc4.sahl`
+- `11-papyrus-points.sahl`
+- `12-papyrus-progress.sahl`
+- `13-alabaster-calc1.sahl`
+- `14-alabaster-calc2.sahl`
+- `15-alabaster-calc3.sahl`
+- `16-alabaster-calc4.sahl`
+- `17-alabaster-points.sahl`
+- `18-alabaster-progress.sahl`
+- `19-pearlinlay-calc1.sahl`
+- `20-pearlinlay-calc2.sahl`
+- `21-pearlinlay-calc3.sahl`
+- `22-pearlinlay-calc4.sahl`
+- `23-pearlinlay-points.sahl`
+- `24-pearlinlay-progress.sahl`
+- `25-sailmaking-calc1.sahl`
+- `26-sailmaking-calc2.sahl`
+- `27-sailmaking-calc3.sahl`
+- `28-sailmaking-calc4.sahl`
+- `29-sailmaking-points.sahl`
+- `30-sailmaking-progress.sahl`
+- `31-boatbuilding-calc1.sahl`
+- `32-boatbuilding-calc2.sahl`
+- `33-boatbuilding-calc3.sahl`
+- `34-boatbuilding-calc4.sahl`
+- `35-boatbuilding-points.sahl`
+- `36-boatbuilding-progress.sahl`
+- `37-naymaking-calc1.sahl`
+- `38-naymaking-calc2.sahl`
+- `39-naymaking-calc3.sahl`
+- `40-naymaking-calc4.sahl`
+- `41-naymaking-points.sahl`
+- `42-naymaking-progress.sahl`
+- `43-fezmaking-calc1.sahl`
+- `44-fezmaking-calc2.sahl`
+- `45-fezmaking-calc3.sahl`
+- `46-fezmaking-calc4.sahl`
+- `47-fezmaking-points.sahl`
+- `48-fezmaking-progress.sahl`
+- `49-sugarcane-calc1.sahl`
+- `50-sugarcane-calc2.sahl`
+- `51-sugarcane-calc3.sahl`
+- `52-sugarcane-calc4.sahl`
+- `53-sugarcane-points.sahl`
+- `54-sugarcane-progress.sahl`
+- `55-fulcart-calc1.sahl`
+- `56-fulcart-calc2.sahl`
+- `57-fulcart-calc3.sahl`
+- `58-fulcart-calc4.sahl`
+- `59-fulcart-points.sahl`
+- `60-fulcart-progress.sahl`
+- `61-pickles-calc1.sahl`
+- `62-pickles-calc2.sahl`
+- `63-pickles-calc3.sahl`
+- `64-pickles-calc4.sahl`
+- `65-pickles-points.sahl`
+- `66-pickles-progress.sahl`
+- `67-prayerbeads-calc1.sahl`
+- `68-prayerbeads-calc2.sahl`
+- `69-prayerbeads-calc3.sahl`
+- `70-prayerbeads-calc4.sahl`
+- `71-prayerbeads-points.sahl`
+- `72-prayerbeads-progress.sahl`
+- `73-kahk-calc1.sahl`
+- `74-kahk-calc2.sahl`
+- `75-kahk-calc3.sahl`
+- `76-kahk-calc4.sahl`
+- `77-kahk-points.sahl`
+- `78-kahk-progress.sahl`
+- `79-incense-calc1.sahl`
+- `80-incense-calc2.sahl`
+- `81-incense-calc3.sahl`
+- `82-incense-calc4.sahl`
+- `83-incense-points.sahl`
+- `84-incense-progress.sahl`
+- `85-reedmats-calc1.sahl`
+- `86-reedmats-calc2.sahl`
+- `87-reedmats-calc3.sahl`
+- `88-reedmats-calc4.sahl`
+- `89-reedmats-points.sahl`
+- `90-reedmats-progress.sahl`
+- `91-manuscripts-calc1.sahl`
+- `92-manuscripts-calc2.sahl`
+- `93-manuscripts-calc3.sahl`
+- `94-manuscripts-calc4.sahl`
+- `95-manuscripts-points.sahl`
+- `96-manuscripts-progress.sahl`

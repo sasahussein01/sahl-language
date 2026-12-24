@@ -1,0 +1,9 @@
+# هوية هادية مختلفة: فيروزي نيل + ذهبي رملي + زجاج أخف
+حزمة_خط("هادي", {"عادي": "fonts/plex.ttf", "عريض": "fonts/plex-semibold.ttf", "عنوان": {"ملف": "fonts/plex-semibold.ttf", "حجم": 20}, "كبير": {"ملف": "fonts/plex-semibold.ttf", "حجم": 26}, "تعليق": {"ملف": "fonts/plex.ttf", "حجم": 12}, "زر": {"ملف": "fonts/plex-semibold.ttf", "حجم": 14}})
+توكن_تصميم("accent", "#0E5A63")
+توكن_تصميم("gradient_a", "#0E5A63")
+توكن_تصميم("gradient_b", "#B7791F")
+توكن_تصميم("radius", 26)
+توكن_تصميم("glass_alpha", 0.7)
+توكن_تصميم("glass_blur", 18)
+توكن_تصميم("glass_radius", 30)

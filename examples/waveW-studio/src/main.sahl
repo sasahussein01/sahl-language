@@ -1,0 +1,52 @@
+# استوديو موجة W — إثبات اثني عشر قالب حرف يدوية (سهل بس)
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "services/storage.sahl"
+استورد "services/calc.sahl"
+استورد "services/app.sahl"
+استورد "models/item.sahl"
+استورد "components/header.sahl"
+استورد "components/item_card.sahl"
+استورد "components/empty_state.sahl"
+استورد "components/bottom_nav.sahl"
+استورد "screens/home.sahl"
+استورد "screens/crafts_a.sahl"
+استورد "screens/crafts_b.sahl"
+استورد "screens/crafts_c.sahl"
+استورد "screens/crafts_d.sahl"
+استورد "screens/crafts_e.sahl"
+استورد "screens/crafts_f.sahl"
+
+تطبيق "استوديو موجة W" {
+    صلاحية "اهتزاز"
+    صفحة "الرئيسية" ايقونة "home" {
+        شاشة_الرئيسية_W()
+    }
+    صفحة "نسيج وزجاج" ايقونة "apps" {
+        شاشة_crafts_a_W()
+    }
+    صفحة "تجليد وجلد" ايقونة "apps" {
+        شاشة_crafts_b_W()
+    }
+    صفحة "صابون وشموع" ايقونة "apps" {
+        شاشة_crafts_c_W()
+    }
+    صفحة "فسيفساء وسلال" ايقونة "apps" {
+        شاشة_crafts_d_W()
+    }
+    صفحة "ورق وصباغة" ايقونة "apps" {
+        شاشة_crafts_e_W()
+    }
+    صفحة "ساعات وأحذية" ايقونة "apps" {
+        شاشة_crafts_f_W()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "الرئيسية" ايقونة "home"
+        عنصر_تنقل "نسيج وزجاج" ايقونة "apps"
+        عنصر_تنقل "تجليد وجلد" ايقونة "apps"
+        عنصر_تنقل "صابون وشموع" ايقونة "apps"
+        عنصر_تنقل "فسيفساء وسلال" ايقونة "apps"
+        عنصر_تنقل "ورق وصباغة" ايقونة "apps"
+        عنصر_تنقل "ساعات وأحذية" ايقونة "apps"
+    }
+}

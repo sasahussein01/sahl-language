@@ -1,0 +1,32 @@
+{
+  "name": "bowling",
+  "nameAr": "بولينجي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.bowling",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ب",
+    "gradient": [
+      "#454A63",
+      "#E8E9F0"
+    ]
+  },
+  "description": "قالب بولينج: أشواط وحارات وأحذية وحساب جولات محفوظة محلياً."
+}

@@ -1,0 +1,32 @@
+{
+  "name": "crossword",
+  "nameAr": "تقاطعي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.crossword",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ت",
+    "gradient": [
+      "#7A4E3A",
+      "#F3E9E2"
+    ]
+  },
+  "description": "قالب كلمات متقاطعة: شبكات وكلمات وتلميحات ونسبة إكمال محفوظة محلياً."
+}

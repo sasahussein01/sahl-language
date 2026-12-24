@@ -1,0 +1,32 @@
+{
+  "name": "sweetshop",
+  "nameAr": "حلوياتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.sweetshop",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ح",
+    "gradient": [
+      "#7C4A52",
+      "#F3E6E8"
+    ]
+  },
+  "description": "قالب حلويات شرقية: علب وكنافة وبسبوسة وحساب موسم محفوظة محلياً."
+}

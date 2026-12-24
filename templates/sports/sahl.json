@@ -1,0 +1,32 @@
+{
+  "name": "sports",
+  "nameAr": "رياضتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.sports",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ر",
+    "gradient": [
+      "#2E6B4F",
+      "#DDEEE4"
+    ]
+  },
+  "description": "قالب رياضة: نقاط فريق وفارق أهداف وعد تنازلي لمباراة محفوظة محلياً."
+}

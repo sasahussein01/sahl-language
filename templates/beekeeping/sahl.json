@@ -1,0 +1,32 @@
+{
+  "name": "beekeeping",
+  "nameAr": "منحلي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.beekeeping",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ن",
+    "gradient": [
+      "#77622E",
+      "#F2EAD2"
+    ]
+  },
+  "description": "قالب نحل: براويز خلايا وعسل موسم وسكر تغذية وشمع محفوظة محلياً."
+}

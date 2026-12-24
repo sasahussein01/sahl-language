@@ -1,0 +1,14 @@
+{
+  "appName": "استوديو موجة AF",
+  "package": "com.mostafa.sahlwaveaf",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#75502A",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "entry": "src/main.sahl"
+}

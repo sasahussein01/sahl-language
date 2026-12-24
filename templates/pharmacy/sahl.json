@@ -1,0 +1,32 @@
+{
+  "name": "pharmacy",
+  "nameAr": "صيدليتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.pharmacy",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ص",
+    "gradient": [
+      "#1F6B5A",
+      "#DDEEE8"
+    ]
+  },
+  "description": "قالب صيدلية: جرعات يومية وأقراص متبقية ونسبة التزام وعد تنازلي لانتهاء دواء محفوظ محلياً."
+}

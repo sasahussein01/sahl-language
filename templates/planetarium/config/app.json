@@ -1,0 +1,15 @@
+{
+  "appName": "قبتي",
+  "package": "com.mostafa.planetarium",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#3B4A6B",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

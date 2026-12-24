@@ -1,0 +1,32 @@
+{
+  "name": "perfumery",
+  "nameAr": "عطوري",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.perfumery",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ع",
+    "gradient": [
+      "#6B4E71",
+      "#EBE2EE"
+    ]
+  },
+  "description": "قالب عطور: زيت عطري وتكلفة زجاجة ونضج تركيبة وعلب تغليف محفوظة محلياً."
+}

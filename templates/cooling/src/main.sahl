@@ -1,0 +1,31 @@
+# نقطة دخول قالب تكييفي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/cooling_unit.sahl"
+استورد "services/storage.sahl"
+استورد "services/cooling.sahl"
+استورد "components/header.sahl"
+استورد "components/cooling_unit_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "تكييفي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "تكييفي" ايقونة "home" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "تكييفي" ايقونة "home"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

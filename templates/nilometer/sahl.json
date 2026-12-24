@@ -1,0 +1,32 @@
+{
+  "name": "nilometer",
+  "nameAr": "مقياسي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.nilometer",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#1F4E5F",
+      "#E2EEF2"
+    ]
+  },
+  "description": "قالب مقياس النيل: قراءات منسوب ودرجات عمود ومواسم فيضان محفوظة محلياً."
+}

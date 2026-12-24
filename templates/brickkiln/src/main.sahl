@@ -1,0 +1,31 @@
+# نقطة دخول قالب قميني — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/kiln_firing.sahl"
+استورد "services/storage.sahl"
+استورد "services/brickkiln.sahl"
+استورد "components/header.sahl"
+استورد "components/kiln_firing_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "قميني" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "قميني" ايقونة "foundation" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "قميني" ايقونة "foundation"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

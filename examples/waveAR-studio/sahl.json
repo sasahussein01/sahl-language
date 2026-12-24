@@ -1,0 +1,39 @@
+{
+  "name": "استوديو موجة AR",
+  "package": "com.mostafa.sahlwavear",
+  "entry": "src/main.sahl",
+  "version": "1.0.0",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "theme": "calm-light",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "integrations": [],
+  "assets": "assets",
+  "icon": {
+    "letter": "ه",
+    "gradient": [
+      "#3E5A4C",
+      "#E6EFE8"
+    ]
+  },
+  "default_locale": "ar",
+  "locales": {
+    "ar": {
+      "تحية": "أهلاً {اسم}"
+    },
+    "en": {
+      "تحية": "Hello {اسم}"
+    }
+  },
+  "adaptive": {
+    "tablet": true,
+    "resizeable": true
+  }
+}

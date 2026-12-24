@@ -424,6 +424,13 @@ def main(argv=None):
     p.add_argument("--fix", action="store_true",
                    help="إصلاحات آمنة بس (مسافات/Tab/أسطر فاضية/سطر أخير)")
     p.add_argument("--json", action="store_true", help="مخرجات JSON للوكلاء")
+    p = sub.add_parser("review",
+                       help="مراجعة ثابتة عميقة (موجة M): أخطاء حرفية "
+                            "مؤكدة وأسماء مجهولة ومقاييس")
+    p.add_argument("file")
+    p.add_argument("--strict", action="store_true",
+                   help="التحذيرات تفشل الأمر كمان")
+    p.add_argument("--json", action="store_true", help="مخرجات JSON للوكلاء")
     p = sub.add_parser("test", help="تشغيل tests/*.sahl بالمفسر")
     p.add_argument("file", nargs="?", default=".")
     p.add_argument("--json", action="store_true", help="مخرجات JSON للوكلاء")
@@ -944,6 +951,41 @@ def main(argv=None):
                 print(issue)
             print(f"lint: {errors} خطأ، {warnings} تحذير، "
                   f"{len(issues) - errors - warnings} ملحوظة")
+            return 0 if ok else 1
+        elif args.cmd == "review":
+            from .tools import iter_sahl_files
+            from .wave_m import format_diagnostic, review_report
+            reports = []
+            for path in iter_sahl_files(args.file):
+                with open(path, encoding="utf-8") as fh:
+                    reports.append((path, review_report(
+                        fh.read(), filename=path)))
+            errors = sum(r["counts"]["error"] for _p, r in reports)
+            warnings = sum(r["counts"]["warning"] for _p, r in reports)
+            infos = sum(r["counts"]["info"] for _p, r in reports)
+            ok = not errors and not (args.strict and warnings)
+            if args.json:
+                return _emit_json({
+                    "ok": ok, "command": "review", "target": args.file,
+                    "strict": args.strict,
+                    "counts": {"errors": errors, "warnings": warnings,
+                               "info": infos},
+                    "files": [r for _p, r in reports]})
+            for path, report in reports:
+                with open(path, encoding="utf-8") as fh:
+                    source = fh.read()
+                for diag in report["diagnostics"]:
+                    from .wave_m import Diagnostic
+                    print(format_diagnostic(source, Diagnostic(
+                        diag["code"], diag["severity"], diag["line"],
+                        diag["message"], diag["hint"],
+                        column=diag["column"], filename=path)))
+                m = report["metrics"]
+                print(f"{path}: {m['lines']} سطر، "
+                      f"{m['statements']} جملة، {m['functions']} دالة، "
+                      f"أعمق تداخل {m['max_depth']}")
+            print(f"review: {errors} خطأ، {warnings} تحذير، "
+                  f"{infos} ملحوظة في {len(reports)} ملف")
             return 0 if ok else 1
         elif args.cmd == "test":
             if args.json:

@@ -1,0 +1,15 @@
+{
+  "appName": "عطّارتي",
+  "package": "com.mostafa.spiceblending",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#7E4F30",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

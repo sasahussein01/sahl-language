@@ -1,0 +1,32 @@
+{
+  "name": "kunafa",
+  "nameAr": "كنافتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.kunafa",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ك",
+    "gradient": [
+      "#84622E",
+      "#F5EEDD"
+    ]
+  },
+  "description": "قالب كنافة وحلويات: صواني وعجينة وشربات وحشو محفوظة محلياً."
+}

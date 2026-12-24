@@ -78,7 +78,7 @@ def template_files(name):
 
 class NewTemplatesTest(unittest.TestCase):
     def test_registered_with_variants(self):
-        self.assertEqual(len(TEMPLATES), 36)
+        self.assertEqual(len(TEMPLATES), 58)
         for name in NEW_TEMPLATES:
             self.assertIn(name, TEMPLATES)
             self.assertIn(name, _VARIANTS)

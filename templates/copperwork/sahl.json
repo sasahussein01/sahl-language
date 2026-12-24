@@ -1,0 +1,32 @@
+{
+  "name": "copperwork",
+  "nameAr": "نحاسي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.copperwork",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ن",
+    "gradient": [
+      "#8A4B2A",
+      "#F3E6DA"
+    ]
+  },
+  "description": "قالب نحاسيات: صواني وأباريق ونقش يدوي محفوظة محلياً."
+}

@@ -1,0 +1,14 @@
+{
+  "appName": "تصويري",
+  "package": "com.mostafa.photography",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#4A6572",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "entry": "src/main.sahl"
+}

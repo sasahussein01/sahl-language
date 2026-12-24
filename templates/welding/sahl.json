@@ -1,0 +1,32 @@
+{
+  "name": "welding",
+  "nameAr": "لحامي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.welding",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ل",
+    "gradient": [
+      "#704838",
+      "#F1E7E0"
+    ]
+  },
+  "description": "قالب ورشة لحام: بوابات وحديد وصنفرة وحساب أشغال محفوظة محلياً."
+}

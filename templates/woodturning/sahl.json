@@ -1,0 +1,32 @@
+{
+  "name": "woodturning",
+  "nameAr": "خراطتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.woodturning",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "خ",
+    "gradient": [
+      "#6B4A2B",
+      "#EFE7DC"
+    ]
+  },
+  "description": "قالب خراطة خشب: قطع مخرطة وأدوات حفر وتشطيب محفوظة محلياً."
+}

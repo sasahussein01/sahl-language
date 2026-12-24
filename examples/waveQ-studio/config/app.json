@@ -1,0 +1,14 @@
+{
+  "appName": "استوديو موجة Q",
+  "package": "com.mostafa.sahlwaveq",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#38618C",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "entry": "src/main.sahl"
+}

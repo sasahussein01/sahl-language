@@ -62,6 +62,10 @@ def to_text(v, _seen=None):
         inner = "، ".join(f"{k}: {to_text(val, _seen)}"
                            for k, val in v.fields.items())
         return f"<{v.cls.name} {inner}>"
+    if isinstance(v, tuple) and len(v) == 2 and v[0] == "builtin":
+        # دالة مدمجة كقيمة: من غير تسريب تمثيل بايثون وعنوانه
+        # («('builtin', <function ... at 0x...>)») للمستخدم (موجة BD)
+        return "<دالة مدمجة>"
     if type(v).__name__ == "SahlFunction":
         return f"<دالة {v.name}>"
     if type(v).__name__ == "SahlClass":
@@ -1922,4 +1926,65 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     # ---- موجة 40 أندرويد وتصميم: رسوم متقدمة وتقويم وكانبان ----
     from .wave40_android import make_wave40_builtins
     builtins.update(make_wave40_builtins(out, call_value))
+    # ---- موجة 41 أندرويد وتصميم: رسوم ومنتقيات وزجاج ووسائط ----
+    from .wave41_android import make_wave41_builtins
+    builtins.update(make_wave41_builtins(out, call_value))
+    # ---- موجة 42 أندرويد وتصميم: رسوم وحقول وزجاج وويب ----
+    from .wave42_android import make_wave42_builtins
+    builtins.update(make_wave42_builtins(out, call_value))
+    from .wave43_android import make_wave43_builtins
+    builtins.update(make_wave43_builtins(out, call_value))
+    from .wave_s import make_wave_s_builtins
+    builtins.update(make_wave_s_builtins(out, call_value))
+    # ---- موجة E ألعاب/وسائط/ذكاء/ويب: 16 مكوناً جديداً ----
+    from .wave_e import make_wave_e_builtins
+    builtins.update(make_wave_e_builtins(out, call_value))
+    # ---- موجة G صحة/مال/دراسة/سفر: 16 مكوناً جديداً ----
+    from .wave_g import make_wave_g_builtins
+    builtins.update(make_wave_g_builtins(out, call_value))
+    # ---- موجة J بيت/تسوق/مجتمع/عمل: 16 مكوناً جديداً ----
+    from .wave_j import make_wave_j_builtins
+    builtins.update(make_wave_j_builtins(out, call_value))
+    # ---- موجة P تدفق/قراءة/تنظيم: 20 مكوناً جديداً ----
+    from .wave_p import make_wave_p_builtins
+    builtins.update(make_wave_p_builtins(out, call_value))
+    # ---- موجة V أندرويد وتصميم: 16 مكوناً جديداً ----
+    from .wave_v import make_wave_v_builtins
+    builtins.update(make_wave_v_builtins(out, call_value))
+    # ---- موجة Y أندرويد وتصميم: 20 مكوناً جديداً ----
+    from .wave_y import make_wave_y_builtins
+    builtins.update(make_wave_y_builtins(out, call_value))
+    # ---- موجة AB أندرويد وتصميم: 20 مكوناً جديداً ----
+    from .wave_ab_android import make_wave_ab_builtins
+    builtins.update(make_wave_ab_builtins(out, call_value))
+    # ---- موجة AE أندرويد وتصميم: 20 مكوناً جديداً ----
+    from .wave_ae_android import make_wave_ae_builtins
+    builtins.update(make_wave_ae_builtins(out, call_value))
+    # ---- موجة AH أندرويد وتصميم: 20 مكوناً جديداً ----
+    from .wave_ah_android import make_wave_ah_builtins
+    builtins.update(make_wave_ah_builtins(out, call_value))
+    # ---- موجة AK أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_ak_android import make_wave_ak_builtins
+    builtins.update(make_wave_ak_builtins(out, call_value))
+    # ---- موجة AN أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_an_android import make_wave_an_builtins
+    builtins.update(make_wave_an_builtins(out, call_value))
+    # ---- موجة AQ أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_aq_android import make_wave_aq_builtins
+    builtins.update(make_wave_aq_builtins(out, call_value))
+    # ---- موجة AT أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_at_android import make_wave_at_builtins
+    builtins.update(make_wave_at_builtins(out, call_value))
+    # ---- موجة AW أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_aw_android import make_wave_aw_builtins
+    builtins.update(make_wave_aw_builtins(out, call_value))
+    # ---- موجة AZ أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_az_android import make_wave_az_builtins
+    builtins.update(make_wave_az_builtins(out, call_value))
+    # ---- موجة BC أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_bc_android import make_wave_bc_builtins
+    builtins.update(make_wave_bc_builtins(out, call_value))
+    # ---- موجة BF أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_bf_android import make_wave_bf_builtins
+    builtins.update(make_wave_bf_builtins(out, call_value))
     return builtins

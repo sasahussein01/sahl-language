@@ -1,0 +1,32 @@
+{
+  "name": "appliances",
+  "nameAr": "أجهزتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.appliances",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "أ",
+    "gradient": [
+      "#63584F",
+      "#ECE7E1"
+    ]
+  },
+  "description": "قالب أجهزة منزلية: حالات صيانة وقطع غيار ومواعيد متابعة محفوظة محلياً."
+}

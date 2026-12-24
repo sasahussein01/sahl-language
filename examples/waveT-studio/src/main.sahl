@@ -1,0 +1,47 @@
+# استوديو موجة T — إثبات عشرة قوالب حرف ومهن (سهل بس)
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "services/storage.sahl"
+استورد "services/calc.sahl"
+استورد "services/app.sahl"
+استورد "models/item.sahl"
+استورد "components/header.sahl"
+استورد "components/item_card.sahl"
+استورد "components/empty_state.sahl"
+استورد "components/bottom_nav.sahl"
+استورد "screens/home.sahl"
+استورد "screens/crafts_a.sahl"
+استورد "screens/crafts_b.sahl"
+استورد "screens/crafts_c.sahl"
+استورد "screens/crafts_d.sahl"
+استورد "screens/crafts_e.sahl"
+
+تطبيق "استوديو موجة T" {
+    صلاحية "اهتزاز"
+    صفحة "الرئيسية" ايقونة "home" {
+        شاشة_الرئيسية_T()
+    }
+    صفحة "حلاقة وصيد" ايقونة "apps" {
+        شاشة_crafts_a_T()
+    }
+    صفحة "عطور ومجوهرات" ايقونة "apps" {
+        شاشة_crafts_b_T()
+    }
+    صفحة "خزف وخط" ايقونة "apps" {
+        شاشة_crafts_c_T()
+    }
+    صفحة "أقفال ورماية" ايقونة "apps" {
+        شاشة_crafts_d_T()
+    }
+    صفحة "حدادة وتطريز" ايقونة "apps" {
+        شاشة_crafts_e_T()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "الرئيسية" ايقونة "home"
+        عنصر_تنقل "حلاقة وصيد" ايقونة "apps"
+        عنصر_تنقل "عطور ومجوهرات" ايقونة "apps"
+        عنصر_تنقل "خزف وخط" ايقونة "apps"
+        عنصر_تنقل "أقفال ورماية" ايقونة "apps"
+        عنصر_تنقل "حدادة وتطريز" ايقونة "apps"
+    }
+}

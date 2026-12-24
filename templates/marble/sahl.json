@@ -1,0 +1,32 @@
+{
+  "name": "marble",
+  "nameAr": "رخامي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.marble",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ر",
+    "gradient": [
+      "#5A564E",
+      "#ECEAE6"
+    ]
+  },
+  "description": "قالب رخام وجرانيت: ألواح ومقاسات وتلميع وحساب مطبخ محفوظة محلياً."
+}

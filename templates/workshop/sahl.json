@@ -1,0 +1,32 @@
+{
+  "name": "workshop",
+  "nameAr": "ورشتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.workshop",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "و",
+    "gradient": [
+      "#3E5C76",
+      "#DFE9F1"
+    ]
+  },
+  "description": "قالب ورشة: أجرة إصلاح وقطع بعد خصم وزمن كلي وعربون محفوظ محلياً."
+}

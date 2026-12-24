@@ -1,0 +1,32 @@
+{
+ "name": "استوديو موجة AV",
+ "package": "com.mostafa.sahlwaveav",
+ "entry": "src/main.sahl",
+ "permissions": [
+  "اهتزاز"
+ ],
+ "theme": "calm-light",
+ "hot_reload": {
+  "enabled": true,
+  "watch": [
+   "src"
+  ],
+  "debounce_ms": 300
+ },
+ "integrations": [],
+ "assets": "assets",
+ "icon": "assets/icons/app-icon.png",
+ "default_locale": "ar",
+ "locales": {
+  "ar": {
+   "تحية": "أهلاً {اسم}"
+  },
+  "en": {
+   "تحية": "Hello {اسم}"
+  }
+ },
+ "adaptive": {
+  "tablet": true,
+  "resizeable": true
+ }
+}

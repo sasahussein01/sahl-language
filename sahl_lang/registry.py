@@ -400,8 +400,10 @@ class RegistryClient:
             request = urllib.request.Request(
                 url, headers={"User-Agent": "sahl-registry/1.1"})
             try:
-                with urllib.request.urlopen(request,
-                                            timeout=self.timeout) as resp:
+                # موجة BD: تحويل https -> http مرفوض (زي deps)
+                from .deps import https_opener
+                with https_opener().open(request,
+                                         timeout=self.timeout) as resp:
                     data = resp.read(limit + 1)
             except (urllib.error.URLError, OSError) as e:
                 raise SahlError(f"مش قادر أوصل للسجل {url}: {e}")

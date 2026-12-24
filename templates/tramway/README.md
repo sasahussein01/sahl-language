@@ -1,0 +1,30 @@
+# قالب ترامايتي — Sahl Template: tramway
+
+قالب ترام المدينة: خطوط ومحطات وعربات وحساب رحلات محفوظة محلياً.
+
+## البداية السريعة
+
+```bash
+python3 ../../sahlc.py new my-tramway --template tramway
+python3 ../../sahlc.py run .
+python3 ../../sahlc.py check .
+python3 ../../sahlc.py build . -o build/tramway.apk
+```
+
+## إيه جوه القالب؟
+
+- شاشات كاملة في `src/screens/` (رئيسية وتقدم وإعدادات)
+  بواجهة Material 3 هادية وأيقونات Material رسمية، من غير إيموجي.
+- نموذج بيانات كصنف في `src/models/tram_trip.sahl` ومنطق
+  وحسابات نقية في `src/services/tramway.sahl` وتخزين
+  محلي في `src/services/storage.sahl`.
+- مكونات قابلة لإعادة الاستخدام في `src/components/` وثيم
+  `calm-light` في `src/themes/theme.sahl` وتوكنز في `design/`.
+- اختبارات منطق في `tests/test_main.sahl` ودخان في `tests/smoke.sahl`.
+
+## حدود صريحة
+
+ده دفتر تخطيط وحسابات محلي، مش تنفيذ فعلي من التطبيق ولا قيادة ترام فعلية ولا حجز تذكرة من التطبيق ولا جدول تشغيل رسمي؛ الأرقام تقديراتك أنت
+ومفيش أي اتصال خارجي بيحصل من القالب ده.
+
+التفاصيل في [docs/README.md](docs/README.md).

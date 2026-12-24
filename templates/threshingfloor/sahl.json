@@ -1,0 +1,32 @@
+{
+  "name": "threshingfloor",
+  "nameAr": "دراسي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.threshingfloor",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "د",
+    "gradient": [
+      "#8F6B23",
+      "#F5EEDD"
+    ]
+  },
+  "description": "قالب جرن دراس: حزم قمح ونورج وتبن محفوظة محلياً."
+}

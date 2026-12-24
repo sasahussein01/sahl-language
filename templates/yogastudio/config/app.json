@@ -1,0 +1,15 @@
+{
+  "appName": "يوجتي",
+  "package": "com.mostafa.yogastudio",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#4E6B5A",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

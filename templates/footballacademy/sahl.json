@@ -1,0 +1,32 @@
+{
+  "name": "footballacademy",
+  "nameAr": "أكاديميتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.footballacademy",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "أ",
+    "gradient": [
+      "#356B4A",
+      "#E4F0E8"
+    ]
+  },
+  "description": "قالب أكاديمية كورة: ماتشات تدريب وفرق ناشئين وحساب ملعب محفوظة محلياً."
+}

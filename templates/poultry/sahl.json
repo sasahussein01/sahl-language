@@ -1,0 +1,32 @@
+{
+  "name": "poultry",
+  "nameAr": "دواجني",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.poultry",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "د",
+    "gradient": [
+      "#6F563B",
+      "#F2ECE1"
+    ]
+  },
+  "description": "قالب تربية دواجن: عنابر فراخ وبيض وحساب علف محفوظة محلياً."
+}

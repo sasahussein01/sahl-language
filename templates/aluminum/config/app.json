@@ -1,0 +1,15 @@
+{
+  "appName": "ألوميتالي",
+  "package": "com.mostafa.aluminum",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#47606B",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

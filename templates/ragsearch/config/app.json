@@ -1,0 +1,15 @@
+{
+  "appName": "مستنداتي",
+  "package": "com.mostafa.ragsearch",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#245E52",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

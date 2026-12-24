@@ -1,0 +1,31 @@
+# نقطة دخول قالب محجري — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/quarry_block.sahl"
+استورد "services/storage.sahl"
+استورد "services/quarry.sahl"
+استورد "components/header.sahl"
+استورد "components/quarry_block_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "محجري" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "محجري" ايقونة "construction" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "محجري" ايقونة "construction"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

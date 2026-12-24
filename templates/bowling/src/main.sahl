@@ -1,0 +1,31 @@
+# نقطة دخول قالب بولينجي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/bowling_game.sahl"
+استورد "services/storage.sahl"
+استورد "services/bowling.sahl"
+استورد "components/header.sahl"
+استورد "components/bowling_game_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "بولينجي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "بولينجي" ايقونة "sports_bowling" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "بولينجي" ايقونة "sports_bowling"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

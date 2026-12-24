@@ -1,0 +1,32 @@
+{
+  "name": "caravanserai",
+  "nameAr": "وكالتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.caravanserai",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "و",
+    "gradient": [
+      "#6D4C41",
+      "#F0E8E4"
+    ]
+  },
+  "description": "قالب وكالة تجار: غرف قافلة ومخازن بضاعة ودواب محفوظة محلياً."
+}

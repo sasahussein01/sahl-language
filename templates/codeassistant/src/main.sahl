@@ -1,0 +1,31 @@
+# نقطة دخول قالب كودي_الذكي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/code_review.sahl"
+استورد "services/storage.sahl"
+استورد "services/codeassistant.sahl"
+استورد "components/header.sahl"
+استورد "components/code_review_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "كودي_الذكي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "كودي_الذكي" ايقونة "code" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "كودي_الذكي" ايقونة "code"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

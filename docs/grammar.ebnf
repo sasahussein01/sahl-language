@@ -53,6 +53,7 @@ escape           = "\" , ( "n" | "t" | "\" | '"' | "'" | "$" | any-char ) ;
 
 (* Operators / punctuation (longest match first in the lexer):
    "..<" "?." "?:" "؟." "؟:" ".." "=>" "==" "!=" "<=" ">=" "+=" "-="
+   "|>" "??=" "؟؟=" "??" "؟؟"   (* wave 42: pipe / null-coalescing *)
    "**=" "**" "*=" "/=" "//" "&&" "||"
    "+" "-" "*" "/" "%" "(" ")" "{" "}" "[" "]" "," "،" ":" "=" "<" ">"
    "!" "." "؟" "?" "@"
@@ -358,7 +359,11 @@ cancel-stmt     = kw-cancel , [ expression ] ;             (* "cancel" *)
 
 assignment      = assign-target ,
                   ( "=" | "+=" | "-=" | "*=" | "/=" | "**=" ) ,
-                  expression ;                             (* "assign" *)
+                  expression                               (* "assign" *)
+                | identifier , ( "??=" | "؟؟=" ) , expression ;
+                   (* wave 42: س ??= قيمة is س = س ?: قيمة, lazy;
+                      variable target only, index target is an
+                      explicit Arabic parse error *)
 assign-target   = identifier | postfix-index ;
                    (* parser: target AST must be var / index /
                       safe_index; slices are rejected explicitly *)
@@ -418,7 +423,7 @@ listview-stmt   = ( "قائمة" | "listview" ) , block ;       (* "listview" *)
 
 (* ------------------------- expressions --------------------------- *)
 (* Precedence, lowest to highest, exactly as the parser's call chain:
-   ternary > elvis > or > and > equality > comparison > range >
+   ternary > elvis > pipe > or > and > equality > comparison > range >
    additive > multiplicative > unary/power > prefix > postfix > primary *)
 
 expression      = ternary-expr ;
@@ -426,9 +431,18 @@ ternary-expr    = elvis-expr ,
                   [ ( "?" | "؟" ) , expression , ":" , expression ] ;
                    (* "ternary", right-associative; "?:" with the colon
                       immediately after is elvis, not ternary *)
-elvis-expr      = or-expr ,
-                  [ ( "?:" | "؟:" | "?" , ":" ) , elvis-expr ] ;
-                   (* "elvis", right-associative *)
+elvis-expr      = pipe-expr ,
+                  [ ( "?:" | "؟:" | "??" | "؟؟" | "?" , ":" ) ,
+                    elvis-expr ] ;
+                   (* "elvis", right-associative; wave 42: "??" and
+                      "؟؟" are exact aliases of "?:" *)
+pipe-expr       = or-expr , { "|>" , postfix-expr } ;
+                   (* wave 42: قيمة |> دالة is دالة(قيمة), and
+                      قيمة |> دالة(أ) is دالة(قيمة, أ) — the value
+                      becomes the first argument; the right side must
+                      be a function/call/arrow lambda, a literal is
+                      an explicit Arabic parse error. Desugars to a
+                      plain "call" node *)
 or-expr         = and-expr , { ( kw-or | "||" ) , and-expr } ;
                    (* binary operators are "bin" nodes; a plain call
                       is "call", a safe call "safe_call" *)
@@ -498,15 +512,34 @@ primary         = number                                   (* "num" *)
                 | kw-null                                  (* "null" *)
                 | identifier                               (* "var" *)
                 | contextual-name                          (* "var" *)
-                | lambda-expr | match-expr | scope-expr
+                | lambda-expr | arrow-lambda | match-expr | scope-expr
                 | "(" , expression , ")"
+                | "[" , expression , comprehension-clauses , "]"
                 | "[" , [ expression ,
                           { "," , expression } , [ "," ] ] , "]"
                                                            (* "list" *)
+                | "{" , dict-pair , comprehension-clauses , "}"
+                | "{" , expression , comprehension-clauses , "}"
                 | "{" , [ dict-pair ,
                           { "," , dict-pair } ] , "}"   (* "dict" *)
                 | "{" , set-item , { "," , set-item } , "}"
                                                            (* "set" *) ;
+comprehension-clauses
+                = { kw-for , identifier , kw-in , expression ,
+                    [ kw-if , expression ] } ;
+                   (* wave 42: [تعبير كرر س في ق لو شرط] list,
+                      {مفتاح: قيمة كرر ...} dict, {تعبير كرر ...}
+                      set; clauses nest in written order, the loop
+                      variable is local, and the whole form desugars
+                      to an immediately-invoked lambda building the
+                      result with ordinary for_in/if statements *)
+arrow-lambda    = identifier , "=>" , arrow-body
+                | params , "=>" , arrow-body ;   (* "lambda" *)
+arrow-body      = block | expression ;
+                   (* wave 42: س => س * 2 and (أ, ب = 1) => أ + ب;
+                      an expression body returns its value, a block
+                      body uses explicit رجع; a dict return value
+                      needs parentheses: س => ({...}) *)
 set-item        = expression | "..." , expression ;
                    (* wave 30: "{1, 2}" set literal, "{}" stays an
                       empty dict, empty set is طقم(); mixing set

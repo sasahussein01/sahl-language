@@ -1,0 +1,32 @@
+{
+  "name": "agentflow",
+  "nameAr": "وكلائي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.agentflow",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "و",
+    "gradient": [
+      "#46685A",
+      "#E6EFE8"
+    ]
+  },
+  "description": "قالب وكلاء مهام: مهام وخطوات ونجاح ومراجعة بشرية محفوظة محلياً."
+}

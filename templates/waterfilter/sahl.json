@@ -1,0 +1,32 @@
+{
+  "name": "waterfilter",
+  "nameAr": "فلتري",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.waterfilter",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ف",
+    "gradient": [
+      "#2D6480",
+      "#E2EDF4"
+    ]
+  },
+  "description": "قالب فلاتر مياه: شمعات ومراحل وصيانة وحساب تغيير محفوظة محلياً."
+}

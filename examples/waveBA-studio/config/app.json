@@ -1,0 +1,14 @@
+{
+  "appName": "استوديو موجة BA",
+  "package": "com.mostafa.sahlwaveba",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#37505C",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "entry": "src/main.sahl"
+}

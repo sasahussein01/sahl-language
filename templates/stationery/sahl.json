@@ -1,0 +1,32 @@
+{
+  "name": "stationery",
+  "nameAr": "قرطاسيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.stationery",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ق",
+    "gradient": [
+      "#7A6234",
+      "#F0E8D8"
+    ]
+  },
+  "description": "قالب قرطاسية: كشاكيل وأقلام وحقائب مدرسية وباقي طلب محفوظة محلياً."
+}

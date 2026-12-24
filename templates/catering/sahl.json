@@ -1,0 +1,32 @@
+{
+  "name": "catering",
+  "nameAr": "عزومتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.catering",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ع",
+    "gradient": [
+      "#7A5C2E",
+      "#F3ECDC"
+    ]
+  },
+  "description": "قالب عزومات وبوفيه: طلبات وصواني وضيوف وحساب مناسبة محفوظة محلياً."
+}

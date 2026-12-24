@@ -1,0 +1,32 @@
+{
+  "name": "soapmaking",
+  "nameAr": "صابوني",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.soapmaking",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ص",
+    "gradient": [
+      "#386B62",
+      "#D9EAE4"
+    ]
+  },
+  "description": "قالب صناعة صابون: دفعات وقوالب وزيوت وقطع محفوظة محلياً."
+}

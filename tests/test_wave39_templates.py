@@ -77,7 +77,7 @@ def template_files(name):
 
 class NewTemplatesTest(unittest.TestCase):
     def test_registered_with_variants(self):
-        self.assertEqual(len(TEMPLATES), 36)
+        self.assertEqual(len(TEMPLATES), 58)
         for name in NEW_TEMPLATES:
             self.assertIn(name, TEMPLATES)
             self.assertIn(name, _VARIANTS)
@@ -173,9 +173,9 @@ class NewTemplatesTest(unittest.TestCase):
 class CoverageAuditTest(unittest.TestCase):
     def test_template_catalog_counts_after_wave(self):
         catalog = load_tool("template_catalog").build_catalog()
-        self.assertEqual(catalog["registered"], 36)
-        self.assertEqual(catalog["on_disk"], 36)
-        self.assertEqual(catalog["full_tree"], 36)
+        self.assertEqual(catalog["registered"], 58)
+        self.assertEqual(catalog["on_disk"], 58)
+        self.assertEqual(catalog["full_tree"], 58)
         self.assertEqual(sorted(catalog["variant_only"]), [])  # موجة 40: مفيش variant-only
         self.assertEqual(catalog["unregistered_dirs"], [])
         self.assertEqual(catalog["problems"], [])

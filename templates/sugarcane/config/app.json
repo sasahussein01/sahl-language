@@ -1,0 +1,15 @@
+{
+  "appName": "قصبي",
+  "package": "com.mostafa.sugarcane",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#3F6B2F",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

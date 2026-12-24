@@ -1,0 +1,32 @@
+{
+  "name": "evalsuite",
+  "nameAr": "تقييمي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.evalsuite",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ت",
+    "gradient": [
+      "#8A5F3D",
+      "#F6EDE0"
+    ]
+  },
+  "description": "قالب تقييم إجابات: حالات ودرجات ونجاح ووقت مراجعة محفوظة محلياً."
+}

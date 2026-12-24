@@ -1,0 +1,31 @@
+# نقطة دخول قالب حدادي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/forge_job.sahl"
+استورد "services/storage.sahl"
+استورد "services/blacksmith.sahl"
+استورد "components/header.sahl"
+استورد "components/forge_job_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "حدادي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "حدادي" ايقونة "hardware" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "حدادي" ايقونة "hardware"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

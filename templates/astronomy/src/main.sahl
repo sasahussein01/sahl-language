@@ -1,0 +1,32 @@
+# نقطة دخول قالب سمائي — كتلة تطبيق واحدة هنا بس
+# الصفحات والمكونات والخدمات والنماذج في ملفاتها، وmain بيجمعهم
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/observation.sahl"
+استورد "services/storage.sahl"
+استورد "services/astronomy.sahl"
+استورد "components/header.sahl"
+استورد "components/observation_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "سمائي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "سمائي" ايقونة "star" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "سمائي" ايقونة "star"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

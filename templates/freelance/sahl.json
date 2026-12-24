@@ -1,0 +1,32 @@
+{
+  "name": "freelance",
+  "nameAr": "شغلي الحر",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.freelance",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ش",
+    "gradient": [
+      "#34556B",
+      "#DEE8EE"
+    ]
+  },
+  "description": "قالب عمل حر: أجر مشروع وصافي بعد عمولة وساعات أسبوع وعد تنازلي لتسليم محفوظ محلياً."
+}

@@ -1,0 +1,15 @@
+{
+  "appName": "هويسي",
+  "package": "com.mostafa.sluicegate",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#2E5A4C",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

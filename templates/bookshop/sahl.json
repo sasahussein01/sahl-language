@@ -1,0 +1,32 @@
+{
+  "name": "bookshop",
+  "nameAr": "كتبي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.bookshop",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#3D4E6B",
+      "#E6EAF2"
+    ]
+  },
+  "description": "قالب مكتبة بيع كتب: عناوين ونسخ ورفوف وطلبات قراء محفوظة محلياً."
+}

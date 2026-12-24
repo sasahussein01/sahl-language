@@ -20,7 +20,8 @@ from .android_plus import (activity_filters_xml, app_children_xml,
                            collect_components, generated_files,
                            normalize_deep_links, normalize_share_target,
                            normalize_widgets, runtime_components_xml)
-from .codegen import PERMISSION_MAP, transpile
+from .codegen import PERMISSION_MAP, transpile, validate_permission
+from .xml_safe import parse_xml_file
 from .deps import load_project_deps, resolve_dependencies
 from .native_security import (compile_native, generate_native_java,
                               generate_security_java,
@@ -236,9 +237,13 @@ def _import_entry_in_dir(directory):
             entry = json.load(open(manifest, encoding="utf-8")).get("entry")
         except (json.JSONDecodeError, OSError, AttributeError):
             entry = None
-        if entry:
-            candidate = os.path.normpath(os.path.join(directory, entry))
-            if os.path.isfile(candidate):
+        if entry and isinstance(entry, str):
+            # دخول الحزمة لازم يفضل جوه مجلدها (موجة D): manifest
+            # طرف تالت مايوجهش الاستيراد لملف بره الحزمة بـ../
+            base = os.path.realpath(directory)
+            candidate = os.path.realpath(os.path.join(base, entry))
+            if candidate.startswith(base + os.sep) and \
+                    os.path.isfile(candidate):
                 return candidate
     for candidate_name in ("main.sahl", "lib.sahl",
                            os.path.basename(directory) + ".sahl",
@@ -484,7 +489,9 @@ def slugify(name, fallback="sahl-app"):
 def normalize_permissions(permissions):
     out = []
     for perm in permissions or []:
-        mapped = PERMISSION_MAP.get(perm, perm)
+        # تحقق شكلي (موجة D): نص صلاحية من sahl.json/كود مايعديش
+        # للمانيفست لو مش اسم أندرويد سليم — حقن XML ممنوع
+        mapped = validate_permission(PERMISSION_MAP.get(perm, perm))
         if mapped not in out:
             out.append(mapped)
     # موقع دقيق بيعلن التقريبي معاه (اختيار الدقة في أندرويد 12+)
@@ -730,11 +737,28 @@ def manifest_xml(package, app_name, permissions, activity=".MainActivity",
     extra_top_level = "\n".join(
         x for x in (_adapt_top, extra_top_level) if x)
     activity_filters = activity_filters + _adapt_filters
-    from xml.sax.saxutils import escape as _esc
+    from xml.sax.saxutils import escape as _esc_raw
+
+    def _esc(value):
+        # موجة BD: حروف تحكم غير صالحة في XML 1.0 (NUL وغيرها من
+        # اسم تطبيق/صلاحية) كانت بتطلع مانيفست مش well-formed
+        # يقع عند aapt برسالة غامضة — بتتشال قبل الهروب
+        clean = "".join(
+            c for c in str(value)
+            if c in "\t\n\r" or ord(c) >= 0x20 and ord(c) not in
+            (0xFFFE, 0xFFFF))
+        return _esc_raw(clean, {'"': "&quot;"})
+    # هروب كل قيم الخصائص (موجة D، دفاع بعمق فوق تحقق
+    # normalize_permissions): صلاحية جاية من مانيفست مكتبة AAR
+    # ممكن تحمل علامة تنصيص مفكوكة من &quot; فتكسر/تحقن XML
     perms = "\n".join(
-        f'    <uses-permission android:name="{p}" />' for p in permissions)
+        f'    <uses-permission android:name="{_esc(p)}" />'
+        for p in permissions)
     filters = ("\n" + activity_filters) if activity_filters else ""
-    label = _esc(str(app_name), {'"': "&quot;"})
+    label = _esc(app_name)
+    package = _esc(package)
+    icon = _esc(icon)
+    activity = _esc(activity)
     return f"""<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="{package}">
@@ -1239,8 +1263,37 @@ def _extract_aar(aar_path, dest):
         shutil.rmtree(dest)
     os.makedirs(dest)
     dest_abs = os.path.abspath(dest)
+    # حدود فك (موجة D): AAR مضغوط صغير ممكن يفك لجيجات
+    # (zip bomb) فيملأ القرص أثناء البناء — عدد مدخلات وحجم
+    # مفكوك إجمالي، والعد الفعلي أثناء النسخ مش إعلان الهيدر بس
+    max_entries, max_total = 20000, 512 * 1024 * 1024
+    total = 0
+    try:
+        return _extract_aar_inner(aar_path, dest, dest_abs,
+                                  max_entries, max_total)
+    except SahlError:
+        shutil.rmtree(dest, ignore_errors=True)  # مفيش فك جزئي يفضل
+        raise
+
+
+def _extract_aar_inner(aar_path, dest, dest_abs, max_entries, max_total):
+    total = 0
     with zipfile.ZipFile(aar_path) as z:
-        for info in z.infolist():
+        infos = z.infolist()
+        if len(infos) > max_entries:
+            raise SahlError(
+                f"AAR فيه مدخلات كتير قوي ({len(infos)}، الحد "
+                f"{max_entries}) — مرفوض: {aar_path}")
+        # رفض من إعلان الهيدر قبل كتابة أي بايت، والعد الفعلي
+        # أثناء النسخ تحت دفاع تاني لو الهيدر كذاب
+        declared = sum(info.file_size for info in infos
+                       if not info.filename.endswith("/")
+                       and not info.filename.startswith("__MACOSX"))
+        if declared > max_total:
+            raise SahlError(
+                "حجم فك AAR عدى الحد 512MB — مرفوض "
+                f"(zip bomb؟): {aar_path}")
+        for info in infos:
             name = info.filename
             if name.endswith("/") or name.startswith("__MACOSX"):
                 continue
@@ -1249,7 +1302,16 @@ def _extract_aar(aar_path, dest):
                 raise SahlError(f"AAR فيه مسار خطر بره مجلد الفك: {name}")
             os.makedirs(os.path.dirname(target), exist_ok=True)
             with z.open(info) as src, open(target, "wb") as out:
-                shutil.copyfileobj(src, out)
+                while True:
+                    chunk = src.read(65536)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > max_total:
+                        raise SahlError(
+                            "حجم فك AAR عدى الحد 512MB — مرفوض "
+                            f"(zip bomb؟): {aar_path}")
+                    out.write(chunk)
     jars = []
     classes_jar = os.path.join(dest, "classes.jar")
     if os.path.isfile(classes_jar):
@@ -1263,8 +1325,8 @@ def _extract_aar(aar_path, dest):
     package = None
     if os.path.isfile(manifest):
         try:
-            package = ET.parse(manifest).getroot().get("package")
-        except ET.ParseError:
+            package = parse_xml_file(manifest).get("package")
+        except (ET.ParseError, ValueError, OSError):
             package = None
     def _dir(name):
         path = os.path.join(dest, name)
@@ -1307,8 +1369,8 @@ def _merge_library_manifests(lib_manifests, app_package, base_permissions):
 
     for manifest_path, lib_package in lib_manifests:
         try:
-            root = ET.parse(manifest_path).getroot()
-        except ET.ParseError as e:
+            root = parse_xml_file(manifest_path)
+        except (ET.ParseError, ValueError, OSError) as e:
             warnings.append(f"مانيفست مكتبة تالف {manifest_path}: {e}")
             continue
         for elem in root:
@@ -1777,11 +1839,17 @@ _SKIP_DIRS = {"build", "dist", ".git", "__pycache__", ".toolchain"}
 
 def _zip_tree(z, root, arc_prefix=""):
     for dirpath, dirs, files in os.walk(root):
-        dirs[:] = [d for d in dirs if d not in _SKIP_DIRS]
+        # موجة BD: روابط رمزية (ملف أو مجلد) ماتتحزمش — رابط لملف
+        # حساس بره المشروع كان محتواه بيتسرب جوه zip التصدير
+        # (نفس حماية publish في packages من موجة D)
+        dirs[:] = [d for d in dirs if d not in _SKIP_DIRS
+                   and not os.path.islink(os.path.join(dirpath, d))]
         for fn in files:
             if fn.endswith((".apk", ".zip", ".pyc")):
                 continue
             full = os.path.join(dirpath, fn)
+            if os.path.islink(full):
+                continue
             z.write(full, os.path.join(arc_prefix, os.path.relpath(full, root)))
 
 
@@ -1797,6 +1865,23 @@ def _zip_compiler(z):
 def export_project(source_path, out_zip):
     """يصدّر مشروع كامل (أو ملف + مستورداته) مع المترجم لبناء سحابي على GitHub."""
     target = resolve_target(source_path)
+    program = None
+    if not target.is_project:
+        # تحقق قبل فتح الـzip عشان مفيش ملف جزئي يفضل عند الرفض
+        program = load_program(target.entry)
+        if len(program.files) > 1:
+            base = os.path.dirname(target.entry)
+            for f in program.files:
+                arc = os.path.relpath(f, base)
+                if arc.startswith(".." + os.sep) or os.path.isabs(arc):
+                    # موجة BD: مدخل «../» في zip التصدير خطر
+                    # zip-slip على اللي يفكه، والبناء السحابي
+                    # أصلاً مش هيلاقي الملف في مكانه
+                    raise SahlError(
+                        f"الملف المستورد «{f}» بره مجلد الملف "
+                        f"الرئيسي — التصدير بيحزم مجلد واحد بس، "
+                        f"انقل المستوردات جنب الرئيسي أو صدّر "
+                        f"المشروع كله")
     with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED) as z:
         if target.is_project:
             _zip_tree(z, target.project_dir)
@@ -1806,7 +1891,6 @@ def export_project(source_path, out_zip):
                 z.writestr(".github/workflows/build.yml",
                            WORKFLOW_YML.replace("{target}", "."))
         else:
-            program = load_program(target.entry)
             if len(program.files) == 1:
                 z.writestr("app.sahl", program.sources[target.entry])
                 workflow_target = "app.sahl"

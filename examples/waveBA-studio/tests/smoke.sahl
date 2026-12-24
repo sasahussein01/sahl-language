@@ -1,0 +1,4 @@
+# دخان استوديو موجة BA
+استورد "../src/services/calc.sahl"
+اطبع حساب_railwaystation_استوديو_BA()
+اطبع حساب_laboratory_استوديو_BA()

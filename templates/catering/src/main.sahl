@@ -1,0 +1,31 @@
+# نقطة دخول قالب عزومتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/banquet_order.sahl"
+استورد "services/storage.sahl"
+استورد "services/catering.sahl"
+استورد "components/header.sahl"
+استورد "components/banquet_order_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "عزومتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "عزومتي" ايقونة "room_service" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "عزومتي" ايقونة "room_service"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

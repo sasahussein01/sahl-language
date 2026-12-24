@@ -27,6 +27,13 @@
 | [عيادة ومكتبة وعربية وتركيز](guide-clinic-library-car-focus.md) | قوالب موجة 38 الأربعة ومنطقها | بتبدأ تطبيق مواعيد/كتب/عربية/تركيز |
 | [أدوات وكلاء موجة 38](guide-agent-tools-wave38.md) | فحص إنشاء قوالب وكتالوج أمثلة ولقطة نواتج | وكيل بيضيف قالب أو مثال أو بيعدل اللغة |
 | [أمثلة مجموعة 12](guide-examples-programs12.md) | 30 برنامجاً: قوائم وخوارزميات وحسابات يومية | عايز مثال شغال تبدأ منه |
+| [مجالات موجة H](guide-waveH-domains.md) | تبرعات/مخبز/ورشة/متحف/فرح/مغسلة وبرامجها | بتبدأ تطبيق من قالب جديد |
+| [مجالات موجة L](guide-waveL-domains.md) | خياطة/ورد/نحل/تخييم/طباعة/نظارات/قرطاسية/بيطري وبرامجها | بتبدأ تطبيق من قالب جديد |
+| [أدوات موجة L](guide-waveL-tools.md) | لوحات ألوان/مفاتيح تخزين/صلاحيات/تعقيد أمثلة/تغطية وثائق | وكيل بيدقق قوالب أو أمثلة أو وثائق |
+| [خدمات منزلية موجة Q](guide-waveQ-home-services.md) | سباكة/نجارة/كهرباء/دهانات/نقل/تكييف/أجهزة/شمسية وبرامجها | بتبدأ تطبيق من قالب جديد |
+| [أدوات موجة Q](guide-waveQ-tools.md) | تدفق شاشات/تغطية اختبارات قوالب/أصول/تسمية أمثلة/نقاء خدمات | وكيل بيدقق قوالب أو أمثلة |
+| [حرف ومهن موجة T](guide-waveT-crafts.md) | حلاقة/صيد/عطور/مجوهرات/خزف/خط/أقفال/رماية/حدادة/تطريز وبرامجها | بتبدأ تطبيق من قالب جديد |
+| [أدوات موجة T](guide-waveT-tools.md) | اتساق variant/حدود صريحة/أيقونة وتدرج/استيرادات أمثلة/قوائم تجهيز | وكيل بيدقق قوالب أو أمثلة |
 
 ## أدوات مساعدة (موجة 36)
 
@@ -85,3 +92,72 @@ python3 tools/program_output_snapshot.py --only programs12
 دفع مدمجة، ولا سجل مكتبات مركزي. التفاصيل في `docs/coverage.md`
 و`docs/roadmap.md`، والمواصفة الكاملة في `docs/language-guide.md`
 وملف المواصفة في جذر المشروع.
+
+## وثائق موجات مرتبطة من الفهرس
+
+- [coverage-matrix-wave39.md](coverage-matrix-wave39.md)
+- [guide-waveF-data-network-ai.md](guide-waveF-data-network-ai.md)
+- [lang-wave42.md](lang-wave42.md)
+- [review-perf-security-wave-d.md](review-perf-security-wave-d.md)
+- [stdlib-wave41.md](stdlib-wave41.md)
+- [stdlib-wave42.md](stdlib-wave42.md)
+- [stdlib-waveG.md](stdlib-waveG.md)
+- [stdlib-waveI.md](stdlib-waveI.md)
+- [wave-e-games-media-ai-web.md](wave-e-games-media-ai-web.md)
+- [wave-g-health-money-study-travel.md](wave-g-health-money-study-travel.md)
+- [wave-j-android.md](wave-j-android.md)
+- [wave41-android.md](wave41-android.md)
+- [wave41-templates.md](wave41-templates.md)
+- [wave42-android.md](wave42-android.md)
+- [wave42-templates.md](wave42-templates.md)
+- [waveH-templates.md](waveH-templates.md)
+- [waveL-templates.md](waveL-templates.md)
+- [stdlib-waveK.md](stdlib-waveK.md)
+- [guide-waveK-domains.md](guide-waveK-domains.md)
+- [guide-waveO-domains.md](guide-waveO-domains.md)
+- [stdlib-waveO.md](stdlib-waveO.md)
+- [wave-m-review-compiler.md](wave-m-review-compiler.md)
+- [wave43-android.md](wave43-android.md)
+- [waveQ-templates.md](waveQ-templates.md)
+- [waveT-templates.md](waveT-templates.md)
+- [waveW-templates.md](waveW-templates.md)
+- [guide-waveW-crafts.md](guide-waveW-crafts.md)
+- [guide-waveW-tools.md](guide-waveW-tools.md)
+- [waveZ-templates.md](waveZ-templates.md)
+- [guide-waveZ-crafts.md](guide-waveZ-crafts.md)
+- [guide-waveZ-tools.md](guide-waveZ-tools.md)
+- [waveAC-templates.md](waveAC-templates.md)
+- [guide-waveAC-crafts.md](guide-waveAC-crafts.md)
+- [guide-waveAC-tools.md](guide-waveAC-tools.md)
+- [wave-ab-android.md](wave-ab-android.md)
+- [guide-wave-ab-android.md](guide-wave-ab-android.md)
+- [waveAF-templates.md](waveAF-templates.md)
+- [guide-waveAF-crafts.md](guide-waveAF-crafts.md)
+- [guide-waveAF-tools.md](guide-waveAF-tools.md)
+- [waveAI-templates.md](waveAI-templates.md)
+- [guide-waveAI-ai.md](guide-waveAI-ai.md)
+- [guide-waveAI-tools.md](guide-waveAI-tools.md)
+- [wave-ah-android.md](wave-ah-android.md)
+- [guide-wave-ah-android.md](guide-wave-ah-android.md)
+- [wave-ak-android.md](wave-ak-android.md)
+- [guide-wave-ak-android.md](guide-wave-ak-android.md)
+- [waveAL-templates.md](waveAL-templates.md)
+- [guide-waveAL-hobbies.md](guide-waveAL-hobbies.md)
+- [guide-waveAL-tools.md](guide-waveAL-tools.md)
+- [stdlib-waveAJ.md](stdlib-waveAJ.md)
+- [guide-waveAJ-domains.md](guide-waveAJ-domains.md)
+- [waveAO-templates.md](waveAO-templates.md)
+- [guide-waveAO-services.md](guide-waveAO-services.md)
+- [guide-waveAO-tools.md](guide-waveAO-tools.md)
+- [waveAR-templates.md](waveAR-templates.md)
+- [guide-waveAR-neighborhood.md](guide-waveAR-neighborhood.md)
+- [guide-waveAR-tools.md](guide-waveAR-tools.md)
+- [waveAU-templates.md](waveAU-templates.md)
+- [guide-waveAU-specialist.md](guide-waveAU-specialist.md)
+- [guide-waveAU-tools.md](guide-waveAU-tools.md)
+- [waveAX-templates.md](waveAX-templates.md)
+- [guide-waveAX-facilities.md](guide-waveAX-facilities.md)
+- [guide-waveAX-tools.md](guide-waveAX-tools.md)
+- [wave-ba-templates.md](wave-ba-templates.md)
+- [guide-wave-ba-community.md](guide-wave-ba-community.md)
+- [guide-wave-ba-tools.md](guide-wave-ba-tools.md)

@@ -1,0 +1,31 @@
+# نقطة دخول قالب سباكتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/plumbing_job.sahl"
+استورد "services/storage.sahl"
+استورد "services/plumbing.sahl"
+استورد "components/header.sahl"
+استورد "components/plumbing_job_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "سباكتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "سباكتي" ايقونة "home" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "سباكتي" ايقونة "home"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

@@ -1,0 +1,30 @@
+# قالب رعايتي — Sahl Template: elderlycare
+
+قالب رعاية مسنين منزلية: زيارات وأدوية ومواعيد وملاحظات أهل محفوظة محلياً.
+
+## البداية السريعة
+
+```bash
+python3 ../../sahlc.py new my-elderlycare --template elderlycare
+python3 ../../sahlc.py run .
+python3 ../../sahlc.py check .
+python3 ../../sahlc.py build . -o build/elderlycare.apk
+```
+
+## إيه جوه القالب؟
+
+- شاشات كاملة في `src/screens/` (رئيسية وتقدم وإعدادات)
+  بواجهة Material 3 هادية وأيقونات Material رسمية، من غير إيموجي.
+- نموذج بيانات كصنف في `src/models/care_visit.sahl` ومنطق
+  وحسابات نقية في `src/services/elderlycare.sahl` وتخزين
+  محلي في `src/services/storage.sahl`.
+- مكونات قابلة لإعادة الاستخدام في `src/components/` وثيم
+  `calm-light` في `src/themes/theme.sahl` وتوكنز في `design/`.
+- اختبارات منطق في `tests/test_main.sahl` ودخان في `tests/smoke.sahl`.
+
+## حدود صريحة
+
+ده دفتر تخطيط وحسابات محلي، مش حجز خدمة حقيقي ولا رعاية طبية فعلية ولا تشخيص ولا بديل عن الطبيب؛ الأرقام تقديراتك أنت
+ومفيش أي اتصال خارجي بيحصل من القالب ده.
+
+التفاصيل في [docs/README.md](docs/README.md).

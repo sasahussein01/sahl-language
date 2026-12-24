@@ -24,3 +24,16 @@ python3 ../../sahlc.py build src/main.sahl -o build/expenses.apk
 التفاصيل الكاملة في [docs/README.md](docs/README.md)،
 ونظام التصميم العام في `../../design/`، والمكتبة القياسية
 في `../../stdlib/`.
+
+## شجرة كاملة (موجة 40)
+
+القالب بقى شجرة كاملة بالهيكل القياسي: 3 صفحات (رئيسية
+وتفاصيل وإعدادات) وشريط تنقل، `src/state.sahl`، خدمة مجال
+`src/services/expenses.sahl`، بطاقة مجال
+`src/components/expense_card.sahl`، واختبار دخان
+`tests/smoke.sahl` جنب اختبارات المنطق. إنشاء مشروع منه:
+`python3 ../../sahlc.py new my-expenses --template expenses`.
+
+## حدود صريحة
+
+ده دفتر مصروفات محلي، مش بنك ولا محفظة ولا دفع حقيقي؛ أرقامك على جهازك بس.

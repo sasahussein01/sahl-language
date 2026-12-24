@@ -1,0 +1,8 @@
+# دخان قالب browser: علامة وتنظيف رابط
+استورد "../src/models/bookmark.sahl"
+استورد "../src/services/storage.sahl"
+استورد "../src/services/browser.sahl"
+متغير علامة_دخان = علامة_متصفح("بحث خاص", "https://duckduckgo.com")
+علامة_دخان.زيارات_العلامة = 12
+اطبع علامة_دخان.سطر_العرض()
+اطبع "رابط منظف: " + نظف_رابط_متصفح("example.com")

@@ -1,0 +1,31 @@
+# نقطة دخول قالب ناياتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/nay_flute.sahl"
+استورد "services/storage.sahl"
+استورد "services/naymaking.sahl"
+استورد "components/header.sahl"
+استورد "components/nay_flute_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "ناياتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "ناياتي" ايقونة "music_note" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "ناياتي" ايقونة "music_note"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

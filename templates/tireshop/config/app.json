@@ -1,0 +1,15 @@
+{
+  "appName": "كاوتشي",
+  "package": "com.mostafa.tireshop",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#3C4A52",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

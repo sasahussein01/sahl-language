@@ -1,0 +1,31 @@
+# نقطة دخول قالب رعايتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/care_visit.sahl"
+استورد "services/storage.sahl"
+استورد "services/elderlycare.sahl"
+استورد "components/header.sahl"
+استورد "components/care_visit_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "رعايتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "رعايتي" ايقونة "elderly" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "رعايتي" ايقونة "elderly"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

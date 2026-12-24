@@ -1,0 +1,31 @@
+# نقطة دخول قالب مثلجاتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/icecream_tub.sahl"
+استورد "services/storage.sahl"
+استورد "services/icecream.sahl"
+استورد "components/header.sahl"
+استورد "components/icecream_tub_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "مثلجاتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "مثلجاتي" ايقونة "icecream" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "مثلجاتي" ايقونة "icecream"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "study",
+  "nameAr": "مذاكرتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.study",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ذ",
+    "gradient": [
+      "#3E6B48",
+      "#E3EFE3"
+    ]
+  },
+  "description": "قالب مذاكرة: جلسات تركيز وبطاقات مراجعة ونقاط وهدف أسبوعي محفوظ محلياً."
+}

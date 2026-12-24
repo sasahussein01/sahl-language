@@ -1,0 +1,31 @@
+# نقطة دخول قالب اسطبلي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/stable_horse.sahl"
+استورد "services/storage.sahl"
+استورد "services/horsestable.sahl"
+استورد "components/header.sahl"
+استورد "components/stable_horse_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "اسطبلي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "اسطبلي" ايقونة "fence" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "اسطبلي" ايقونة "fence"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

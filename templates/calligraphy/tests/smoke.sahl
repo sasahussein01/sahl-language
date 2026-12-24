@@ -1,0 +1,8 @@
+# دخان قالب calligraphy
+استورد "../src/models/calligraphy_board.sahl"
+استورد "../src/services/storage.sahl"
+استورد "../src/services/calligraphy.sahl"
+متغير عنصر_دخان = لوحة_خط("حرف الباء", 6)
+عنصر_دخان.لوحات_خط_منجزة = 5
+اطبع عنصر_دخان.سطر_العرض()
+اطبع "حبر لازم: " + نص(حبر_خط_لازم_ملي(9, 7)) + " ملي" 

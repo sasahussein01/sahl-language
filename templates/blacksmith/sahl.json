@@ -1,0 +1,32 @@
+{
+  "name": "blacksmith",
+  "nameAr": "حدادي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.blacksmith",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ح",
+    "gradient": [
+      "#5C4033",
+      "#E9DED6"
+    ]
+  },
+  "description": "قالب حدادة: حديد وفحم ودقائق طرق وقوالب محفوظة محلياً."
+}

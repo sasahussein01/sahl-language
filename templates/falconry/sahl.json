@@ -1,0 +1,32 @@
+{
+  "name": "falconry",
+  "nameAr": "صقّاري",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.falconry",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ص",
+    "gradient": [
+      "#4F4A2E",
+      "#ECEADF"
+    ]
+  },
+  "description": "قالب صقارة: صقور وتدريب وغذاء ووزن محفوظة محلياً."
+}

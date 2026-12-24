@@ -1,0 +1,32 @@
+{
+  "name": "puppetry",
+  "nameAr": "عرايسي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.puppetry",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ع",
+    "gradient": [
+      "#74384A",
+      "#F3E6EA"
+    ]
+  },
+  "description": "قالب مسرح عرايس: عرايس قفاز وخيوط وعروض حارة محفوظة محلياً."
+}

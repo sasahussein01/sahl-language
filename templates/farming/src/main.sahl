@@ -1,0 +1,31 @@
+# نقطة دخول قالب زراعتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/crop.sahl"
+استورد "services/storage.sahl"
+استورد "services/farming.sahl"
+استورد "components/header.sahl"
+استورد "components/crop_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "زراعتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "زراعتي" ايقونة "star" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "زراعتي" ايقونة "star"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

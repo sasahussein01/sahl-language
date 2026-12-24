@@ -35,3 +35,12 @@ python3 ../../sahlc.py build src/main.sahl -o build/app.apk
 1. عدّل الشاشة في `src/screens/` والمنطق في `services/` و`models/`.
 2. شغّل اختبارات المنطق قبل البناء.
 3. ابنِ APK وجرّبه على هاتف حقيقي قبل اعتباره نهائي.
+
+## شجرة كاملة (موجة 40)
+
+القالب بقى شجرة كاملة بالهيكل القياسي: 3 صفحات (رئيسية
+وتفاصيل وإعدادات) وشريط تنقل، `src/state.sahl`، خدمة مجال
+`src/services/app.sahl`، بطاقة مجال
+`src/components/item_card.sahl`، واختبار دخان
+`tests/smoke.sahl` جنب اختبارات المنطق. إنشاء مشروع منه:
+`python3 ../../sahlc.py new my-app --template app`.

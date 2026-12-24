@@ -1,0 +1,42 @@
+# استوديو موجة R — إثبات عشرة مجالات مكتبة جديدة (سهل بس)
+استورد "themes/theme.sahl"
+استورد "services/storage.sahl"
+استورد "services/calc.sahl"
+استورد "models/item.sahl"
+استورد "components/header.sahl"
+استورد "screens/home.sahl"
+استورد "screens/glass_hvac.sahl"
+استورد "screens/weld_optics.sahl"
+استورد "screens/hydro_perfume.sahl"
+استورد "screens/pottery_forest.sahl"
+استورد "screens/solar_museum.sahl"
+
+تطبيق "استوديو موجة R" {
+    صلاحية "اهتزاز"
+    صفحة "الرئيسية" ايقونة "home" {
+        شاشة_الرئيسية_موجة_ر()
+    }
+    صفحة "زجاج وتكييف" ايقونة "apps" {
+        شاشة_glass_hvac_موجة_ر()
+    }
+    صفحة "لحام وبصريات" ايقونة "info" {
+        شاشة_weld_optics_موجة_ر()
+    }
+    صفحة "مائية وعطور" ايقونة "bolt" {
+        شاشة_hydro_perfume_موجة_ر()
+    }
+    صفحة "فخار وغابات" ايقونة "check_circle" {
+        شاشة_pottery_forest_موجة_ر()
+    }
+    صفحة "شمسية ومتاحف" ايقونة "home" {
+        شاشة_solar_museum_موجة_ر()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "الرئيسية" ايقونة "home"
+        عنصر_تنقل "زجاج وتكييف" ايقونة "apps"
+        عنصر_تنقل "لحام وبصريات" ايقونة "info"
+        عنصر_تنقل "مائية وعطور" ايقونة "bolt"
+        عنصر_تنقل "فخار وغابات" ايقونة "check_circle"
+        عنصر_تنقل "شمسية ومتاحف" ايقونة "home"
+    }
+}

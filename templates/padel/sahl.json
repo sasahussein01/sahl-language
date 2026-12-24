@@ -1,0 +1,32 @@
+{
+  "name": "padel",
+  "nameAr": "بادلتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.padel",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ب",
+    "gradient": [
+      "#2E5E4E",
+      "#E2EFE7"
+    ]
+  },
+  "description": "قالب بادل: مباريات وملاعب زجاجية وحساب ساعات لعب محفوظة محلياً."
+}

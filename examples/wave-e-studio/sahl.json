@@ -1,0 +1,17 @@
+{
+  "name": "استوديو الألعاب والوسائط",
+  "package": "com.mostafa.sahlwavee",
+  "entry": "src/main.sahl",
+  "version": "1.0.0",
+  "permissions": ["اهتزاز", "انترنت"],
+  "theme": "calm-light",
+  "integrations": [],
+  "assets": "assets",
+  "icon": "assets/icons/app-icon.png",
+  "default_locale": "ar",
+  "locales": {
+    "ar": {"تحية": "أهلاً {اسم}"},
+    "en": {"تحية": "Hello {اسم}"}
+  },
+  "adaptive": {"tablet": true, "resizeable": true}
+}

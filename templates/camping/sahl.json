@@ -1,0 +1,32 @@
+{
+  "name": "camping",
+  "nameAr": "تخييمي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.camping",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ت",
+    "gradient": [
+      "#445C3A",
+      "#E4EBDD"
+    ]
+  },
+  "description": "قالب تخييم: ليالي خيمة وماء رحلة وغاز موقد ووزن شنطة محفوظة محلياً."
+}

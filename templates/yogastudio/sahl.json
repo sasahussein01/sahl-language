@@ -1,0 +1,32 @@
+{
+  "name": "yogastudio",
+  "nameAr": "يوجتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.yogastudio",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ي",
+    "gradient": [
+      "#4E6B5A",
+      "#E6EFE9"
+    ]
+  },
+  "description": "قالب استوديو يوجا: حصص وحصائر وتنفس وحساب متابعة محفوظة محلياً."
+}

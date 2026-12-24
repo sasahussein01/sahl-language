@@ -1,0 +1,847 @@
+{
+  "repo": "sasahussein01/sahl-language",
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "bytes": 47417,
+      "sha256": "fa1c4f53710a9b386f284369b2140c9867dae99b7a889d88b2bd0e8607e5c47e"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "bytes": 54553,
+      "sha256": "31d6f3829c9420b126eb741fc663d72f4eaade12e008109489204f09c103f9f3"
+    },
+    {
+      "path": "README.md",
+      "bytes": 40018,
+      "sha256": "f9d49eb10135770e4c4cc76be1ad8e24db26f30ea76f4142f1b6b967892ec472"
+    },
+    {
+      "path": "WORKLOG.md",
+      "bytes": 78376,
+      "sha256": "82499194a78c90f0f96c1f0c5d69b9823f3ef5ad77c23d0f738d5cfcc7c15864"
+    },
+    {
+      "path": "docs/templates-examples-wave24.md",
+      "bytes": 6441,
+      "sha256": "c586fe1eb135056a06124fc83a9376c666eb7ffc74848baa7545c53b976db05f"
+    },
+    {
+      "path": "docs/wave41-templates.md",
+      "bytes": 3105,
+      "sha256": "2630d1c6af4e4bcee8b040319f27da17d7813344ce0afad7f6e0207d285d9ba0"
+    },
+    {
+      "path": "examples/programs15/01-sports-team-points.sahl",
+      "bytes": 358,
+      "sha256": "a39bf332a7b35a01e7655a52b5d009f16940f85299c539dc1304f393bf13ccbb"
+    },
+    {
+      "path": "examples/programs15/02-cinema-ticket-cost.sahl",
+      "bytes": 371,
+      "sha256": "e584b7cb96c5aa9d5f2bc88e1793c1ad174619fc1c09ff2cfd9ae7a1ea319b69"
+    },
+    {
+      "path": "examples/programs15/03-delivery-order-total.sahl",
+      "bytes": 364,
+      "sha256": "2b81233359adbf75deffbc501985e6e741bb344d87f66b6f75128c61ad5182af"
+    },
+    {
+      "path": "examples/programs15/04-jobs-reply-rate.sahl",
+      "bytes": 361,
+      "sha256": "54b668c0f3bf7f5bba247e567da326855bb594d057b2133d72eba485b65c14b0"
+    },
+    {
+      "path": "examples/programs15/05-sports-goal-difference.sahl",
+      "bytes": 352,
+      "sha256": "6a6d507b09b37f794c2f853215387cface73362b9d1894c362907af65a9e10fa"
+    },
+    {
+      "path": "examples/programs15/06-cinema-movie-minutes.sahl",
+      "bytes": 382,
+      "sha256": "290d9cd020e9d19a4cffb355db318213c47340eb021cbf10d06cb013a840633b"
+    },
+    {
+      "path": "examples/programs15/07-delivery-tip-split.sahl",
+      "bytes": 394,
+      "sha256": "56b5c81392ab3c1377a6ae9188efbe11abeeaad243fc382e206034e5bc9ff563"
+    },
+    {
+      "path": "examples/programs15/08-jobs-interview-countdown.sahl",
+      "bytes": 438,
+      "sha256": "3214bfa8bdd61cfdfcf763cb2278e84518012e17ff0366e97cb3213b32821974"
+    },
+    {
+      "path": "examples/programs15/09-sports-season-matches.sahl",
+      "bytes": 382,
+      "sha256": "537c11a75097d2cc39fe20cd16c75228d949c953edcb2d58d438dde3b3326f68"
+    },
+    {
+      "path": "examples/programs15/10-cinema-popcorn-cost.sahl",
+      "bytes": 368,
+      "sha256": "434bffd123df548d773c9ccffa21e133059b73ed5bc967055746bf9d60b8b36a"
+    },
+    {
+      "path": "examples/programs15/11-delivery-distance-time.sahl",
+      "bytes": 369,
+      "sha256": "74d07058a55eff1abfc0757256b30e8f184f84918d235317a62006e890877122"
+    },
+    {
+      "path": "examples/programs15/12-jobs-salary-net.sahl",
+      "bytes": 425,
+      "sha256": "9252cbf13b7f8b0731bbd9305f25e1afcd09bf82232a8b54c3b301a79f0045c6"
+    },
+    {
+      "path": "examples/programs15/13-sports-win-rate.sahl",
+      "bytes": 339,
+      "sha256": "fbe8cbf8dd9fc45d35e3e5c91c8d8ab2feb7684c511b7548e3926c0870768e20"
+    },
+    {
+      "path": "examples/programs15/14-cinema-seats-left.sahl",
+      "bytes": 407,
+      "sha256": "05ebfd5ad3f0b31263e4ac0b74566f57797f285973ad89f8ec14e75902259cad"
+    },
+    {
+      "path": "examples/programs15/15-delivery-free-threshold.sahl",
+      "bytes": 384,
+      "sha256": "64fd0c9cbdda332e30ec36e203bae3612c8d91507f84b3f786fff8963fa9c954"
+    },
+    {
+      "path": "examples/programs15/16-jobs-cv-pages.sahl",
+      "bytes": 358,
+      "sha256": "ff60cc306c3f6f572d33b0c4c27088309a5a70721bc6f27e692f9e71be2a315d"
+    },
+    {
+      "path": "examples/programs15/17-sports-training-week.sahl",
+      "bytes": 378,
+      "sha256": "1d94449d96cfb618540c2913644839421a07773a3daf0c4899b424c1fd81cbd0"
+    },
+    {
+      "path": "examples/programs15/18-cinema-series-episodes.sahl",
+      "bytes": 417,
+      "sha256": "8cb5b94c747fdf527a932338fb253199b1626ac320082a8445d724a96851b233"
+    },
+    {
+      "path": "examples/programs15/19-delivery-orders-month.sahl",
+      "bytes": 380,
+      "sha256": "d53997c12c842c26d833f4c1bf1ffe357e34e4d14127d65cc23a2d83990be623"
+    },
+    {
+      "path": "examples/programs15/20-jobs-applications-week.sahl",
+      "bytes": 414,
+      "sha256": "f59a607389a23f24ccc6dcd36a6a26fd6d648d0d20b1c55c6f4b3761df69bc9b"
+    },
+    {
+      "path": "examples/programs15/21-sports-stadium-rows.sahl",
+      "bytes": 345,
+      "sha256": "d22103de6d44eabcaf3d5197ecb8fe9b64c99538978b1adc5f3597ade45133a6"
+    },
+    {
+      "path": "examples/programs15/22-cinema-rating-average.sahl",
+      "bytes": 419,
+      "sha256": "49de401f524f20e5cb3235daaa4ec286f1f342bb8f84f428510e09bb3b04513e"
+    },
+    {
+      "path": "examples/programs15/23-delivery-rider-trips.sahl",
+      "bytes": 378,
+      "sha256": "31688dc99d6812dd827a9f0828dd17901047964ac852d3cf4351b51610c4b8c6"
+    },
+    {
+      "path": "examples/programs15/24-jobs-commute-month.sahl",
+      "bytes": 403,
+      "sha256": "b7a7780c52076d928ad6312a964aa19609d2dbd062b7955b31910674a9f38799"
+    },
+    {
+      "path": "examples/programs15/25-sports-points-needed.sahl",
+      "bytes": 380,
+      "sha256": "b3ebd855807a58e6529c3274ae09e418872f18b733cc5b211a4dd50be6f8d43c"
+    },
+    {
+      "path": "examples/programs15/26-cinema-weekend-plan.sahl",
+      "bytes": 390,
+      "sha256": "659061855310d7f89a40045e0e31dea65ec30b565d0834d44d163085ee2a73d1"
+    },
+    {
+      "path": "examples/programs15/27-delivery-discount-save.sahl",
+      "bytes": 372,
+      "sha256": "ca4310669c9c5f3a9c4d105d906db4f41eab4e0ef008554bd9ccb71263fb0a7d"
+    },
+    {
+      "path": "examples/programs15/28-jobs-skills-gap.sahl",
+      "bytes": 433,
+      "sha256": "9727c35446646b1c21165d7c8a82a8ed2856e7c0e217c3dc653948e6478c0f47"
+    },
+    {
+      "path": "examples/programs15/29-sports-ticket-family.sahl",
+      "bytes": 377,
+      "sha256": "750fbcc5fa165ae38332e14139ea513438f02af68e84c7ce6f23d60e3e8edba5"
+    },
+    {
+      "path": "examples/programs15/30-jobs-offer-compare.sahl",
+      "bytes": 370,
+      "sha256": "e0fd72f6dc1ae0d07970ef93414805a9391d3a3f845cb942001585344c9f8cc9"
+    },
+    {
+      "path": "examples/programs15/README.md",
+      "bytes": 987,
+      "sha256": "d08069dcda576a14e0a444debb226fb19b4f2d73f741e7c2563e21f5264dce20"
+    },
+    {
+      "path": "sahl_lang/scaffolder.py",
+      "bytes": 62570,
+      "sha256": "97f907143a838945d813fc372ff88636fddf933fe51ea5c2f9820f7994effa6c"
+    },
+    {
+      "path": "templates/app/README.md",
+      "bytes": 1791,
+      "sha256": "a924f26a4fb529585be7f84dc204cb5dfe9deeaaecf65328e9e6eedccdc2f326"
+    },
+    {
+      "path": "templates/calculator/README.md",
+      "bytes": 1720,
+      "sha256": "553e5b5c561012fb36c9774cd943732cc8f197bfd8b9bbbd2a21702550c2f95e"
+    },
+    {
+      "path": "templates/cinema/AGENTS.md",
+      "bytes": 1301,
+      "sha256": "6113bdef2da8fb99a9dfbd6e12d93385e54b7c8b3af136c120f738178170dc96"
+    },
+    {
+      "path": "templates/cinema/README.md",
+      "bytes": 1308,
+      "sha256": "41a782381603ebb7cd318d4c930a491890cff86f65d45522bda49ab1715f86cb"
+    },
+    {
+      "path": "templates/cinema/assets/README.md",
+      "bytes": 490,
+      "sha256": "b7cec528d5d93b84e869a056c47c18d2d4db825d858ddb8f9fb25bda8ebfd0d6"
+    },
+    {
+      "path": "templates/cinema/assets/fonts/README.md",
+      "bytes": 101,
+      "sha256": "b23ceb7000fd6f9828c9c35d0249bdb8a58251611f484529a32f5bb17d44f050"
+    },
+    {
+      "path": "templates/cinema/assets/icon.svg",
+      "bytes": 171,
+      "sha256": "07ce28b6195e84a6f5c6241cec6e0b4faed2ee597986e3f23ac8e2751271316e"
+    },
+    {
+      "path": "templates/cinema/assets/icons/README.md",
+      "bytes": 113,
+      "sha256": "20d3f7b898965041e5d0cbc65d6739d17f4877ba3fca30ea03eff48ccc7554a3"
+    },
+    {
+      "path": "templates/cinema/assets/images/README.md",
+      "bytes": 97,
+      "sha256": "3bd8e14c412c77ca9a177f22a780da493a7dced410b873cc62d3a75aa59f22b3"
+    },
+    {
+      "path": "templates/cinema/assets/lottie/README.md",
+      "bytes": 123,
+      "sha256": "9a63eb86240a381931f18b640005ab7087206db6d8ae4ac67c020808ba3175c9"
+    },
+    {
+      "path": "templates/cinema/config/README.md",
+      "bytes": 252,
+      "sha256": "5c72ec794f2537e8ba74bb51520aba97e5607a618b7883e77a412bfb7d9c4270"
+    },
+    {
+      "path": "templates/cinema/config/app.json",
+      "bytes": 298,
+      "sha256": "d6629252878c9be7ad9b7944758825bd0d203f7ecb978c4dc82e95e3cc66ebcf"
+    },
+    {
+      "path": "templates/cinema/design/colors.md",
+      "bytes": 619,
+      "sha256": "c9448cf05e4b3567559ab7057f309801604c373cbd90d9e52d0722cda53082ae"
+    },
+    {
+      "path": "templates/cinema/design/tokens.json",
+      "bytes": 668,
+      "sha256": "21e2699e34dc8e8df804a5024b9eaf4e255e8b63c7b3b679000c4a14c955e77b"
+    },
+    {
+      "path": "templates/cinema/docs/README.md",
+      "bytes": 1976,
+      "sha256": "ce637c223accc1481db577fd135086c01fcf666d23237794600f856bf4e78d85"
+    },
+    {
+      "path": "templates/cinema/docs/architecture.md",
+      "bytes": 927,
+      "sha256": "5d07a82a71d60a8020db0656c81c5275dbbf829c9ed8c18dfcb59ac46047847e"
+    },
+    {
+      "path": "templates/cinema/sahl.json",
+      "bytes": 682,
+      "sha256": "2e8554b8b762d49efe169bf8c19afe44b389d6e8ba84579d53476703ffc2656e"
+    },
+    {
+      "path": "templates/cinema/src/components/header.sahl",
+      "bytes": 333,
+      "sha256": "f6e01e305557db9ebf1b9a39cd12df21bbfc21f3d363f2c6856d86b448fb2696"
+    },
+    {
+      "path": "templates/cinema/src/components/movie_card.sahl",
+      "bytes": 949,
+      "sha256": "7e50429d43c5d681cc9cd16c991122214b996aac09bc2bd97d6451ad1daaf856"
+    },
+    {
+      "path": "templates/cinema/src/main.sahl",
+      "bytes": 1088,
+      "sha256": "25ca920151947b3c3227eac4d64aa22423e044eaf5d082f0401a57ec68d0bb32"
+    },
+    {
+      "path": "templates/cinema/src/models/movie.sahl",
+      "bytes": 1074,
+      "sha256": "ded214d8fbc36bf6cf6313e998ecd06a1c26cecc4a4cb91cdc13d5640e619ebf"
+    },
+    {
+      "path": "templates/cinema/src/screens/details.sahl",
+      "bytes": 1409,
+      "sha256": "fcf7682f97a64cbe707ef52970a3cce1cf7cf869650b09e678ce8050003b047e"
+    },
+    {
+      "path": "templates/cinema/src/screens/home.sahl",
+      "bytes": 2844,
+      "sha256": "c990603353341b3a82dfb6ad563610e9017edd755f427f992bd2f2b472f6c6a6"
+    },
+    {
+      "path": "templates/cinema/src/screens/settings.sahl",
+      "bytes": 1756,
+      "sha256": "07a833c925c79aafa3ae4ebc31cb86e48a65558f206695d015a0904c7f1eb765"
+    },
+    {
+      "path": "templates/cinema/src/services/cinema.sahl",
+      "bytes": 1437,
+      "sha256": "50bdcf8f2085514a77d9238d7c13c5a6acff5cdd9d86d459f3ca05ddca0184c5"
+    },
+    {
+      "path": "templates/cinema/src/services/storage.sahl",
+      "bytes": 530,
+      "sha256": "6021b80a6c6c4b2c5cb87ff35f563c9dab6c0d38562e51e10241a9d7d0258607"
+    },
+    {
+      "path": "templates/cinema/src/state.sahl",
+      "bytes": 171,
+      "sha256": "ec5e1f3bc4fc27d2cecf777e014de34de3a54dc5207fb42eb7dfd82ebf9ffbd0"
+    },
+    {
+      "path": "templates/cinema/src/themes/theme.sahl",
+      "bytes": 671,
+      "sha256": "4d0335bf1c1e553bc9c760156c5a522cc736b27ba3d692892732e7218cf9631a"
+    },
+    {
+      "path": "templates/cinema/tests/README.md",
+      "bytes": 265,
+      "sha256": "d1ed672693e82a64b2f16710c6f988675d835e897960bcc65145e4f44a4124f0"
+    },
+    {
+      "path": "templates/cinema/tests/smoke.sahl",
+      "bytes": 441,
+      "sha256": "f3cd657c9d899e4bf81e83b37a20c523113ab6ccb774c1e52e07729e846b902f"
+    },
+    {
+      "path": "templates/cinema/tests/test_main.sahl",
+      "bytes": 1595,
+      "sha256": "0be238c2a19065c59f4074d331139824fefc702b602fbcdcdbe9ba1568982673"
+    },
+    {
+      "path": "templates/delivery/AGENTS.md",
+      "bytes": 1301,
+      "sha256": "7b1ac1fe3d8a492ee285ffaf50974411d9280de4300964ef11d31aaa53073978"
+    },
+    {
+      "path": "templates/delivery/README.md",
+      "bytes": 1321,
+      "sha256": "01f775987b3ede3e7bada9d2ec0bb97e4c1044505e768b197efb4a85566113d2"
+    },
+    {
+      "path": "templates/delivery/assets/README.md",
+      "bytes": 490,
+      "sha256": "e4dc6ee1e761e45f15be9065ff5568cda2c385b2ee61b130e9cfb2c978bddbbb"
+    },
+    {
+      "path": "templates/delivery/assets/fonts/README.md",
+      "bytes": 101,
+      "sha256": "b23ceb7000fd6f9828c9c35d0249bdb8a58251611f484529a32f5bb17d44f050"
+    },
+    {
+      "path": "templates/delivery/assets/icon.svg",
+      "bytes": 171,
+      "sha256": "f3ada2d81f051927d268309916d4197c26c350ed1eeb2748be4ac405b9d732b8"
+    },
+    {
+      "path": "templates/delivery/assets/icons/README.md",
+      "bytes": 113,
+      "sha256": "20d3f7b898965041e5d0cbc65d6739d17f4877ba3fca30ea03eff48ccc7554a3"
+    },
+    {
+      "path": "templates/delivery/assets/images/README.md",
+      "bytes": 97,
+      "sha256": "3bd8e14c412c77ca9a177f22a780da493a7dced410b873cc62d3a75aa59f22b3"
+    },
+    {
+      "path": "templates/delivery/assets/lottie/README.md",
+      "bytes": 123,
+      "sha256": "9a63eb86240a381931f18b640005ab7087206db6d8ae4ac67c020808ba3175c9"
+    },
+    {
+      "path": "templates/delivery/config/README.md",
+      "bytes": 252,
+      "sha256": "5c72ec794f2537e8ba74bb51520aba97e5607a618b7883e77a412bfb7d9c4270"
+    },
+    {
+      "path": "templates/delivery/config/app.json",
+      "bytes": 300,
+      "sha256": "9b082db448dadcc4a2f18abc23d22ea963cbc75066fb2aa851f6b8244a7a270f"
+    },
+    {
+      "path": "templates/delivery/design/colors.md",
+      "bytes": 619,
+      "sha256": "08056359d3eca0d21c123036d089000fd9c7202cdf4859377a98628f9e813fe9"
+    },
+    {
+      "path": "templates/delivery/design/tokens.json",
+      "bytes": 668,
+      "sha256": "feeffa639039d42536a2e4dffdf0f8210d85e03e731b84b61d9334cb5446fdbb"
+    },
+    {
+      "path": "templates/delivery/docs/README.md",
+      "bytes": 1983,
+      "sha256": "0928746ba8ccacf30db7c95025e05113dc0bd27bde718932181e15396dadc2c3"
+    },
+    {
+      "path": "templates/delivery/docs/architecture.md",
+      "bytes": 927,
+      "sha256": "320a5055658fa303e7081c9761af6b94f4f82a7ac8491c704c759abb4d145a3f"
+    },
+    {
+      "path": "templates/delivery/sahl.json",
+      "bytes": 689,
+      "sha256": "9692167f91d8b66986eac5041c3265e022e41ab19aef187591f7d50b71ecbe72"
+    },
+    {
+      "path": "templates/delivery/src/components/header.sahl",
+      "bytes": 338,
+      "sha256": "437117feb74354e5bb7408776d567480d85818c8d7cf21418c4a9788aea059c5"
+    },
+    {
+      "path": "templates/delivery/src/components/order_card.sahl",
+      "bytes": 947,
+      "sha256": "ccb4863903858c8cfc06ec142205dd82e1cdb58071560e949f10b062f77b1175"
+    },
+    {
+      "path": "templates/delivery/src/main.sahl",
+      "bytes": 1090,
+      "sha256": "897a8c8377431bce14348335a68b1f65cea96bf36fb0f28db2dfc47ebd065e0f"
+    },
+    {
+      "path": "templates/delivery/src/models/order.sahl",
+      "bytes": 1082,
+      "sha256": "bbd861d00ceaca0bdb2b60a4f914ddbc8075d7d31d2f34c2a6ec951831a1efaf"
+    },
+    {
+      "path": "templates/delivery/src/screens/details.sahl",
+      "bytes": 1401,
+      "sha256": "462f86ce8e8efea1aa57a8a60452ab22237ea439814f03842b281c66f1c5fbaa"
+    },
+    {
+      "path": "templates/delivery/src/screens/home.sahl",
+      "bytes": 2784,
+      "sha256": "99d2a5d3d14f365e45fc873b9edf11325567d05b7ecc273fb1031e0efd9c6b06"
+    },
+    {
+      "path": "templates/delivery/src/screens/settings.sahl",
+      "bytes": 1776,
+      "sha256": "f565767d96e07161771efb67cda8a2b770d474a5fb9ba3a6a83088ff2985a089"
+    },
+    {
+      "path": "templates/delivery/src/services/delivery.sahl",
+      "bytes": 1432,
+      "sha256": "0d6d0c5f7513402b0d4f4813551485336068517449db8cb0fea58e6b9abff7dd"
+    },
+    {
+      "path": "templates/delivery/src/services/storage.sahl",
+      "bytes": 534,
+      "sha256": "fa98f29074c2630f3e17c7d5d5bf4d2a8bcab4a558578947398e0a1c3c48af77"
+    },
+    {
+      "path": "templates/delivery/src/state.sahl",
+      "bytes": 175,
+      "sha256": "c6c1ade4bac4c500c8d215a658348dcf4aeb96d3338ca7e969d903cca3e4132d"
+    },
+    {
+      "path": "templates/delivery/src/themes/theme.sahl",
+      "bytes": 671,
+      "sha256": "5ecb338d191bd0ef91e1e487cfed1e303072ee469fca4d27146c01319985ad72"
+    },
+    {
+      "path": "templates/delivery/tests/README.md",
+      "bytes": 265,
+      "sha256": "95cccf4d6f4d0323a1edc7ccaa38d220e8f5bd6d98c87ae6d65e566ed922c4cb"
+    },
+    {
+      "path": "templates/delivery/tests/smoke.sahl",
+      "bytes": 428,
+      "sha256": "d9e827f3e4c78b0c0d3d2d64561126869bef3147348e5cf59879402e87f52751"
+    },
+    {
+      "path": "templates/delivery/tests/test_main.sahl",
+      "bytes": 1594,
+      "sha256": "a78b686d2309ff0b2561779e3fe88cba65f5f649c04959fd09e53e2dd145fc5f"
+    },
+    {
+      "path": "templates/expenses/README.md",
+      "bytes": 1727,
+      "sha256": "dbfabaa912ab229e8659bc15c6c4492b45fd13df74d1c5e7d446ecd276d5f102"
+    },
+    {
+      "path": "templates/jobs/AGENTS.md",
+      "bytes": 1301,
+      "sha256": "29baf7d233b824f1b23b74550bb28be080f435b0293ee72b07e46d2e267cd52b"
+    },
+    {
+      "path": "templates/jobs/README.md",
+      "bytes": 1299,
+      "sha256": "0fd1b1de385ac6980ad1802095f6e739030e6cbf353a8d3a72e0a49265604f76"
+    },
+    {
+      "path": "templates/jobs/assets/README.md",
+      "bytes": 490,
+      "sha256": "abc10183f1707003c9a7a63f32c4f144a1f881bc83af6fe8f5fa6c4f1c279bc7"
+    },
+    {
+      "path": "templates/jobs/assets/fonts/README.md",
+      "bytes": 101,
+      "sha256": "b23ceb7000fd6f9828c9c35d0249bdb8a58251611f484529a32f5bb17d44f050"
+    },
+    {
+      "path": "templates/jobs/assets/icon.svg",
+      "bytes": 171,
+      "sha256": "4b91085f205b41b1e8bfe47be61c543fad6e0cd2504168980f8de202b385dbf2"
+    },
+    {
+      "path": "templates/jobs/assets/icons/README.md",
+      "bytes": 113,
+      "sha256": "20d3f7b898965041e5d0cbc65d6739d17f4877ba3fca30ea03eff48ccc7554a3"
+    },
+    {
+      "path": "templates/jobs/assets/images/README.md",
+      "bytes": 97,
+      "sha256": "3bd8e14c412c77ca9a177f22a780da493a7dced410b873cc62d3a75aa59f22b3"
+    },
+    {
+      "path": "templates/jobs/assets/lottie/README.md",
+      "bytes": 123,
+      "sha256": "9a63eb86240a381931f18b640005ab7087206db6d8ae4ac67c020808ba3175c9"
+    },
+    {
+      "path": "templates/jobs/config/README.md",
+      "bytes": 252,
+      "sha256": "5c72ec794f2537e8ba74bb51520aba97e5607a618b7883e77a412bfb7d9c4270"
+    },
+    {
+      "path": "templates/jobs/config/app.json",
+      "bytes": 296,
+      "sha256": "45817ad688b954a827f91e566d0af38f6ab925efbfdc0815961e9e7aeeefebf3"
+    },
+    {
+      "path": "templates/jobs/design/colors.md",
+      "bytes": 619,
+      "sha256": "a40df516d94574237a8b08743a62fbd20a88e376012bdac905b2d7119e0d56a1"
+    },
+    {
+      "path": "templates/jobs/design/tokens.json",
+      "bytes": 668,
+      "sha256": "b4388c5b092cbb270e17ed6834f2809066f80995722a9cd8a4d5db3b623499dc"
+    },
+    {
+      "path": "templates/jobs/docs/README.md",
+      "bytes": 1971,
+      "sha256": "8e957a3c1056022798d16182da514ebf46143357ff99e1f4449e17de348d078c"
+    },
+    {
+      "path": "templates/jobs/docs/architecture.md",
+      "bytes": 927,
+      "sha256": "437a6b45a768ab4db7460ee66d3d480ef56a0889de97c8b1594567ee0f6fd37e"
+    },
+    {
+      "path": "templates/jobs/sahl.json",
+      "bytes": 669,
+      "sha256": "e548c44056da80f9984f65686c46f995d28cce99986cf2112149e4814398a534"
+    },
+    {
+      "path": "templates/jobs/src/components/header.sahl",
+      "bytes": 348,
+      "sha256": "770013a2b052b8154af61e6c961b0807d674e177c1c215343c9d8b6a0ba3edca"
+    },
+    {
+      "path": "templates/jobs/src/components/job_card.sahl",
+      "bytes": 945,
+      "sha256": "fcb0eb8cff8ff667547d606325038c8eed6c52971ab6e7c704072182750dd9d4"
+    },
+    {
+      "path": "templates/jobs/src/main.sahl",
+      "bytes": 1082,
+      "sha256": "802fd248a740decd13eb7e1a611f3c2ac4698ca983a9415a425ef7b817fd9a7d"
+    },
+    {
+      "path": "templates/jobs/src/models/opportunity.sahl",
+      "bytes": 1112,
+      "sha256": "6439f4de88420e4f691c909a8183f905189b095ead7de41031580c2b77395eef"
+    },
+    {
+      "path": "templates/jobs/src/screens/details.sahl",
+      "bytes": 1381,
+      "sha256": "ab9594797e55ca0c8bda52513f3565e43e5e28e4bb0bd062976d6f4dc65a09e0"
+    },
+    {
+      "path": "templates/jobs/src/screens/home.sahl",
+      "bytes": 2804,
+      "sha256": "780ee6b15359718c386db9797a337aabe1219ffbb0bd785bef604c058de14ed3"
+    },
+    {
+      "path": "templates/jobs/src/screens/settings.sahl",
+      "bytes": 1736,
+      "sha256": "835e6d4588d02401df0ff9f2c3e650e0e38262e9463a4301bf1ccb65e096af85"
+    },
+    {
+      "path": "templates/jobs/src/services/jobs.sahl",
+      "bytes": 1534,
+      "sha256": "74679ccee01fd5d37ce9791588455f9cd8864309b46414f1a19d611e097c46da"
+    },
+    {
+      "path": "templates/jobs/src/services/storage.sahl",
+      "bytes": 526,
+      "sha256": "76f1c3d1d902964651d29639df58a76d372d4bd1b363913a1ca7aaa9522f660a"
+    },
+    {
+      "path": "templates/jobs/src/state.sahl",
+      "bytes": 167,
+      "sha256": "88428e019edb77338806fa87f7fb72bdb444b1b012f2881f171a4c45fe00f584"
+    },
+    {
+      "path": "templates/jobs/src/themes/theme.sahl",
+      "bytes": 671,
+      "sha256": "66bed435b876e903e50a41eba5963b824504ac7509d61cf24e8fecc333606daa"
+    },
+    {
+      "path": "templates/jobs/tests/README.md",
+      "bytes": 265,
+      "sha256": "fb750cc5d1cac53de78c9adeff6557e270b8db57f430839e4d903151ab21fc58"
+    },
+    {
+      "path": "templates/jobs/tests/smoke.sahl",
+      "bytes": 427,
+      "sha256": "2e5ad65ae1df8785743bddd71fa599e3d21b2318303268998b1a77d7e5b2ce95"
+    },
+    {
+      "path": "templates/jobs/tests/test_main.sahl",
+      "bytes": 1606,
+      "sha256": "9e08fa5e6acb691a9302a8a26ff1a7dc968647d7feec2c3ff8193a07469569a5"
+    },
+    {
+      "path": "templates/sports/AGENTS.md",
+      "bytes": 1301,
+      "sha256": "b89c89d163ec1952a72e4a148647034e67bac352a6b605f7040e4c5b0a9565e3"
+    },
+    {
+      "path": "templates/sports/README.md",
+      "bytes": 1321,
+      "sha256": "01030b4e2b64d82ec0ea213e7708cfb83a26224b6c809e4d76b7bd838335569d"
+    },
+    {
+      "path": "templates/sports/assets/README.md",
+      "bytes": 490,
+      "sha256": "fa800109eb5b175601b84d14eccd626f500a3125bac5ad63123393f124cea01c"
+    },
+    {
+      "path": "templates/sports/assets/fonts/README.md",
+      "bytes": 101,
+      "sha256": "b23ceb7000fd6f9828c9c35d0249bdb8a58251611f484529a32f5bb17d44f050"
+    },
+    {
+      "path": "templates/sports/assets/icon.svg",
+      "bytes": 171,
+      "sha256": "f560aa294d0d2fa791969988dc16534654193d26f583ce87611f06a2514bde15"
+    },
+    {
+      "path": "templates/sports/assets/icons/README.md",
+      "bytes": 113,
+      "sha256": "20d3f7b898965041e5d0cbc65d6739d17f4877ba3fca30ea03eff48ccc7554a3"
+    },
+    {
+      "path": "templates/sports/assets/images/README.md",
+      "bytes": 97,
+      "sha256": "3bd8e14c412c77ca9a177f22a780da493a7dced410b873cc62d3a75aa59f22b3"
+    },
+    {
+      "path": "templates/sports/assets/lottie/README.md",
+      "bytes": 123,
+      "sha256": "9a63eb86240a381931f18b640005ab7087206db6d8ae4ac67c020808ba3175c9"
+    },
+    {
+      "path": "templates/sports/config/README.md",
+      "bytes": 252,
+      "sha256": "5c72ec794f2537e8ba74bb51520aba97e5607a618b7883e77a412bfb7d9c4270"
+    },
+    {
+      "path": "templates/sports/config/app.json",
+      "bytes": 298,
+      "sha256": "af1da7d99753571dcee8ee4b7884afd07f34fed03eb46718cabf73bd093f686e"
+    },
+    {
+      "path": "templates/sports/design/colors.md",
+      "bytes": 619,
+      "sha256": "d410de764b58d9d118e1fb0d4b115bd9f8ff61fa85da5db9d684509d03003f8b"
+    },
+    {
+      "path": "templates/sports/design/tokens.json",
+      "bytes": 668,
+      "sha256": "16aa7f6e8b98c586c2df40feab0eff43e9fe9b8e377a6e0a548c795ba23edccc"
+    },
+    {
+      "path": "templates/sports/docs/README.md",
+      "bytes": 1989,
+      "sha256": "cc80a80746fd778b0d945c536feb68a0581047b65a472635b43428c128be09b8"
+    },
+    {
+      "path": "templates/sports/docs/architecture.md",
+      "bytes": 927,
+      "sha256": "b5c307b5c843895d35639ccd5b82a87bd8ad359df242cc67dee62ec4fa0b570c"
+    },
+    {
+      "path": "templates/sports/sahl.json",
+      "bytes": 698,
+      "sha256": "7c3000e8770f54c9e8fd6db30934f47be762519741f87dfad5534d8370befd73"
+    },
+    {
+      "path": "templates/sports/src/components/header.sahl",
+      "bytes": 344,
+      "sha256": "34e4500907d02400dff636950ea1e7fea0ac8b9fa26090307bdf3efbb0efcb79"
+    },
+    {
+      "path": "templates/sports/src/components/match_card.sahl",
+      "bytes": 963,
+      "sha256": "620ba9682e2b83b9ba41e3c5390a37e654f8c68569b8af5c5f74488be764deef"
+    },
+    {
+      "path": "templates/sports/src/main.sahl",
+      "bytes": 1079,
+      "sha256": "1d935253c7e3b450dfc3cc921e2e6cd01e9541af6412b0b19830ca8abbe9d608"
+    },
+    {
+      "path": "templates/sports/src/models/team.sahl",
+      "bytes": 1118,
+      "sha256": "09d1fdd21ad56c2f37a2243038f4a19ab1070b19909746324907ce50fb2e8cd6"
+    },
+    {
+      "path": "templates/sports/src/screens/details.sahl",
+      "bytes": 1421,
+      "sha256": "ad9650fd8fe88cf2e9bdb1eca1f93edd6c772bdfed7d63b6d84316fc0713ae84"
+    },
+    {
+      "path": "templates/sports/src/screens/home.sahl",
+      "bytes": 2913,
+      "sha256": "5be28d3e6e0f57d204fb55403af21267750b8c4c563b30150add6cbddb386c66"
+    },
+    {
+      "path": "templates/sports/src/screens/settings.sahl",
+      "bytes": 1756,
+      "sha256": "bbb9190d8c1d9c156fbeba70e35a38ddc8bae0135ed08df307adf3e5e1aed4c5"
+    },
+    {
+      "path": "templates/sports/src/services/sports.sahl",
+      "bytes": 1435,
+      "sha256": "bea0990fed3c90af8611f70fd23c01204497b860f4a8ce68c55402b52ab91f2b"
+    },
+    {
+      "path": "templates/sports/src/services/storage.sahl",
+      "bytes": 530,
+      "sha256": "3eeaa2acf1338dda5398cdba8bb26618be59ae81349ddf0fc8b98bdee769c461"
+    },
+    {
+      "path": "templates/sports/src/state.sahl",
+      "bytes": 171,
+      "sha256": "892259b0a2fe034e3a84563f097ac50d1d35b7fe435e1796c1a02aa80b3f1990"
+    },
+    {
+      "path": "templates/sports/src/themes/theme.sahl",
+      "bytes": 671,
+      "sha256": "4a596a23acc814a8ac0a201656dd57f5bd2851a86d44bda72cf6063421127cbd"
+    },
+    {
+      "path": "templates/sports/tests/README.md",
+      "bytes": 265,
+      "sha256": "2fdcb036c5c63b71570a159cd6b32e85e7a22aa8ab51fafe2a0972ad3c1899b9"
+    },
+    {
+      "path": "templates/sports/tests/smoke.sahl",
+      "bytes": 440,
+      "sha256": "e8a0d5bc8c1d37081a980b25ce8682568e8e66b2e85337fea32092586ceac492"
+    },
+    {
+      "path": "templates/sports/tests/test_main.sahl",
+      "bytes": 1632,
+      "sha256": "31202e7465c814dd7c762bf52357ff2f841d94c6c06da38dc722d794ac517eb0"
+    },
+    {
+      "path": "templates/todo/README.md",
+      "bytes": 1684,
+      "sha256": "458cd98822f1c1bc266eaf0da33e273095c9ed7261d568864dcf5a00873d9fdc"
+    },
+    {
+      "path": "tests/test_tools_examples_templates_wave.py",
+      "bytes": 10891,
+      "sha256": "cd1879b2eec23aadd61793f2a3580df18d3bed2e6140915a32cef63b26328202"
+    },
+    {
+      "path": "tests/test_wave24_templates_docs.py",
+      "bytes": 6780,
+      "sha256": "b4b82dc37379bdf1828dd55ec582078678bf9b42389d96bc380c2d011c5fe0ad"
+    },
+    {
+      "path": "tests/test_wave36_templates.py",
+      "bytes": 12381,
+      "sha256": "3bef31e69502b5ff42dd1106d08a574ef97e7ddfeda49537fcae8c1bbfb5bd5b"
+    },
+    {
+      "path": "tests/test_wave38_templates.py",
+      "bytes": 15724,
+      "sha256": "30f52a35b13d70baf424ce778941f1440ae34161ec092f06fef6133d98c74b19"
+    },
+    {
+      "path": "tests/test_wave39_templates.py",
+      "bytes": 12549,
+      "sha256": "2815c9d9c7f1212ea6581198ecd1236b5711123f7e60ce4572a33ba2df214ddf"
+    },
+    {
+      "path": "tests/test_wave40_templates.py",
+      "bytes": 16594,
+      "sha256": "3e18566563196a5be41edfda72f11eded0e064a74bc3d1d28b873c752c34a731"
+    },
+    {
+      "path": "tests/test_wave41_templates.py",
+      "bytes": 10690,
+      "sha256": "1092982024d364ec192001a826bfdf0e728936c6ce5bf4f31aac026ae90985cd"
+    },
+    {
+      "path": "tools/example_domain_stats.py",
+      "bytes": 2276,
+      "sha256": "73aa43ce57967d7f81b6290983cf0de512827c4e7a9abd53b4b8af81e36a9bfd"
+    },
+    {
+      "path": "tools/pending_upload_manifest.py",
+      "bytes": 2781,
+      "sha256": "0ad860382998c8e0bd4a2b8a283bd31293fc5863a2ca534b69b995803d630623"
+    },
+    {
+      "path": "tools/template_coverage.py",
+      "bytes": 3726,
+      "sha256": "7689cb72463cf286d68d842d3a05863c5be0126edc015bc05ff6089da436e639"
+    }
+  ],
+  "file_count": 168,
+  "total_bytes": 501257
+}

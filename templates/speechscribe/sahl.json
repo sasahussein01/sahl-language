@@ -1,0 +1,32 @@
+{
+  "name": "speechscribe",
+  "nameAr": "مفرغي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.speechscribe",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#3B5F6B",
+      "#E4EEF0"
+    ]
+  },
+  "description": "قالب تفريغ صوت: دقائق وكلمات ودقة وتحرير محفوظة محلياً."
+}

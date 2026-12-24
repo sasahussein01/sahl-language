@@ -1,0 +1,32 @@
+{
+  "name": "makerspace",
+  "nameAr": "ابتكاري",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.makerspace",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ا",
+    "gradient": [
+      "#4E4A3A",
+      "#ECEAE2"
+    ]
+  },
+  "description": "قالب مساحة ابتكار: طابعات ثلاثية وورش إلكترونيات ومشاريع وحساب خامات محفوظة محلياً."
+}

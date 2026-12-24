@@ -1,0 +1,32 @@
+{
+  "name": "zoocare",
+  "nameAr": "جنينتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.zoocare",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ج",
+    "gradient": [
+      "#48624A",
+      "#E9F0EA"
+    ]
+  },
+  "description": "قالب جنينة حيوانات: أقفاص وعلف وزيارات وحساب وجبات محفوظة محلياً."
+}

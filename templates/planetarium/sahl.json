@@ -1,0 +1,32 @@
+{
+  "name": "planetarium",
+  "nameAr": "قبتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.planetarium",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ق",
+    "gradient": [
+      "#3B4A6B",
+      "#E6EAF2"
+    ]
+  },
+  "description": "قالب قبة سماوية: عروض نجوم ومقاعد قبة وتلسكوبات وحساب زيارات محفوظة محلياً."
+}

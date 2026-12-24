@@ -1,0 +1,32 @@
+{
+  "name": "drivingschool",
+  "nameAr": "سواقتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.drivingschool",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "س",
+    "gradient": [
+      "#5A4A2F",
+      "#F0EAD9"
+    ]
+  },
+  "description": "قالب مدرسة سواقة: حصص ومهارات واختبارات ومواعيد تدريب محفوظة محلياً."
+}

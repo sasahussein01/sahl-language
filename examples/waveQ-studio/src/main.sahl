@@ -1,0 +1,42 @@
+# استوديو موجة Q — إثبات ثمانية قوالب خدمات منزلية (سهل بس)
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "services/storage.sahl"
+استورد "services/calc.sahl"
+استورد "services/app.sahl"
+استورد "models/item.sahl"
+استورد "components/header.sahl"
+استورد "components/item_card.sahl"
+استورد "components/empty_state.sahl"
+استورد "components/bottom_nav.sahl"
+استورد "screens/home.sahl"
+استورد "screens/home_services_a.sahl"
+استورد "screens/home_services_b.sahl"
+استورد "screens/home_services_c.sahl"
+استورد "screens/home_services_d.sahl"
+
+تطبيق "استوديو موجة Q" {
+    صلاحية "اهتزاز"
+    صفحة "الرئيسية" ايقونة "home" {
+        شاشة_الرئيسية_Q()
+    }
+    صفحة "سباكة ونجارة" ايقونة "apps" {
+        شاشة_home_services_a_Q()
+    }
+    صفحة "كهرباء ودهانات" ايقونة "apps" {
+        شاشة_home_services_b_Q()
+    }
+    صفحة "نقل وتكييف" ايقونة "apps" {
+        شاشة_home_services_c_Q()
+    }
+    صفحة "أجهزة وشمسية" ايقونة "apps" {
+        شاشة_home_services_d_Q()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "الرئيسية" ايقونة "home"
+        عنصر_تنقل "سباكة ونجارة" ايقونة "apps"
+        عنصر_تنقل "كهرباء ودهانات" ايقونة "apps"
+        عنصر_تنقل "نقل وتكييف" ايقونة "apps"
+        عنصر_تنقل "أجهزة وشمسية" ايقونة "apps"
+    }
+}

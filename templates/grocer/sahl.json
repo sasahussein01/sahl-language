@@ -1,0 +1,32 @@
+{
+  "name": "grocer",
+  "nameAr": "بقالتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.grocer",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ب",
+    "gradient": [
+      "#355E3B",
+      "#E7F0E7"
+    ]
+  },
+  "description": "قالب بقالة وتموين: أصناف وأرفف ونواقص وحساب زبائن محفوظة محلياً."
+}

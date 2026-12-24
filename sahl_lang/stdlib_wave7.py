@@ -589,6 +589,12 @@ def _xml_from_node(node, line, depth=0):
         raise SahlError("خصائص XML لازم تكون قاموس", line)
     from xml.sax.saxutils import escape as _xml_escape
     from xml.sax.saxutils import quoteattr as _xml_quote
+    # أسماء الخصائص بتتحقق زي الوسم (موجة D): قبل كده مفتاح
+    # فيه مسافة/علامة تنصيص كان بيحقن خصائص/وسوم في الناتج
+    for k in attrs:
+        if not isinstance(k, str) or not re.match(
+                r"^[A-Za-z_؀-ۿ][\w.\-؀-ۿ]*(:[\w.\-؀-ۿ]+)?$", k):
+            raise SahlError(f"اسم خاصية XML غلط: «{k}»", line)
     attr_text = "".join(
         f" {k}={_xml_quote(to_text(v))}" for k, v in attrs.items())
     children = node.get("الابناء", node.get("children", [])) or []

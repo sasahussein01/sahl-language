@@ -1,0 +1,31 @@
+# نقطة دخول قالب كتبي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/book_title.sahl"
+استورد "services/storage.sahl"
+استورد "services/bookshop.sahl"
+استورد "components/header.sahl"
+استورد "components/book_title_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "كتبي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "كتبي" ايقونة "auto_stories" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "كتبي" ايقونة "auto_stories"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

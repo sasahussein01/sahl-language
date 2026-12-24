@@ -1,0 +1,4 @@
+# دخان استوديو موجة T
+استورد "../src/services/calc.sahl"
+اطبع حساب_barber_استوديو_T()
+اطبع حساب_embroidery_استوديو_T()

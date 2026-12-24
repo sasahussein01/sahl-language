@@ -1,7 +1,7 @@
 """المحلل النحوي: رموز -> شجرة AST (tuples)."""
 from .errors import SahlError
 from .keywords import KEYWORDS
-from .lexer import ESCAPED_DOLLAR, tokenize
+from .lexer import ESCAPED_DOLLAR, decode_string_sentinels, tokenize
 
 def _shift_lines(node, line):
     """يظبط أرقام سطور تعبير تضمين على سطر النص نفسه."""
@@ -32,6 +32,14 @@ class Parser:
     def __init__(self, tokens):
         self.toks, self.pos = tokens, 0
         self.strict = bool(getattr(tokens, "strict", False))
+        self._comp_counter = 0  # موجة 42: أسماء داخلية فريدة للاستيعاب
+
+    @staticmethod
+    def _describe(tok):
+        # نهاية الملف مش «None» إنجليزي في رسالة عربية (موجة BD)
+        if tok.type == "EOF" or tok.value is None:
+            return "نهاية الملف"
+        return repr(tok.value)
 
     @staticmethod
     def _err(msg, tok):
@@ -49,7 +57,7 @@ class Parser:
     def expect(self, type_, what=""):
         t = self.peek()
         if t.type != type_:
-            raise self._err(f"كنت مستني {what or type_} بس لقيت {t.value!r}", t)
+            raise self._err(f"كنت مستني {what or type_} بس لقيت {self._describe(t)}", t)
         return self.advance()
 
     def match(self, *types):
@@ -64,6 +72,31 @@ class Parser:
         while self.peek().type != "EOF":
             stmts.append(self.statement())
         return stmts
+
+    def parse_recover(self, max_errors=20):
+        """تحليل باسترداد (موجة M): يجمع أخطاء نحوية متعددة بدل
+        الوقوف عند أول خطأ — للمحررات والمراجعة. يرجع
+        (جمل_سليمة، [أخطاء]). المزامنة: تخطي لبداية سطر جديد
+        بعد سطر الخطأ (أو } / نهاية الملف)، مع ضمان تقدم دائماً
+        فمفيش حلقة لا نهائية مهما كان الإدخال."""
+        stmts = StmtList()
+        stmts.strict = self.strict
+        errors = []
+        while self.peek().type != "EOF" and len(errors) < max_errors:
+            start_pos = self.pos
+            try:
+                stmts.append(self.statement())
+            except SahlError as exc:
+                errors.append(exc)
+                err_line = exc.line or self.peek().line
+                if self.pos == start_pos:
+                    self.advance()
+                while self.peek().type not in ("EOF", "}") and \
+                        self.peek().line <= err_line:
+                    self.advance()
+                if self.peek().type == "}":
+                    self.advance()
+        return stmts, errors
 
     def block(self):
         self.expect("{", "{")
@@ -249,7 +282,7 @@ class Parser:
         t = self.peek()
         if t.type == "IDENT" or t.type in _NAME_TOKEN_TYPES:
             return self.advance().value
-        raise self._err(f"كنت مستني {what} بس لقيت {t.value!r}", t)
+        raise self._err(f"كنت مستني {what} بس لقيت {self._describe(t)}", t)
 
     def parse_annotations(self):
         """@اسم أو @اسم(قيم) أو @اسم(مفتاح = قيمة) — قبل تعريف."""
@@ -508,7 +541,7 @@ class Parser:
                 bind = self.advance().value
                 return ("type", t.value, bind)
             return ("var", t.value)
-        raise self._err(f"نمط مش مفهوم عند {t.value!r}", t)
+        raise self._err(f"نمط مش مفهوم عند {self._describe(t)}", t)
 
     def parse_class_decl(self, t):
         """[مجرد] [مختوم] صنف/واجهة اسم<نوع يرث حد>(أبناء مسموحين) يرث/ينفذ { }"""
@@ -606,6 +639,84 @@ class Parser:
                 "التفكيك لازم ياخد قيمة: متغير [أ، ب] = قائمة", t)
         stmt = ("let_multi", kind, targets, self.expression(), t.line)
         return stmt + ({"const": True},) if is_const else stmt
+
+    def _looks_like_pattern_assign(self):
+        """هل الجملة بتبدأ بنمط تفكيك تعيين؟ مسح متوازن للأقواس
+        من الموضع الحالي؛ نمط لو بعد القوس المقابل = مباشرة."""
+        depth, i = 0, self.pos
+        while i < len(self.toks):
+            tok = self.toks[i].type
+            if tok in ("[", "{", "("):
+                depth += 1
+            elif tok in ("]", "}", ")"):
+                depth -= 1
+                if depth == 0:
+                    nxt = self.toks[min(i + 1, len(self.toks) - 1)]
+                    return nxt.type == "="
+                if depth < 0:
+                    return False
+            elif tok == "EOF":
+                return False
+            i += 1
+        return False
+
+    def _parse_assign_pattern(self):
+        """نمط هدف تفكيك (موجة M):
+        ("ptarget", "list"|"dict", [(هدف|None, مفتاح|None, باقي؟)], سطر)
+        الهدف تعبير var/index/safe_index أو ptarget متداخل أو
+        None لـ«_» (تخطي). الباقي ...اسم آخر عنصر ومتغير بس."""
+        t = self.peek()
+        kind = "list" if t.type == "[" else "dict"
+        closer = "]" if kind == "list" else "}"
+        self.advance()
+        items, seen_rest = [], False
+        if self.peek().type != closer:
+            while True:
+                if seen_rest:
+                    raise self._err(
+                        "«...باقي» في التفكيك لازم يكون آخر عنصر", t)
+                is_rest = bool(self.match("..."))
+                if is_rest:
+                    seen_rest = True
+                key = None
+                if kind == "dict" and not is_rest and \
+                        self.peek().type in ("IDENT", "STRING") and \
+                        self.peek(1).type in (":", ",", closer):
+                    key_tok = self.advance()
+                    key = decode_string_sentinels(key_tok.value) \
+                        if key_tok.type == "STRING" else key_tok.value
+                    if self.match(":"):
+                        target = self._parse_assign_target(t)
+                    else:
+                        target = None if key == "_" else \
+                            ("var", key, key_tok.line)
+                else:
+                    target = self._parse_assign_target(t)
+                if is_rest and (target is None or target[0] != "var"):
+                    raise self._err(
+                        "«...باقي» لازم يكون متغير: [أ، ...باقي] = ق",
+                        t)
+                items.append((target, key, is_rest))
+                if not self.match(","):
+                    break
+                if self.peek().type == closer:
+                    break
+        self.expect(closer, closer)
+        if not items:
+            raise self._err("تفكيك فاضي — اكتب هدف واحد على الأقل", t)
+        return ("ptarget", kind, items, t.line)
+
+    def _parse_assign_target(self, ctx_tok):
+        if self.peek().type in ("[", "{"):
+            return self._parse_assign_pattern()
+        target = self.expression()
+        if target[0] == "var" and target[1] == "_":
+            return None
+        if target[0] not in ("var", "index", "safe_index"):
+            raise self._err(
+                "هدف التفكيك لازم يكون متغير أو عنصر أو نمط "
+                "متداخل أو _ للتخطي", ctx_tok)
+        return target
 
     def statement(self):
         if self.peek().type == "@":
@@ -818,7 +929,8 @@ class Parser:
             if mod.type not in ("IDENT", "STRING"):
                 raise self._err("استورد بياخد اسم مكتبة، مثال: استورد رياضيات", t)
             self.advance()
-            return ("import", mod.value, t.line)
+            return ("import", decode_string_sentinels(mod.value)
+                    if mod.type == "STRING" else mod.value, t.line)
         if t.type == "RETURN":
             self.advance()
             if self.peek().type in ("}", "EOF"):
@@ -986,6 +1098,14 @@ class Parser:
                     if self.match(","):
                         gap = self.expression()
                 return (kind, arg, gap, self.block(), t.line)
+        # تفكيك عند التعيين (موجة M): [أ، ق[0]، _، ...باقي] = قيمة
+        # و {مفتاح: س، مفتاح2} = قاموس، ومتداخل [أ، [ب، ج]] = ...
+        # بيتميز عن تعبير قائمة/قاموس بمسح للأمام: القوس المقابل
+        # وبعده = مباشرة.
+        if t.type in ("[", "{") and self._looks_like_pattern_assign():
+            pattern = self._parse_assign_pattern()
+            op = self.expect("=", "=")
+            return ("assign_pattern", pattern, self.expression(), op.line)
         # assignment / index assignment / expression statement
         expr = self.expression()
         if self.peek().type == ",":
@@ -1018,6 +1138,19 @@ class Parser:
                     f"{len(values)} قيمة — لازم يتساووا أو قيمة واحدة "
                     f"تتفكك", op)
             return ("assign_multi", targets, values, op.line)
+        if self.peek().type == "??=":
+            # تعيين عند الفراغ (موجة 42): س ??= قيمة = س = س ?: قيمة،
+            # والقيمة مابتتقييمش لو س مش فاضي (دلالات إلفيس نفسها).
+            # متغير بس: عنصر ق[مفتاح] كان هيتقييم مرتين، فبنرفضه
+            # صراحة بدل ما نعمل أثر جانبي صامت.
+            op = self.advance()
+            if expr[0] != "var":
+                raise self._err(
+                    "«??=» بتشتغل على متغير بس: س ??= قيمة — لعنصر "
+                    "قاموس اكتب ق[\"مفتاح\"] = ق[\"مفتاح\"] ?: قيمة", op)
+            value = self.expression()
+            return ("assign", expr, "=",
+                    ("elvis", expr, value, op.line), op.line)
         if self.peek().type in ("=", "+=", "-=", "*=", "/=", "**=",
                                 "%=", "//=", "&=", "|=", "^=",
                                 "<<=", ">>="):
@@ -1029,6 +1162,19 @@ class Parser:
                     "أو ابن قائمة جديدة", op)
             if expr[0] not in ("var", "index", "safe_index"):
                 raise self._err("التعيين لازم يكون لمتغير أو عنصر قائمة", op)
+            if op.type == "=" and self.peek().type == "=":
+                # تعيين متسلسل (موجة M): أ = ب = ق[0] = 5 — القيمة
+                # بتتقيم مرة واحدة وتتعين لكل الأهداف بالترتيب.
+                targets = [expr]
+                while self.peek().type == "=":
+                    if value[0] not in ("var", "index", "safe_index"):
+                        raise self._err(
+                            "هدف التعيين المتسلسل لازم يكون متغير "
+                            "أو عنصر: أ = ب = 5", op)
+                    targets.append(value)
+                    self.advance()
+                    value = self.expression()
+                return ("assign_chain", targets, value, op.line)
             return ("assign", expr, op.type, value, op.line)
         return ("expr", expr, t.line)
 
@@ -1078,14 +1224,44 @@ class Parser:
         return left
 
     def elvis_expr(self):
-        """أ ?: ب — لو أ فاضي خد ب (ب مابتتقييمش لو أ مش فاضي)."""
-        left = self.or_expr()
+        """أ ?: ب — لو أ فاضي خد ب (ب مابتتقييمش لو أ مش فاضي).
+
+        موجة 42: «أ ?? ب» و«أ ؟؟ ب» نفس المعنى بالظبط (المحلل اللفظي
+        بيحولهم لنفس الرمز)، والأنبوب |> بيربط أقوى من إلفيس:
+        «ق |> طول ?: 0» معناها «(ق |> طول) ?: 0».
+        """
+        left = self.pipe_expr()
         t = self.peek()
         if t.type == "?:" or (t.type == "?" and self.peek(1).type == ":"):
             self.advance()
             if t.type == "?":
                 self.advance()
             return ("elvis", left, self.elvis_expr(), t.line)
+        return left
+
+    def pipe_expr(self):
+        """أنبوب (موجة 42): قيمة |> دالة = دالة(قيمة)، وقيمة |>
+        دالة(أ، ب) = دالة(قيمة، أ، ب) — القيمة بتبقى أول وسيط.
+        بيتسلسل شمال ليمين: ق |> صفي(...) |> رتب. اليمين لازم يكون
+        دالة أو نداء دالة أو لامبدا سهمية، مش قيمة حرفية. التفكيك
+        لعقد نداء عادية، فالمفسر والمولد بيشوفوا نفس الكود.
+        الأنبوب أضعف من المقارنة: «(ق |> طول) > 2» بالأقواس.
+        """
+        left = self.or_expr()
+        while self.peek().type == "|>":
+            op = self.advance()
+            rhs = self.postfix()
+            if rhs[0] in ("num", "str", "bool", "null", "list", "dict",
+                          "set"):
+                raise self._err(
+                    "الأنبوب |> بيمرر القيمة لدالة: قيمة |> دالة أو "
+                    "قيمة |> دالة(وسائط) أو قيمة |> س => س * 2", op)
+            if rhs[0] in ("call", "safe_call"):
+                kind, callee, args, line = rhs[0], rhs[1], rhs[2], rhs[3]
+                rest = rhs[4:]
+                left = (kind, callee, [left] + list(args), line) + rest
+            else:
+                left = ("call", rhs, [left], op.line)
         return left
 
     def or_expr(self):
@@ -1435,7 +1611,18 @@ class Parser:
         while i < n:
             c = text[i]
             if c == ESCAPED_DOLLAR:
-                buf.append("$"); i += 1; continue
+                # ترميز البادئة من المحلل اللفظي (موجة D):
+                # علامة+"$" = دولار حرفي من \$، علامة مضاعفة =
+                # الحرف الحرفي U+E000 نفسه، علامة وحيدة (توافق
+                # خلفي لعقد مبنية برمجياً) = دولار حرفي
+                nxt = text[i + 1] if i + 1 < n else ""
+                if nxt == "$":
+                    buf.append("$"); i += 2
+                elif nxt == ESCAPED_DOLLAR:
+                    buf.append(ESCAPED_DOLLAR); i += 2
+                else:
+                    buf.append("$"); i += 1
+                continue
             if c == "$" and i + 1 < n and text[i + 1] == "$":
                 buf.append("$"); i += 2; continue
             if c == "$" and i + 1 < n and text[i + 1] == "{":
@@ -1486,6 +1673,72 @@ class Parser:
             return ("str", "".join(parts), line)
         return ("interp", parts, line)
 
+    def _lambda_node(self, params_tuple, body, line):
+        """عقدة لامبدا من ناتج parse_params (نفس إضافات دالة(...))."""
+        (params, param_types, param_defaults, variadic,
+         kwargs_param, keyword_only) = params_tuple
+        extras = {}
+        if param_types:
+            extras["param_types"] = param_types
+        if param_defaults:
+            extras["param_defaults"] = param_defaults
+        if variadic:
+            extras["variadic"] = variadic
+        if kwargs_param:
+            extras["kwargs_param"] = kwargs_param
+        if keyword_only:
+            extras["keyword_only"] = list(keyword_only)
+        base = ("lambda", params, body, line)
+        return base + (extras,) if extras else base
+
+    def _arrow_body(self, line):
+        """جسم اللامبدا السهمية: { جمل } أو تعبير واحد بيرجع قيمته.
+        القاموس كقيمة مرجعة محتاج أقواس: س => ({مفتاح: قيمة}) لأن
+        { لوحدها بتتقرا كتلة جمل."""
+        if self.peek().type == "{":
+            return self.block()
+        return [("return", self.expression(), line)]
+
+    def _comprehension(self, kind, elem, key, line):
+        """استيعاب (موجة 42): [تعبير كرر س في ق لو شرط] وقاموس
+        {مفتاح: قيمة كرر ...} وطقم {تعبير كرر ...}، وبنود كرر/لو
+        متعددة متداخلة. بيتفكك لنداء لامبدا فورية بتبني النتيجة
+        بحلقات عادية، فالمفسر والمولد والفحص الدلالي بيشوفوا عقد
+        موجودة أصلاً ونفس الدلالات في APK. متغير الحلقة محلي جوه
+        الاستيعاب ومش بيغير متغير بنفس الاسم بره."""
+        clauses = []
+        while self.peek().type == "FOR":
+            self.advance()
+            var = self.expect("IDENT", "اسم متغير الاستيعاب بعد كرر")
+            self.expect("IN", "في بعد متغير الاستيعاب")
+            iterable = self.expression()
+            cond = self.expression() if self.match("IF") else None
+            clauses.append((var.value, iterable, cond, var.line))
+        if not clauses:
+            raise self._err("الاستيعاب لازم يبقى فيه كرر س في قائمة",
+                            self.peek())
+        self._comp_counter += 1
+        res = f"__استيعاب_{line}_{self._comp_counter}"
+        res_var = ("var", res, line)
+        if kind == "dict":
+            inner = ("assign", ("index", res_var, key, line), "=",
+                     elem, line)
+            init = ("dict", [], line)
+        else:
+            inner = ("expr", ("call", ("var", "ضيف", line),
+                              [res_var, elem], line), line)
+            init = (("list", [], line) if kind == "list" else
+                    ("call", ("var", "طقم", line), [], line))
+        stmt = inner
+        for var_name, iterable, cond, var_line in reversed(clauses):
+            body = [stmt]
+            if cond is not None:
+                body = [("if", cond, body, None, var_line)]
+            stmt = ("for_in", var_name, iterable, body, var_line)
+        lam = ("lambda", [], [("let", res, init, line, None), stmt,
+                              ("return", res_var, line)], line)
+        return ("call", lam, [], line)
+
     def primary(self):
         t = self.advance()
         if t.type == "NUMBER":
@@ -1505,6 +1758,11 @@ class Parser:
         if t.type == "NULL":
             return ("null", t.line)
         if t.type == "IDENT":
+            if self.peek().type == "=>":
+                # لامبدا سهمية بمعامل واحد (موجة 42): س => س * 2
+                self.advance()
+                return ("lambda", [t.value], self._arrow_body(t.line),
+                        t.line)
             return ("var", t.value, t.line)
         if t.type == "SEARCH":  # بحث("تلميح") كقيمة: متغير حقل = بحث("دور...")
             return ("var", "بحث", t.line)
@@ -1546,6 +1804,21 @@ class Parser:
             base = ("lambda", params, self.block(), t.line)
             return base + (extras,) if extras else base
         if t.type == "(":
+            # لامبدا سهمية بمعاملات (موجة 42): (أ، ب = 1) => أ + ب —
+            # محاولة تخمينية: لو مفيش => بعد القوس نرجع ونقراها
+            # تعبيراً مجمعاً زي ما كانت بالظبط.
+            saved = self.pos
+            try:
+                self.pos -= 1
+                params_tuple = self.parse_params()
+                if self.peek().type != "=>":
+                    raise self._err("مش لامبدا سهمية", self.peek())
+                self.advance()
+                return self._lambda_node(params_tuple,
+                                         self._arrow_body(t.line),
+                                         t.line)
+            except SahlError:
+                self.pos = saved
             expr = self.expression()
             self.expect(")", ")")
             return expr
@@ -1558,6 +1831,12 @@ class Parser:
                         items.append(("spread", self.expression(), line))
                     else:
                         items.append(self.expression())
+                        if len(items) == 1 and \
+                                self.peek().type == "FOR":
+                            node = self._comprehension(
+                                "list", items[0], None, t.line)
+                            self.expect("]", "] بعد الاستيعاب")
+                            return node
                     if not self.match(","):
                         break
                     if self.peek().type == "]":
@@ -1590,7 +1869,14 @@ class Parser:
                             pairs.extend((sp, None) for sp in pending)
                             pending = []
                             self.advance()
-                            pairs.append((first, self.expression()))
+                            value = self.expression()
+                            if len(pairs) == 0 and \
+                                    self.peek().type == "FOR":
+                                node = self._comprehension(
+                                    "dict", value, first, t.line)
+                                self.expect("}", "} بعد الاستيعاب")
+                                return node
+                            pairs.append((first, value))
                         else:
                             if mode == "dict":
                                 raise self._err(
@@ -1599,6 +1885,12 @@ class Parser:
                             mode = "set"
                             items.extend(pending)
                             pending = []
+                            if len(items) == 0 and \
+                                    self.peek().type == "FOR":
+                                node = self._comprehension(
+                                    "set", first, None, t.line)
+                                self.expect("}", "} بعد الاستيعاب")
+                                return node
                             items.append(first)
                     if not self.match(","):
                         break
@@ -1615,4 +1907,4 @@ class Parser:
             raise self._err(
                 "الانتشار (...قائمة) بيشتغل جوه قائمة [...ق] أو قاموس "
                 "{...ق} أو نداء دالة ف(...ق) بس", t)
-        raise self._err(f"تعبير مش مفهوم عند {t.value!r}", t)
+        raise self._err(f"تعبير مش مفهوم عند {self._describe(t)}", t)

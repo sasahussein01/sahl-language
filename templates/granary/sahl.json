@@ -1,0 +1,32 @@
+{
+  "name": "granary",
+  "nameAr": "صومعتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.granary",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ص",
+    "gradient": [
+      "#827717",
+      "#F4F4E0"
+    ]
+  },
+  "description": "قالب صومعة غلة: أجولة قمح وخانات تخزين محفوظة محلياً."
+}

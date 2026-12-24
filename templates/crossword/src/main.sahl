@@ -1,0 +1,31 @@
+# نقطة دخول قالب تقاطعي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/crossword_grid.sahl"
+استورد "services/storage.sahl"
+استورد "services/crossword.sahl"
+استورد "components/header.sahl"
+استورد "components/crossword_grid_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "تقاطعي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "تقاطعي" ايقونة "spellcheck" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "تقاطعي" ايقونة "spellcheck"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

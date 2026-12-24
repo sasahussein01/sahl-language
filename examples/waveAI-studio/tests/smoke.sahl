@@ -1,0 +1,4 @@
+# دخان استوديو موجة AI
+استورد "../src/services/calc.sahl"
+اطبع حساب_promptlab_استوديو_AI()
+اطبع حساب_summarizer_استوديو_AI()

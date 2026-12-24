@@ -1,0 +1,32 @@
+{
+  "name": "photostudio",
+  "nameAr": "لقطتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.photostudio",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ل",
+    "gradient": [
+      "#5B5E4A",
+      "#ECEEE2"
+    ]
+  },
+  "description": "قالب استوديو تصوير: جلسات وإضاءة واختيار صور وحساب محفوظة محلياً."
+}

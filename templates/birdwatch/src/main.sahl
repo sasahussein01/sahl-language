@@ -1,0 +1,31 @@
+# نقطة دخول قالب طيوري — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/bird_sighting.sahl"
+استورد "services/storage.sahl"
+استورد "services/birdwatch.sahl"
+استورد "components/header.sahl"
+استورد "components/bird_sighting_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "طيوري" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "طيوري" ايقونة "binoculars" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "طيوري" ايقونة "binoculars"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

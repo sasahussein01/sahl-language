@@ -1,0 +1,32 @@
+{
+  "name": "hydroponics",
+  "nameAr": "محلولي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.hydroponics",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#1F5F5B",
+      "#E0EFEC"
+    ]
+  },
+  "description": "قالب زراعة مائية: قنوات خس ومحلول مغذي ومضخات وحساب نمو محفوظة محلياً."
+}

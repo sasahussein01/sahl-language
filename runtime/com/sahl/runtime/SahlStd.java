@@ -1725,11 +1725,20 @@ public final class SahlStd {
                 ? node.get("الخصائص") : node.get("attrs");
         StringBuilder sb = new StringBuilder("<").append(tag);
         if (attrsObj instanceof Map) {
-            for (Map.Entry<?, ?> e : ((Map<?, ?>) attrsObj).entrySet())
-                sb.append(' ').append(SahlRT.text(e.getKey())).append("=\"")
+            for (Map.Entry<?, ?> e : ((Map<?, ?>) attrsObj).entrySet()) {
+                String attrName = SahlRT.text(e.getKey());
+                // أسماء الخصائص بتتحقق زي الوسم (موجة D): مفتاح
+                // فيه مسافة/تنصيص كان بيحقن خصائص في الناتج
+                if (!attrName.matches(
+                        "^[A-Za-z_\\u0600-\\u06FF][\\w.\\-\\u0600-\\u06FF]*"
+                        + "(:[\\w.\\-\\u0600-\\u06FF]+)?$"))
+                    throw new RuntimeException(
+                            "اسم خاصية XML غلط: «" + attrName + "»");
+                sb.append(' ').append(attrName).append("=\"")
                         .append(xmlEscape(SahlRT.text(e.getValue()))
                                 .replace("\"", "&quot;"))
                         .append('"');
+            }
         } else if (attrsObj != null) {
             throw new RuntimeException("خصائص XML لازم تكون قاموس");
         }

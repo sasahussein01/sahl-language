@@ -1,0 +1,14 @@
+{
+  "appName": "صغاري",
+  "package": "com.mostafa.kids",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#9A6B2F",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "entry": "src/main.sahl"
+}

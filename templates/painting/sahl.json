@@ -1,0 +1,32 @@
+{
+  "name": "painting",
+  "nameAr": "دهانتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.painting",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "د",
+    "gradient": [
+      "#66713F",
+      "#E9EDDC"
+    ]
+  },
+  "description": "قالب دهانات: غرف ولترات وألوان وطبقات محفوظة محلياً."
+}

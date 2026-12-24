@@ -1,0 +1,15 @@
+{
+  "appName": "ملاحتي",
+  "package": "com.mostafa.saltworks",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#6E4E1F",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

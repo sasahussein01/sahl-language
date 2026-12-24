@@ -1,0 +1,32 @@
+{
+  "name": "finetuneplan",
+  "nameAr": "ضبطي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.finetuneplan",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ض",
+    "gradient": [
+      "#6B5A44",
+      "#F2EBE0"
+    ]
+  },
+  "description": "قالب تخطيط ضبط دقيق: أمثلة ودفعات وجولات وتكلفة محفوظة محلياً."
+}

@@ -1,0 +1,31 @@
+# نقطة دخول قالب محطتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/train_trip.sahl"
+استورد "services/storage.sahl"
+استورد "services/railwaystation.sahl"
+استورد "components/header.sahl"
+استورد "components/train_trip_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "محطتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "محطتي" ايقونة "directions_railway" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "محطتي" ايقونة "directions_railway"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

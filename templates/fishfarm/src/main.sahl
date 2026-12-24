@@ -1,0 +1,31 @@
+# نقطة دخول قالب سمكي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/fish_pond.sahl"
+استورد "services/storage.sahl"
+استورد "services/fishfarm.sahl"
+استورد "components/header.sahl"
+استورد "components/fish_pond_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "سمكي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "سمكي" ايقونة "water" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "سمكي" ايقونة "water"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

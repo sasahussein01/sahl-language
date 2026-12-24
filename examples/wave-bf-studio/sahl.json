@@ -1,0 +1,26 @@
+{
+ "name": "استوديو الموجة BF",
+ "package": "com.mostafa.sahlwavebf",
+ "entry": "src/main.sahl",
+ "version": "1.0.0",
+ "permissions": [
+  "اهتزاز"
+ ],
+ "theme": "calm-light",
+ "integrations": [],
+ "assets": "assets",
+ "icon": "assets/icons/app-icon.png",
+ "default_locale": "ar",
+ "locales": {
+  "ar": {
+   "تحية": "أهلاً {اسم}"
+  },
+  "en": {
+   "تحية": "Hello {اسم}"
+  }
+ },
+ "adaptive": {
+  "tablet": true,
+  "resizeable": true
+ }
+}

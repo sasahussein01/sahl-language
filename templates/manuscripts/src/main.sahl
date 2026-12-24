@@ -1,0 +1,31 @@
+# نقطة دخول قالب مخطوطاتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/manuscript.sahl"
+استورد "services/storage.sahl"
+استورد "services/manuscripts.sahl"
+استورد "components/header.sahl"
+استورد "components/manuscript_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "مخطوطاتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "مخطوطاتي" ايقونة "menu_book" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "مخطوطاتي" ايقونة "menu_book"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

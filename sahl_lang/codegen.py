@@ -30,6 +30,27 @@ from .wave37_design import WAVE37_ARITY, WAVE37_CONTAINER
 from .wave38_android import WAVE38_ARITY, WAVE38_CONTAINER
 from .wave39_android import WAVE39_ARITY, WAVE39_CONTAINER
 from .wave40_android import WAVE40_ARITY, WAVE40_CONTAINER
+from .wave41_android import WAVE41_ARITY, WAVE41_CONTAINER
+from .wave42_android import WAVE42_ARITY, WAVE42_CONTAINER
+from .wave43_android import WAVE43_ARITY, WAVE43_CONTAINER
+from .wave_s import WAVE_S_ARITY, WAVE_S_CONTAINER
+from .wave_e import WAVE_E_ARITY, WAVE_E_CONTAINER
+from .wave_g import WAVE_G_ARITY, WAVE_G_CONTAINER
+from .wave_j import WAVE_J_ARITY, WAVE_J_CONTAINER
+from .wave_p import WAVE_P_ARITY, WAVE_P_CONTAINER
+from .wave_v import WAVE_V_ARITY, WAVE_V_CONTAINER
+from .wave_y import WAVE_Y_ARITY, WAVE_Y_CONTAINER
+from .wave_ab_android import WAVE_AB_ARITY, WAVE_AB_CONTAINER
+from .wave_ae_android import WAVE_AE_ARITY, WAVE_AE_CONTAINER
+from .wave_ah_android import WAVE_AH_ARITY, WAVE_AH_CONTAINER
+from .wave_ak_android import WAVE_AK_ARITY, WAVE_AK_CONTAINER
+from .wave_an_android import WAVE_AN_ARITY, WAVE_AN_CONTAINER
+from .wave_aq_android import WAVE_AQ_ARITY, WAVE_AQ_CONTAINER
+from .wave_at_android import WAVE_AT_ARITY, WAVE_AT_CONTAINER
+from .wave_aw_android import WAVE_AW_ARITY, WAVE_AW_CONTAINER
+from .wave_az_android import WAVE_AZ_ARITY, WAVE_AZ_CONTAINER
+from .wave_bc_android import WAVE_BC_ARITY, WAVE_BC_CONTAINER
+from .wave_bf_android import WAVE_BF_ARITY, WAVE_BF_CONTAINER
 
 
 BUILTINS = {
@@ -909,6 +930,27 @@ ANDROID_ARITY.update(WAVE37_ARITY)
 ANDROID_ARITY.update(WAVE38_ARITY)
 ANDROID_ARITY.update(WAVE39_ARITY)
 ANDROID_ARITY.update(WAVE40_ARITY)
+ANDROID_ARITY.update(WAVE41_ARITY)
+ANDROID_ARITY.update(WAVE42_ARITY)
+ANDROID_ARITY.update(WAVE43_ARITY)
+ANDROID_ARITY.update(WAVE_S_ARITY)
+ANDROID_ARITY.update(WAVE_E_ARITY)
+ANDROID_ARITY.update(WAVE_G_ARITY)
+ANDROID_ARITY.update(WAVE_J_ARITY)
+ANDROID_ARITY.update(WAVE_P_ARITY)
+ANDROID_ARITY.update(WAVE_V_ARITY)
+ANDROID_ARITY.update(WAVE_Y_ARITY)
+ANDROID_ARITY.update(WAVE_AB_ARITY)
+ANDROID_ARITY.update(WAVE_AE_ARITY)
+ANDROID_ARITY.update(WAVE_AH_ARITY)
+ANDROID_ARITY.update(WAVE_AK_ARITY)
+ANDROID_ARITY.update(WAVE_AN_ARITY)
+ANDROID_ARITY.update(WAVE_AQ_ARITY)
+ANDROID_ARITY.update(WAVE_AT_ARITY)
+ANDROID_ARITY.update(WAVE_AW_ARITY)
+ANDROID_ARITY.update(WAVE_AZ_ARITY)
+ANDROID_ARITY.update(WAVE_BC_ARITY)
+ANDROID_ARITY.update(WAVE_BF_ARITY)
 
 
 # دوال محرك الألعاب 2D (wave6) بعدد قيم مضبوط — SahlGame
@@ -1010,17 +1052,97 @@ PERMISSION_MAP = {
 }
 
 
-def java_ident(name, taken):
-    """Arabic identifier -> stable Java identifier (v_<hash>) keeping a comment map."""
-    if re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", name):
-        return name
-    if name not in taken:
-        taken[name] = "v_" + hashlib.md5(name.encode("utf-8")).hexdigest()[:6]
-    return taken[name]
+# أسماء ماينفعش تطلع زي ما هي في Java المولدة (موجة D):
+# كلمات Java المحجوزة وحرفياتها و_، وكلمات سياقية، وأسماء
+# أنواع java.lang/runtime اللي الكود المولد بيستخدمها من غير
+# تأهيل (حقل اسمه String بيظلل النوع)، وطرق Activity/Object
+# اللي دالة مستخدم بنفس الاسم والتوقيع هتصادم معاها، ومعاملات
+# هيكل MainActivity (متغير savedInstanceState كان بيكتب في
+# معامل onCreate نفسه). أي اسم من دول بيتهشش زي العربي.
+_JAVA_RESERVED = frozenset("""
+abstract assert boolean break byte case catch char class const
+continue default do double else enum extends final finally float
+for goto if implements import instanceof int interface long native
+new package private protected public return short static strictfp
+super switch synchronized this throw throws transient try void
+volatile while true false null var yield record sealed permits _
+String Object Integer Long Double Boolean Float Character Byte Short
+Number Math System Class Enum Iterable Comparable CharSequence
+RuntimeException Exception Throwable Thread StringBuilder StringBuffer
+MainActivity Bundle Intent View Context Activity
+onCreate onPause onResume onDestroy onNewIntent onBackPressed
+onActivityResult onRequestPermissionsResult onSaveInstanceState
+onRestoreInstanceState onStart onStop onRestart onConfigurationChanged
+toString equals hashCode clone finalize getClass notify notifyAll wait
+savedInstanceState
+""".split())
+
+_PERMISSION_RE = re.compile(
+    r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$")
+
+
+def validate_permission(perm, line=None):
+    """اسم صلاحية أندرويد صالح شكلياً ولا خطأ عربي (موجة D).
+
+    قبل كده أي نص من «صلاحية "..."» أو sahl.json كان بيعدي
+    لمانيفست XML من غير تحقق ولا هروب، فنص فيه علامة تنصيص
+    يقدر يحقن عناصر مانيفست إضافية (صلاحيات/مكونات مصدرة)."""
+    if not isinstance(perm, str) or not _PERMISSION_RE.match(perm):
+        raise SahlError(
+            f"اسم صلاحية غلط: «{perm}» — اكتب اسم معروف زي «انترنت» "
+            f"أو اسم أندرويد كامل زي android.permission.INTERNET", line)
+    return perm
+
+
+def java_ident(name, taken, used=None, reserved=()):
+    """اسم سهل -> اسم Java مستقر وفريد داخل نفس التوليدة.
+
+    العربي بيتهشش v_<md5[:6]> زي قبل كده، بس (موجة D):
+    - التصادم بيتحل بتمديد الهاش (6 أرقام hex = 24 بت بس،
+      واسمين عربيين بيتصادموا فعلاً في حدود آلاف الأسماء،
+      ومتغير ASCII اسمه v_89b21e كان بيصادم عربي مهشش لنفسه
+      فيطلع حقلين بنفس الاسم وقيم بتتكتب فوق بعض).
+    - ASCII المحجوز في Java أو المصادم لاسم مولد بيتهشش.
+    - كل اسم (ASCII كمان) بيتسجل في taken/used عشان اللي
+      ييجي بعده يشوفه. used مجموعة الأسماء المأخوذة فعلاً
+      (Codegen بيمررها عشان مايبقاش البحث O(n^2))."""
+    if name in taken:
+        return taken[name]
+    if used is None:
+        used = set(taken.values())
+    blocked = used | set(reserved)
+    if re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", name) and \
+            name not in _JAVA_RESERVED and \
+            not name.startswith("__sahl") and name not in blocked:
+        candidate = name
+    else:
+        digest = hashlib.md5(name.encode("utf-8")).hexdigest()
+        candidate = None
+        for width in (6, 10, 16, 32):
+            cand = "v_" + digest[:width]
+            if cand not in blocked:
+                candidate = cand
+                break
+        if candidate is None:
+            suffix = 2
+            while f"v_{digest}_{suffix}" in blocked:
+                suffix += 1
+            candidate = f"v_{digest}_{suffix}"
+    taken[name] = candidate
+    used.add(candidate)
+    return candidate
 
 
 def java_string(s):
-    return json.dumps(s, ensure_ascii=False)
+    text = json.dumps(s, ensure_ascii=False)
+    # بدائل وحيدة (surrogates) من عقد مبنية برمجياً/إعدادات:
+    # json بيطلعها خام فكتابة ملف Java بـUTF-8 بتقع. هروب
+    # \uXXXX صالح في Java وبيحافظ على نفس وحدات UTF-16.
+    if any(0xD800 <= ord(ch) <= 0xDFFF for ch in text):
+        text = "".join(
+            f"\\u{ord(ch):04x}" if 0xD800 <= ord(ch) <= 0xDFFF else ch
+            for ch in text)
+    return text
 
 
 class Codegen:
@@ -1028,7 +1150,10 @@ class Codegen:
         self.package = package
         self.theme = theme  # من sahl.json؛ سمة في الكود تتغلب عليه
         self.idents = {}
+        self._ident_used = set()  # أسماء Java المأخوذة (لمنع التصادم)
+        self._generated_names = set()  # أسماء fresh() المولدة
         self.fields = []          # top-level variables -> Activity fields
+        self._declared_anywhere = None  # أسماء معلنة في أي حتة (موجة BD)
         self.methods = []         # generated Java methods
         self.permissions = []
         self.app_name = "تطبيق سهل"
@@ -1075,7 +1200,8 @@ class Codegen:
 
     def _member_ident(self, name):
         """اسم حقل/طريقة/صنف في Java — دايماً الاسم القياسي."""
-        return java_ident(name, self.idents)
+        return java_ident(name, self.idents, self._ident_used,
+                          self._generated_names)
 
     def ident(self, name):
         """اسم متغير في Java مع احترام التظليل في الكتل الداخلية.
@@ -1196,9 +1322,145 @@ class Codegen:
     def is_local(self, name):
         return any(name in s for s in self.locals_stack)
 
+    # ---------- أسماء معروفة (موجة BD) ----------
+    # قبل كده قراءة/تعيين متغير مش معرف أصلاً كانت بتولد Java
+    # بيرجع لاسم v_<hash> مش معلن، فالبناء يقع عند javac برسالة
+    # إنجليزية غامضة بدل خطأ عربي. دلوقتي الاسم اللي مش معلن في
+    # أي حتة في البرنامج (ولا مدمج/حقل صنف حالي) خطأ ترجمة عربي.
+    # الحد الصريح: ده مش فحص نطاق كامل — اسم معلن في نطاق تاني
+    # (معامل دالة تانية مثلاً) ممكن يعدي هنا ويقع عند javac؛
+    # فحص النطاق الدقيق مكانه semantic/review (M010 تحذير).
+    def _collect_declared_anywhere(self, ast):
+        names = set()
+        stack = [ast]
+        while stack:
+            node = stack.pop()
+            if isinstance(node, list):
+                stack.extend(node)
+            elif isinstance(node, dict):
+                stack.extend(node.values())
+            elif isinstance(node, tuple) and node:
+                kind = node[0]
+                if kind in ("let", "fun", "class", "type_alias") \
+                        and len(node) > 1 and isinstance(node[1], str):
+                    names.add(node[1])
+                if kind == "fun" and len(node) > 2 \
+                        and isinstance(node[2], (list, tuple)):
+                    names.update(p for p in node[2]
+                                 if isinstance(p, str))
+                if kind == "lambda" and len(node) > 1 \
+                        and isinstance(node[1], (list, tuple)):
+                    names.update(p for p in node[1]
+                                 if isinstance(p, str))
+                if kind in ("for_in", "for_range") and len(node) > 1 \
+                        and isinstance(node[1], str):
+                    names.add(node[1])
+                if kind == "try" and len(node) > 2 \
+                        and isinstance(node[2], str):
+                    names.add(node[2])
+                if kind == "let_multi" and len(node) > 2:
+                    for target in node[2] or []:
+                        if target and isinstance(target[0], str):
+                            names.add(target[0])
+                if kind == "var" and len(node) == 2 \
+                        and isinstance(node[1], str):
+                    names.add(node[1])  # ربط نمط طابق/تفكيك
+                stack.extend(node[1:])
+        return names
+
+    def _is_known_name(self, name):
+        if self._declared_anywhere is None:
+            return True  # توليد جزئي من غير generate كامل
+        if name in ("نفسه", "this", "الأب", "فوق", "super", "_",
+                    "باي", "أويلر"):
+            return True
+        if self.is_local(name) or name in self.fields \
+                or name in self.fn_vars or name in self.functions \
+                or name in self.classes \
+                or name in self._declared_anywhere:
+            return True
+        if any(name in frame for frame in self.ident_scopes):
+            return True
+        if self._cell_holder(name) is not None \
+                or self._is_promoted(name):
+            return True
+        if self.current_class is not None:
+            try:
+                if any(f[0] == name
+                       for f in self._all_fields(self.current_class)):
+                    return True
+            except Exception:
+                pass
+            for key in ("static_fields", "static_consts",
+                        "const_fields"):
+                vals = self.current_class.get(key) or ()
+                if name in vals or any(
+                        isinstance(v, (list, tuple)) and v
+                        and v[0] == name for v in vals):
+                    return True
+        return False
+
+    def _check_known_name(self, name, line, assign=False):
+        if self._is_known_name(name):
+            return
+        known = (self._declared_anywhere or set()) | set(self.functions) \
+            | set(self.classes) | set(BUILTINS)
+        suggestion = suggest_name(name, known)
+        hint = f" — قصدك «{suggestion}»؟" if suggestion else ""
+        if assign:
+            raise SahlError(
+                f"المتغير «{name}» مش معرف{hint}، عرفه بـ "
+                f"«متغير {name} = ...» الأول", line)
+        raise SahlError(f"المتغير «{name}» مش معرف{hint}", line)
+
+    def _builtin_value_java(self, name, container, line):
+        """دالة مدمجة كقيمة (متغير د = طول): لفها SahlFn لو عدد
+        قيمها مضبوط ومعروف، وإلا خطأ عربي صريح بدل Java مكسور.
+        يرجع None لو الاسم مش مدمج أصلاً."""
+        core = {"طول": (1, "SahlRT.len"), "len": (1, "SahlRT.len"),
+                "نص": (1, "SahlRT.text"), "str": (1, "SahlRT.text"),
+                "رقم": (1, "SahlRT.num"), "num": (1, "SahlRT.num"),
+                "نوع": (1, "__sahlTypeOf"), "type": (1, "__sahlTypeOf"),
+                "جذر": (1, "SahlRT.sqrt"), "مطلق": (1, "SahlRT.abs"),
+                "ارضية": (1, "SahlRT.floor"), "سقف": (1, "SahlRT.ceil"),
+                "تقريب": (1, "SahlRT.round"),
+                "قوة": (2, "SahlRT.pow")}
+        if name in core:
+            count, java_fn = core[name]
+            params = [f"قيمة{i + 1}" for i in range(count)]
+            return self._callable_value_java(
+                f"{java_fn}({{args}})", params, {}, {}, container,
+                owner=name)
+        tables = [STD_ARITY, UI_ARITY, ANDROID_ARITY, GAME_ARITY]
+        tables += [v for k, v in globals().items()
+                   if k.endswith("_ARITY") and isinstance(v, dict)]
+        for table in tables:
+            entry = table.get(name)
+            if entry and len(entry) == 3 and entry[0] == entry[1] \
+                    and isinstance(entry[2], str):
+                params = [f"قيمة{i + 1}" for i in range(entry[0])]
+                return self._callable_value_java(
+                    f"{entry[2]}({{args}})", params, {}, {}, container,
+                    owner=name)
+        if name in BUILTINS or any(name in t for t in tables) \
+                or name in COLLECTION_BUILTINS:
+            raise SahlError(
+                f"الدالة المدمجة «{name}» ماينفعش تتاخد كقيمة في "
+                f"الـAPK (عدد قيمها متغير أو محتاجة حاوية واجهة) — "
+                f"ناديها مباشرة أو لفها: متغير د = دالة(س) "
+                f"{{ رجع {name}(س) }}", line)
+        return None
+
     def fresh(self, prefix):
-        self.counter += 1
-        return f"{prefix}{self.counter}"
+        # اسم مولد مايصادمش اسم مستخدم اتسجل قبله (متغير card1
+        # مع حاوية card مولدة) ولا اسم مولد تاني (موجة D)
+        while True:
+            self.counter += 1
+            candidate = f"{prefix}{self.counter}"
+            if candidate not in self._ident_used and \
+                    candidate not in self._generated_names:
+                self._generated_names.add(candidate)
+                return candidate
 
     # ---------- ثابت: فرض أثناء التوليد (حتى من غير فحص دلالي قبله) ----------
     def _const_lookup(self, name):
@@ -1221,6 +1483,59 @@ class Codegen:
                    if frame.declared[name]
                    else " — الثابت ماينفعش يعيد تعريف اسم موجود"), line)
         frame.declared[name] = is_const
+
+    def _assign_pattern_lines(self, pattern, source, container,
+                              indent, line):
+        """أسطر Java لتفكيك تعيين (موجة M): نفس دلالات المفسر —
+        القيمة في مؤقت، فك بنفس SahlRT.destructureList/requireMap
+        بتاعة let_multi، وكل الأهداف تتعين بعد جمع القيم (تبديل
+        آمن). النمط المتداخل بياخد مؤقته الخاص."""
+        pad = "    " * indent
+        _tag, pattern_kind, items, _line = pattern
+        temp = self.fresh("__patternValue")
+        lines = [f"{pad}Object {temp} = {source};"]
+        if pattern_kind == "list":
+            rest_index = next(
+                (i for i, t in enumerate(items) if t[2]), -1)
+            items_var = self.fresh("__patternItems")
+            lines.append(
+                f"{pad}java.util.List<Object> {items_var} = "
+                f"SahlRT.destructureList({temp}, {len(items)}, "
+                f"{rest_index});")
+            sources = [f"{items_var}.get({i})"
+                       for i in range(len(items))]
+        else:
+            lines.append(f"{pad}SahlRT.requireMap({temp});")
+            used = [t[1] for t in items if not t[2]]
+            sources = []
+            for _target, key, is_rest in items:
+                if is_rest:
+                    keys = ", ".join(java_string(k) for k in used)
+                    sources.append(
+                        f"SahlRT.dictRest({temp}"
+                        f"{', ' + keys if keys else ''})")
+                else:
+                    # SahlRT.get بيرمي على مفتاح مفقود زي المفسر
+                    sources.append(
+                        f"SahlRT.get({temp}, {java_string(key)})")
+        # جمع كل القيم في مؤقتات قبل أي تعيين (تبديل آمن حتى
+        # لو هدف بيقرا من نفس القائمة/القاموس المفكك)
+        temps = []
+        for source_expr in sources:
+            holder = self.fresh("__patternItem")
+            lines.append(f"{pad}Object {holder} = {source_expr};")
+            temps.append(holder)
+        for (target, _key, _rest), holder in zip(items, temps):
+            if target is None:
+                continue
+            if target[0] == "ptarget":
+                lines += self._assign_pattern_lines(
+                    target, holder, container, indent, line)
+            else:
+                lines += self.stmt(
+                    ("assign", target, "=", ("__raw", holder), line),
+                    container, indent)
+        return lines
 
     def _check_const_assign(self, target, line):
         if target[0] == "var":
@@ -1974,6 +2289,14 @@ class Codegen:
                         keyword_only=(stmt_extras(_init).get(
                             "keyword_only", ())
                             if _init is not None else ()))
+                # دالة مدمجة كقيمة (موجة BD): متغير د = طول
+                builtin_value = self._builtin_value_java(
+                    node[1], container,
+                    node[2] if len(node) > 2 else None)
+                if builtin_value is not None:
+                    return builtin_value
+            self._check_known_name(
+                node[1], node[2] if len(node) > 2 else None)
             return self.ident(node[1])
         if kind == "yield":
             _, value, _line, delegate = node
@@ -2640,6 +2963,153 @@ class Codegen:
                     java_fn = WAVE40_CONTAINER[name]
                     return (f"{java_fn}({container}"
                             f"{', ' + arg_str if arg_str else ''})")
+                # موجة 41 أندرويد وتصميم: رسوم ومنتقيات وزجاج ووسائط (حاوية)
+                if name in WAVE41_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE41_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة 42 أندرويد وتصميم: رسوم وحقول وزجاج وويب (حاوية)
+                if name in WAVE42_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE42_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة 43 أندرويد وتصميم: رسوم ومنتقيات وزجاج (حاوية)
+                if name in WAVE43_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE43_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة S أندرويد وتصميم: رسوم ومنتقيات وزجاج (حاوية)
+                if name in WAVE_S_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_S_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة E ألعاب/وسائط/ذكاء/ويب (حاوية)
+                if name in WAVE_E_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_E_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة G صحة/مال/دراسة/سفر (حاوية)
+                if name in WAVE_G_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_G_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة J بيت/تسوق/مجتمع/عمل (حاوية)
+                if name in WAVE_J_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_J_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة P تدفق/قراءة/تنظيم (حاوية)
+                if name in WAVE_P_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_P_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة V أندرويد وتصميم: رسوم ومنتقيات وحقول وزجاج (حاوية)
+                if name in WAVE_V_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_V_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة Y أندرويد وتصميم: رسوم ومنتقيات وزجاج ولوحات (حاوية)
+                if name in WAVE_Y_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_Y_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة AB أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_AB_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_AB_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة AE أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_AE_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_AE_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة AH أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_AH_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_AH_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة AK أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_AK_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_AK_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة AN أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_AN_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_AN_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة AQ أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_AQ_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_AQ_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة AT أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_AT_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_AT_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة AW أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_AW_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_AW_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة AZ أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_AZ_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_AZ_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة BC أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_BC_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_BC_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة BF أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_BF_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_BF_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
                 # موجة 13 تصميم: أزرار/بطاقات متدرجة وزجاجية (حاوية)
                 if name in ("زر_متدرج", "gradient_button"):
                     return f"SahlDesign.gradientButton({container}, {arg_str})"
@@ -2919,19 +3389,62 @@ class Codegen:
                              | set(WAVE37_CONTAINER) | set(WAVE38_ARITY)
                              | set(WAVE38_CONTAINER) | set(WAVE39_ARITY)
                              | set(WAVE39_CONTAINER) | set(WAVE40_ARITY)
-                             | set(WAVE40_CONTAINER) | self.fn_vars)
+                             | set(WAVE40_CONTAINER) | set(WAVE41_ARITY)
+                             | set(WAVE41_CONTAINER) | set(WAVE42_ARITY)
+                             | set(WAVE42_CONTAINER) | set(WAVE43_ARITY)
+                             | set(WAVE43_CONTAINER) | set(WAVE_S_ARITY)
+                             | set(WAVE_S_CONTAINER) | set(WAVE_E_ARITY)
+                             | set(WAVE_E_CONTAINER) | set(WAVE_G_ARITY)
+                             | set(WAVE_G_CONTAINER) | set(WAVE_J_CONTAINER) | set(WAVE_P_ARITY)
+                             | set(WAVE_P_CONTAINER) | set(WAVE_V_ARITY)
+                             | set(WAVE_V_CONTAINER) | set(WAVE_Y_ARITY)
+                             | set(WAVE_Y_CONTAINER) | set(WAVE_AB_ARITY)
+                             | set(WAVE_AB_CONTAINER)
+                             | set(WAVE_AE_ARITY)
+                             | set(WAVE_AE_CONTAINER)
+                             | set(WAVE_AH_ARITY)
+                             | set(WAVE_AH_CONTAINER)
+                             | set(WAVE_AK_ARITY)
+                             | set(WAVE_AK_CONTAINER)
+                             | set(WAVE_AN_ARITY)
+                             | set(WAVE_AN_CONTAINER)
+                             | set(WAVE_AQ_ARITY)
+                             | set(WAVE_AQ_CONTAINER)
+                             | set(WAVE_AT_ARITY)
+                             | set(WAVE_AT_CONTAINER)
+                             | set(WAVE_AW_ARITY)
+                             | set(WAVE_AW_CONTAINER)
+                             | set(WAVE_AZ_ARITY)
+                             | set(WAVE_AZ_CONTAINER)
+                             | set(WAVE_BC_ARITY)
+                             | set(WAVE_BC_CONTAINER)
+                             | set(WAVE_BF_ARITY)
+                             | set(WAVE_BF_CONTAINER)
+                             | self.fn_vars)
                     try:
                         from .stdlib_registry import make_modules
                         for module in make_modules().values():
                             known.update(module)
                     except Exception:
                         pass
-                    if name not in known:
+                    if name not in known \
+                            and not self._is_known_name(name):
+                        # موجة BD: قبل كده الخطأ كان بيترمي بس لو فيه
+                        # اقتراح قريب، واسم بعيد كان بيعدي لـJava
+                        # مكسور يقع عند javac بالإنجليزي
                         suggestion = suggest_name(name, known)
-                        if suggestion:
-                            raise SahlError(
-                                f"الدالة «{name}» مش معرفة — "
-                                f"قصدك «{suggestion}»؟", line)
+                        hint = (f" — قصدك «{suggestion}»؟"
+                                if suggestion else "")
+                        raise SahlError(
+                            f"الدالة «{name}» مش معرفة{hint}", line)
+                    if name not in self.fields \
+                            and not self._is_known_name(name):
+                        # اسم معروف في مكتبة قياسية بس مش مربوط هنا
+                        # (محتاج استورد) — Java مكسور قبل كده
+                        raise SahlError(
+                            f"الدالة «{name}» مش معرفة هنا — لو من "
+                            f"مكتبة قياسية استوردها الأول "
+                            f"(استورد رياضيات/نصوص/قوائم...)", line)
                 # متغير محلي/حقل شايل قيمة قابلة للنداء (معامل،
                 # عملية مجموعة، دالة كقيمة): نداؤه بـcallFn، مش
                 # كأنه طريقة Java (كان بيطلع v_x(...) غير صالح)
@@ -3817,6 +4330,21 @@ class Codegen:
                     ("assign", target, "=", ("__raw", temp), stmt[3]),
                     container, indent)
             return lines
+        if kind == "assign_chain":
+            # موجة M: القيمة في مؤقت مرة واحدة ثم لكل هدف
+            _, targets, value, _line = stmt
+            temp = self.fresh("__chainValue")
+            lines = [f"{pad}Object {temp} = "
+                     f"{self.expr(value, container)};"]
+            for target in targets:
+                lines += self.stmt(
+                    ("assign", target, "=", ("__raw", temp), stmt[3]),
+                    container, indent)
+            return lines
+        if kind == "assign_pattern":
+            return self._assign_pattern_lines(
+                stmt[1], self.expr(stmt[2], container), container,
+                indent, stmt[3])
         if kind == "print":
             args = ", ".join(self.expr(a, container) for a in stmt[1])
             return [f"{pad}SahlRT.print({args});"]
@@ -3871,6 +4399,7 @@ class Codegen:
                     val = (f"SahlStd.validateValue({val}, "
                            f"{java_string(target[1])}, "
                            f"{self._annotations_java(self.var_annotations[target[1]], container)})")
+                self._check_known_name(target[1], stmt[4], assign=True)
                 return [f"{pad}{self.ident(target[1])} = {val};"]
             tobj, tkey = target[1], target[2]
             if target[0] == "safe_index":
@@ -4262,7 +4791,9 @@ class Codegen:
         if kind == "permission":
             node = stmt[1]
             if node[0] == "str":
-                perm = PERMISSION_MAP.get(node[1], node[1])
+                perm = validate_permission(
+                    PERMISSION_MAP.get(node[1], node[1]),
+                    stmt[2] if len(stmt) > 2 else None)
                 if perm not in self.permissions:
                     self.permissions.append(perm)
                 # موقع دقيق بيعلن التقريبي معاه: أندرويد 12+ بيعرض
@@ -7939,6 +8470,7 @@ __SUBTYPE_CASES__
                 self.app_name = stmt[1][1]
                 break
         self._register_classes(ast)
+        self._declared_anywhere = self._collect_declared_anywhere(ast)
         # أسماء Java القياسية لدوال المستوى الأعلى/التطبيق أولاً،
         # عشان دالة داخلية بنفس الاسم تاخد اسم فريد مش العكس
         for _stmt in ast:
@@ -8195,6 +8727,27 @@ import com.sahl.runtime.SahlWave37;
 import com.sahl.runtime.SahlWave38;
 import com.sahl.runtime.SahlWave39;
 import com.sahl.runtime.SahlWave40;
+import com.sahl.runtime.SahlWave41;
+import com.sahl.runtime.SahlWave42;
+import com.sahl.runtime.SahlWave43;
+import com.sahl.runtime.SahlWaveS;
+import com.sahl.runtime.SahlWaveE;
+import com.sahl.runtime.SahlWaveG;
+import com.sahl.runtime.SahlWaveJ;
+import com.sahl.runtime.SahlWaveP;
+import com.sahl.runtime.SahlWaveV;
+import com.sahl.runtime.SahlWaveY;
+import com.sahl.runtime.SahlWaveAB;
+import com.sahl.runtime.SahlWaveAE;
+import com.sahl.runtime.SahlWaveAH;
+import com.sahl.runtime.SahlWaveAK;
+import com.sahl.runtime.SahlWaveAN;
+import com.sahl.runtime.SahlWaveAQ;
+import com.sahl.runtime.SahlWaveAT;
+import com.sahl.runtime.SahlWaveAW;
+import com.sahl.runtime.SahlWaveAZ;
+import com.sahl.runtime.SahlWaveBC;
+import com.sahl.runtime.SahlWaveBF;
 
 /** Generated by Sahl compiler (سهل) — do not edit by hand. */
 public class MainActivity extends Activity {{
@@ -8288,12 +8841,19 @@ def transpile(source, package="com.mostafa.sahlapp", base_dir=None, filename=Non
               project_mode=False, theme=None, _program=None, strict=None):
     """سهل -> (Java, اسم التطبيق, صلاحيات). يدعم استورد ملفات نسبية لـ base_dir."""
     from .project import load_source_program  # تجنب دورة استيراد
-    program = _program or load_source_program(
-        source, base_dir=base_dir, name=filename or "<source>",
-        project_mode=project_mode)
-    semantic_check(program.stmts, project_mode=project_mode,
-                   imported_stmts=program.imported_stmts,
-                   strict=program.strict if strict is None else strict)
-    gen = Codegen(package, theme=theme)
-    java = gen.generate(stmts=program.stmts)
+    try:
+        program = _program or load_source_program(
+            source, base_dir=base_dir, name=filename or "<source>",
+            project_mode=project_mode)
+        semantic_check(program.stmts, project_mode=project_mode,
+                       imported_stmts=program.imported_stmts,
+                       strict=program.strict if strict is None else strict)
+        gen = Codegen(package, theme=theme)
+        java = gen.generate(stmts=program.stmts)
+    except RecursionError:
+        # موجة BD: تداخل أقواس/قوائم عميق كان بيوقع المترجم
+        # بـRecursionError إنجليزي (المفسر كان بيحوله لعربي أصلاً)
+        raise SahlError(
+            "التداخل عميق قوي (أقواس أو قوائم متداخلة كتير) — "
+            "قلل العمق أو قسم التعبير على متغيرات وسيطة")
     return java, gen.app_name, gen.permissions

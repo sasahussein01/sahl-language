@@ -1,0 +1,15 @@
+{
+  "appName": "ترسانتي",
+  "package": "com.mostafa.shipyard",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#4B5E24",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

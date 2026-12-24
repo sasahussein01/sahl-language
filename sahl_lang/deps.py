@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 
 from . import __version__
 from .errors import SahlError
+from .xml_safe import parse_xml_file
 
 LOCKFILE = "sahl.lock.json"
 LOCKFILE_VERSION = 1
@@ -58,6 +59,42 @@ REPOSITORY_ALIASES = {
     "mavenCentral()": MAVEN_CENTRAL, "mavenCentral": MAVEN_CENTRAL,
     "maven-central": MAVEN_CENTRAL,
 }
+
+
+class _HttpsOnlyRedirect(urllib.request.HTTPRedirectHandler):
+    """موجة BD: إعادة توجيه https -> http كانت بتعدي بصمت في
+    urllib، فمستودع/سجل مخترق يقدر ينزل الحزمة مكشوفة. أي
+    تحويل لغير https مرفوض."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not str(newurl).lower().startswith("https://"):
+            raise SahlError(
+                f"إعادة توجيه لغير HTTPS مرفوضة: {newurl}")
+        return super().redirect_request(
+            req, fp, code, msg, headers, newurl)
+
+
+def https_opener():
+    return urllib.request.build_opener(_HttpsOnlyRedirect())
+
+
+def valid_repository_url(repo):
+    """رابط مستودع Maven آمن (موجة BD): https بمضيف حقيقي، من
+    غير بيانات دخول في الرابط ولا query/fragment ولا مسافات/
+    علامات تنصيص/تحكم — قبل كده أي نص بيبدأ بـhttps:// كان
+    بيعدي ويتلزق في روابط التنزيل وGradle زي ما هو."""
+    if not isinstance(repo, str) or not repo.startswith("https://"):
+        return False
+    if any(ord(c) <= 32 or c in "\"'\\<>" for c in repo):
+        return False
+    import urllib.parse
+    try:
+        parts = urllib.parse.urlsplit(repo)
+        _port = parts.port  # بيرمي لو المنفذ مش رقم
+    except ValueError:
+        return False
+    return bool(parts.hostname) and not parts.username \
+        and not parts.password and not parts.query \
+        and not parts.fragment
 # scopes اللي تدخل APK فعلاً (مفيش build types منفصلة لسه: debug/release
 # الاتنين بيدخلوا، وtestImplementation بره الـAPK خالص)
 COMPILE_SCOPES = ("implementation", "api", "compileOnly",
@@ -264,6 +301,29 @@ PRESETS = {
 _COORD_RE = re.compile(r"^([A-Za-z0-9_.\-]+):([A-Za-z0-9_.\-]+):([^\s:]+)$")
 _GROUP_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
 _VERSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-+]*$")
+_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_\-]+$")
+
+
+def valid_coordinate(group, artifact, version, classifier=None):
+    """إحداثيات Maven آمنة كمسار كاش ورابط (موجة D).
+
+    قبل كده «..:..:1.0» كانت بتعدي، وإحداثيات متعدية جاية من
+    POM طرف تالت (group/artifact/version/classifier فيها ../)
+    كانت بتكتب التنزيل بره مجلد الكاش. كل جزء لازم يكون مقطع
+    مسار واحد سليم: group مقاطع مفصولة بنقط، والباقي من غير
+    فواصل مسارات ولا مقاطع «.»/«..»."""
+    if not group or not artifact or not version:
+        return False
+    if not all(_SEGMENT_RE.match(seg) for seg in str(group).split(".")):
+        return False
+    for part in (artifact, version, classifier):
+        if part is None:
+            continue
+        part = str(part)
+        if not part or part in (".", "..") or \
+                not re.match(r"^[A-Za-z0-9_][A-Za-z0-9_.\-+]*$", part):
+            return False
+    return True
 _DYNAMIC_HINTS = ("latest", "+", "[", "]", "(", ")", "*")
 _REV_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 _COPYLEFT = ("GPL", "AGPL", "LGPL", "MPL", "EPL", "EUPL")
@@ -536,6 +596,11 @@ def _parse_maven(text, report, raw, scope="implementation", license_=None,
             "مثال com.google.android.material:material:1.12.0")
         return None
     group, artifact, version = m.groups()
+    if not valid_coordinate(group, artifact, version):
+        report.errors.append(
+            f"إحداثيات Maven مش آمنة «{text}» — كل جزء لازم يكون "
+            "اسم سليم من غير مقاطع مسار (.. أو /)")
+        return None
     dep = Dependency(name=name or artifact, kind="maven", group=group,
                      artifact=artifact, version=version, scope=scope,
                      license=license_, sha256=sha256, raw=raw)
@@ -575,6 +640,15 @@ def _parse_one(item, report, project_dir):
             f"scope غلط «{scope}» — المتاح: {', '.join(SCOPES)}")
         scope = "implementation"
     license_ = item.get("license")
+    if license_ is not None and not isinstance(license_, str):
+        # موجة BD: ترخيص برقم كان بيوقع AttributeError عند مقارنة
+        # الكتالوج بدل خطأ عربي في التقرير
+        report.errors.append("«license» لازم يكون نص (مثال: Apache-2.0).")
+        license_ = None
+    if item.get("name") is not None \
+            and not isinstance(item.get("name"), str):
+        report.errors.append("«name» في التبعية لازم يكون نص.")
+        return None
     sha256 = item.get("sha256")
     if sha256 is not None and not re.match(r"^[0-9a-fA-F]{64}$", str(sha256)):
         report.errors.append("sha256 المعلن لازم يكون 64 حرف hex.")
@@ -702,8 +776,11 @@ def parse_dependencies(config, project_dir=None):
         if repo.startswith("http://"):
             report.errors.append(
                 f"مستودع بـ http مش آمن: {repo} — https بس.")
-        elif not repo.startswith("https://"):
-            report.errors.append(f"رابط مستودع غريب: {repo}")
+        elif not valid_repository_url(repo):
+            report.errors.append(
+                f"رابط مستودع غريب أو مش آمن: {repo} — لازم "
+                f"https://مضيف/مسار من غير بيانات دخول أو "
+                f"query/fragment")
         else:
             report.repositories.append(repo)
 
@@ -1046,6 +1123,12 @@ def _resolved_by_coordinate(resolved):
 
 
 def maven_url(repository, group, artifact, version, ext, classifier=None):
+    if not re.match(r"^[A-Za-z0-9]+$", str(ext)):
+        raise SahlError(f"امتداد ملف Maven غلط: «{ext}»")
+    if not valid_coordinate(group, artifact, version, classifier):
+        raise SahlError(
+            f"إحداثيات Maven مش آمنة: {group}:{artifact}:{version}"
+            + (f":{classifier}" if classifier else ""))
     name = f"{artifact}-{version}"
     if classifier:
         name += f"-{classifier}"
@@ -1067,11 +1150,21 @@ def _cache_folder(cache, group, artifact, version):
 
 
 def _cache_file(cache, group, artifact, version, ext, classifier=None):
+    if not valid_coordinate(group, artifact, version, classifier):
+        raise SahlError(
+            f"إحداثيات Maven مش آمنة: {group}:{artifact}:{version}"
+            + (f":{classifier}" if classifier else ""))
     name = f"{artifact}-{version}"
     if classifier:
         name += f"-{classifier}"
-    return os.path.join(_cache_folder(cache, group, artifact, version),
+    path = os.path.join(_cache_folder(cache, group, artifact, version),
                         f"{name}.{ext}")
+    # دفاع أخير: المسار النهائي جوه الكاش مهما حصل
+    cache_abs = os.path.abspath(cache)
+    if not os.path.abspath(path).startswith(cache_abs + os.sep):
+        raise SahlError(
+            f"مسار كاش بيهرب بره مجلده: {group}:{artifact}:{version}")
+    return path
 
 
 def _find_cached(cache, group, artifact, version, classifier=None):
@@ -1113,7 +1206,7 @@ def _download(url, dest, fetcher=None):
             req = urllib.request.Request(
                 url, headers={"User-Agent": f"Sahl/{__version__} (deps)"})
             try:
-                with urllib.request.urlopen(req, timeout=60) as resp, \
+                with https_opener().open(req, timeout=60) as resp, \
                         open(tmp, "wb") as f:
                     total = 0
                     for chunk in iter(lambda: resp.read(65536), b""):
@@ -1203,8 +1296,8 @@ class _PomResolver:
             return model
         model["repo"] = repo
         try:
-            root = ET.parse(path).getroot()
-        except ET.ParseError as e:
+            root = parse_xml_file(path)
+        except (ET.ParseError, ValueError, OSError) as e:
             self.warnings.append(
                 f"POM تالف {group}:{artifact}:{version}: {e}")
             return model
@@ -1385,6 +1478,14 @@ def resolve_dependencies(project_dir, report=None, fetch=False,
     warned_conflicts = set()
     while queue:
         item = queue.pop(0)
+        if not valid_coordinate(item["group"], item["artifact"],
+                                item["version"], item["classifier"]):
+            # إحداثيات متعدية من POM طرف تالت مش آمنة كمسار/رابط
+            result.missing.append(
+                f"إحداثيات تبعية مش آمنة «{item['group']}:"
+                f"{item['artifact']}:{item['version']}» جت من "
+                f"{item['via']} — اترفضت ومش هتتنزل")
+            continue
         key = (item["group"], item["artifact"], item["classifier"])
         if key in chosen:
             prev = chosen[key]
@@ -1582,14 +1683,22 @@ def resolve_dependencies(project_dir, report=None, fetch=False,
 
 def gradle_lines(report):
     """سطور Gradle جاهزة لربط البناء لاحقاً (مش بتتنفذ هنا)."""
+    def esc(text):
+        # موجة BD: مسار/رابط فيه علامة تنصيص أو سطر جديد كان
+        # بيحقن كود Gradle إضافي في السطور المولدة
+        return str(text).replace("\\", "\\\\").replace('"', '\\"') \
+            .replace("\n", "\\n").replace("\r", "\\r").replace("$", "\\$")
     lines = []
     for dep in report.dependencies:
         if dep.kind == "maven":
-            lines.append(f'{dep.scope}("{dep.coordinate}")')
+            lines.append(f'{dep.scope}("{esc(dep.coordinate)}")')
         elif dep.kind == "local":
-            lines.append(f'{dep.scope}(files("{dep.path}"))')
+            lines.append(f'{dep.scope}(files("{esc(dep.path)}"))')
         else:
-            lines.append(f"// git: {dep.url} @ {dep.rev or dep.ref or 'HEAD'}"
+            comment = " ".join(
+                str(dep.url).splitlines()) + " @ " + " ".join(
+                str(dep.rev or dep.ref or "HEAD").splitlines())
+            lines.append(f"// git: {comment}"
                          " (يحتاج جلب يدوي/CI قبل البناء)")
     return lines
 

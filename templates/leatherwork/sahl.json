@@ -1,0 +1,32 @@
+{
+  "name": "leatherwork",
+  "nameAr": "جلدي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.leatherwork",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ج",
+    "gradient": [
+      "#7A4A2E",
+      "#EFE0D2"
+    ]
+  },
+  "description": "قالب شغل جلد: قطع وغرز وصبغة ومساحات محفوظة محلياً."
+}

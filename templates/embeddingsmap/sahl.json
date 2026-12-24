@@ -1,0 +1,32 @@
+{
+  "name": "embeddingsmap",
+  "nameAr": "تضميني",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.embeddingsmap",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ت",
+    "gradient": [
+      "#71563A",
+      "#F3EADD"
+    ]
+  },
+  "description": "قالب خريطة تضمينات: نصوص ومتجهات وعناقيد وتشابه محفوظة محلياً."
+}

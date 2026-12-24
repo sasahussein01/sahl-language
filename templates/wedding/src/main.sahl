@@ -1,0 +1,31 @@
+# نقطة دخول قالب فرحي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/wedding_plan.sahl"
+استورد "services/storage.sahl"
+استورد "services/wedding.sahl"
+استورد "components/header.sahl"
+استورد "components/wedding_plan_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "فرحي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "فرحي" ايقونة "star" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "فرحي" ايقونة "star"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

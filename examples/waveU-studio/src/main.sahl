@@ -1,0 +1,47 @@
+# استوديو موجة U — إثبات اثني عشر مجال مكتبة جديد (سهل بس)
+استورد "themes/theme.sahl"
+استورد "services/storage.sahl"
+استورد "services/calc.sahl"
+استورد "models/item.sahl"
+استورد "components/header.sahl"
+استورد "screens/home.sahl"
+استورد "screens/elev_pack.sahl"
+استورد "screens/pool_fish.sahl"
+استورد "screens/paint_garden.sahl"
+استورد "screens/pest_dairy.sahl"
+استورد "screens/soap_conc.sahl"
+استورد "screens/asphalt_cctv.sahl"
+
+تطبيق "استوديو موجة U" {
+    صلاحية "اهتزاز"
+    صفحة "الرئيسية" ايقونة "home" {
+        شاشة_الرئيسية_موجة_يو()
+    }
+    صفحة "مصاعد وتغليف" ايقونة "apps" {
+        شاشة_elev_pack_موجة_يو()
+    }
+    صفحة "أحواض وأسماك" ايقونة "info" {
+        شاشة_pool_fish_موجة_يو()
+    }
+    صفحة "دهانات وحدائق" ايقونة "bolt" {
+        شاشة_paint_garden_موجة_يو()
+    }
+    صفحة "آفات وألبان" ايقونة "check_circle" {
+        شاشة_pest_dairy_موجة_يو()
+    }
+    صفحة "صابون وخرسانة" ايقونة "home" {
+        شاشة_soap_conc_موجة_يو()
+    }
+    صفحة "أسفلت وكاميرات" ايقونة "apps" {
+        شاشة_asphalt_cctv_موجة_يو()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "الرئيسية" ايقونة "home"
+        عنصر_تنقل "مصاعد وتغليف" ايقونة "apps"
+        عنصر_تنقل "أحواض وأسماك" ايقونة "info"
+        عنصر_تنقل "دهانات وحدائق" ايقونة "bolt"
+        عنصر_تنقل "آفات وألبان" ايقونة "check_circle"
+        عنصر_تنقل "صابون وخرسانة" ايقونة "home"
+        عنصر_تنقل "أسفلت وكاميرات" ايقونة "apps"
+    }
+}

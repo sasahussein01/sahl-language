@@ -140,14 +140,40 @@ _CHILD_BLOCKS = {
 }
 
 
+# موجة D (مراجعة/أداء): فحوص الدلالة والمولد بيمشوا على نفس AST
+# عشرات المرات (كل فحص موجة بيعيد المشي)، فنتائج المشي النقية
+# بتتكاش بهوية العقدة (id + مرجع للتحقق بـis عشان إعادة استخدام
+# id بعد تحرير مايرجعش نتيجة عقدة تانية). AST بعد التحليل ثابت
+# بالاتفاق في كل المترجم — اللي بيعدل عقدة لازم يبني عقدة جديدة.
+# الكاش محدود وبيتفضى كله عند الامتلاء بدل ما يكبر بلا حد في
+# عمليات طويلة (LSP/REPL بيحللوا برامج كتير ورا بعض).
+_WALK_CACHE_MAX = 16384
+_child_blocks_cache = {}
+_stmt_exprs_cache = {}
+_walk_exprs_cache = {}
+_lambda_presence_cache = {}
+
+
+def _walk_cache_put(cache, key, ref, value):
+    if len(cache) >= _WALK_CACHE_MAX:
+        cache.clear()
+    cache[key] = (ref, value)
+    return value
+
+
 def child_blocks(stmt):
     """قوائم الجمل الفرعية المباشرة لجملة واحدة."""
+    hit = _child_blocks_cache.get(id(stmt))
+    if hit is not None and hit[0] is stmt:
+        return list(hit[1])
     if stmt[0] == "match":
-        return [case[2] for case in stmt[2]]
-    out = []
-    for idx in _CHILD_BLOCKS.get(stmt[0], ()):
-        if idx < len(stmt) and isinstance(stmt[idx], list):
-            out.append(stmt[idx])
+        out = [case[2] for case in stmt[2]]
+    else:
+        out = []
+        for idx in _CHILD_BLOCKS.get(stmt[0], ()):
+            if idx < len(stmt) and isinstance(stmt[idx], list):
+                out.append(stmt[idx])
+    _walk_cache_put(_child_blocks_cache, id(stmt), stmt, tuple(out))
     return out
 
 
@@ -159,9 +185,41 @@ def walk_stmts(stmts):
         yield stmt
         for block in child_blocks(stmt):
             yield from walk_stmts(block)
-        # دالة مجهولة جوه تعبير ممكن تحتوي جمل واجهة/رجع
+        # دالة مجهولة جوه تعبير ممكن تحتوي جمل واجهة/رجع — بس
+        # أغلب التعبيرات مفيهاش لامبدا أصلاً، فبوابة حضور متكاشة
+        # بتختصر مشي _lambda_stmts الكامل على كل تعبير كل مرة
         for expr in stmt_exprs(stmt):
-            yield from _lambda_stmts(expr)
+            if _expr_has_lambda(expr):
+                yield from _lambda_stmts(expr)
+
+
+def _expr_has_lambda(expr):
+    """هل شجرة التعبير فيها lambda/scope_expr في أي حتة؟ (متكاش)"""
+    hit = _lambda_presence_cache.get(id(expr))
+    if hit is not None and hit[0] is expr:
+        return hit[1]
+    found = False
+    stack = [expr]
+    while stack:
+        node = stack.pop()
+        if type(node) is not tuple or not node:
+            continue
+        if node[0] in ("lambda", "scope_expr"):
+            found = True
+            break
+        for part in node[1:]:
+            part_type = type(part)
+            if part_type is tuple:
+                stack.append(part)
+            elif part_type is list:
+                for item in part:
+                    if type(item) is tuple:
+                        stack.append(item)
+            elif part_type is dict:
+                for value in part.values():
+                    if type(value) is tuple:
+                        stack.append(value)
+    return _walk_cache_put(_lambda_presence_cache, id(expr), expr, found)
 
 
 def _lambda_stmts(expr):
@@ -206,11 +264,26 @@ _STMT_EXPR_IDX = {
     "avatar": (1, 2), "chip": (1, 2), "badge": (1,),
     "group": (1,), "glass": (1,), "gradientcard": (1,),
     "liquidglass": (1,), "match": (1,), "cancel": (1,),
-    "grid": (1, 2), "absolute": (1, 2), "let_multi": (2,)}
+    "grid": (1, 2), "absolute": (1, 2),
+    # let_multi = (let_multi, نوع_النمط, الأهداف, القيمة, سطر):
+    # القيمة في 3 مش 2 (كانت 2 = قائمة الأهداف فبتتفلتر وبتختفي
+    # القيمة من كل المشيات والفحوص — موجة D)
+    "let_multi": (3,)}
 
 
 def stmt_exprs(stmt):
-    """التعبيرات المباشرة في جملة (من غير نزول لجمل فرعية)."""
+    """التعبيرات المباشرة في جملة (من غير نزول لجمل فرعية). متكاشة
+    بهوية الجملة؛ بترجع قائمة جديدة كل مرة عشان اللي بينادي
+    يقدر يعدل عليها من غير ما يلوث الكاش."""
+    hit = _stmt_exprs_cache.get(id(stmt))
+    if hit is not None and hit[0] is stmt:
+        return list(hit[1])
+    exprs = _stmt_exprs_uncached(stmt)
+    _walk_cache_put(_stmt_exprs_cache, id(stmt), stmt, tuple(exprs))
+    return exprs
+
+
+def _stmt_exprs_uncached(stmt):
     kind = stmt[0]
     idx = _STMT_EXPR_IDX.get(kind, ())
     exprs = [stmt[i] for i in idx
@@ -219,6 +292,18 @@ def stmt_exprs(stmt):
         exprs += list(stmt[1])
     if kind == "assign_multi":
         exprs += list(stmt[1]) + list(stmt[2] or [])
+    if kind == "assign_chain":  # (assign_chain, أهداف, قيمة, سطر) موجة M
+        exprs += list(stmt[1]) + [stmt[2]]
+    if kind == "assign_pattern":  # (assign_pattern, نمط, قيمة, سطر)
+        def _targets(pattern):
+            for target, _key, _rest in pattern[2]:
+                if target is None:
+                    continue
+                if target[0] == "ptarget":
+                    yield from _targets(target)
+                else:
+                    yield target
+        exprs += list(_targets(stmt[1])) + [stmt[2]]
     if kind == "match":
         for _patterns, guard, _body in stmt[2]:
             if guard is not None:
@@ -238,32 +323,49 @@ def stmt_exprs(stmt):
 
 
 def walk_exprs(node):
+    """يمر على تعبير وكل تعبيراته الفرعية (الأب قبل الأولاد).
+
+    بترجع tuple متكاش بهوية العقدة (موجة D): فحوص كتير بتمشي
+    على نفس التعبير، وإعادة بناء مولد متداخل كل مرة كانت أسخن
+    تكلفة في analyze. التكرار الداخلي بيعدي على المولد غير
+    المتكاش عشان الكاش يفضل لجذور التعبيرات اللي الفحوص
+    بتطلبها فعلاً، مش لكل عقدة فرعية."""
+    if type(node) is not tuple or not node:
+        return ()
+    hit = _walk_exprs_cache.get(id(node))
+    if hit is not None and hit[0] is node:
+        return hit[1]
+    result = tuple(_walk_exprs_uncached(node))
+    return _walk_cache_put(_walk_exprs_cache, id(node), node, result)
+
+
+def _walk_exprs_uncached(node):
     """يمر على تعبير وكل تعبيراته الفرعية."""
     if type(node) is not tuple or not node:
         return
     yield node
     if node[0] in ("call", "safe_call"):
-        yield from walk_exprs(node[1])
+        yield from _walk_exprs_uncached(node[1])
         for arg in node[2]:
-            yield from walk_exprs(arg)
+            yield from _walk_exprs_uncached(arg)
         if len(node) > 5 and isinstance(node[5], dict):
             for arg in node[5].values():
-                yield from walk_exprs(arg)
+                yield from _walk_exprs_uncached(arg)
         return
     if node[0] == "interp":
         for part in node[1]:
             if isinstance(part, tuple):
-                yield from walk_exprs(part)
+                yield from _walk_exprs_uncached(part)
         return
     if node[0] == "match_expr":
-        yield from walk_exprs(node[1])
+        yield from _walk_exprs_uncached(node[1])
         for patterns, guard, result in node[2]:
             for pattern in patterns:
                 if pattern[0] == "lit":
-                    yield from walk_exprs(pattern[1])
+                    yield from _walk_exprs_uncached(pattern[1])
             if guard is not None:
-                yield from walk_exprs(guard)
-            yield from walk_exprs(result)
+                yield from _walk_exprs_uncached(guard)
+            yield from _walk_exprs_uncached(result)
         return
     if node[0] == "scope_expr":
         for inner in walk_stmts(node[1]):
@@ -272,7 +374,7 @@ def walk_exprs(node):
         return
     if node[0] == "lambda":
         for default in stmt_extras(node).get("param_defaults", {}).values():
-            yield from walk_exprs(default)
+            yield from _walk_exprs_uncached(default)
         for inner in walk_stmts(node[2]):
             for expr in stmt_exprs(inner):
                 yield from walk_exprs(expr)
@@ -282,18 +384,18 @@ def walk_exprs(node):
         if part_type is dict:
             for value in part.values():
                 if type(value) is tuple:
-                    yield from walk_exprs(value)
+                    yield from _walk_exprs_uncached(value)
             continue
         if part_type is tuple:
-            yield from walk_exprs(part)
+            yield from _walk_exprs_uncached(part)
         elif part_type is list:
             for item in part:
                 if type(item) is tuple and len(item) == 2 \
                         and type(item[0]) is tuple:
-                    yield from walk_exprs(item[0])
-                    yield from walk_exprs(item[1])
+                    yield from _walk_exprs_uncached(item[0])
+                    yield from _walk_exprs_uncached(item[1])
                 elif type(item) is tuple:
-                    yield from walk_exprs(item)
+                    yield from _walk_exprs_uncached(item)
 
 
 def stmt_line(stmt):

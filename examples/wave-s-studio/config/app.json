@@ -1,0 +1,15 @@
+{
+  "appName": "استوديو الموجة S",
+  "package": "com.mostafa.sahlwaves",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "هادي (Sage)",
+  "accent": "#2F6B45",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

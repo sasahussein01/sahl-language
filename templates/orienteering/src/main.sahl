@@ -1,0 +1,31 @@
+# نقطة دخول قالب بوصلتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/compass_route.sahl"
+استورد "services/storage.sahl"
+استورد "services/orienteering.sahl"
+استورد "components/header.sahl"
+استورد "components/compass_route_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "بوصلتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "بوصلتي" ايقونة "explore" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "بوصلتي" ايقونة "explore"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

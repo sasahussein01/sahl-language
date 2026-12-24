@@ -4410,6 +4410,21 @@ class Interpreter:
                 pairs.append((name, items[i]))
         return pairs
 
+    def _pattern_pairs(self, pattern, value, line, out):
+        """يجمع (هدف، قيمة) من نمط تعيين متداخل (موجة M) بنفس
+        فحوص/أخطاء _destructure_pairs، من غير أي تعيين فعلي."""
+        _tag, pattern_kind, items, _line = pattern
+        fake = [(str(i), key, is_rest)
+                for i, (_t, key, is_rest) in enumerate(items)]
+        values = dict(self._destructure_pairs(
+            pattern_kind, fake, value, line, rest_dict=True))
+        for i, (target, _key, _rest) in enumerate(items):
+            item = values[str(i)]
+            if target is not None and target[0] == "ptarget":
+                self._pattern_pairs(target, item, line, out)
+            else:
+                out.append((target, item))
+
     def exec_stmt(self, stmt, env):
         if self.trace is not None:
             self.trace({"kind": "stmt", "stmt": stmt, "env": env,
@@ -4589,6 +4604,22 @@ class Interpreter:
                     "list", pattern, values[0], line, rest_dict=False)]
             for target, item in zip(targets, values):
                 self._assign_target(target, item, env, line)
+        elif kind == "assign_chain":
+            # موجة M: أ = ب = 5 — القيمة مرة واحدة، تعيين بالترتيب
+            _, targets, value_node, line = stmt
+            value = self.eval(value_node, env)
+            for target in targets:
+                self._assign_target(target, value, env, line)
+        elif kind == "assign_pattern":
+            # موجة M: [أ، [ب، ج]، ...باقي] = ق / {مفتاح: س} = د
+            # كل القيم بتتجمع الأول (تبديل آمن) وبعدين تتعين.
+            _, pattern, value_node, line = stmt
+            pairs = []
+            self._pattern_pairs(pattern, self.eval(value_node, env),
+                                line, pairs)
+            for target, item in pairs:
+                if target is not None:
+                    self._assign_target(target, item, env, line)
         elif kind == "for_range":
             _, name, start, end, step, body, line = stmt
             s, e = self.eval(start, env), self.eval(end, env)

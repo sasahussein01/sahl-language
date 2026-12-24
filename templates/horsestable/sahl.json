@@ -1,0 +1,32 @@
+{
+  "name": "horsestable",
+  "nameAr": "اسطبلي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.horsestable",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ا",
+    "gradient": [
+      "#6E3B3B",
+      "#F2E9E9"
+    ]
+  },
+  "description": "قالب إسطبل خيل: بوكسات وعلف وتدريب وحساب حدوات محفوظة محلياً."
+}

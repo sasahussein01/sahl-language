@@ -1,0 +1,32 @@
+{
+  "name": "parkcare",
+  "nameAr": "منتزهي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.parkcare",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#5E503F",
+      "#F0ECE4"
+    ]
+  },
+  "description": "قالب منتزه عام: أشجار ومقاعد وملاعب أطفال وحساب ري محفوظة محلياً."
+}

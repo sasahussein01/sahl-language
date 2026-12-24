@@ -1,0 +1,14 @@
+{
+  "appName": "استوديو موجة AI",
+  "package": "com.mostafa.sahlwaveai",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#1E5A6E",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "entry": "src/main.sahl"
+}

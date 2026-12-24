@@ -1,0 +1,9 @@
+# هوية هادية مختلفة: أزرق رمادي عميق + رملي دافئ + زجاج أخف
+حزمة_خط("هادي", {"عادي": "fonts/noto-arabic.ttf", "عريض": "fonts/noto-arabic-semibold.ttf", "عنوان": {"ملف": "fonts/noto-arabic-semibold.ttf", "حجم": 20}, "كبير": {"ملف": "fonts/noto-arabic-semibold.ttf", "حجم": 26}, "تعليق": {"ملف": "fonts/noto-arabic.ttf", "حجم": 12}, "زر": {"ملف": "fonts/noto-arabic-semibold.ttf", "حجم": 14}})
+توكن_تصميم("accent", "#335C67")
+توكن_تصميم("gradient_a", "#335C67")
+توكن_تصميم("gradient_b", "#B07D4F")
+توكن_تصميم("radius", 24)
+توكن_تصميم("glass_alpha", 0.72)
+توكن_تصميم("glass_blur", 18)
+توكن_تصميم("glass_radius", 28)

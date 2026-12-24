@@ -1,0 +1,12 @@
+{
+  "appName": "استوديو الألعاب والوسائط",
+  "package": "com.mostafa.sahlwavee",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#256B57",
+  "permissions": ["اهتزاز", "انترنت"],
+  "entry": "src/main.sahl"
+}

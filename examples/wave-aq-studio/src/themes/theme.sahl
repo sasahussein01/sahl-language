@@ -1,0 +1,9 @@
+# هوية هادية مختلفة: أخضر غابات + فيروزي غامق + زجاج أخف
+حزمة_خط("هادي", {"عادي": "fonts/plex.ttf", "عريض": "fonts/plex-semibold.ttf", "عنوان": {"ملف": "fonts/plex-semibold.ttf", "حجم": 20}, "كبير": {"ملف": "fonts/plex-semibold.ttf", "حجم": 26}, "تعليق": {"ملف": "fonts/plex.ttf", "حجم": 12}, "زر": {"ملف": "fonts/plex-semibold.ttf", "حجم": 14}})
+توكن_تصميم("accent", "#1F5C4D")
+توكن_تصميم("gradient_a", "#1F5C4D")
+توكن_تصميم("gradient_b", "#14555A")
+توكن_تصميم("radius", 24)
+توكن_تصميم("glass_alpha", 0.68)
+توكن_تصميم("glass_blur", 16)
+توكن_تصميم("glass_radius", 28)

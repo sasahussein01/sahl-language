@@ -1,0 +1,15 @@
+{
+  "appName": "سباحتي",
+  "package": "com.mostafa.swimmingpool",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#1D5A5E",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

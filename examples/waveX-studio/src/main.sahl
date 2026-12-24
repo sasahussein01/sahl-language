@@ -1,0 +1,47 @@
+# استوديو موجة X — إثبات اثني عشر مجال مكتبة جديد (سهل بس)
+استورد "themes/theme.sahl"
+استورد "services/storage.sahl"
+استورد "services/calc.sahl"
+استورد "models/item.sahl"
+استورد "components/header.sahl"
+استورد "screens/home.sahl"
+استورد "screens/dam_bridge.sahl"
+استورد "screens/mill_cold.sahl"
+استورد "screens/port_park.sahl"
+استورد "screens/zoo_jewel.sahl"
+استورد "screens/marble_alu.sahl"
+استورد "screens/parking_evcharge.sahl"
+
+تطبيق "استوديو موجة X" {
+    صلاحية "اهتزاز"
+    صفحة "الرئيسية" ايقونة "home" {
+        شاشة_الرئيسية_موجة_اكس()
+    }
+    صفحة "سدود وجسور" ايقونة "apps" {
+        شاشة_dam_bridge_موجة_اكس()
+    }
+    صفحة "مطاحن وتبريد" ايقونة "info" {
+        شاشة_mill_cold_موجة_اكس()
+    }
+    صفحة "موانئ وملاهي" ايقونة "bolt" {
+        شاشة_port_park_موجة_اكس()
+    }
+    صفحة "حدائق ومجوهرات" ايقونة "check_circle" {
+        شاشة_zoo_jewel_موجة_اكس()
+    }
+    صفحة "رخام وألمنيوم" ايقونة "home" {
+        شاشة_marble_alu_موجة_اكس()
+    }
+    صفحة "مواقف وشحن" ايقونة "apps" {
+        شاشة_parking_evcharge_موجة_اكس()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "الرئيسية" ايقونة "home"
+        عنصر_تنقل "سدود وجسور" ايقونة "apps"
+        عنصر_تنقل "مطاحن وتبريد" ايقونة "info"
+        عنصر_تنقل "موانئ وملاهي" ايقونة "bolt"
+        عنصر_تنقل "حدائق ومجوهرات" ايقونة "check_circle"
+        عنصر_تنقل "رخام وألمنيوم" ايقونة "home"
+        عنصر_تنقل "مواقف وشحن" ايقونة "apps"
+    }
+}

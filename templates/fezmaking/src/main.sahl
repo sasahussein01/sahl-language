@@ -1,0 +1,31 @@
+# نقطة دخول قالب طربوشي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/fez.sahl"
+استورد "services/storage.sahl"
+استورد "services/fezmaking.sahl"
+استورد "components/header.sahl"
+استورد "components/fez_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "طربوشي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "طربوشي" ايقونة "checkroom" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "طربوشي" ايقونة "checkroom"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

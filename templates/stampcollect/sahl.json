@@ -1,0 +1,32 @@
+{
+  "name": "stampcollect",
+  "nameAr": "طوابعي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.stampcollect",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ط",
+    "gradient": [
+      "#6E4A4A",
+      "#F2E7E7"
+    ]
+  },
+  "description": "قالب جمع طوابع: طوابع وإصدارات وبلدان وحالات حفظ محفوظة محلياً."
+}

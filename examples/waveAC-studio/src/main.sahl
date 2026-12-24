@@ -1,0 +1,52 @@
+# استوديو موجة AC — إثبات اثني عشر قالب حرف وخدمات مصرية (سهل بس)
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "services/storage.sahl"
+استورد "services/calc.sahl"
+استورد "services/app.sahl"
+استورد "models/item.sahl"
+استورد "components/header.sahl"
+استورد "components/item_card.sahl"
+استورد "components/empty_state.sahl"
+استورد "components/bottom_nav.sahl"
+استورد "screens/home.sahl"
+استورد "screens/crafts_a.sahl"
+استورد "screens/crafts_b.sahl"
+استورد "screens/crafts_c.sahl"
+استورد "screens/crafts_d.sahl"
+استورد "screens/crafts_e.sahl"
+استورد "screens/crafts_f.sahl"
+
+تطبيق "استوديو موجة AC" {
+    صلاحية "اهتزاز"
+    صفحة "الرئيسية" ايقونة "home" {
+        شاشة_الرئيسية_AC()
+    }
+    صفحة "حنة وحمام" ايقونة "apps" {
+        شاشة_crafts_a_AC()
+    }
+    صفحة "حوض وطيارة" ايقونة "apps" {
+        شاشة_crafts_b_AC()
+    }
+    صفحة "خيامية وخوص" ايقونة "apps" {
+        شاشة_crafts_c_AC()
+    }
+    صفحة "دباغة وعطارة" ايقونة "apps" {
+        شاشة_crafts_d_AC()
+    }
+    صفحة "كنافة وعجل" ايقونة "apps" {
+        شاشة_crafts_e_AC()
+    }
+    صفحة "أنابيب وصقارة" ايقونة "apps" {
+        شاشة_crafts_f_AC()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "الرئيسية" ايقونة "home"
+        عنصر_تنقل "حنة وحمام" ايقونة "apps"
+        عنصر_تنقل "حوض وطيارة" ايقونة "apps"
+        عنصر_تنقل "خيامية وخوص" ايقونة "apps"
+        عنصر_تنقل "دباغة وعطارة" ايقونة "apps"
+        عنصر_تنقل "كنافة وعجل" ايقونة "apps"
+        عنصر_تنقل "أنابيب وصقارة" ايقونة "apps"
+    }
+}

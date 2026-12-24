@@ -1,0 +1,32 @@
+{
+  "name": "glassshop",
+  "nameAr": "مراياتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.glassshop",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#2C6572",
+      "#E0EEF0"
+    ]
+  },
+  "description": "قالب زجاج ومرايات: ألواح ومقاسات وتركيب شبابيك وحساب قص محفوظة محلياً."
+}

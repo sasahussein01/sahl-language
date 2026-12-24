@@ -1,0 +1,15 @@
+{
+  "appName": "سبيلتي",
+  "package": "com.mostafa.fountain",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#1B5E7B",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

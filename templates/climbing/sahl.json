@@ -1,0 +1,32 @@
+{
+  "name": "climbing",
+  "nameAr": "تسلقي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.climbing",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ت",
+    "gradient": [
+      "#6B4F35",
+      "#F0E8DE"
+    ]
+  },
+  "description": "قالب تسلق داخلي: مسارات وحبال وأحزمة وحساب حصص محفوظة محلياً."
+}

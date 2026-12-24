@@ -22,6 +22,28 @@ from .wave37_design import check_wave37
 from .wave38_android import check_wave38
 from .wave39_android import check_wave39
 from .wave40_android import check_wave40
+from .wave41_android import check_wave41
+from .wave42_android import check_wave42
+from .wave43_android import check_wave43
+from .wave_s import check_wave_s
+from .wave_e import check_wave_e
+from .wave_g import check_wave_g
+from .wave_j import check_wave_j
+from .wave_p import check_wave_p
+from .wave_v import check_wave_v
+from .wave_y import check_wave_y
+from .wave_ab_android import check_wave_ab
+from .wave_ae_android import check_wave_ae
+from .wave_ah_android import check_wave_ah
+from .wave_ak_android import check_wave_ak
+from .wave_an_android import check_wave_an
+from .wave_aq_android import check_wave_aq
+from .wave_at_android import check_wave_at
+from .wave_aw_android import check_wave_aw
+from .wave_az_android import check_wave_az
+from .wave_bc_android import check_wave_bc
+from .wave_bf_android import check_wave_bf
+from .wave_m import check_wave_m
 
 KNOWN_TYPES = {"رقم", "نص", "منطقي", "قائمة", "قاموس", "فاضي", "اي", "أي",
                "عنصر", "مدى", "دالة", "number", "string", "bool", "list",
@@ -1226,6 +1248,28 @@ def _check_consts(stmts, errors, imported_stmts=None):
                 visit_expr(value)
             for target in stmt[1]:
                 visit_expr(target)
+        elif kind in ("assign_chain", "assign_pattern"):
+            # موجة M: أهداف التعيين المتسلسل/التفكيكي بتخضع
+            # لنفس فحص الثوابت زي assign/assign_multi
+            if kind == "assign_chain":
+                targets = list(stmt[1])
+            else:
+                targets = []
+
+                def _collect(pattern):
+                    for target, _k, _r in pattern[2]:
+                        if target is None:
+                            continue
+                        if target[0] == "ptarget":
+                            _collect(target)
+                        else:
+                            targets.append(target)
+                _collect(stmt[1])
+            for target in targets:
+                check_assign_target(target, line)
+            visit_expr(stmt[2])
+            for target in targets:
+                visit_expr(target)
         elif kind == "fun":
             visit_fun(stmt)
         elif kind == "class":
@@ -1533,6 +1577,28 @@ def analyze(stmts, project_mode=False, imported_stmts=None, strict=None):
     check_wave38(stmts, errors)
     check_wave39(stmts, errors)
     check_wave40(stmts, errors)
+    check_wave41(stmts, errors)
+    check_wave42(stmts, errors)
+    check_wave43(stmts, errors)
+    check_wave_s(stmts, errors)
+    check_wave_e(stmts, errors)
+    check_wave_g(stmts, errors)
+    check_wave_j(stmts, errors)
+    check_wave_p(stmts, errors)
+    check_wave_v(stmts, errors)
+    check_wave_y(stmts, errors)
+    check_wave_ab(stmts, errors)
+    check_wave_ae(stmts, errors)
+    check_wave_ah(stmts, errors)
+    check_wave_ak(stmts, errors)
+    check_wave_an(stmts, errors)
+    check_wave_aq(stmts, errors)
+    check_wave_at(stmts, errors)
+    check_wave_aw(stmts, errors)
+    check_wave_az(stmts, errors)
+    check_wave_bc(stmts, errors)
+    check_wave_bf(stmts, errors)
+    check_wave_m(stmts, errors)  # موجة M: أخطاء حرفية مؤكدة
     _check_pages(stmts, errors)
     _check_control_flow(stmts, errors)
     return errors

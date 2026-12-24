@@ -1,0 +1,32 @@
+{
+  "name": "fulcart",
+  "nameAr": "فولي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.fulcart",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ف",
+    "gradient": [
+      "#6E4A26",
+      "#F4EBDD"
+    ]
+  },
+  "description": "قالب عربية فول: قدرة وفول وطحينة وعيش محفوظة محلياً."
+}

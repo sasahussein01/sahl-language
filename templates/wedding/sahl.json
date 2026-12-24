@@ -1,0 +1,32 @@
+{
+  "name": "wedding",
+  "nameAr": "فرحي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.wedding",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ف",
+    "gradient": [
+      "#7A4A56",
+      "#F2E3E7"
+    ]
+  },
+  "description": "قالب فرح: تكلفة ضيوف وطاولات وميزانية متبقية وعربون قاعة محفوظ محلياً."
+}

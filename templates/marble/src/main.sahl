@@ -1,0 +1,31 @@
+# نقطة دخول قالب رخامي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/marble_slab.sahl"
+استورد "services/storage.sahl"
+استورد "services/marble.sahl"
+استورد "components/header.sahl"
+استورد "components/marble_slab_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "رخامي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "رخامي" ايقونة "countertops" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "رخامي" ايقونة "countertops"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

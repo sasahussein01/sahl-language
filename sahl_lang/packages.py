@@ -24,6 +24,12 @@ from .lexer import tokenize
 from .parser import Parser
 
 MANIFEST_NAME = "sahl-package.json"
+# حدود حزمة (موجة D): المضغوط نفسه محدود في السجل (50MB) بس
+# المفكوك مكانش محدود — zip bomb بحزمة صغيرة يملأ القرص عند
+# add. مكتبة سهل نصية، فالحدود دي واسعة جداً لأي مكتبة حقيقية.
+MAX_PACKAGE_FILES = 2000
+MAX_PACKAGE_FILE_BYTES = 20 * 1024 * 1024
+MAX_PACKAGE_TOTAL_BYTES = 50 * 1024 * 1024
 _SKIP_DIRS = ("build", ".git", "__pycache__", ".sahl", ".toolchain", "dist")
 _NAME_RE = re.compile(r"^[\w\u0600-\u06FF][\w\u0600-\u06FF.-]*$")
 _VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$")
@@ -34,10 +40,13 @@ def _sha256(data):
 
 
 def _check_name_version(name, version):
-    if not name or not _NAME_RE.match(name) or ".." in name:
+    # موجة BD: manifest طرف تالت بأنواع غلط (رقم/قائمة) كان بيوقع
+    # TypeError إنجليزي بدل خطأ عربي
+    if not isinstance(name, str) or not _NAME_RE.match(name) \
+            or ".." in name:
         raise SahlError(
             f"اسم حزمة غلط: «{name}» — حروف/أرقام/-/_ بس، من غير مسارات")
-    if not _VERSION_RE.match(version or ""):
+    if not isinstance(version, str) or not _VERSION_RE.match(version):
         raise SahlError(
             f"إصدار حزمة غلط: «{version}» — مثال: 1.0.0")
 
@@ -66,7 +75,11 @@ def _collect_library(path, name=None, version=None, entry=None):
                         ("name", "version", "entry", "description", "author")
                         if isinstance(config.get(key), str)}
         for dirpath, dirs, filenames in os.walk(path):
-            dirs[:] = sorted(d for d in dirs if d not in _SKIP_DIRS)
+            # روابط رمزية بره المكتبة ماتتحزمش (موجة D): README.md
+            # رابط لملف حساس كان هيتسرب محتواه جوه الحزمة
+            dirs[:] = sorted(
+                d for d in dirs if d not in _SKIP_DIRS
+                and not os.path.islink(os.path.join(dirpath, d)))
             for fn in sorted(filenames):
                 if fn.endswith((".sahlpkg", ".apk", ".pyc")):
                     continue
@@ -74,6 +87,8 @@ def _collect_library(path, name=None, version=None, entry=None):
                         ("README.md", "LICENSE", "sahl.json")):
                     continue
                 full = os.path.join(dirpath, fn)
+                if os.path.islink(full):
+                    continue
                 arc = os.path.relpath(full, path).replace(os.sep, "/")
                 files.append((arc, open(full, "rb").read()))
         sahl_files = [arc for arc, _data in files if arc.endswith(".sahl")]
@@ -107,6 +122,10 @@ def _collect_library(path, name=None, version=None, entry=None):
         if arc.endswith(".sahl"):
             try:
                 Parser(tokenize(data.decode("utf-8"))).parse()
+            except UnicodeDecodeError:
+                raise SahlError(
+                    f"{arc}: الملف مش نص UTF-8 سليم — احفظه بترميز "
+                    f"UTF-8 قبل النشر")
             except SahlError as e:
                 raise SahlError(f"{arc}: {e.msg}", e.line)
     return meta, sorted(files)
@@ -148,6 +167,23 @@ def read_package(package_path):
         raise SahlError(f"دي مش حزمة سهل سليمة (zip بايظ): {package_path}")
     with zf:
         names = zf.namelist()
+        if len(names) > MAX_PACKAGE_FILES + 1:
+            raise SahlError(
+                f"الحزمة فيها ملفات كتير قوي ({len(names)}، الحد "
+                f"{MAX_PACKAGE_FILES}) — مرفوضة")
+        if len(set(names)) != len(names):
+            raise SahlError("الحزمة فيها مدخلات مكررة بنفس الاسم — مرفوضة")
+        # حدود مفكوك من الهيدر قبل أي قراءة (zip bomb، موجة D)
+        total = 0
+        for info in zf.infolist():
+            if info.file_size > MAX_PACKAGE_FILE_BYTES:
+                raise SahlError(
+                    f"ملف في الحزمة أكبر من الحد 20MB: {info.filename}")
+            total += info.file_size
+            if total > MAX_PACKAGE_TOTAL_BYTES:
+                raise SahlError(
+                    "حجم فك الحزمة أكبر من الحد 50MB — مرفوضة "
+                    "(zip bomb؟)")
         if MANIFEST_NAME not in names:
             raise SahlError(
                 f"الحزمة مفيهاش {MANIFEST_NAME} — اعملها بـ sahlc publish")
@@ -158,26 +194,48 @@ def read_package(package_path):
         if not isinstance(manifest, dict):
             raise SahlError("manifest الحزمة لازم يكون قاموس JSON")
         _check_name_version(manifest.get("name"), manifest.get("version"))
+        if not isinstance(manifest.get("files"), list):
+            raise SahlError("manifest الحزمة: «files» لازم تكون قائمة")
         listed = {}
         for entry in manifest.get("files") or []:
             if isinstance(entry, dict) and entry.get("path"):
+                if entry["path"] in listed:
+                    raise SahlError(
+                        f"ملف مكرر في manifest الحزمة: {entry['path']}")
                 listed[entry["path"]] = entry
         if manifest.get("entry") not in listed:
             raise SahlError("ملف دخول الحزمة مش في قائمة ملفاتها")
+        # ملف ومجلد بنفس البادئة («a» و«a/b») كان بيوقع الفك
+        # بـOSError إنجليزي في نص الاستخراج (موجة BD)
+        arcs_sorted = sorted(a for a in listed if isinstance(a, str))
+        for i, arc in enumerate(arcs_sorted):
+            if i + 1 < len(arcs_sorted) and \
+                    arcs_sorted[i + 1].startswith(arc + "/"):
+                raise SahlError(
+                    f"مسارات متعارضة في الحزمة: «{arc}» ملف ومجلد "
+                    f"في نفس الوقت")
+        for arc in listed:
+            if arc not in names:
+                raise SahlError(f"ملف مسجل في manifest ومش في الحزمة: {arc}")
+            # مسار خطر بأي صيغة: مطلق/ويندوز/هروب (موجة D —
+            # backslash كان بيعدي ويفك بره على ويندوز)
+            parts = arc.replace("\\", "/").split("/")
+            if arc.startswith(("/", "\\")) or ".." in parts or \
+                    re.match(r"^[A-Za-z]:", arc) or "\x00" in arc:
+                raise SahlError(f"مسار خطر في الحزمة: {arc}")
         for arc in names:
             if arc == MANIFEST_NAME:
                 continue
             if arc not in listed:
                 raise SahlError(f"ملف في الحزمة مش مسجل في manifest: {arc}")
             data = zf.read(arc)
+            declared = listed[arc].get("size")
+            if declared is not None and declared != len(data):
+                raise SahlError(
+                    f"حجم ملف في الحزمة مش مطابق للـmanifest: {arc}")
             if _sha256(data) != listed[arc].get("sha256"):
                 raise SahlError(
                     f"بصمة ملف في الحزمة مش مطابقة (اتعدل بعد النشر؟): {arc}")
-        for arc in listed:
-            if arc not in names:
-                raise SahlError(f"ملف مسجل في manifest ومش في الحزمة: {arc}")
-            if arc.startswith("/") or ".." in arc.split("/"):
-                raise SahlError(f"مسار خطر في الحزمة: {arc}")
     return manifest
 
 
@@ -191,8 +249,17 @@ def add_package(package_path, project="."):
     project = os.path.abspath(project)
     if not os.path.isdir(project):
         raise SahlError(f"مجلد المشروع مش موجود: {project}")
-    dest = os.path.join(project, "libs", manifest["name"])
-    if os.path.isdir(dest):
+    libs_dir = os.path.join(project, "libs")
+    if os.path.islink(libs_dir):
+        # موجة BD: libs نفسها رابط رمزي لبره المشروع كان بيخلي
+        # الفك يكتب بره المشروع رغم حماية مجلد الحزمة نفسه
+        os.unlink(libs_dir)
+    dest = os.path.join(libs_dir, manifest["name"])
+    if os.path.islink(dest):
+        # رابط رمزي مكان مجلد الحزمة: شيل الرابط نفسه بس،
+        # ماتكتبش من خلاله بره المشروع (موجة D)
+        os.unlink(dest)
+    elif os.path.isdir(dest):
         shutil.rmtree(dest)
     os.makedirs(dest)
     with zipfile.ZipFile(package_path) as zf:

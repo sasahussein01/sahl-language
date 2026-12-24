@@ -1,0 +1,14 @@
+{
+  "appName": "لعبة النقاط",
+  "package": "com.mostafa.game",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-dark",
+  "accent": "#8FC1A0",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "entry": "src/main.sahl"
+}

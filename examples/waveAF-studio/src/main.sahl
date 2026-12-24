@@ -1,0 +1,62 @@
+# استوديو موجة AF — إثبات ستة عشر قالب حرف وخدمات مصرية (سهل بس)
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "services/storage.sahl"
+استورد "services/calc.sahl"
+استورد "services/app.sahl"
+استورد "models/item.sahl"
+استورد "components/header.sahl"
+استورد "components/item_card.sahl"
+استورد "components/empty_state.sahl"
+استورد "components/bottom_nav.sahl"
+استورد "screens/home.sahl"
+استورد "screens/crafts_a.sahl"
+استورد "screens/crafts_b.sahl"
+استورد "screens/crafts_c.sahl"
+استورد "screens/crafts_d.sahl"
+استورد "screens/crafts_e.sahl"
+استورد "screens/crafts_f.sahl"
+استورد "screens/crafts_g.sahl"
+استورد "screens/crafts_h.sahl"
+
+تطبيق "استوديو موجة AF" {
+    صلاحية "اهتزاز"
+    صفحة "الرئيسية" ايقونة "home" {
+        شاشة_الرئيسية_AF()
+    }
+    صفحة "فوانيس وبردي" ايقونة "apps" {
+        شاشة_crafts_a_AF()
+    }
+    صفحة "ألباستر وصدف" ايقونة "apps" {
+        شاشة_crafts_b_AF()
+    }
+    صفحة "أشرعة ومراكب" ايقونة "apps" {
+        شاشة_crafts_c_AF()
+    }
+    صفحة "ناي وطربوش" ايقونة "apps" {
+        شاشة_crafts_d_AF()
+    }
+    صفحة "قصب وفول" ايقونة "apps" {
+        شاشة_crafts_e_AF()
+    }
+    صفحة "مخلل وسبح" ايقونة "apps" {
+        شاشة_crafts_f_AF()
+    }
+    صفحة "كحك وبخور" ايقونة "apps" {
+        شاشة_crafts_g_AF()
+    }
+    صفحة "حصير ومخطوطات" ايقونة "apps" {
+        شاشة_crafts_h_AF()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "الرئيسية" ايقونة "home"
+        عنصر_تنقل "فوانيس وبردي" ايقونة "apps"
+        عنصر_تنقل "ألباستر وصدف" ايقونة "apps"
+        عنصر_تنقل "أشرعة ومراكب" ايقونة "apps"
+        عنصر_تنقل "ناي وطربوش" ايقونة "apps"
+        عنصر_تنقل "قصب وفول" ايقونة "apps"
+        عنصر_تنقل "مخلل وسبح" ايقونة "apps"
+        عنصر_تنقل "كحك وبخور" ايقونة "apps"
+        عنصر_تنقل "حصير ومخطوطات" ايقونة "apps"
+    }
+}

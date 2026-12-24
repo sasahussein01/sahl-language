@@ -1,0 +1,32 @@
+{
+  "name": "papermaking",
+  "nameAr": "ورقي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.papermaking",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "و",
+    "gradient": [
+      "#4A6B57",
+      "#DFEAE1"
+    ]
+  },
+  "description": "قالب ورق يدوي: لب وأفرخ وعجينة وهالك محفوظة محلياً."
+}

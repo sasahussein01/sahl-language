@@ -1,0 +1,31 @@
+# نقطة دخول قالب معشقي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/stained_panel.sahl"
+استورد "services/storage.sahl"
+استورد "services/stainedglass.sahl"
+استورد "components/header.sahl"
+استورد "components/stained_panel_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "معشقي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "معشقي" ايقونة "grid_on" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "معشقي" ايقونة "grid_on"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

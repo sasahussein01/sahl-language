@@ -109,7 +109,7 @@ def run_sahl(path):
 
 class RegistryTest(unittest.TestCase):
     def test_wave36_templates_registered(self):
-        self.assertEqual(len(TEMPLATES), 36)  # +health/recipes/inventory/journal +clinic/library/car/focus (موجة 38) +garden/pets/photography/home (موجة 39) +astronomy/kids/volunteering/events (موجة 40)
+        self.assertEqual(len(TEMPLATES), 58)  # +health/recipes/inventory/journal +clinic/library/car/focus (موجة 38) +garden/pets/photography/home (موجة 39) +astronomy/kids/volunteering/events (موجة 40)
         for name in WAVE36:
             self.assertIn(name, TEMPLATES)
             self.assertIn(name, _VARIANTS)

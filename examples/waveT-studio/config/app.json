@@ -1,0 +1,14 @@
+{
+  "appName": "استوديو موجة T",
+  "package": "com.mostafa.sahlwavet",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#4A4E69",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "entry": "src/main.sahl"
+}

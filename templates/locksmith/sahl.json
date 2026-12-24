@@ -1,0 +1,32 @@
+{
+  "name": "locksmith",
+  "nameAr": "أقفالي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.locksmith",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ق",
+    "gradient": [
+      "#55504A",
+      "#E7E3DE"
+    ]
+  },
+  "description": "قالب أقفال ومفاتيح: نسخ مفاتيح وأسطوانات وعلب تنظيم محفوظة محلياً."
+}

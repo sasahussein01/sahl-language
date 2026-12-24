@@ -1,0 +1,31 @@
+# نقطة دخول قالب خدعي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/magic_trick.sahl"
+استورد "services/storage.sahl"
+استورد "services/magictricks.sahl"
+استورد "components/header.sahl"
+استورد "components/magic_trick_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "خدعي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "خدعي" ايقونة "auto_fix_high" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "خدعي" ايقونة "auto_fix_high"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

@@ -24,3 +24,16 @@ python3 ../../sahlc.py build src/main.sahl -o build/todo.apk
 التفاصيل الكاملة في [docs/README.md](docs/README.md)،
 ونظام التصميم العام في `../../design/`، والمكتبة القياسية
 في `../../stdlib/`.
+
+## شجرة كاملة (موجة 40)
+
+القالب بقى شجرة كاملة بالهيكل القياسي: 3 صفحات (رئيسية
+وتفاصيل وإعدادات) وشريط تنقل، `src/state.sahl`، خدمة مجال
+`src/services/todo.sahl`، بطاقة مجال
+`src/components/task_card.sahl`، واختبار دخان
+`tests/smoke.sahl` جنب اختبارات المنطق. إنشاء مشروع منه:
+`python3 ../../sahlc.py new my-todo --template todo`.
+
+## حدود صريحة
+
+ده دفتر مهام محلي، مش مزامنة سحابية ولا تذكير مضمون لو النظام قفل التطبيق.

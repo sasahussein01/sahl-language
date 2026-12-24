@@ -1,0 +1,32 @@
+{
+  "name": "naymaking",
+  "nameAr": "ناياتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.naymaking",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ن",
+    "gradient": [
+      "#6B5837",
+      "#F3EDE0"
+    ]
+  },
+  "description": "قالب صناعة ناي: غاب وثقوب وضبط صوت وأفواه محفوظة محلياً."
+}

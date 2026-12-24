@@ -1,0 +1,32 @@
+{
+  "name": "charcoal",
+  "nameAr": "فحمي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.charcoal",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ف",
+    "gradient": [
+      "#37474F",
+      "#E8ECEE"
+    ]
+  },
+  "description": "قالب مكمورة فحم: حطب وردم تراب وأجولة فحم محفوظة محلياً."
+}

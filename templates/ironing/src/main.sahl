@@ -1,0 +1,31 @@
+# نقطة دخول قالب مكواتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/ironing_bundle.sahl"
+استورد "services/storage.sahl"
+استورد "services/ironing.sahl"
+استورد "components/header.sahl"
+استورد "components/ironing_bundle_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "مكواتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "مكواتي" ايقونة "iron" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "مكواتي" ايقونة "iron"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

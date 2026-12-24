@@ -1,0 +1,32 @@
+{
+  "name": "fezmaking",
+  "nameAr": "طربوشي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.fezmaking",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ط",
+    "gradient": [
+      "#7A2E35",
+      "#F6E8E9"
+    ]
+  },
+  "description": "قالب طرابيش: لباد وقوالب وشراشيب وكي محفوظة محلياً."
+}

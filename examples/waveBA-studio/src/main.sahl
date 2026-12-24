@@ -1,0 +1,62 @@
+# استوديو موجة BA — إثبات ستة عشر قالب مرافق مجتمعية (سهل بس)
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "services/storage.sahl"
+استورد "services/calc.sahl"
+استورد "services/app.sahl"
+استورد "models/item.sahl"
+استورد "components/header.sahl"
+استورد "components/item_card.sahl"
+استورد "components/empty_state.sahl"
+استورد "components/bottom_nav.sahl"
+استورد "screens/home.sahl"
+استورد "screens/ba_a.sahl"
+استورد "screens/ba_b.sahl"
+استورد "screens/ba_c.sahl"
+استورد "screens/ba_d.sahl"
+استورد "screens/ba_e.sahl"
+استورد "screens/ba_f.sahl"
+استورد "screens/ba_g.sahl"
+استورد "screens/ba_h.sahl"
+
+تطبيق "استوديو موجة BA" {
+    صلاحية "اهتزاز"
+    صفحة "الرئيسية" ايقونة "home" {
+        شاشة_الرئيسية_BA()
+    }
+    صفحة "محطتي وبريدي" ايقونة "apps" {
+        شاشة_ba_a_BA()
+    }
+    صفحة "تدويري وسمادي" ايقونة "apps" {
+        شاشة_ba_b_BA()
+    }
+    صفحة "بذرتي وسمكي" ايقونة "apps" {
+        شاشة_ba_c_BA()
+    }
+    صفحة "دواجني وثلاجتي" ايقونة "apps" {
+        شاشة_ba_d_BA()
+    }
+    صفحة "ترسانتي وقميني" ايقونة "apps" {
+        شاشة_ba_e_BA()
+    }
+    صفحة "طرقي ومنتزهي" ايقونة "apps" {
+        شاشة_ba_f_BA()
+    }
+    صفحة "جنينتي واسطبلي" ايقونة "apps" {
+        شاشة_ba_g_BA()
+    }
+    صفحة "ملاكمي ومعملي" ايقونة "apps" {
+        شاشة_ba_h_BA()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "الرئيسية" ايقونة "home"
+        عنصر_تنقل "محطتي وبريدي" ايقونة "apps"
+        عنصر_تنقل "تدويري وسمادي" ايقونة "apps"
+        عنصر_تنقل "بذرتي وسمكي" ايقونة "apps"
+        عنصر_تنقل "دواجني وثلاجتي" ايقونة "apps"
+        عنصر_تنقل "ترسانتي وقميني" ايقونة "apps"
+        عنصر_تنقل "طرقي ومنتزهي" ايقونة "apps"
+        عنصر_تنقل "جنينتي واسطبلي" ايقونة "apps"
+        عنصر_تنقل "ملاكمي ومعملي" ايقونة "apps"
+    }
+}

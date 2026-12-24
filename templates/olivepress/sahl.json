@@ -1,0 +1,32 @@
+{
+  "name": "olivepress",
+  "nameAr": "معصرتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.olivepress",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ع",
+    "gradient": [
+      "#556B2F",
+      "#E9EEDD"
+    ]
+  },
+  "description": "قالب معصرة زيتون: ثمار وعصر وزيت وتعبئة محفوظة محلياً."
+}

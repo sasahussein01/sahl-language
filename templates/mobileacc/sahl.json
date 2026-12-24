@@ -1,0 +1,32 @@
+{
+  "name": "mobileacc",
+  "nameAr": "إكسسواراتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.mobileacc",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "إ",
+    "gradient": [
+      "#2F4F5F",
+      "#E3ECEF"
+    ]
+  },
+  "description": "قالب إكسسوارات موبايل: جرابات وشواحن وسماعات وحماية شاشة محفوظة محلياً."
+}

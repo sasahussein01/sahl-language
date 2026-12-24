@@ -1,0 +1,31 @@
+# نقطة دخول قالب مقارنتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/bench_run.sahl"
+استورد "services/storage.sahl"
+استورد "services/modelbench.sahl"
+استورد "components/header.sahl"
+استورد "components/bench_run_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "مقارنتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "مقارنتي" ايقونة "science" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "مقارنتي" ايقونة "science"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

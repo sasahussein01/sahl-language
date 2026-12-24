@@ -1,0 +1,32 @@
+{
+  "name": "browser",
+  "nameAr": "متصفحي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.browser",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "انترنت",
+    "اهتزاز"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#2B5F8A",
+      "#D6E6F2"
+    ]
+  },
+  "description": "قالب متصفح: WebView حقيقي وتبويبات ومفضلة وسجل وتنزيلات ومتخفي، وعلامات محفوظة محلياً."
+}

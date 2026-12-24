@@ -1,0 +1,32 @@
+{
+  "name": "manuscripts",
+  "nameAr": "مخطوطاتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.manuscripts",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#3E4A5A",
+      "#E9EDF1"
+    ]
+  },
+  "description": "قالب ترميم مخطوطات: ورق ياباني وغراء وفهرسة وتجليد محفوظة محلياً."
+}

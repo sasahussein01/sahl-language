@@ -1,0 +1,31 @@
+# نقطة دخول قالب جنينتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/zoo_enclosure.sahl"
+استورد "services/storage.sahl"
+استورد "services/zoocare.sahl"
+استورد "components/header.sahl"
+استورد "components/zoo_enclosure_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "جنينتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "جنينتي" ايقونة "pets" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "جنينتي" ايقونة "pets"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

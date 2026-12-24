@@ -1,0 +1,32 @@
+{
+  "name": "cardgames",
+  "nameAr": "كروتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.cardgames",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ك",
+    "gradient": [
+      "#6B4A2F",
+      "#F1E8DE"
+    ]
+  },
+  "description": "قالب ألعاب كروت: جولات وأيدي ونقاط وخلطات محفوظة محلياً."
+}

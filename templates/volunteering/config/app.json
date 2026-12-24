@@ -1,0 +1,15 @@
+{
+  "appName": "تطوعي",
+  "package": "com.mostafa.volunteering",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#2F6B45",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

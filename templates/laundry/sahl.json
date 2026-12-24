@@ -1,0 +1,32 @@
+{
+  "name": "laundry",
+  "nameAr": "مغسلتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.laundry",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "غ",
+    "gradient": [
+      "#2E6E7E",
+      "#DEEEF2"
+    ]
+  },
+  "description": "قالب مغسلة: تكلفة كيلو وأكياس ودورات غسالة وكي قطع محفوظة محلياً."
+}

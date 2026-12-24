@@ -1,0 +1,32 @@
+{
+  "name": "rowingclub",
+  "nameAr": "تجديفي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.rowingclub",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ت",
+    "gradient": [
+      "#22524E",
+      "#E3EFE8"
+    ]
+  },
+  "description": "قالب نادي تجديف: قوارب ومجاديف وتدريبات نيل وحساب مسافات محفوظة محلياً."
+}

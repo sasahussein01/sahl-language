@@ -1,0 +1,31 @@
+# نقطة دخول قالب تطريزي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/embroidery_piece.sahl"
+استورد "services/storage.sahl"
+استورد "services/embroidery.sahl"
+استورد "components/header.sahl"
+استورد "components/embroidery_piece_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "تطريزي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "تطريزي" ايقونة "gesture" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "تطريزي" ايقونة "gesture"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

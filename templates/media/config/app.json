@@ -1,0 +1,15 @@
+{
+  "appName": "وسائطي",
+  "package": "com.mostafa.media",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#38618C",
+  "permissions": [
+    "انترنت",
+    "اهتزاز"
+  ],
+  "entry": "src/main.sahl"
+}

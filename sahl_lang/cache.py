@@ -136,6 +136,34 @@ def target_sources(target, step=None):
     return sorted(set(files))
 
 
+def compiler_fingerprint():
+    """بصمة مصادر المترجم والرن تايم نفسه (موجة D).
+
+    الكاش كان بيكتفي برقم الإصدار، فتغيير codegen/runtime من
+    غير رفع إصدار (تطوير/موجات على نفس الرقم) كان بيخلي
+    --incremental يتخطى بناء بمترجم مختلف ويسلم APK قديم.
+    البصمة من stat بس (مسار/حجم/mtime_ns لكل .py في sahl_lang
+    و.java في runtime) — رخيصة، ونفس مقايضة المسار السريع
+    الموثقة فوق: عبث بنفس الحجم وmtime بالضبط مش هيتلقط."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    h = hashlib.sha256()
+    for sub, ext in (("sahl_lang", ".py"), ("runtime", ".java")):
+        base = os.path.join(root, sub)
+        for dirpath, dirs, filenames in os.walk(base):
+            dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+            for fn in sorted(filenames):
+                if not fn.endswith(ext):
+                    continue
+                path = os.path.join(dirpath, fn)
+                try:
+                    st = os.stat(path)
+                except OSError:
+                    continue
+                h.update(os.path.relpath(path, root).encode("utf-8"))
+                h.update(f":{st.st_size}:{st.st_mtime_ns}\n".encode())
+    return h.hexdigest()
+
+
 def cache_dir_for(target, cache_dir=None):
     if cache_dir:
         return cache_dir
@@ -200,6 +228,12 @@ class BuildCache:
                     "added": [], "removed": [],
                     "code": "key_changed",
                     "reason": "مفتاح الخطوة اتغير (مخرج/حزمة مختلفة)"}
+        if record.get("compiler_fingerprint") != compiler_fingerprint():
+            return {"fresh": False, "changed": sorted(paths),
+                    "added": [], "removed": [],
+                    "code": "compiler_changed",
+                    "reason": "مصادر المترجم/الرن تايم اتغيرت من آخر "
+                              "تسجيل (حتى لو رقم الإصدار ثابت)"}
         old = record.get("sources") or {}
         changed, added = [], []
         for path in paths:
@@ -266,6 +300,7 @@ class BuildCache:
         self.data["version"] = __version__
         self.data["steps"][step] = {
             "key": key,
+            "compiler_fingerprint": compiler_fingerprint(),
             "sources": {os.path.abspath(p): _source_entry(p)
                         for p in sources},
             "outputs": [os.path.abspath(o) for o in outputs],

@@ -1,0 +1,31 @@
+# نقطة دخول قالب خوصي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/palm_basket.sahl"
+استورد "services/storage.sahl"
+استورد "services/palmcraft.sahl"
+استورد "components/header.sahl"
+استورد "components/palm_basket_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "خوصي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "خوصي" ايقونة "grid_on" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "خوصي" ايقونة "grid_on"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

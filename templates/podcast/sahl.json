@@ -1,0 +1,32 @@
+{
+  "name": "podcast",
+  "nameAr": "بودكاستي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.podcast",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ب",
+    "gradient": [
+      "#3D5A73",
+      "#E3ECF2"
+    ]
+  },
+  "description": "قالب بودكاست: حلقات وتسجيل ومونتاج وحساب موسم محفوظة محلياً."
+}

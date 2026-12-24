@@ -1,0 +1,32 @@
+{
+  "name": "modeltrains",
+  "nameAr": "قطاراتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.modeltrains",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ق",
+    "gradient": [
+      "#44546A",
+      "#E7ECF2"
+    ]
+  },
+  "description": "قالب قطارات مصغرة: نماذج ومسارات وعربات وديكور محفوظة محلياً."
+}

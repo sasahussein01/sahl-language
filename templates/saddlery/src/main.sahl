@@ -1,0 +1,31 @@
+# نقطة دخول قالب سراجي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/saddle_item.sahl"
+استورد "services/storage.sahl"
+استورد "services/saddlery.sahl"
+استورد "components/header.sahl"
+استورد "components/saddle_item_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "سراجي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "سراجي" ايقونة "backpack" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "سراجي" ايقونة "backpack"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

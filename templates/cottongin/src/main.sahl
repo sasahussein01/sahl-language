@@ -1,0 +1,31 @@
+# نقطة دخول قالب محلجي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/cotton_bale.sahl"
+استورد "services/storage.sahl"
+استورد "services/cottongin.sahl"
+استورد "components/header.sahl"
+استورد "components/cotton_bale_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "محلجي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "محلجي" ايقونة "factory" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "محلجي" ايقونة "factory"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

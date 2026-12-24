@@ -1,0 +1,32 @@
+{
+  "name": "magictricks",
+  "nameAr": "خدعي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.magictricks",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "خ",
+    "gradient": [
+      "#6E5230",
+      "#F3EBDD"
+    ]
+  },
+  "description": "قالب خدع سحرية: خدع وتدريب وعروض وأدوات محفوظة محلياً."
+}

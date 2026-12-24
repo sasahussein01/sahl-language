@@ -1,0 +1,32 @@
+{
+  "name": "felucca",
+  "nameAr": "فلوكتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.felucca",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ف",
+    "gradient": [
+      "#1E5566",
+      "#DCEBF0"
+    ]
+  },
+  "description": "قالب فلوكة نيلية: رحلات وركاب وشراع ومواعيد غروب محفوظة محلياً."
+}

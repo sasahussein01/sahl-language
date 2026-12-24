@@ -1,0 +1,12 @@
+# ثيم استوديو موجة BA — calm-light هادي بخط Noto Sans Arabic (OFL)
+حزمة_خط("هادي", {"عادي": "fonts/noto-arabic.ttf", "عريض": "fonts/noto-arabic-semibold.ttf", "عنوان": {"ملف": "fonts/noto-arabic-semibold.ttf", "حجم": 20}, "كبير": {"ملف": "fonts/noto-arabic-semibold.ttf", "حجم": 26}, "تعليق": {"ملف": "fonts/noto-arabic.ttf", "حجم": 12}, "زر": {"ملف": "fonts/noto-arabic-semibold.ttf", "حجم": 14}})
+سمة "calm-light"
+متغير اسم_الثيم = "calm-light"
+متغير لون_الأساسي = "#37505C"
+متغير لون_الأساسي_الناعم = "#E6EDF1"
+متغير نصف_قطر_البطاقة = 26
+متغير مسافة_الصفحة = 20
+
+دالة وصف_الثيم() {
+    رجع اسم_الثيم + " — أساسي " + لون_الأساسي
+}
