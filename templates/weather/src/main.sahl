@@ -1,0 +1,32 @@
+# نقطة دخول قالب طقسي — كتلة تطبيق واحدة هنا بس
+# الصفحات والمكونات والخدمات والنماذج في ملفاتها، وmain بيجمعهم
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/city.sahl"
+استورد "services/storage.sahl"
+استورد "services/weather.sahl"
+استورد "components/header.sahl"
+استورد "components/city_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "طقسي" {
+    صلاحية "انترنت"
+    صلاحية "موقع"
+    صفحة "الرئيسية" ايقونة "cloud" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "الأسبوع" ايقونة "schedule" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "الرئيسية" ايقونة "cloud"
+        عنصر_تنقل "الأسبوع" ايقونة "schedule"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}
