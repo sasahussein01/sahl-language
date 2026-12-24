@@ -22,6 +22,8 @@ from .wave11_android import (WAVE11_BUILTIN_PERMISSIONS,
                              collect_wave11, wave11_components_xml)
 from .wave12_android import (WAVE12_BUILTIN_PERMISSIONS,
                              collect_wave12, wave12_components_xml)
+from .wave18_android import (WAVE18_BUILTIN_PERMISSIONS,
+                             collect_wave18, wave18_components_xml)
 
 WIDGET_KEYS = ("ويدجت", "ويدجتات", "widget", "widgets")
 DEEP_KEYS = ("رابط_عميق", "روابط_عميقة", "deep_link", "deep_links", "deeplink")
@@ -202,6 +204,7 @@ BUILTIN_PERMISSIONS = {
 # موجة 1.1: صلاحيات VPN/عمل محفوظ/فوترة/نداء ثنائي من الاستخدام
 BUILTIN_PERMISSIONS.update(WAVE11_BUILTIN_PERMISSIONS)
 BUILTIN_PERMISSIONS.update(WAVE12_BUILTIN_PERMISSIONS)
+BUILTIN_PERMISSIONS.update(WAVE18_BUILTIN_PERMISSIONS)
 
 
 def _literal_str(node):
@@ -270,9 +273,13 @@ def collect_components(raw_config, stmts, app_name="تطبيق سهل"):
     for perm in wave12["permissions"]:
         if perm not in permissions:
             permissions.append(perm)
+    wave18 = collect_wave18(raw_config, stmts)
+    for perm in wave18["permissions"]:
+        if perm not in permissions:
+            permissions.append(perm)
     return {"widgets": widgets, "deep_links": deep_links, "share": share,
             "permissions": permissions, "used": sorted(scan["used"]),
-            "wave11": wave11, "wave12": wave12}
+            "wave11": wave11, "wave12": wave12, "wave18": wave18}
 
 
 # ---------------- توليد المانيفست والموارد ----------------
@@ -354,6 +361,9 @@ def app_children_xml(components, package=""):
     wave12_xml = wave12_components_xml(components.get("wave12"), package)
     if wave12_xml:
         parts.append(wave12_xml)
+    wave18_xml = wave18_components_xml(components.get("wave18"), package)
+    if wave18_xml:
+        parts.append(wave18_xml)
     return "\n".join(parts)
 
 

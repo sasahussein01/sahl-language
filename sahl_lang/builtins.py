@@ -1635,4 +1635,7 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     # تشفير/قاعدة جداول/سجل/اختبار ----
     from .wave16_data import make_wave16_builtins
     builtins.update(make_wave16_builtins())
+    # ---- موجة 18 أندرويد متقدم: وسائط/خرائط/إشعارات/خلفية/أمان ----
+    from .wave18_android import make_wave18_builtins
+    builtins.update(make_wave18_builtins(out))
     return builtins

@@ -414,3 +414,49 @@ second run build cached (<1s). Screenshot attempted: no_device
 Tests: tests/test_wave17_tools.py 15 passed. Full suite: 52 suites
 all exit 0 (1509 prior counting + 15 = 1524; 1 pre-existing skip in
 wave16 Java HTTP). Docs docs/tools-wave17.md + AGENTS + CHANGELOG.
+
+## 2026-12-24 02:44 Cairo — wave5 advanced Android started (wave18)
+Scope: camera/media/maps/notifications/background/widgets/intents/
+permissions/security gaps, tested interpreter/Java/APK proof app,
+emulator if possible, full suite, docs/CHANGELOG, GitHub push non-force.
+Baseline ~1524 tests (wave17). No A72 claim.
+
+## 2026-12-24 03:20 Cairo — wave5 advanced Android done (wave18)
+New sahl_lang/wave18_android.py + runtime SahlWave18Pure.java (no
+Android imports, JVM-parity) + SahlWave18Android.java: 62 fns/124
+names. Pure: geo distance/bearing/destination/within, directions
+URL (modes/origin/waypoints), password strength, TOTP RFC6238,
+permission catalog (18)/info, intent spec, media duration, aspect
+ratio. Device: system photo picker (API33+, doc-picker fallback),
+video capture intent, MediaStore gallery/downloads save (API29+,
+honest needs_api29 below), audio recording AAC + status, volume/
+mute/audio focus, Geocoder reverse/search (honest no_geocoder),
+reply/grouped/progress/active notifications, alarm notify saved +
+rescheduled on boot (exact only with grant, says exact:false
+otherwise), system DownloadManager (https only), wake lock capped
+600s, background status, pin widget/pinned list, app installed/
+open, system settings screens, permission status/request-many/
+rationale (literal names auto-declared in manifest), FLAG_SECURE,
+signing fingerprint, installer source, screen-lock/device security
+(emulator = labeled guess, no root claim), network/battery watch,
+camera/screen info. Reply/alarm receivers + permissions declared
+only when used. Interpreter validates + unavailable_in_interpreter.
+Proof: examples/programs3/android18.sahl exact output;
+examples/wave18-showcase (4 pages + widget, sbom) +
+dist/SahlWave18.apk 409KB. Emulator (sahl AVD API28, TCG): boot
+completed, installed, launched, screenshot
+assets/emulator-wave18.png (media page RTL, aspect 16:9 computed),
+notifications page tapped, reply notification verified via
+dumpsys (id=42, action label, channel sahl_wave18), 0 FATAL.
+Install client timed out twice under TCG+suite CPU contention but
+package completed server-side (pm path verified); a late package
+replacement force-stopped the first launch — not a crash.
+Tests tests/test_wave18_android.py 11 passed (pure, interpreter
+exact, JVM parity canonical JSON, codegen/manifest conditional).
+Full suite: 53 suites all exit 0, 1535 passed + 1 pre-existing
+skip (wave16 Java HTTP) = 1524 prior + 11 new.
+Limits: MediaStore save API29+; exact alarm needs user grant +
+Play policy; geocoder needs device backend; pin widget is
+launcher/user decision; app visibility restricted API30+;
+emulator proof, NOT A72 proof. Docs docs/android-wave18.md +
+AGENTS row + CHANGELOG.

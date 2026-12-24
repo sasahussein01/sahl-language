@@ -1,0 +1,31 @@
+{
+  "name": "أندرويد سهل المتقدم",
+  "package": "com.mostafa.sahlwave18",
+  "entry": "src/main.sahl",
+  "version": "1.0.0",
+  "permissions": [],
+  "theme": "calm-light",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "integrations": [],
+  "assets": "assets",
+  "icon": {
+    "letter": "w",
+    "gradient": [
+      "#0F766E",
+      "#F59E0B"
+    ]
+  },
+  "ويدجت": {
+    "عنوان": "أندرويد سهل",
+    "نص": "اضغط لفتح القدرات المتقدمة",
+    "عرض": 2,
+    "ارتفاع": 1,
+    "وصف": "ويدجت موجة 18"
+  }
+}
