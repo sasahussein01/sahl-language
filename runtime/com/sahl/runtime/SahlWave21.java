@@ -1297,6 +1297,9 @@ public final class SahlWave21 {
         double scale = args.length > 0 ? num(args[0], "اسقاط_ثلاثي") : 120;
         double cx = args.length > 1 ? num(args[1], "اسقاط_ثلاثي") : 0;
         double cy = args.length > 2 ? num(args[2], "اسقاط_ثلاثي") : 0;
+        if (z <= -3) throw new RuntimeException("«اسقاط_ثلاثي» العمق ع لازم يكون أكبر "
+                + "من -3 (النقطة ورا الكاميرا أو عليها)");
+        if (scale <= 0) throw new RuntimeException("«اسقاط_ثلاثي» المقياس لازم يكون موجب");
         double factor = 3.0 / (3.0 + z);
         List<Object> out = new ArrayList<>();
         out.add(norm(cx + x * scale * factor));

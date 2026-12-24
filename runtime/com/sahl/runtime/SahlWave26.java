@@ -259,14 +259,23 @@ public final class SahlWave26 {
                 throw err("كود لغة غلط «" + raw + "» — مثال: ar أو "
                         + "ar-EG أو en أو ar-EG-u-nu-latn");
         }
+        // BCP47 مختصر: لغة (-سكربت 4)? (-منطقة حرفين/3 أرقام)?
         String[] parts = low.split("-");
-        if (parts.length > 2 || !parts[0].matches("[a-z]{2,3}")
-                || (parts.length == 2
-                    && !parts[1].matches("[a-z]{2,4}")))
+        int idx = 1;
+        String script = null, region = null;
+        if (idx < parts.length && parts[idx].matches("[a-z]{4}"))
+            script = parts[idx++];
+        if (idx < parts.length
+                && parts[idx].matches("([a-z]{2}|[0-9]{3})"))
+            region = parts[idx++];
+        if (!parts[0].matches("[a-z]{2,3}") || idx != parts.length)
             throw err("كود لغة غلط «" + raw + "» — مثال: ar أو ar-EG"
                     + " أو en أو ar-EG-u-nu-latn");
-        String norm = parts[0] + (parts.length == 2
-                ? "-" + parts[1].toUpperCase(Locale.ROOT) : "");
+        String norm = parts[0];
+        if (script != null) norm += "-" + Character.toUpperCase(
+                script.charAt(0)) + script.substring(1);
+        if (region != null)
+            norm += "-" + region.toUpperCase(Locale.ROOT);
         if (!numbering.isEmpty()) norm += "-u-nu-" + numbering;
         return new String[]{parts[0], numbering, norm};
     }
@@ -295,21 +304,29 @@ public final class SahlWave26 {
         return "rtl".equals(localeDirection(a));
     }
 
+    // zh-Hant-TW -> zh-Hant -> zh (تقصير تدريجي، موجة 28)
+    private static void addLocaleChain(List<Object> chain, String full) {
+        String cand = full;
+        while (!cand.isEmpty()) {
+            if (!chain.contains(cand)) chain.add(cand);
+            int u = cand.indexOf("-u-nu-");
+            if (u >= 0) cand = cand.substring(0, u);
+            else {
+                int dash = cand.lastIndexOf('-');
+                if (dash < 0) break;
+                cand = cand.substring(0, dash);
+            }
+        }
+    }
+
     public static Object localeFallbackChain(Object... a) {
         String norm = localeParts(a[0])[2];
         String def = a.length > 1 ? SahlRT.text(a[1])
                 : SahlI18nConfig.DEFAULT_LOCALE;
         List<Object> chain = new ArrayList<>();
-        String base = norm.split("-u-nu-")[0];
-        for (String cand : new String[]{norm, base,
-                base.split("-")[0]})
-            if (!chain.contains(cand)) chain.add(cand);
-        if (!def.trim().isEmpty()) {
-            String dnorm = localeParts(def)[2];
-            for (String cand : new String[]{dnorm,
-                    dnorm.split("-")[0]})
-                if (!chain.contains(cand)) chain.add(cand);
-        }
+        addLocaleChain(chain, norm);
+        if (!def.trim().isEmpty())
+            addLocaleChain(chain, localeParts(def)[2]);
         return chain;
     }
 
@@ -360,7 +377,8 @@ public final class SahlWave26 {
                 raw = raw.substring(0, raw.length() - 1);
         }
         if (style[0]) raw = raw.replace(",", "٬").replace(".", "٫");
-        if (n < 0) raw = "-" + raw;
+        // -0.004 بمنزلتين صفر متقرب: من غير إشارة سالبة (موجة 28)
+        if (n < 0 && raw.matches(".*[1-9].*")) raw = "-" + raw;
         return digits(raw, style[1]);
     }
 
@@ -407,7 +425,11 @@ public final class SahlWave26 {
             default: symbol = cur;
         }
         String number = formatNumber(amount, code, 2);
-        return arabic ? number + " " + symbol : symbol + number;
+        if (arabic) return number + " " + symbol;
+        // السالب قبل الرمز: -$12.50 مش $-12.50 (موجة 28)
+        return number.startsWith("-")
+                ? "-" + symbol + number.substring(1)
+                : symbol + number;
     }
 
     private static final String[] MONTHS_AR = {"يناير", "فبراير",

@@ -841,3 +841,15 @@ Espresso/UIAutomator), guards synchronous only.
 - Docs: docs/architecture-wave27.md, coverage/README/AGENTS/CHANGELOG updated; docs_audit 58 files clean.
 - Honest limits: no emulator screenshot and no Galaxy A72 verification this wave; ViewModel survives navigation not process death (not AndroidX/SavedState); guards synchronous only; computed deps explicit; DI manual runtime (not Hilt/Dagger); UI-test helpers in-process/synchronous (not Espresso/UIAutomator/idle/screenshots).
 - Push non-force via tools/push_branch.py.
+
+## 2026-12-24 08:23 Cairo — wave15 deep review/bug hunt started (after wave27)
+Scope: adversarial review waves14-27 (core/ui/data/tools/android/perf/libs/media/security/ai/templates/native/adaptive/arch), fix real bugs, many new programs/apps, stronger tests, proof APK, full suite, docs/CHANGELOG, push non-force. Baseline 1658 tests.
+
+## 2026-12-24 08:42 Cairo — wave15 deep review/bug hunt complete (wave28)
+- Adversarial probes across waves14-27 pure functions + interpreter semantics; fmt idempotence clean on 161 files.
+- 9 real bugs fixed interpreter+Java: project_3d z<=-3 crash/Infinity; Java shiftRight >=64 masking (-8>>64); JWT nbf future + non-numeric exp/nbf/iat + short verify secret; negative currency $-12.50 and -0.00; BCP47 script/numeric-region locales (zh-Hant-TW, es-419) with stepwise fallback; Cookie header full parse skipping Set-Cookie attrs; Arabic deep-link scheme never matching + empty build param; validation negative/fractional length rules + duplicate options; symlinked files root.
+- 14 new programs examples/programs5/ (all interpreter-run) + examples/wave28-showcase (doctor/check/smoke 1/1/run) + dist/SahlWave28.apk 484,227B, audit min26/target34 debuggable=false 0 perms (dev versionCode warning), SBOM. No emulator/A72 this wave.
+- Tests: +12 tests/test_wave28_review.py incl host-JVM parity (real runtime compile) -> 63 suites, 1670 by wave counting (1658+12). Full suite first run caught my -0.00 fix breaking -1,000,000 (comma parse) in wave26; fixed digit-check py+Java, wave26+wave28 rerun OK, APK rebuilt. Known wave13_manifest NO-COUNT artifact exit 0.
+- Docs docs/review-wave28.md + coverage/README/CHANGELOG; docs_audit clean (60 files).
+- Limits: sahl.json locales still lang/region only (Android resources); no phone/emulator verification.
+- Push non-force via tools/push_branch.py.

@@ -104,7 +104,14 @@ public final class SahlUI15 {
             throw new RuntimeException(
                     "«" + name + "» محتاجة قائمة خيارات: [\"يومي\"، \"أسبوعي\"]");
         List<String> out = new ArrayList<>();
-        for (Object o : (List<?>) v) out.add(text(o));
+        for (Object o : (List<?>) v) {
+            String s = text(o);
+            if (out.contains(s))
+                throw new RuntimeException("«" + name
+                        + "» فيها خيار مكرر «" + s
+                        + "» — كل خيار مرة واحدة");
+            out.add(s);
+        }
         return out;
     }
 
@@ -229,11 +236,17 @@ public final class SahlUI15 {
                     + "رابط، يحتوي_رقم، يحتوي_حرف، طول_أدنى:N، "
                     + "طول_أقصى:N، أدنى:N، أقصى:N");
         if (needsParam) {
-            try { Double.parseDouble(param); }
+            double v;
+            try { v = Double.parseDouble(param); }
             catch (Exception e) {
                 throw new RuntimeException(
                         "قاعدة «" + name + "» محتاجة رقم: «" + name + ":3»");
             }
+            if ((name.equals("طول_أدنى") || name.equals("طول_أقصى"))
+                    && (v < 0 || v != Math.floor(v)))
+                throw new RuntimeException("قاعدة «" + name
+                        + "» محتاجة عدد صحيح صفر أو أكتر: «"
+                        + name + ":3»");
         } else if (param != null) {
             throw new RuntimeException("قاعدة «" + name + "» مابتاخدش معامل");
         }

@@ -885,14 +885,23 @@ public final class SahlWave16Data {
         if (a[0] instanceof List) items.addAll((List<?>) a[0]);
         else items.add(a[0]);
         Map<String, Object> out = new LinkedHashMap<>();
+        // Cookie («أ=1; ب=2») وSet-Cookie معاً: سمات Set-Cookie
+        // بتتخطى وقيمة فيها «=» بتفضل (موجة 28)
         for (Object item : items) {
             String s = needText(item, "كوكيز_من_ترويسة");
-            String first = s.split(";", 2)[0].trim();
-            int eq = first.indexOf('=');
-            if (eq > 0) {
-                String k = first.substring(0, eq).trim();
+            for (String part : s.split(";")) {
+                String p = part.trim();
+                int eq = p.indexOf('=');
+                if (eq <= 0) continue;
+                String k = p.substring(0, eq).trim();
+                String kl = k.toLowerCase(java.util.Locale.ROOT);
+                if (kl.equals("expires") || kl.equals("max-age")
+                        || kl.equals("path") || kl.equals("domain")
+                        || kl.equals("secure") || kl.equals("httponly")
+                        || kl.equals("samesite")
+                        || kl.equals("partitioned")) continue;
                 if (!k.isEmpty())
-                    out.put(k, first.substring(eq + 1).trim());
+                    out.put(k, p.substring(eq + 1).trim());
             }
         }
         return out;

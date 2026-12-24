@@ -120,6 +120,11 @@ def parse_rule(rule, line=None):
         except (TypeError, ValueError):
             raise SahlError(
                 f"قاعدة «{name}» محتاجة رقم: «{name}:3»", line)
+        if name in ("طول_أدنى", "طول_أقصى") and (
+                value < 0 or value != int(value)):
+            raise SahlError(
+                f"قاعدة «{name}» محتاجة عدد صحيح صفر أو أكتر: "
+                f"«{name}:3»", line)
         return name, value
     if param is not None:
         raise SahlError(f"قاعدة «{name}» مابتاخدش معامل", line)
@@ -239,7 +244,13 @@ def validate_options(value, name, line=None, allow_empty=False):
             or (not value and not allow_empty):
         raise SahlError(
             f"«{name}» محتاجة قائمة خيارات: [\"يومي\"، \"أسبوعي\"]", line)
-    return [_text(v) for v in value]
+    opts = [_text(v) for v in value]
+    if len(set(opts)) != len(opts):
+        dup = next(o for o in opts if opts.count(o) > 1)
+        raise SahlError(
+            f"«{name}» فيها خيار مكرر «{dup}» — كل خيار مرة واحدة",
+            line)
+    return opts
 
 
 # اسم سهل -> (أدنى، أقصى، دالة Java) — من غير حاوية

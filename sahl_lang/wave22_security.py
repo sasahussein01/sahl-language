@@ -316,9 +316,22 @@ def verify_jwt(token, secret, line=None):
         _err("«تحقق_رمز_ويب» التوقيع غلط — الرمز مزور أو السر غلط", line)
     if not isinstance(payload, dict):
         _err("«تحقق_رمز_ويب» بيانات الرمز مش قاموس", line)
+    if len(secret) < 16:
+        _err("«تحقق_رمز_ويب» السر لازم 16 حرف على الأقل — نفس شرط "
+             "«انشئ_رمز_ويب»", line)
+    now = time.time()
+    for claim in ("exp", "nbf", "iat"):
+        if claim in payload and (isinstance(payload[claim], bool)
+                                 or not isinstance(payload[claim],
+                                                   (int, float))):
+            _err(f"«تحقق_رمز_ويب» ادعاء «{claim}» لازم يكون رقم "
+                 "(ثواني Unix)، مش نص/منطقي", line)
     exp = payload.get("exp")
-    if isinstance(exp, (int, float)) and time.time() > exp:
+    if exp is not None and now > exp:
         _err("«تحقق_رمز_ويب» الرمز انتهت صلاحيته", line)
+    nbf = payload.get("nbf")
+    if nbf is not None and now < nbf:
+        _err("«تحقق_رمز_ويب» الرمز لسه مش ساري (nbf في المستقبل)", line)
     return payload
 
 

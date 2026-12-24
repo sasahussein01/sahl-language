@@ -402,6 +402,22 @@ public final class SahlWave27 {
         if (raw.contains("?") || raw.contains("#"))
             return "نمط الرابط العميق «" + raw + "» مينفعش فيه "
                     + "استعلام/جزء (؟/#) — الاستعلام بييجي من الرابط نفسه";
+        int schemeEnd = raw.indexOf("://");
+        if (schemeEnd >= 0) {
+            String scheme = raw.substring(0, schemeEnd);
+            String rest = raw.substring(schemeEnd + 3);
+            int slash = rest.indexOf('/');
+            String host = slash >= 0 ? rest.substring(0, slash) : rest;
+            // المخطط والمضيف ASCII بس (موجة 28)
+            if (!scheme.matches("[A-Za-z][A-Za-z0-9+.-]*"))
+                return "مخطط الرابط العميق «" + scheme
+                        + "» لازم حروف لاتينية تبدأ بحرف، مثال: "
+                        + "myapp://item/:معرف";
+            if (!host.isEmpty() && !host.matches("[A-Za-z0-9.-]+"))
+                return "مضيف الرابط العميق «" + host
+                        + "» لازم حروف لاتينية وأرقام ونقط وشرط، "
+                        + "مثال: myapp://item/:معرف";
+        }
         List<String> parts = new ArrayList<>();
         for (String p : raw.split("/")) if (!p.isEmpty()) parts.add(p);
         Set<String> seen = new HashSet<>();
@@ -683,6 +699,11 @@ public final class SahlWave27 {
                 if (!values.containsKey(segment[1]))
                     throw err("معامل رابط عميق ناقص «" + segment[1]
                             + "» لبناء «" + pattern + "»");
+                if (values.get(segment[1]) == null
+                        || text(values.get(segment[1])).isEmpty())
+                    throw err("معامل رابط عميق «" + segment[1]
+                            + "» فاضي — المقطع الفاضي مش هيطابق "
+                            + "النمط لما الرابط يفتح");
                 used.add(segment[1]);
                 out.add(percentEncode(text(values.get(segment[1]))));
             } else {

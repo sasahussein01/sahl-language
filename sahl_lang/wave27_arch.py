@@ -131,6 +131,17 @@ def deep_pattern_error(pattern):
     if "?" in raw or "#" in raw:
         return (f"نمط الرابط العميق «{raw}» مينفعش فيه استعلام/جزء "
                 "(؟/#) — الاستعلام بييجي من الرابط نفسه")
+    if "://" in raw:
+        scheme, rest = raw.split("://", 1)
+        host = rest.split("/", 1)[0]
+        # المخطط والمضيف ASCII بس (RFC 3986): مخطط عربي كان بيعدي
+        # التعريف وبعدين مايطابقش أي رابط أبداً بصمت (موجة 28)
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9+.-]*", scheme):
+            return (f"مخطط الرابط العميق «{scheme}» لازم حروف لاتينية "
+                    "تبدأ بحرف، مثال: myapp://item/:معرف")
+        if host and not re.fullmatch(r"[A-Za-z0-9.-]+", host):
+            return (f"مضيف الرابط العميق «{host}» لازم حروف لاتينية "
+                    "وأرقام ونقط وشرط، مثال: myapp://item/:معرف")
     seen = set()
     parts = [p for p in raw.split("/") if p != ""]
     # مخطط://مضيف/مسار: أول جزأين بعد تفريغ // هما مخطط ومضيف
@@ -241,6 +252,10 @@ def build_deep_link(pattern, params, line=None):
                 raise SahlError(
                     f"معامل رابط عميق ناقص «{value}» لبناء «{pattern}»",
                     line)
+            if values[value] is None or _text(values[value]) == "":
+                raise SahlError(
+                    f"معامل رابط عميق «{value}» فاضي — المقطع الفاضي "
+                    "مش هيطابق النمط لما الرابط يفتح", line)
             used.add(value)
             out.append(quote(_text(values[value]), safe=""))
         else:  # شامل: أجزاء مفصولة بـ/ بتفضل زي ما هي مرمزة جزء جزء

@@ -102,8 +102,10 @@ DIRECTION_KINDS = {
 }
 _RTL_LANGS = {"ar", "fa", "ur", "he", "iw", "ps", "sd", "yi", "dv",
               "ckb", "ug", "azb", "mzn", "nqo"}
+# BCP47 مختصر: لغة (-سكربت 4 حروف)? (-منطقة حرفين/3 أرقام)? (-u-nu-..)?
 _LOCALE_RE = re.compile(
-    r"^[a-z]{2,3}(-[A-Za-z]{2,4})?(-u-nu-(latn|arab))?$", re.I)
+    r"^[a-z]{2,3}(-[a-z]{4})?(-([a-z]{2}|[0-9]{3}))?"
+    r"(-u-nu-(latn|arab))?$", re.I)
 _HEX_RE = re.compile(r"^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$")
 
 
@@ -207,8 +209,16 @@ def _locale_parts(code, line=None):
         low, numbering = low.split("-u-nu-", 1)
     parts = low.split("-")
     lang = parts[0]
-    region = parts[1].upper() if len(parts) > 1 else None
-    norm = lang + ("-" + region if region else "")
+    rest = parts[1:]
+    script = None
+    if rest and len(rest[0]) == 4 and rest[0].isalpha():
+        script = rest.pop(0).title()  # Hant/Latn بصيغة BCP47
+    region = rest[0].upper() if rest else None
+    norm = lang
+    if script:
+        norm += "-" + script
+    if region:
+        norm += "-" + region
     if numbering:
         norm += "-u-nu-" + numbering
     return lang, region, numbering, norm
@@ -223,18 +233,24 @@ def locale_fallback_chain(code, default="ar", line=None):
     """ar-EG -> [ar-EG, ar, الافتراضية وسلسلتها] من غير تكرار."""
     _l, _r, _n, norm = _locale_parts(code, line)
     chain = []
-    for cand in (norm, norm.split("-u-nu-")[0]):
-        if cand not in chain:
-            chain.append(cand)
-        if "-" in cand:
-            parent = cand.split("-")[0]
-            if parent not in chain:
-                chain.append(parent)
-    if default is not None and _text(default).strip():
-        _l2, _r2, _n2, dnorm = _locale_parts(default, line)
-        for cand in (dnorm, dnorm.split("-")[0]):
+
+    def add_chain(full):
+        # zh-Hant-TW -> zh-Hant -> zh (تقصير تدريجي، مش قفز للغة)
+        cand = full
+        while cand:
             if cand not in chain:
                 chain.append(cand)
+            if "-u-nu-" in cand:
+                cand = cand.split("-u-nu-")[0]
+            elif "-" in cand:
+                cand = cand.rsplit("-", 1)[0]
+            else:
+                break
+
+    add_chain(norm)
+    if default is not None and _text(default).strip():
+        _l2, _r2, _n2, dnorm = _locale_parts(default, line)
+        add_chain(dnorm)
     return chain
 
 
@@ -288,7 +304,8 @@ def format_number_locale(value, code="ar", decimals=None, line=None):
         raw = raw.rstrip("0").rstrip(".")
     if arabic:
         raw = raw.replace(",", "٬").replace(".", "٫")
-    if n < 0:
+    # -0.004 بمنزلتين بتتقرب لصفر: «-0.00» شكل غلط، الصفر من غير إشارة
+    if n < 0 and any(c in "123456789" for c in raw):
         raw = "-" + raw
     return _digits(raw, arabic_digits)
 
@@ -317,7 +334,12 @@ def format_currency(amount, currency="EGP", code="ar", line=None):
     arabic, _d = _locale_style(code, line)
     symbol = _CURRENCIES.get(cur, (cur, cur))[0 if arabic else 1]
     number = format_number_locale(amount, code, 2, line)
-    return f"{number} {symbol}" if arabic else f"{symbol}{number}"
+    if arabic:
+        return f"{number} {symbol}"
+    # السالب قبل الرمز: -$12.50 مش $-12.50
+    if number.startswith("-"):
+        return f"-{symbol}{number[1:]}"
+    return f"{symbol}{number}"
 
 
 _MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",

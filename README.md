@@ -376,7 +376,10 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
    `docs/adaptive-wave26.md`. ومعمارية تطبيق (حالة مشتقة/
    تأثير/دفعة، حراس تنقل وروابط عميقة بأنماط، نموذج عرض،
    حقن بحاويات وبدائل، اختبار واجهة جوه التطبيق) في
-   `docs/architecture-wave27.md`.
+   `docs/architecture-wave27.md`. ومراجعة عميقة لموجات 14-27
+   صلحت 9 أخطاء حقيقية (إسقاط ثلاثي، إزاحة Java، JWT، عملة
+   سالبة، BCP47، كوكيز، رابط عميق، تحقق، symlink) مع 14
+   برنامجاً جديداً في `examples/programs5/` — `docs/review-wave28.md`.
 
 ## الملفات
 

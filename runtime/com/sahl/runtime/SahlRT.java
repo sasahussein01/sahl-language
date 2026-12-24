@@ -289,7 +289,11 @@ public final class SahlRT {
                 "«>>» مقدار الإزاحة ماينفعش يكون سالب");
         if (y > 4096) throw new RuntimeException(
                 "«>>» مقدار الإزاحة كبير قوي (أكتر من 4096)");
-        return bitInt(a, ">>") >> y;
+        long x = bitInt(a, ">>");
+        // Java بتلف الإزاحة على 64 بت (x >> 64 = x) والمفسر بيطلع
+        // -1/0 حسب الإشارة: نطابق المفسر صراحة (موجة 28).
+        if (y >= 64) return x < 0 ? -1L : 0L;
+        return x >> y;
     }
     // ++/--: رقم بس (منطقي مرفوض زي المفسر)
     public static Object inc(Object v, Object delta) {

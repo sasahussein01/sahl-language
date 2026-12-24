@@ -208,11 +208,25 @@ public final class SahlWave22 {
         }
         if (!(payload instanceof Map))
             throw err("«تحقق_رمز_ويب» بيانات الرمز مش قاموس");
-        Object exp = ((Map<?, ?>) payload).get("exp");
+        if (secret.length() < 16)
+            throw err("«تحقق_رمز_ويب» السر لازم 16 حرف على الأقل — "
+                    + "نفس شرط «انشئ_رمز_ويب»");
+        Map<?, ?> claims = (Map<?, ?>) payload;
+        double now = System.currentTimeMillis() / 1000.0;
+        for (String claim : new String[]{"exp", "nbf", "iat"})
+            if (claims.containsKey(claim)
+                    && !(claims.get(claim) instanceof Number))
+                throw err("«تحقق_رمز_ويب» ادعاء «" + claim
+                        + "» لازم يكون رقم (ثواني Unix)، مش نص/منطقي");
+        Object exp = claims.get("exp");
         if (exp instanceof Number
-                && System.currentTimeMillis() / 1000.0
-                        > ((Number) exp).doubleValue())
+                && now > ((Number) exp).doubleValue())
             throw err("«تحقق_رمز_ويب» الرمز انتهت صلاحيته");
+        Object nbf = claims.get("nbf");
+        if (nbf instanceof Number
+                && now < ((Number) nbf).doubleValue())
+            throw err("«تحقق_رمز_ويب» الرمز لسه مش ساري "
+                    + "(nbf في المستقبل)");
         return payload;
     }
 

@@ -300,8 +300,10 @@ def _parse_json(text, name, line=None):
 # ---------------------------------------------------------------- ملفات
 def _files_root():
     env = os.environ.get("SAHL_FILES_DIR")
-    return os.path.abspath(env) if env else os.path.join(
-        os.getcwd(), ".sahl-files")
+    # realpath للجذر نفسه: لو فيه symlink في الطريق، المقارنة مع
+    # المسار المحلول ماترفضش ملفات سليمة (زي canonical في Java)
+    return os.path.realpath(env) if env else os.path.realpath(
+        os.path.join(os.getcwd(), ".sahl-files"))
 
 
 def _safe_path(name, fn, line=None, create_parent=False):
@@ -540,17 +542,26 @@ def parse_query(text, line=None):
     return out
 
 
+_COOKIE_ATTRS = {"expires", "max-age", "path", "domain", "secure",
+                 "httponly", "samesite", "partitioned"}
+
+
 def cookies_from_header(value, line=None):
-    """كوكيز من ترويسة Set-Cookie (نص أو قائمة نصوص) لقاموس."""
+    """كوكيز من ترويسة Cookie («أ=1; ب=2») أو Set-Cookie (نص أو
+    قائمة) لقاموس. سمات Set-Cookie (Path/Expires/...) بتتخطى،
+    وقيمة فيها «=» بتفضل زي ما هي."""
     items = value if isinstance(value, list) else [value]
     out = {}
     for item in items:
         s = _need_text(item, "كوكيز_من_ترويسة", line)
-        first = s.split(";", 1)[0].strip()
-        if "=" in first:
-            k, _, v = first.partition("=")
-            if k.strip():
-                out[k.strip()] = v.strip()
+        for part in s.split(";"):
+            part = part.strip()
+            if "=" not in part:
+                continue
+            k, _, v = part.partition("=")
+            k = k.strip()
+            if k and k.lower() not in _COOKIE_ATTRS:
+                out[k] = v.strip()
     return out
 
 

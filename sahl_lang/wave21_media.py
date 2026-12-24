@@ -525,6 +525,11 @@ def validate_melody(notes, line=None):
 def project_3d(x, y, z, scale=120, cx=0, cy=0, line=None):
     x, y, z, scale, cx, cy = [
         _num(v, "اسقاط_ثلاثي", line) for v in (x, y, z, scale, cx, cy)]
+    if z <= -3:
+        _err("«اسقاط_ثلاثي» العمق ع لازم يكون أكبر من -3 "
+             "(النقطة ورا الكاميرا أو عليها)", line)
+    if scale <= 0:
+        _err("«اسقاط_ثلاثي» المقياس لازم يكون موجب", line)
     factor = 3.0 / (3.0 + z)
     return [_clean(cx + x * scale * factor),
             _clean(cy - y * scale * factor), _clean(factor)]
