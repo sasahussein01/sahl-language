@@ -1,0 +1,14 @@
+{
+  "appName": "متجري",
+  "package": "com.mostafa.store",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "sage",
+  "accent": "#2F6B45",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "entry": "src/main.sahl"
+}

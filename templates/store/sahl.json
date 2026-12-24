@@ -1,0 +1,31 @@
+{
+  "name": "store",
+  "nameAr": "متجري",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.store",
+  "theme": "sage",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#2F6B45",
+      "#D5ECDC"
+    ]
+  },
+  "description": "قالب متجر: منتجات بأقسام وبحث، سلة محفوظة على الجهاز بإجمالي وخصم حسب القيمة، وصفحة سلة بملخص الطلب."
+}
