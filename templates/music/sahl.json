@@ -1,0 +1,31 @@
+{
+  "name": "music",
+  "nameAr": "موسيقاي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.music",
+  "theme": "calm-dark",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#7FB69E",
+      "#22332C"
+    ]
+  },
+  "description": "قالب موسيقى: قائمة تشغيل بأغاني ومدد منسقة، عداد مرات تشغيل ومفضلة محفوظة، وإضافة أغنية جديدة محلياً."
+}

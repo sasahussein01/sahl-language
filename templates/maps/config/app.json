@@ -1,0 +1,16 @@
+{
+  "appName": "خرائطي",
+  "package": "com.mostafa.maps",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "ocean",
+  "accent": "#1F5F6B",
+  "permissions": [
+    "انترنت",
+    "موقع",
+    "اهتزاز"
+  ],
+  "entry": "src/main.sahl"
+}

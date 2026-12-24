@@ -1,0 +1,33 @@
+{
+  "name": "maps",
+  "nameAr": "خرائطي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.maps",
+  "theme": "ocean",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "انترنت",
+    "موقع",
+    "اهتزاز"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "خ",
+    "gradient": [
+      "#1F5F6B",
+      "#D3E8EC"
+    ]
+  },
+  "description": "قالب خرائط: أماكن محفوظة بإحداثيات، فتح المكان في تطبيق الخرائط، وحساب مسافة تقريبية بين مدينتين."
+}

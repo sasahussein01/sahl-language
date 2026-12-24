@@ -1,0 +1,14 @@
+{
+  "appName": "موسيقاي",
+  "package": "com.mostafa.music",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-dark",
+  "accent": "#7FB69E",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "entry": "src/main.sahl"
+}
