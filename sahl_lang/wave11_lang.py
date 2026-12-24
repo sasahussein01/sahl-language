@@ -127,7 +127,13 @@ def translate_plural(config, current, key, count, args=None):
     ثم المفتاح نفسه. قيمة نصية عادية في locales بتشتغل كقالب واحد."""
     if config:
         locales = config.get("locales") or {}
-        for code in (current, config.get("default")):
+        chain = []
+        for cand in (current, config.get("default")):
+            if cand:
+                for part in (cand, str(cand).split("-")[0]):
+                    if part not in chain:
+                        chain.append(part)
+        for code in chain:
             if not code:
                 continue
             table = locales.get(code) or {}

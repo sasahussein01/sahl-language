@@ -252,7 +252,15 @@ def translate(config, current, key, args=None):
     text = None
     if config:
         locales = config.get("locales") or {}
-        for code in (current, config.get("default")):
+        # سلسلة احتياط (موجة 26): ar-EG -> ar -> الافتراضية وسلسلتها
+        chain = []
+        for cand in (current, config.get("default")):
+            if not cand:
+                continue
+            for part in (cand, str(cand).split("-")[0]):
+                if part not in chain:
+                    chain.append(part)
+        for code in chain:
             table = locales.get(code) or {}
             if key in table:
                 value = table[key]

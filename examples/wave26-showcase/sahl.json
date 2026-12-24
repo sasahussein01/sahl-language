@@ -1,0 +1,45 @@
+{
+  "name": "وصول وشاشات 26",
+  "package": "com.mostafa.wave26showcase",
+  "entry": "src/main.sahl",
+  "version": "1.0.0",
+  "permissions": [],
+  "theme": "calm-light",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "integrations": [],
+  "assets": "assets",
+  "icon": {
+    "letter": "w",
+    "gradient": [
+      "#0F766E",
+      "#F59E0B"
+    ]
+  },
+  "default_locale": "ar",
+  "locales": {
+    "ar": {
+      "عنوان_الوصول": "إمكانية الوصول",
+      "عنوان_اللغات": "اللغات والاتجاه",
+      "عنوان_الشاشات": "الشاشات المتكيفة",
+      "مرحباً": "أهلاً {اسم}"
+    },
+    "en": {
+      "عنوان_الوصول": "Accessibility",
+      "عنوان_اللغات": "Languages and direction",
+      "عنوان_الشاشات": "Adaptive screens",
+      "مرحباً": "Hello {اسم}"
+    }
+  },
+  "adaptive": {
+    "tv": true,
+    "tablet": true,
+    "foldable": true,
+    "resizeable": true
+  }
+}

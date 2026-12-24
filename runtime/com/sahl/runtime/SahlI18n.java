@@ -126,11 +126,25 @@ public final class SahlI18n {
     }
 
     private static boolean known(String code) {
+        // موجة 26: ar-EG معروفة لو ar معلنة (سلسلة احتياط اللغة)
+        String parent = code.split("-")[0];
         for (String[] row : SahlI18nConfig.TABLE)
-            if (row[0].equals(code)) return true;
+            if (row[0].equals(code) || row[0].equals(parent)) return true;
         for (String[] row : SahlI18nConfig.PLURAL_TABLE)
-            if (row[0].equals(code)) return true;
+            if (row[0].equals(code) || row[0].equals(parent)) return true;
         return false;
+    }
+
+    /** سلسلة احتياط: الحالية، لغتها الأم، الافتراضية، لغتها الأم. */
+    private static String[] fallbackChain() {
+        java.util.List<String> chain = new java.util.ArrayList<>();
+        for (String code : new String[]{currentCode(),
+                SahlI18nConfig.DEFAULT_LOCALE}) {
+            if (!chain.contains(code)) chain.add(code);
+            String parent = code.split("-")[0];
+            if (!chain.contains(parent)) chain.add(parent);
+        }
+        return chain.toArray(new String[0]);
     }
 
     /** ترجمة(مفتاح، قيم؟): نص المفتاح باللغة الحالية من الموارد. */
@@ -138,9 +152,11 @@ public final class SahlI18n {
         if (a.length < 1) return "";
         String key = SahlRT.text(a[0]);
         String text = fromResources(key);
-        if (text == null) text = fromTable(currentCode(), key);
         if (text == null)
-            text = fromTable(SahlI18nConfig.DEFAULT_LOCALE, key);
+            for (String code : fallbackChain()) {
+                text = fromTable(code, key);
+                if (text != null) break;
+            }
         if (text == null) text = key;
         if (a.length > 1) text = substitute(text, a[1]);
         return text;
@@ -227,13 +243,17 @@ public final class SahlI18n {
         // موارد أندرويد بتختار بالعدد الصحيح؛ الكسور من الجدول
         // عشان صيغة other العربية للكسور تفضل مطابقة للمفسر
         if (count == Math.floor(count)) text = pluralFromResources(key, count);
-        if (text == null) text = pluralFromTable(currentCode(), key, count);
         if (text == null)
-            text = pluralFromTable(SahlI18nConfig.DEFAULT_LOCALE, key, count);
+            for (String code : fallbackChain()) {
+                text = pluralFromTable(code, key, count);
+                if (text != null) break;
+            }
         if (text == null) {
             // قيمة نصية عادية لنفس المفتاح تشتغل كقالب واحد
-            text = fromTable(currentCode(), key);
-            if (text == null) text = fromTable(SahlI18nConfig.DEFAULT_LOCALE, key);
+            for (String code : fallbackChain()) {
+                text = fromTable(code, key);
+                if (text != null) break;
+            }
         }
         if (text == null) text = key;
         text = substituteCount(text, count);

@@ -679,10 +679,35 @@ def accessibility_lint(target):
                         "صورة من غير وصف بديل واضح في النداء — لو "
                         "بتحمل معنى ضيف وصف_وصول",
                         pf["rel"], node[3] if len(node) > 3 else None))
+        for node in _all_exprs(pf["stmts"]):
+            # موجة 26: تباين حرفي ناقص بيتلقط ثابتاً (WCAG AA)
+            if node[0] in ("call", "safe_call") and isinstance(node[1], tuple) \
+                    and node[1][0] == "var" \
+                    and node[1][1] in ("هل_تباين_كافي", "contrast_ok",
+                                       "نسبة_تباين", "contrast_ratio"):
+                args = node[2] if len(node) > 2 else []
+                fg = _literal_label(args[0]) if args else None
+                bg = _literal_label(args[1]) if len(args) > 1 else None
+                if fg and bg:
+                    checked += 1
+                    try:
+                        from .wave26_adaptive import contrast_ok
+                        large = len(args) > 2 and args[2][0] == "bool" \
+                            and bool(args[2][1])
+                        if not contrast_ok(fg, bg, large):
+                            findings.append(_issue(
+                                "W26-A11Y-CONTRAST", "warning",
+                                f"تباين {fg} على {bg} أقل من WCAG AA"
+                                + (" للنص الكبير (3:1)" if large
+                                   else " للنص العادي (4.5:1)"),
+                                pf["rel"],
+                                node[3] if len(node) > 3 else None))
+                    except Exception:
+                        pass  # لون غلط الشكل بيتلقط في الفحص الدلالي
     return {"kind": "wave12_accessibility", "target": ctx["target"],
             "checked_elements": checked, "dynamic_labels": dynamic,
             "findings": findings, "issues": findings,
-            "note": "فحص ثابت للنصوص الحرفية بس؛ التباين وحجم اللمس "
+            "note": "فحص ثابت للنصوص والتباين الحرفي بس؛ حجم اللمس "
                     "وترتيب التركيز محتاجين تشغيل على جهاز/محاكي."}
 
 
@@ -735,7 +760,13 @@ def i18n_check(target):
     all_keys = set()
     for table in locales.values():
         all_keys |= set(table)
-    missing = {code: sorted(all_keys - set(table))
+    # موجة 26: ar-EG الناقص مفتاح موجود في ar مش ناقص فعلياً
+    # (سلسلة الاحتياط ar-EG -> ar)، فمتحسبش تحذير كاذب
+    def _covered(code, key):
+        parent = code.split("-")[0]
+        return parent != code and key in locales.get(parent, {})
+    missing = {code: sorted(k for k in all_keys - set(table)
+                             if not _covered(code, k))
                for code, table in sorted(locales.items())}
     missing = {c: k for c, k in missing.items() if k}
     used_undefined = sorted(set(used) - all_keys) if locales else sorted(used)

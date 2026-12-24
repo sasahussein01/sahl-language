@@ -276,12 +276,13 @@ def _sha256_file(path):
 
 
 def release_manifest(package, app_name, permissions, icon, version_name,
-                     version_code, components=None):
+                     version_code, components=None, adaptive=None):
     """مانيفست إنتاجي: versionCode/Name + debuggable=false صريح."""
     xml = manifest_xml(
         package, app_name, permissions, icon=icon,
         extra_app_children=app_children_xml(components or {}, package),
-        activity_filters=activity_filters_xml(components or {}))
+        activity_filters=activity_filters_xml(components or {}),
+        adaptive=adaptive)
     xml = xml.replace(
         f'package="{package}">',
         f'package="{package}"\n    android:versionCode="{version_code}"\n'
@@ -559,7 +560,8 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
     with open(manifest, "w", encoding="utf-8") as f:
         f.write(release_manifest(package, app_name, permissions, icon_ref,
                                  version_name, vcode,
-                                 components=android_components))
+                                 components=android_components,
+                                 adaptive=cfg.adaptive if cfg else None))
 
     classes = os.path.join(work, "classes")
     os.makedirs(classes)

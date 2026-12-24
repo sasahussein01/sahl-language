@@ -780,3 +780,37 @@ clean (56 files). Limits: no NDK here so freestanding no
 libc/C++/stack-protector, callback synchronous same-thread only,
 no array return, A72/Android .so load NOT verified.
 Push non-force via tools/push_branch.py.
+
+## 2026-12-24 07:07 Cairo — wave13 accessibility/i18n/adaptive started (wave26)
+Scope: accessibility (TalkBack announce/live-region/focus/hide, contrast WCAG, touch target, font scale, reduced motion, settings), i18n (locale fallback ar-EG->ar, direction, bidi isolate, number/currency/date/list formatting), adaptive layouts (Material3 window size classes, columns, tablet/foldable/TV basics + manifest config), RTL/LTR logical padding/direction, proof app APK + emulator screenshot, full suite, docs/CHANGELOG, push non-force. Baseline 1627 tests (wave25). Existing: وصف_وصول/عنوان_وصول, ترجمة/plurals, supportsRtl.
+
+## 2026-12-24 07:49 Cairo — wave26 accessibility/i18n/adaptive done (wave13)
+A11y: اعلن_وصول/منطقة_حية/تركيز_وصول/اخفي_عن_قارئ/وصف_حالة
+(API30 guard), اعدادات_وصول/حركة_مخففة from AccessibilityManager
++settings, نسبة_تباين/هل_تباين_كافي WCAG AA, هدف_لمس_كافي 48dp,
+حجم_خط_مكيف capped font scale; sahlc a11y literal-contrast check.
+I18n: locale fallback chain ar-EG->ar->default in ترجمة/جمع/
+بدل_اللغة (interpreter+Java), اتجاه_لغة/هل_لغة_يمين/عزل_ثنائي,
+deterministic ar/en تنسيق_عدد_محلي/نسبة/عملة/تاريخ/قائمة
+(-u-nu-latn/arab), i18n lint no false missing for regional.
+Adaptive: Material3 window size classes, تخطيط_متكيف/أعمدة_شبكة,
+هل_تابلت/هل_تلفاز/معلومات_تخطيط/عند_تغير_تخطيط, logical
+padding + layout direction, remote focus + TV overscan, sahl.json
+adaptive manifest (supports-screens/resizeable/expanded
+configChanges/optional leanback+LEANBACK_LAUNCHER, release too).
+Proof examples/wave26-showcase + dist/SahlWave26.apk 467,843B,
+audit min26/target34 debuggable=false 0 perms, SBOM generated.
+Emulator AVD sahl Android28 TCG: installed (adb broken-pipe/
+timeout twice, package+pid verified), launched, screenshot
+assets/emulator-wave26-adaptive.png (RTL a11y page, contrast
+6.33), 0 FATAL; screens-tab tap did not switch page so
+languages/screens pages are build/interpreter/host-JVM proof
+only. Tests: new tests/test_wave26_adaptive.py 15 (incl host JVM
+pure parity); full suite 61 suites all exit 0 => 1642 by wave
+counting (1627+15). Docs docs/adaptive-wave26.md + location-i18n
+fallback/plurals fix + coverage/CHANGELOG/AGENTS/README/
+emulator-proof; docs_audit clean (57 files). Limits: foldable
+hinge unknown without androidx.window (declared in values), TV
+basics only (no banner/real TV), formatting deterministic ar/en
+not ICU, not A72/tablet/TV verified.
+Push non-force via tools/push_branch.py.

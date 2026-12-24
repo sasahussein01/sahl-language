@@ -1627,7 +1627,8 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
                             line)
         code = to_text(a[0]).strip()
         cfg = _i18n.get("config")
-        if cfg and code not in cfg["locales"]:
+        if cfg and code not in cfg["locales"] and \
+                code.split("-")[0] not in cfg["locales"]:
             return False
         _i18n["current"] = code
         return code
@@ -1686,4 +1687,8 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     # ---- موجة 23 ذكاء/ويب: أدوات ذكاء وتضمين ونماذج + ويب أعمق ----
     from .wave23_ai_web import make_wave23_builtins
     builtins.update(make_wave23_builtins(call_value))
+    # ---- موجة 26 وصول/تدويل/متكيف: تباين/قارئ شاشة/تنسيق محلي/
+    # فئات حجم شاشة/تابلت/تلفاز/اتجاه منطقي ----
+    from .wave26_adaptive import make_wave26_builtins
+    builtins.update(make_wave26_builtins(out, _i18n))
     return builtins

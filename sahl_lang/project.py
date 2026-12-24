@@ -53,6 +53,9 @@ class ProjectConfig:
     native: dict = None     # قسم native (JNI/C) مطبّع أو None
     security: dict = field(default_factory=lambda: {"pins": {}})
     locales: dict = None    # {default, locales:{ar:{...},en:{...}}} أو None
+    adaptive: dict = field(default_factory=lambda: {
+        "tv": False, "tablet": True, "foldable": True,
+        "resizeable": True})  # موجة 26: شاشات/تلفاز للمانيفست
     raw: dict = field(default_factory=dict)
 
     def to_dict(self):
@@ -63,7 +66,7 @@ class ProjectConfig:
                 "icon": self.icon, "assets": self.assets,
                 "وضع_صارم": self.strict_mode,
                 "native": self.native, "security": self.security,
-                "locales": self.locales}
+                "locales": self.locales, "adaptive": self.adaptive}
 
 
 def load_config(project_dir):
@@ -137,6 +140,8 @@ def load_config(project_dir):
     cfg.security = parse_security_config(raw)
     from .i18n import parse_locales_config
     cfg.locales = parse_locales_config(raw)
+    from .wave26_adaptive import parse_adaptive_config
+    cfg.adaptive = parse_adaptive_config(raw)
     return cfg
 
 
@@ -716,7 +721,15 @@ def install_i18n_java(src_dir, cfg):
 
 def manifest_xml(package, app_name, permissions, activity=".MainActivity",
                  icon="@drawable/ic_launcher", extra_top_level="",
-                 extra_app_children="", activity_filters=""):
+                 extra_app_children="", activity_filters="",
+                 adaptive=None):
+    # موجة 26: شاشات كبيرة/resizeable/leanback من sahl.json adaptive
+    from .wave26_adaptive import adaptive_manifest_xml
+    _adapt_top, _adapt_attrs, _adapt_filters = \
+        adaptive_manifest_xml(adaptive)
+    extra_top_level = "\n".join(
+        x for x in (_adapt_top, extra_top_level) if x)
+    activity_filters = activity_filters + _adapt_filters
     from xml.sax.saxutils import escape as _esc
     perms = "\n".join(
         f'    <uses-permission android:name="{p}" />' for p in permissions)
@@ -739,7 +752,7 @@ def manifest_xml(package, app_name, permissions, activity=".MainActivity",
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name="{activity}" android:exported="true"
             android:launchMode="singleTop"
-            android:configChanges="orientation|screenSize|keyboardHidden">
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|density|fontScale|locale|layoutDirection|uiMode"{_adapt_attrs}>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -1615,7 +1628,8 @@ def build_apk(source_path, out_apk, package=None, extra_java_dirs=None,
         f.write(manifest_xml(
             package, app_name, permissions, icon=icon_ref,
             extra_top_level=extra_top, extra_app_children=_children,
-            activity_filters=activity_filters_xml(android_components)))
+            activity_filters=activity_filters_xml(android_components),
+            adaptive=cfg.adaptive if cfg else None))
 
     # ---- موارد: aapt2 compile لكل res (تطبيق + مكتبات) ثم link واحد ----
     # link بيولد R.java للتطبيق ولكل باكدج مكتبة (--extra-packages)

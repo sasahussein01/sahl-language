@@ -15,6 +15,7 @@ from .wave20_libs import check_wave20
 from .wave21_media import check_wave21
 from .wave22_security import check_wave22
 from .wave23_ai_web import check_wave23
+from .wave26_adaptive import check_wave26
 
 KNOWN_TYPES = {"رقم", "نص", "منطقي", "قائمة", "قاموس", "فاضي", "اي", "أي",
                "عنصر", "مدى", "دالة", "number", "string", "bool", "list",
@@ -1422,6 +1423,7 @@ def analyze(stmts, project_mode=False, imported_stmts=None, strict=None):
     check_wave21(stmts, errors)
     check_wave22(stmts, errors)
     check_wave23(stmts, errors)
+    check_wave26(stmts, errors)
     _check_pages(stmts, errors)
     _check_control_flow(stmts, errors)
     return errors
