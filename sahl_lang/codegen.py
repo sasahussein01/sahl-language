@@ -4562,6 +4562,118 @@ class Codegen:
                 lines += [f"{pad}{builder}.append({append});"
                           for append in appends]
                 return lines
+            if op != "=" and target[0] in ("index", "safe_index"):
+                # موجة EM (بند DW المؤجل): هدف المركب العام كان
+                # بيتقيم مرتين في Java المولدة (قراءة وكتابة):
+                # set(obj, key, add(get(obj, key), rhs)) فدالة
+                # كائن/مفتاح بآثار جانبية بتتنادى مرتين وممكن
+                # تقرا عنصر وتكتب غيره. المفسر (DW) بيقيم كائن،
+                # مفتاح، قيمة حالية، يمين — مرة واحدة لكل واحد.
+                # هنا نفس الترتيب بمؤقتات. المسارات الخاصة
+                # (حقل ثابت/نوع معروف/نفسه/الأب) مستقبلها متغير
+                # صِرف ومفتاحها حرفي، فمفيهاش أثر جانبي وبتفضل
+                # زي ما هي تحت؛ ونفس الشيء لو الكائن والمفتاح
+                # الاتنين صِرفين (متغير/حرفي).
+                tobj0, tkey0 = target[1], target[2]
+                _pure = ("var", "num", "str", "bool", "null")
+                _special = target[0] == "index" and tkey0[0] == "str" \
+                    and tobj0[0] == "var" and (
+                        tobj0[1] in ("نفسه", "this", "الأب", "فوق",
+                                     "super")
+                        or (tobj0[1] in self.classes
+                            and not self.is_local(tobj0[1])
+                            and self._static_field_decl(
+                                self.classes[tobj0[1]], tkey0[1]))
+                        or (tobj0[1] in self.var_types and (
+                            any(f[0] == tkey0[1] for f in
+                                self._all_fields(self.classes[
+                                    self.var_types[tobj0[1]]]))
+                            or self._static_field_decl(
+                                self.classes[
+                                    self.var_types[tobj0[1]]],
+                                tkey0[1]))))
+                if not _special and not (
+                        tobj0[0] in _pure and tkey0[0] in _pure):
+                    lines = []
+                    # المتغير الصِرف بيتلقط في مؤقت برضه: اليمين
+                    # أو المفتاح ممكن يعيد تعيينه، والمفسر بيكتب
+                    # في الكائن اللي اتقيم الأول مش الجديد.
+                    # الحرفي بس اللي مايحتاجش لقط.
+                    if tobj0[0] in ("num", "str", "bool", "null"):
+                        obj_node, obj_java = tobj0, None
+                    else:
+                        obj_temp = self.fresh("__assignObj")
+                        lines.append(
+                            f"{pad}Object {obj_temp} = "
+                            f"{self.expr(tobj0, container)};")
+                        # تلميح نوع المستقبل يفضل زي الأصل عشان
+                        # قراءة الحالي (امتداد/عملية مجموعة/طريقة)
+                        # تختار نفس المسار اللي كانت هتختاره
+                        _hint = self._receiver_hint(tobj0)
+                        if _hint:
+                            self.var_types[obj_temp] = _hint
+                        self.fields.append(obj_temp)
+                        # الاسم المولد محجوز في java_ident فكان
+                        # هيتهشش بدل ما يرجع نفسه؛ تسجيله مؤقتاً
+                        # بيخلي قراءة الحالي تستخدم المؤقت حرفياً
+                        self.idents[obj_temp] = obj_temp
+                        obj_node = ("var", obj_temp, stmt[4])
+                        obj_java = obj_temp
+                    if tkey0[0] in ("num", "str", "bool", "null"):
+                        key_node, key_java = tkey0, None
+                    else:
+                        key_temp = self.fresh("__assignKey")
+                        lines.append(
+                            f"{pad}Object {key_temp} = "
+                            f"{self.expr(tkey0, container)};")
+                        key_node = ("__raw", key_temp)
+                        key_java = key_temp
+                    try:
+                        cur = self.expr(
+                            (target[0], obj_node, key_node, stmt[4]),
+                            container)
+                    finally:
+                        if obj_java is not None:
+                            self.fields.remove(obj_java)
+                            self.var_types.pop(obj_java, None)
+                            self.idents.pop(obj_java, None)
+                    if obj_java is None:
+                        obj_java = self.expr(tobj0, container)
+                    if key_java is None and tkey0[0] != "str":
+                        key_java = self.expr(tkey0, container)
+                    fn = {"+": "add", "-": "sub", "*": "mul",
+                          "/": "div", "**": "pow", "%": "mod",
+                          "//": "idiv", "&": "bitAnd", "|": "bitOr",
+                          "^": "bitXor", "<<": "shiftLeft",
+                          ">>": "shiftRight"}[op[:-1]]
+                    cur_temp = self.fresh("__assignCur")
+                    lines.append(
+                        f"{pad}Object {cur_temp} = {cur};")
+                    val_temp = self.fresh("__assignVal")
+                    lines.append(
+                        f"{pad}Object {val_temp} = SahlRT.{fn}"
+                        f"({cur_temp}, "
+                        f"{self.expr(value, container)});")
+                    if target[0] == "safe_index":
+                        if tkey0[0] == "str":
+                            lines.append(
+                                f"{pad}__sahlSafeSet({obj_java}, "
+                                f"{java_string(self._member_ident(tkey0[1]))}, "
+                                f"{java_string(tkey0[1])}, {val_temp});")
+                        else:
+                            lines.append(
+                                f"{pad}__sahlSafeSetIndex({obj_java}, "
+                                f"{key_java}, {val_temp});")
+                    elif tkey0[0] == "str":
+                        lines.append(
+                            f"{pad}__sahlSetMember({obj_java}, "
+                            f"{java_string(self._member_ident(tkey0[1]))}, "
+                            f"{java_string(tkey0[1])}, {val_temp});")
+                    else:
+                        lines.append(
+                            f"{pad}SahlRT.set({obj_java}, {key_java}, "
+                            f"{val_temp});")
+                    return lines
             val = self.expr(value, container)
             if op != "=":
                 cur = self.expr(target, container)
