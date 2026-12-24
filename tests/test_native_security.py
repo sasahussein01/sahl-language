@@ -93,7 +93,7 @@ def t_parse_security():
         {"security": {"certificate_pinning":
                       {"API.Example.com": PIN, "*.example.org": [PIN]}}})
     eq(cfg["pins"]["api.example.com"], [PIN])
-    eq(NS.parse_security_config({}), {"pins": {}})
+    eq(NS.parse_security_config({}), {"pins": {}, "warnings": []})
     raises(lambda: NS.parse_security_config(
         {"security": {"certificate_pinning": {"x.com": ["sha256/nope"]}}}),
         "بصمة شهادة غلط")

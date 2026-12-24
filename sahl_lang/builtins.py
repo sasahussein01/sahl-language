@@ -543,6 +543,19 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
             "«مكتبة_ناتيف» بتشتغل في الـAPK بس — المفسر مفيهوش مكتبة "
             "ناتيف محملة", line)
 
+    def _secure_load(a):
+        # مغلف مهلة موجة 22: قيمة منتهية تتمسح ويرجع الافتراضي
+        from .wave22_security import secure_unwrap
+        key = to_text(a[0])
+        default = a[1] if len(a) > 1 else ""
+        if key not in _secure:
+            return default
+        value, expired = secure_unwrap(_secure[key])
+        if expired:
+            del _secure[key]
+            return default
+        return value
+
     builtins.update({
         "ناتيف": b_native, "native_call": b_native,
         "مكتبة_ناتيف": b_native_lib, "native_library": b_native_lib,
@@ -551,10 +564,8 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
             to_text(a[0]), a[1]) or a[1],
         "secure_save": lambda a, line: _secure.__setitem__(
             to_text(a[0]), a[1]) or a[1],
-        "اقرا_آمن": lambda a, line: _secure.get(
-            to_text(a[0]), a[1] if len(a) > 1 else ""),
-        "secure_load": lambda a, line: _secure.get(
-            to_text(a[0]), a[1] if len(a) > 1 else ""),
+        "اقرا_آمن": lambda a, line: _secure_load(a),
+        "secure_load": lambda a, line: _secure_load(a),
         "امسح_آمن": lambda a, line: _secure.pop(to_text(a[0]), None) is not None,
         "secure_remove": lambda a, line: _secure.pop(
             to_text(a[0]), None) is not None,
@@ -1660,4 +1671,7 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     from .wave21_media import make_wave21_builtins
     builtins.update(make_wave21_builtins(out, _game_current,
                                          call_value))
+    # ---- موجة 22 أمان: تشفير نص/JWT/كلمات سر/تخزين مؤقت وتدوير ----
+    from .wave22_security import make_wave22_builtins
+    builtins.update(make_wave22_builtins(SECURE_STORE))
     return builtins

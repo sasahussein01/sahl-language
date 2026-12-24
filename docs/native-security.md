@@ -97,3 +97,8 @@ python3 sahlc.py build examples/native-proof \
   -o examples/native-proof/NativeProof.apk
 python3 tests/test_native_security.py
 ```
+
+## تعميق موجة 22
+
+تخزين مؤقت بمهلة وتدوير مفتاح، تشفير نص بكلمة سر، JWT،
+صرامة إعدادات التثبيت، وتعتيم/بوابات إصدار: `docs/security-wave22.md`.

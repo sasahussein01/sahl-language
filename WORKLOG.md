@@ -589,3 +589,59 @@ rerun 13/13) = 1555 baseline + 18 = 1573 checks by wave
 counting (runner regex undercounts checkmark suites).
 Docs docs/media-wave21.md + game/coverage/emulator-proof/
 CHANGELOG/AGENTS row. Push non-force via tools/push_branch.py.
+
+## 2026-12-24 05:04 Cairo — wave9 security/release started (wave22)
+Scope: secure storage depth (TTL/keys/wipe/rotate/status),
+crypto (AES-256-GCM text w/ PBKDF2, JWT HS256, password gen/
+common check), pinning introspection + config strictness,
+release: obfuscation+mapping, cert pin check, debug-key refusal,
+secret scan gate, provenance+SBOM in report, pins/native actually
+installed in release build (gap found: release ignored both),
+proof release APK+AAB, full suite, docs/CHANGELOG, push.
+Baseline 1573 tests (wave21). Existing: احفظ_آمن KeyStore,
+pinning SPKI, R8 shrink (keep-all package), AAB bundletool,
+SBOM CycloneDX, audit_apks.
+
+## 2026-12-24 05:24 Cairo — wave22 security/release done (wave9)
+Secure storage: احفظ_آمن_مؤقت TTL envelope inside ciphertext
+(load expires+deletes), مفاتيح_آمنة/هل_آمن_موجود/امسح_كل_آمن/
+حالة_تخزين_آمن, جدد_مفتاح_آمن real AndroidKeyStore rotation
+(decrypt-all, delete alias, re-encrypt; corrupt value aborts
+before delete; interpreter honest مدور=false/مشفر=false).
+Crypto: شفر_نص/فك_تشفير_نص AES-256-GCM+PBKDF2-HMAC-SHA256
+210k, sahl1: format, pure-Python AES-GCM in interpreter
+(vector byte-identical to javax.crypto), 256KB cap;
+انشئ/تحقق_رمز_ويب JWT HS256 (alg!=HS256 incl none rejected,
+const-time, exp); مولد_كلمة_سر/كلمة_سر_شائعة (local list).
+Pinning: بصمة_شهادة_صحيحة/هل_مضيف_مثبت/قائمة_تثبيت_شهادة;
+config strict (unknown security keys error, dedupe, single-pin
+backup warning, require_pinning enforced).
+Release: R8 obfuscation DEFAULT (mapping beside APK, keep
+manifest/reflection/JNI names + app member names for v_<hash>
+field reflection; --no-obfuscate opt-out), debug-key refusal,
+--expect-cert gate, secret-scan gate (redacted, sahl:allow-secret,
+--allow-secrets), keystore info/create + secrets + apk-audit
+CLI, SBOM + unsigned provenance beside APK, AAB includes
+native libs. GAP FIXED: release previously ignored certificate
+pinning + native silently; now installed like build.
+Proof examples/wave22-showcase (placeholder pins, 2 incl backup)
++ dist/SahlWave22.apk 103,307B obfuscated (dex 921,148->161,032,
+SahlWave22->p0 in mapping, class name absent from dex, pin host
+present), SahlWave22.aab 90,662B bundletool validate ok,
+apk-audit --strict clean (min26/target34/debuggable=false/
+v1+v2+v3/0 perms), signed test keystore outside repo (/tmp),
+no secrets in repo (scan clean sahl_lang/runtime/docs/tests/
+showcase). Mapping kept local only (not pushed).
+Tests: new tests/test_wave22_security.py 20; full suite 57
+suites runner 1591+2 counted fails = wave13_manifest regex
+miscount (1 passed exit 0, known) + test_ui_release wrong-pass
+expectation (now fails fast at keytool gate; updated, rerun
+15/15) => 1593 real = 1573+20.
+Limits: interpreter secure store unencrypted memory; common-
+password list local not breach check; text crypto <=256KB;
+provenance unsigned not SLSA attestation; placeholder pins.
+Emulator: AVD sahl Android 28 TCG (ANDROID_I_WANT_MY_TCG=yes):
+obfuscated release installed (pm install slow, ~4min), launched,
+screenshot assets/emulator-wave22-security.png; tap احفظ جلسة
+مؤقتة saved TTL value, relaunch count 0->1 (persisted encrypted),
+process alive, no FATAL EXCEPTION. Not A72.

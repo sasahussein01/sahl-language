@@ -57,6 +57,9 @@ python3 sahlc.py repl                           # REPL تفاعلي (:help / :ex
 python3 sahlc.py lsp                            # خادم لغة LSP على stdio للمحررات
 python3 sahlc.py check myapp --incremental      # تخطي الفحص لو المصادر ثابتة (ونفسه build)
 python3 sahlc.py sbom myapp                     # قائمة مكونات CycloneDX 1.5 (docs/native-security.md)
+python3 sahlc.py secrets myapp                  # مسح أسرار مكتوبة (منقح؛ بوابة في release)
+python3 sahlc.py keystore info --keystore release.keystore  # بصمة شهادة التوقيع (كلمة السر من البيئة)
+python3 sahlc.py apk-audit dist/ --strict       # تدقيق APK صلاحيات/توقيع/debuggable
 python3 benchmarks/run.py                       # قياسات أداء موثقة (docs/benchmarks.md)
 python3 sahlc.py agent plan myapp --preset huge --json        # خطة مشروع ضخم من غير كتابة (ميزات/صفحات/مكونات/أصول/تبعيات)
 python3 sahlc.py agent scaffold myapp --preset commerce --json # توليد مشروع ضخم متعدد الملفات (أو scaffold مختصراً)
@@ -131,6 +134,7 @@ python3 sahlc.py registry info lib --index registry.json --json   # وكمان r
 | قاعدة روم Room | `قاعدة_روم("اسم")` `روم_احفظ` `روم_اقرا` `روم_امسح` `روم_الكل` — room-runtime بس، كيان مفتاح/قيمة مولّد وSQL صريح (مفيش DAO من annotation processing) |
 | مكتبة wave7 | `استورد ملفات` (`اكتب_ملف`/`اقرا_ملف` مجلد خاص بس، مطلق/هروب مرفوض) `استورد بيانات` (`حلل_csv`/`الى_csv`/`حلل_xml`/`الى_xml`/`اضغط_ملفات`/`فك_ضغط`/`بيانات_رسم`) `استورد صور` (`غير_حجم_صورة`/`قص_صورة` Bitmap) `استورد مستندات` (`انشئ_pdf`) `استورد حقن` (`سجل_خدمة`/`احصل_خدمة`) `استورد مخزن` (`انشئ_مخزن`/`اشترك_مخزن` — مش «حالة» محجوزة) تقويم عربي في `وقت` (`تاريخ_عربي`/`تقويم_شهر`) رسم بتسميات `رسم_بياني(نوع، قيم، تسميات، عنوان)` تنقل مكتوب `عرف_مسار`/`تنقل_مع`/`معامل_تنقل` — `docs/stdlib-wave7.md` |
 | عمل وورك WorkManager | `عمل_وورك(اسم، تأخير، عنوان، نص)` `عمل_وورك_دوري(اسم، دقائق≥15، عنوان، نص)` `الغ_وورك` — work-runtime بس، التنفيذ إشعار مولّد |
+| أمان وإصدار موجة 22 | `احفظ_آمن_مؤقت(مفتاح، قيمة، ثواني)` `مفاتيح_آمنة` `هل_آمن_موجود` `امسح_كل_آمن` `جدد_مفتاح_آمن` `حالة_تخزين_آمن` `شفر_نص`/`فك_تشفير_نص` (AES-256-GCM+PBKDF2) `انشئ_رمز_ويب`/`تحقق_رمز_ويب` (JWT HS256) `مولد_كلمة_سر` `كلمة_سر_شائعة` `بصمة_شهادة_صحيحة` `هل_مضيف_مثبت` `قائمة_تثبيت_شهادة`؛ `security.require_pinning` في sahl.json؛ release معتّم افتراضياً + mapping و`--expect-cert` وبوابة أسرار وSBOM/provenance — `docs/security-wave22.md`، مثال `examples/wave22-showcase` (بصمات مثالية placeholder) |
 | تخزين آمن وشهادة وSBOM | `احفظ_آمن` `اقرا_آمن` `امسح_آمن` (AES-GCM بـAndroidKeyStore؛ المفسر ذاكرة مؤقتة)؛ تثبيت شهادة SPKI في `sahl.json` تحت `security.certificate_pinning`؛ `sahlc.py sbom` — `docs/native-security.md` |
 | ناتيف C/JNI | كود C في `native/` معلن في `sahl.json` (`native.library/sources/functions/abi`) ونداء `ناتيف("add", 20, 22)`؛ بNDK كامل، ومن غيره freestanding من غير libc/C++ — المفسر بيرجع خطأ عربي، الناتيف في APK بس |
 | نتيجة وانعكاس وتسلسل وتحقق | `استورد نتيجة` (`نتيجة_نجاح`/`نتيجة_فشل`/`حول_نتيجة`/`اربط_نتيجة`/`حاول_نتيجة`/`فك_نتيجة`) `استورد انعكاس` (`حقول_صنف`/`دوال_صنف`/`احصل_عضو`/`عين_عضو`/`نادي_عضو`) `استورد تسلسل` (`الى_قاموس`/`من_قاموس`/`الى_جيسون_صنف`) `@تحقق(أدنى=0، أقصى=120)` على الحقول + `أخطاء_تحقق` مناطق زمنية في `وقت` (`فرق_منطقة`/`وقت_في_منطقة`) `استورد اختبار` (`تأكد_يساوي`/`اختبار`/`ملخص_اختبارات`) |

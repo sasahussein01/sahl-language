@@ -1,0 +1,55 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:fc6237e3-eb44-4df1-b9a7-ad7e7629e492",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-24T03:07:19Z",
+    "tools": [
+      {
+        "vendor": "Sahl",
+        "name": "sahlc",
+        "version": "1.3.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "name": "موجة الأمان 22",
+      "version": "1.0.0",
+      "bom-ref": "app:com.mostafa.wave22showcase"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "sahl-runtime",
+      "bom-ref": "sahl-runtime:1.3.0",
+      "version": "1.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "true"
+        },
+        {
+          "name": "sahl:scope",
+          "value": "runtime"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "app:com.mostafa.wave22showcase",
+      "dependsOn": [
+        "sahl-runtime:1.3.0"
+      ]
+    }
+  ]
+}

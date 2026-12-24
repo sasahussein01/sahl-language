@@ -31,6 +31,9 @@ _EPILOG = """أمثلة:
   python3 sahlc.py deps myapp --preset media3  # ضيف إحداثياتها المثبّتة لـsahl.json (من غير تنزيل)
   python3 sahlc.py lock myapp           # كتابة sahl.lock.json
   python3 sahlc.py sbom myapp           # قائمة مكونات CycloneDX (sbom.cdx.json)
+  python3 sahlc.py secrets myapp        # مسح أسرار مكتوبة في المشروع (منقح)
+  python3 sahlc.py keystore info --keystore release.keystore  # بصمة شهادة التوقيع
+  python3 sahlc.py apk-audit dist/ --strict  # تدقيق APK (صلاحيات/توقيع/debuggable)
   python3 sahlc.py fmt myapp            # تنسيق ملفات .sahl (--check للفحص بس)
   python3 sahlc.py lint myapp           # تدقيق أسلوبي (--strict: التحذير يفشل)
   python3 sahlc.py test myapp           # تشغيل tests/*.sahl
@@ -333,6 +336,14 @@ def main(argv=None):
     p.add_argument("--no-minify", action="store_true", help="من غير R8")
     p.add_argument("--aab", action="store_true", help="محاولة AAB بـbundletool لو موجود")
     p.add_argument("--aab-out", default=None)
+    p.add_argument("--no-obfuscate", action="store_true",
+                   help="من غير تغيير أسماء R8 (افتراضياً التعتيم شغال وmapping جنب الـAPK)")
+    p.add_argument("--expect-cert", default=None, metavar="SHA256",
+                   help="بصمة شهادة توقيع متوقعة — البناء يفشل لو المفتاح مختلف")
+    p.add_argument("--allow-debug-key", action="store_true",
+                   help="اسمح بمفتاح debug في الإصدار (مش للنشر)")
+    p.add_argument("--allow-secrets", action="store_true",
+                   help="عدي بوابة مسح الأسرار (النتائج بتتسجل في التقرير)")
     p = sub.add_parser("doctor", help="فحص شجرة المشروع الكاملة (مش ملف واحد)")
     p.add_argument("file")
     p.add_argument("--fix", action="store_true",
@@ -371,6 +382,24 @@ def main(argv=None):
     p.add_argument("file")
     p.add_argument("-o", "--out", default=None,
                    help="مسار المخرج (افتراضي: <project>/sbom.cdx.json)")
+    p = sub.add_parser("secrets", help="مسح أسرار مكتوبة في شجرة مشروع (تقرير منقح)")
+    p.add_argument("file", nargs="?", default=".")
+    p.add_argument("--json", action="store_true", help="مخرجات JSON للوكلاء")
+    p = sub.add_parser("keystore", help="معلومات/توليد keystore توقيع (كلمة السر من البيئة)")
+    ks_sub = p.add_subparsers(dest="keystore_cmd", required=True)
+    for _name, _help in (("info", "بصمة الشهادة والصلاحية من غير أسرار"),
+                         ("create", "توليد keystore إنتاجي جديد (مبيكتبش فوق موجود)")):
+        kp = ks_sub.add_parser(_name, help=_help)
+        kp.add_argument("--keystore", required=True)
+        kp.add_argument("--alias", default="sahl-release")
+        kp.add_argument("--dname", default="CN=Sahl, O=Mostafa, C=EG")
+        kp.add_argument("--json", action="store_true")
+    p = sub.add_parser("apk-audit", help="تدقيق APK: صلاحيات/debuggable/توقيع/أحجام")
+    p.add_argument("paths", nargs="+")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--markdown", action="store_true")
+    p.add_argument("--strict", action="store_true",
+                   help="يفشل لو debuggable/غير موقّع/صلاحية خطيرة غير متوقعة")
     p = sub.add_parser("fmt", help="تنسيق ملفات .sahl")
     p.add_argument("file")
     p.add_argument("--check", action="store_true",
@@ -773,6 +802,50 @@ def main(argv=None):
             out, sbom = write_sbom(args.file, args.out)
             print(f"SBOM: {out} — {len(sbom['components'])} مكوّن "
                   f"(CycloneDX {sbom['specVersion']})")
+        elif args.cmd == "secrets":
+            from .wave22_security import scan_secrets
+            findings = scan_secrets(args.file)
+            high = [f for f in findings if f["خطورة"] == "عالي"]
+            if args.json:
+                return _emit_json({"ok": not high, "command": "secrets",
+                                   "target": args.file,
+                                   "findings": findings})
+            if not findings:
+                print("مسح الأسرار: نضيف — مفيش أسرار مكتوبة ملقاة")
+            for f in findings:
+                print(f"{f['خطورة']}: {f['ملف']}:{f['سطر']} {f['نوع']}")
+            return 1 if high else 0
+        elif args.cmd == "keystore":
+            from .release import generate_keystore, keystore_info
+            if args.keystore_cmd == "create":
+                path = generate_keystore(args.keystore, args.alias,
+                                         dname=args.dname)
+                print(f"اتولد keystore إنتاجي: {path} "
+                      f"(alias {args.alias}) — احفظه وكلمة سره بره المشروع")
+            info = keystore_info(args.keystore, args.alias)
+            if args.json:
+                return _emit_json({"ok": True, "command": "keystore",
+                                   **info})
+            for k, v in info.items():
+                print(f"{k}: {v}")
+            if info.get("is_debug_key"):
+                print("تحذير: ده مفتاح debug — مش صالح لنشر إنتاجي")
+        elif args.cmd == "apk-audit":
+            import importlib.util
+            tool = os.path.join(os.path.dirname(os.path.dirname(
+                os.path.abspath(__file__))), "tools", "audit_apks.py")
+            spec = importlib.util.spec_from_file_location(
+                "sahl_audit_apks", tool)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            argv = list(args.paths)
+            if args.json:
+                argv.append("--json")
+            if args.markdown:
+                argv.append("--markdown")
+            if args.strict:
+                argv.append("--strict")
+            return mod.main(argv)
         elif args.cmd == "fmt":
             if args.diff:
                 from .tools import format_diff

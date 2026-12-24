@@ -1,0 +1,142 @@
+{
+  "app_name": "موجة الأمان 22",
+  "package": "com.mostafa.wave22showcase",
+  "version_name": "1.0.0",
+  "version_code": 10000,
+  "sahl_version": "1.3.0",
+  "release": true,
+  "debuggable": false,
+  "apk": "/home/hatch/workspace/new-language/dist/SahlWave22.apk",
+  "apk_size_bytes": 103307,
+  "keystore": "/tmp/wave22-release.keystore",
+  "keystore_generated": false,
+  "alias": "sahl-release",
+  "signer_cert_sha256": "054c753116ffaced4652e539df4b9eb76bc178488e8c319469c855d84b5eea44",
+  "signature_verified": true,
+  "minify": {
+    "requested": true,
+    "tool": "r8",
+    "r8_jar": "/home/hatch/workspace/new-language/.toolchain/r8-9.6.3.jar",
+    "note": null,
+    "obfuscated": true,
+    "mapping_file": "/home/hatch/workspace/new-language/dist/SahlWave22-mapping.txt",
+    "dex_bytes_before": 921148,
+    "dex_bytes_after": 161032
+  },
+  "aab": {
+    "requested": true,
+    "path": "/home/hatch/workspace/new-language/dist/SahlWave22.aab",
+    "note": null,
+    "bundletool": "/home/hatch/workspace/new-language/.toolchain/bundletool-all-1.18.3.jar",
+    "size_bytes": 90662,
+    "verify": {
+      "entries": [
+        "META-INF/MANIFEST.MF",
+        "META-INF/SAHL-REL.SF",
+        "META-INF/SAHL-REL.RSA",
+        "BundleConfig.pb",
+        "base/dex/classes.dex",
+        "base/res/drawable/ic_launcher.xml",
+        "base/res/mipmap-xxxhdpi-v4/ic_launcher.png",
+        "base/res/mipmap-xxxhdpi-v4/ic_launcher_foreground.png",
+        "base/res/mipmap-anydpi-v26/ic_launcher.xml",
+        "base/res/xml/sahl_data_extraction_rules.xml",
+        "base/res/xml/sahl_network_security_config.xml",
+        "base/manifest/AndroidManifest.xml",
+        "base/resources.pb"
+      ],
+      "has_manifest": true,
+      "has_dex": true,
+      "has_resources_pb": true,
+      "bundletool_validate": "ok"
+    }
+  },
+  "keystore_info": {
+    "alias": "sahl-release",
+    "cert_sha256": "054c753116ffaced4652e539df4b9eb76bc178488e8c319469c855d84b5eea44",
+    "owner": "CN=Sahl, O=Mostafa, C=EG",
+    "valid_from": "Thu Dec 24 03:07:28 UTC 2026",
+    "valid_until": "Mon May 11 03:07:28 UTC 2054",
+    "signature_algorithm": "SHA256withRSA",
+    "is_debug_key": false
+  },
+  "certificate_pinning": [
+    "api.example.com"
+  ],
+  "security_warnings": [],
+  "secret_scan": {
+    "findings": [],
+    "high": 0
+  },
+  "apk_sha256": "f4dc8b8884e4bcc0ddfa72e02149a6547a71069a098ae611ba0977afaf9b96f3",
+  "entries": {
+    "total_bytes": 103307,
+    "dex_bytes": 73717,
+    "resources_bytes": 18459,
+    "assets_bytes": 0,
+    "largest_entries": [
+      {
+        "name": "classes.dex",
+        "size_bytes": 161032,
+        "compressed_bytes": 73717
+      },
+      {
+        "name": "res/mipmap-xxxhdpi-v4/ic_launcher.png",
+        "size_bytes": 7821,
+        "compressed_bytes": 7821
+      },
+      {
+        "name": "res/mipmap-xxxhdpi-v4/ic_launcher_foreground.png",
+        "size_bytes": 7821,
+        "compressed_bytes": 7821
+      },
+      {
+        "name": "resources.arsc",
+        "size_bytes": 1528,
+        "compressed_bytes": 1528
+      },
+      {
+        "name": "AndroidManifest.xml",
+        "size_bytes": 3488,
+        "compressed_bytes": 1227
+      },
+      {
+        "name": "META-INF/SAHL-REL.RSA",
+        "size_bytes": 1194,
+        "compressed_bytes": 1063
+      },
+      {
+        "name": "META-INF/SAHL-REL.SF",
+        "size_bytes": 1072,
+        "compressed_bytes": 622
+      },
+      {
+        "name": "META-INF/MANIFEST.MF",
+        "size_bytes": 945,
+        "compressed_bytes": 505
+      },
+      {
+        "name": "res/drawable/ic_launcher.xml",
+        "size_bytes": 1000,
+        "compressed_bytes": 473
+      },
+      {
+        "name": "res/xml/sahl_data_extraction_rules.xml",
+        "size_bytes": 1408,
+        "compressed_bytes": 332
+      }
+    ]
+  },
+  "permissions": [],
+  "counts": {
+    "source_files": 5,
+    "java_files": 30,
+    "components": 1,
+    "pages": 3,
+    "icons": 7
+  },
+  "duration_ms": 62336,
+  "built_at": "2026-12-24T03:08:40",
+  "provenance_file": "/home/hatch/workspace/new-language/dist/SahlWave22-provenance.json",
+  "sbom_file": "/home/hatch/workspace/new-language/dist/SahlWave22-sbom.cdx.json"
+}

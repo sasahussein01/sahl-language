@@ -113,23 +113,38 @@ def parse_native_config(raw, project_dir=None):
             "min_api": min_api}
 
 
+_SECURITY_KEYS = {"certificate_pinning", "pins", "تثبيت_شهادة",
+                  "require_pinning", "تثبيت_إلزامي"}
+
+
 def parse_security_config(raw):
-    """قسم security في sahl.json -> {pins: {host: [pin,...]}} مطبّع."""
-    out = {"pins": {}}
+    """قسم security في sahl.json -> {pins, warnings} مطبّع (موجة 22).
+
+    مفاتيح غريبة = خطأ (غلطة كتابة ماتعديش ساكتة)، بصمات مكررة
+    بتتشال، مضيف ببصمة واحدة بيتحذر (مفيش بصمة احتياطية لتدوير
+    الشهادة)، وrequire_pinning بيفرض بصمات لمضيفين معلنين.
+    """
+    out = {"pins": {}, "warnings": []}
     if not isinstance(raw, dict) or "security" not in raw:
         return out
     cfg = raw["security"]
     if not isinstance(cfg, dict):
         raise SahlError("sahl.json: «security» لازم يكون قاموس "
                         "{certificate_pinning: {host: [\"sha256/...\"]}}")
+    unknown = sorted(set(cfg) - _SECURITY_KEYS)
+    if unknown:
+        raise SahlError(
+            "sahl.json: مفاتيح security مش معروفة: "
+            + "، ".join(unknown)
+            + " — المعروف: certificate_pinning وrequire_pinning")
     pins = None
     for key in ("certificate_pinning", "pins", "تثبيت_شهادة"):
         if key in cfg:
             pins = cfg[key]
             break
     if pins is None:
-        return out
-    if not isinstance(pins, dict) or not pins:
+        pins = {}
+    if not isinstance(pins, dict):
         raise SahlError("sahl.json: security.certificate_pinning لازم يكون "
                         "قاموس host -> قائمة بصمات sha256/<base64>")
     for host, values in pins.items():
@@ -152,8 +167,34 @@ def parse_security_config(raw):
                     f"sahl.json: بصمة شهادة غلط «{pin}» — الشكل: "
                     "sha256/<base64 لبصمة المفتاح العام 32 بايت> "
                     "(زي بصمات OkHttp)")
-        out["pins"][host.lower()] = list(values)
+        deduped = list(dict.fromkeys(values))
+        out["pins"][host.lower()] = deduped
+        if len(deduped) == 1:
+            out["warnings"].append(
+                f"مضيف «{host.lower()}» ليه بصمة شهادة واحدة بس — "
+                "ضيف بصمة احتياطية عشان تدوير الشهادة مايقفلش التطبيق")
+    required = cfg.get("require_pinning", cfg.get("تثبيت_إلزامي", []))
+    if isinstance(required, str):
+        required = [required]
+    if not isinstance(required, list) or not all(
+            isinstance(h, str) and _HOST_RE.match(h) for h in required):
+        raise SahlError(
+            "sahl.json: security.require_pinning قائمة مضيفين، "
+            "مثال: [\"api.example.com\"]")
+    for host in required:
+        if not any(_pin_pattern_matches(p, host) for p in out["pins"]):
+            raise SahlError(
+                f"sahl.json: المضيف «{host}» معلن تثبيت إلزامي "
+                "(require_pinning) بس مفيش بصمات ليه في "
+                "certificate_pinning")
     return out
+
+
+def _pin_pattern_matches(pattern, host):
+    pattern, host = pattern.lower(), host.lower()
+    if pattern.startswith("*."):
+        return host.endswith(pattern[1:]) and host != pattern[2:]
+    return host == pattern
 
 
 # ---------------- توليد الجسر (C + Java) ----------------

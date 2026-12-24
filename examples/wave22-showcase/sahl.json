@@ -1,0 +1,35 @@
+{
+  "name": "موجة الأمان 22",
+  "package": "com.mostafa.wave22showcase",
+  "entry": "src/main.sahl",
+  "version": "1.0.0",
+  "permissions": [],
+  "theme": "calm-light",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "integrations": [],
+  "assets": "assets",
+  "icon": {
+    "letter": "w",
+    "gradient": [
+      "#0F766E",
+      "#F59E0B"
+    ]
+  },
+  "security": {
+    "certificate_pinning": {
+      "api.example.com": [
+        "sha256/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+        "sha256/ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8="
+      ]
+    },
+    "require_pinning": [
+      "api.example.com"
+    ]
+  }
+}

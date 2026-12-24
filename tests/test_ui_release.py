@@ -296,7 +296,7 @@ def test_release_build_signed_r8_aab_attempt():
         # كلمة سر غلط على keystore موجود: فشل واضح مش APK نص كم
         expect_error(lambda: rel.build_release(
             src, os.path.join(tmp, "bad.apk"), keystore=ks,
-            store_password="wrong-pass-123"), "apksigner")
+            store_password="wrong-pass-123"), "keytool")
 
 
 def test_showcase_project():

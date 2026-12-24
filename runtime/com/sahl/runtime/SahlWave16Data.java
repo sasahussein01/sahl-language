@@ -495,6 +495,11 @@ public final class SahlWave16Data {
         }
     }
 
+    /** تحليل JSON نصي لمكتبات runtime التانية (JWT موجة 22). */
+    public static Object parseJsonText(String s) {
+        return parseJson(s, "جيسون");
+    }
+
     private static Object parseJson(String s, String name) {
         try {
             return new JsonParser(s).parse();

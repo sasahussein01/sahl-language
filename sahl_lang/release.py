@@ -13,6 +13,7 @@
   موجود بيتسجل في التقرير بصراحة وبيتسلم APK موقّع (مش AAB مزيف).
 - كلمات السر عمرها ما بتتطبع ولا بتتكتب في التقرير.
 """
+import hashlib
 import json
 import os
 import re
@@ -197,21 +198,81 @@ def verify_aab(bundletool, aab_path):
     return report
 
 
-def r8_keep_rules(package):
+def r8_keep_rules(package, obfuscate=False):
     """قواعد keep: المانيفست والانعكاس بيحتاجوا الأسماء دي ثابتة.
 
     - MainActivity وكل أصناف حزمة التطبيق: مساعدات المترجم بتنادي
       حقول/دوال الأصناف المولدة بالانعكاس بأسماء محسوبة (v_<hash>).
     - SahlMedia$NotifyReceiver مذكور في المانيفست.
     باقي مكتبة runtime بتتقلص شجرياً (tree-shaking) بجد.
+
+    مع obfuscate (موجة 22): أسماء أصناف runtime والتطبيق بتتغير
+    (ما عدا المذكور في المانيفست/الانعكاس بالاسم: MainActivity،
+    SahlWidgetProvider*، SahlAndroid$*، NotifyReceiver، وSahlNative
+    عشان اسم JNI)، وأعضاء أصناف التطبيق بتفضل بأسمائها عشان
+    memberField بينادي الحقول v_<hash> بالانعكاس. ملف mapping
+    بيطلع جنب الـAPK لفك تقارير الأعطال — احتفظ بيه مع كل إصدار.
     """
-    return f"""-keep class {package}.MainActivity {{ *; }}
--keep class {package}.** {{ *; }}
+    base = f"""-keep class {package}.MainActivity {{ *; }}
 -keep class com.sahl.runtime.SahlMedia$NotifyReceiver {{ *; }}
 -keep class com.sahl.runtime.SahlAndroid$* {{ *; }}
 -keepattributes Signature,Exceptions,InnerClasses,EnclosingMethod
 -dontwarn android.**
 """
+    if not obfuscate:
+        return base + f"-keep class {package}.** {{ *; }}\n"
+    return base + f"""-keep class {package}.SahlWidgetProvider* {{ *; }}
+-keep class com.sahl.runtime.SahlNative {{ *; }}
+-keepclassmembers class {package}.** {{ *; }}
+-keepclassmembers enum * {{ public static **[] values(); public static ** valueOf(java.lang.String); }}
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+-repackageclasses ''
+-allowaccessmodification
+"""
+
+
+def keystore_info(keystore, alias=DEFAULT_ALIAS, store_password=None):
+    """معلومات keystore من غير أسرار: alias/بصمة الشهادة/الصلاحية.
+
+    بيقرا بـkeytool -list -v وكلمة السر من البيئة بس. يرجع dict
+    أو يرمي SahlError عربي لو الملف/كلمة السر/الـalias غلط.
+    """
+    store, _key = _passwords(store_password)
+    if not store:
+        raise SahlError(
+            "محتاج SAHL_KEYSTORE_PASSWORD في البيئة لقراءة الـkeystore")
+    if not os.path.isfile(keystore):
+        raise SahlError(f"الـkeystore مش موجود: {keystore}")
+    _javac, keytool, _sdk = find_toolchain()
+    r = _run([keytool, "-list", "-v", "-keystore", keystore,
+              "-storepass", store, "-alias", alias],
+             "keytool -list (اتأكد من كلمة السر والـalias)")
+    info = {"keystore": os.path.abspath(keystore), "alias": alias}
+    m = re.search(r"SHA256:\s*([0-9A-Fa-f:]+)", r.stdout)
+    if m:
+        info["cert_sha256"] = m.group(1).replace(":", "").lower()
+    m = re.search(r"Owner:\s*(.+)", r.stdout)
+    if m:
+        info["owner"] = m.group(1).strip()
+    m = re.search(r"Valid from:\s*(.+?)\s+until:\s*(.+)", r.stdout)
+    if m:
+        info["valid_from"] = m.group(1).strip()
+        info["valid_until"] = m.group(2).strip()
+    m = re.search(r"Signature algorithm name:\s*(\S+)", r.stdout)
+    if m:
+        info["signature_algorithm"] = m.group(1)
+    info["is_debug_key"] = alias == "androiddebugkey" or \
+        "CN=Android Debug" in info.get("owner", "")
+    return info
+
+
+def _sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def release_manifest(package, app_name, permissions, icon, version_name,
@@ -326,7 +387,9 @@ def _attempt_aab(bundletool, work, manifest, res_dir, android_jar,
 def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
                   store_password=None, key_password=None,
                   dname=DEFAULT_DNAME, version_code=None, minify=True,
-                  want_aab=False, out_aab=None):
+                  want_aab=False, out_aab=None, obfuscate=True,
+                  expect_cert_sha256=None, allow_debug_key=False,
+                  allow_secrets=False):
     """بناء إصدار إنتاجي موقّع. يرجع تقرير dict (وبيكتبه جنب الـAPK)."""
     started = time.time()
     target = resolve_target(source_path)
@@ -340,6 +403,35 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
         keystore = os.path.join(base, "build", "release.keystore")
     keystore, keystore_generated = ensure_keystore(
         keystore, alias, store, key, dname)
+
+    # بوابات أمان الإصدار (موجة 22): مفتاح debug مرفوض، بصمة شهادة
+    # متوقعة بتتفحص قبل البناء، ومسح أسرار في شجرة المشروع.
+    ks_info = keystore_info(keystore, alias, store)
+    if ks_info.get("is_debug_key") and not allow_debug_key:
+        raise SahlError(
+            "ده مفتاح debug (androiddebugkey) — إصدار الإنتاج لازم "
+            "مفتاحك الخاص، أو مرر --allow-debug-key لو قاصد فعلاً")
+    if expect_cert_sha256:
+        want = expect_cert_sha256.replace(":", "").strip().lower()
+        if ks_info.get("cert_sha256") != want:
+            raise SahlError(
+                "بصمة شهادة الـkeystore مش مطابقة للمتوقعة "
+                f"(--expect-cert): المتوقعة {want[:16]}… والفعلية "
+                f"{str(ks_info.get('cert_sha256'))[:16]}… — "
+                "اتأكد إنك بتوقع بالمفتاح الصح قبل النشر")
+    secret_findings = []
+    if target.project_dir:
+        from .wave22_security import scan_secrets
+        secret_findings = scan_secrets(target.project_dir)
+        high = [f for f in secret_findings if f["خطورة"] == "عالي"]
+        if high and not allow_secrets:
+            lines = "\n".join(
+                f"- {f['ملف']}:{f['سطر']} {f['نوع']}" for f in high[:10])
+            raise SahlError(
+                "مسح الأسرار لقى أسرار عالية الخطورة في المشروع "
+                "والبناء وقف:\n" + lines
+                + "\nشيل السر وحطه في «احفظ_آمن»/بيئة، أو علّم السطر "
+                "بـsahl:allow-secret لو مثال وهمي، أو --allow-secrets")
 
     javac, _keytool, sdk = find_toolchain()
     android_jar = os.path.join(sdk, "platforms", "android-34", "android.jar")
@@ -421,6 +513,28 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
                     os.makedirs(os.path.dirname(dest), exist_ok=True)
                     shutil.copy(os.path.join(root, fn), dest)
     install_i18n_java(src_dir, cfg)
+    # تثبيت الشهادة والناتيف في release زي build العادي (موجة 22:
+    # قبل كده release كان بيهملهم ساكت فالتثبيت مبيتطبقش في الإنتاج)
+    native_libs = []
+    if cfg is not None and cfg.security.get("pins"):
+        from .native_security import generate_security_java
+        gen_sec = os.path.join(
+            src_dir, "com", "sahl", "runtime", "SahlSecurityConfig.java")
+        with open(gen_sec, "w", encoding="utf-8") as f:
+            f.write(generate_security_java(cfg.security["pins"]))
+        print("تثبيت شهادة: " + "، ".join(sorted(cfg.security["pins"])))
+    if cfg is not None and cfg.native:
+        from .native_security import (compile_native,
+                                      generate_native_java)
+        native_libs, _native_info = compile_native(
+            target.project_dir, cfg.native,
+            os.path.join(work, "native"), repo_root=REPO_ROOT)
+        gen_native = os.path.join(
+            src_dir, "com", "sahl", "runtime", "SahlNative.java")
+        with open(gen_native, "w", encoding="utf-8") as f:
+            f.write(generate_native_java(cfg.native["library"]))
+        print(f"ناتيف: lib{cfg.native['library']}.so "
+              f"({', '.join(cfg.native['abi'])})")
 
     res_dir = os.path.join(work, "res")
     drawable = os.path.join(res_dir, "drawable")
@@ -460,7 +574,9 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
     os.makedirs(dex_dir)
     r8_jar = find_r8(sdk) if minify else None
     minify_report = {"requested": bool(minify), "tool": None,
-                     "r8_jar": r8_jar, "note": None}
+                     "r8_jar": r8_jar, "note": None,
+                     "obfuscated": bool(obfuscate and r8_jar),
+                     "mapping_file": None}
     plain_dex_dir = os.path.join(work, "dex-plain")
     os.makedirs(plain_dex_dir)
     _run(d8_command(build_tools, javac) + ["--lib", android_jar,
@@ -469,12 +585,16 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
     if r8_jar:
         rules = os.path.join(work, "r8-rules.pro")
         with open(rules, "w", encoding="utf-8") as f:
-            f.write(r8_keep_rules(package))
+            f.write(r8_keep_rules(package, obfuscate=obfuscate))
         java = os.path.join(os.path.dirname(javac), "java")
         try:
             _run([java, "-cp", r8_jar, "com.android.tools.r8.R8",
                   "--release", "--min-api", "26", "--lib", android_jar,
-                  "--pg-conf", rules, "--output", dex_dir] + class_files,
+                  "--pg-conf", rules, "--output", dex_dir]
+                 + (["--pg-map-output",
+                     os.path.join(work, "mapping.txt")]
+                    if obfuscate else [])
+                 + class_files,
                  "R8")
             minify_report["tool"] = "r8"
         except SahlError as e:
@@ -509,6 +629,9 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
         for full, arc in assets:
             z.write(full, arc, compress_type=zipfile.ZIP_DEFLATED,
                     compresslevel=6)
+        for full, arc in native_libs:
+            z.write(full, arc, compress_type=zipfile.ZIP_DEFLATED,
+                    compresslevel=6)
     aligned = os.path.join(work, "aligned.apk")
     _run([os.path.join(build_tools, "zipalign"), "-f", "4", unsigned, aligned],
          "zipalign")
@@ -531,13 +654,20 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
         aab_path = os.path.abspath(out_aab or
                                    os.path.splitext(out_apk)[0] + ".aab")
         made, note = _attempt_aab(find_bundletool(), work, manifest, res_dir,
-                                  android_jar, dex_dir, assets, keystore,
+                                  android_jar, dex_dir, assets + native_libs, keystore,
                                   alias, store, key, aab_path)
         aab_report.update({"path": made, "note": note,
                            "bundletool": find_bundletool(),
                            "size_bytes": os.path.getsize(made) if made else None})
         if made:
             aab_report["verify"] = verify_aab(find_bundletool(), made)
+
+    if minify_report["tool"] == "r8" and obfuscate:
+        mapping_src = os.path.join(work, "mapping.txt")
+        if os.path.isfile(mapping_src):
+            mapping_out = os.path.splitext(out_apk)[0] + "-mapping.txt"
+            shutil.copy(mapping_src, mapping_out)
+            minify_report["mapping_file"] = mapping_out
 
     report = {
         "app_name": app_name, "package": package,
@@ -548,6 +678,16 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
         "alias": alias, "signer_cert_sha256": cert_sha,
         "signature_verified": True,
         "minify": minify_report, "aab": aab_report,
+        "keystore_info": {k: v for k, v in ks_info.items()
+                          if k != "keystore"},
+        "certificate_pinning": sorted(
+            (cfg.security.get("pins") or {}).keys()) if cfg else [],
+        "security_warnings": (cfg.security.get("warnings") or [])
+        if cfg else [],
+        "secret_scan": {"findings": secret_findings,
+                        "high": sum(1 for f in secret_findings
+                                    if f["خطورة"] == "عالي")},
+        "apk_sha256": _sha256_file(out_apk),
         "entries": apk_entry_report(out_apk),
         "permissions": permissions,
         "counts": {
@@ -564,6 +704,52 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
     for report_path in (os.path.join(work, "release-report.json"),
                         os.path.splitext(out_apk)[0] + "-release-report.json"):
         os.makedirs(os.path.dirname(report_path) or ".", exist_ok=True)
+        with open(report_path, "w", encoding="utf-8") as f:
+            json.dump(report, f, ensure_ascii=False, indent=2)
+    # بيان مصدر (provenance) غير موقّع بصراحة: بصمات المخرجات
+    # وبيئة البناء — مش توقيع SLSA ولا بديل عنه.
+    provenance = {
+        "_type": "https://in-toto.io/Statement/v1",
+        "subject": [{"name": os.path.basename(out_apk),
+                     "digest": {"sha256": report["apk_sha256"]}}]
+        + ([{"name": os.path.basename(aab_report["path"]),
+             "digest": {"sha256": _sha256_file(aab_report["path"])}}]
+           if aab_report.get("path") else []),
+        "predicateType": "https://slsa.dev/provenance/v1",
+        "predicate": {
+            "buildDefinition": {
+                "buildType": "sahl-release",
+                "externalParameters": {
+                    "package": package, "version_name": version_name,
+                    "version_code": vcode,
+                    "sahl_version": __version__,
+                    "obfuscated": minify_report["obfuscated"],
+                    "certificate_pinning":
+                        report["certificate_pinning"]}},
+            "runDetails": {"builder": {"id": "sahlc release"},
+                           "metadata": {"built_at": report["built_at"]}}},
+        "signed": False,
+        "note": "بيان مصدر محلي غير موقّع — البصمات للتحقق اليدوي، "
+                "مش شهادة SLSA موقعة",
+    }
+    provenance_path = os.path.splitext(out_apk)[0] + "-provenance.json"
+    with open(provenance_path, "w", encoding="utf-8") as f:
+        json.dump(provenance, f, ensure_ascii=False, indent=2)
+    report["provenance_file"] = provenance_path
+    if target.project_dir:
+        try:
+            from .native_security import write_sbom
+            sbom_path, _sbom = write_sbom(
+                target.project_dir,
+                os.path.splitext(out_apk)[0] + "-sbom.cdx.json")
+            report["sbom_file"] = sbom_path
+        except Exception as e:  # SBOM فشل ميوثقش ساكت
+            report["sbom_file"] = None
+            report["sbom_error"] = str(e)
+    # إعادة كتابة التقرير بعد إضافة provenance/SBOM عشان الملف كامل
+    for report_path in (os.path.join(work, "release-report.json"),
+                        os.path.splitext(out_apk)[0]
+                        + "-release-report.json"):
         with open(report_path, "w", encoding="utf-8") as f:
             json.dump(report, f, ensure_ascii=False, indent=2)
     print(f"تم بناء إصدار إنتاجي موقّع: {out_apk} "
@@ -586,7 +772,13 @@ def main_release(args):
                       alias=args.alias, dname=args.dname,
                       version_code=args.version_code,
                       minify=not args.no_minify, want_aab=args.aab,
-                      out_aab=args.aab_out)
+                      out_aab=args.aab_out,
+                      obfuscate=not getattr(args, "no_obfuscate", False),
+                      expect_cert_sha256=getattr(
+                          args, "expect_cert", None),
+                      allow_debug_key=getattr(
+                          args, "allow_debug_key", False),
+                      allow_secrets=getattr(args, "allow_secrets", False))
     except SahlError as e:
         print("خطأ في سهل:", e, file=sys.stderr)
         return 1
