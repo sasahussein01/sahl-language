@@ -19,6 +19,11 @@
 | [دليل النشر](guide-publishing.md) | release وAAB ومتجر | بتجهز نسخة للمستخدمين |
 | [دليل عمل الوكلاء](guide-agent-workflow.md) | سير عمل وكيل ذكاء | وكيل بيبني مشروع كامل |
 | [كتاب الوصفات](guide-cookbook.md) | وصفات قصيرة جاهزة | عايز نمط سريع تنسخه |
+| [القوالب الجديدة](guide-new-templates.md) | صحة/وصفات/مخزون/يوميات وكتالوج قوالب | بتبدأ تطبيق من قالب |
+| [أدوات الوكلاء](guide-agent-tools.md) | موجز مشروع وكتالوج وبحث أمثلة وتشغيل كتل أدلة | وكيل بيشتغل على مشروع قائم |
+| [أمثلة مجموعة 11](guide-examples-programs11.md) | 30 برنامجاً بدوال وحساب | عايز مثال شغال تبدأ منه |
+| [بناء تطبيق صحة](guide-health-app.md) | قالب health ومنطق مؤشر كتلة وماء ونبض | بتبني تطبيق عادات صحية |
+| [وصفات ومخزون ويوميات](guide-recipes-inventory-journal.md) | تحجيم مقادير وتنبيه نفاد ومزاج واستمرارية | بتوسع قالباً من الثلاثة |
 
 ## أدوات مساعدة (موجة 36)
 
@@ -30,12 +35,24 @@
   عن أي فشل باسمه، من غير إخفاء.
 - `tools/docs_audit.py` — تدقيق التوثيق ضد الكود: روابط ومسارات
   وأوامر CLI وقوالب.
+- `tools/agent_brief.py` — موجز مشروع قراءة فقط قبل التعديل:
+  صفحات وشاشات وخدمات وتحذيرات وأوامر مقترحة.
+- `tools/template_catalog.py` — كتالوج قوالب صادق: مسجل وعلى
+  القرص وشجرة كاملة وvariant بس، وإيه الناقص بالاسم.
+- `tools/example_search.py` — بحث في برامج الأمثلة بكلمات
+  عربي أو إنجليزي مع أمر تشغيل جاهز.
+- `tools/guide_code_runner.py` — تشغيل كتل كود سهل في أي دليل
+  بالمفسر والإبلاغ عن الفشل برقم الكتلة.
 
 ```bash
 python3 tools/project_audit.py examples/wave24-showcase
 python3 tools/stats_counter.py --json
 python3 tools/example_runner.py --limit 5
 python3 tools/docs_audit.py --quick
+python3 tools/agent_brief.py templates/health
+python3 tools/template_catalog.py --check
+python3 tools/example_search.py مؤشر كتلة
+python3 tools/guide_code_runner.py docs/guide-health-app.md
 ```
 
 ## قواعد ثابتة في كل الأدلة

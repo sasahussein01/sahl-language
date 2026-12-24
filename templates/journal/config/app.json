@@ -1,0 +1,14 @@
+{
+  "appName": "يومياتي",
+  "package": "com.mostafa.journal",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#6B5B4A",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "entry": "src/main.sahl"
+}

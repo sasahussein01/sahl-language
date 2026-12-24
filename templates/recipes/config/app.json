@@ -1,0 +1,14 @@
+{
+  "appName": "وصفاتي",
+  "package": "com.mostafa.recipes",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#8A5A2B",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "entry": "src/main.sahl"
+}

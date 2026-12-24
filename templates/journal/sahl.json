@@ -1,0 +1,31 @@
+{
+  "name": "journal",
+  "nameAr": "يومياتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.journal",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ي",
+    "gradient": [
+      "#6B5B4A",
+      "#ECE4D8"
+    ]
+  },
+  "description": "قالب يوميات: تدوينة يومية بمزاج محفوظة، متوسط مزاج ووصفه، نقاط استمرارية بسلسلة أيام، ورسالة يومية حسب المزاج."
+}

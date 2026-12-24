@@ -1,0 +1,15 @@
+{
+  "appName": "صحتي اليومية",
+  "package": "com.mostafa.health",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#2E6B5E",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

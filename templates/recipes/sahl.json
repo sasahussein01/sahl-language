@@ -1,0 +1,31 @@
+{
+  "name": "recipes",
+  "nameAr": "وصفاتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.recipes",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "و",
+    "gradient": [
+      "#8A5A2B",
+      "#F1E4D3"
+    ]
+  },
+  "description": "قالب وصفات: وصفات بمفضلة محفوظة، تحجيم مقادير حسب الحصص، سعرات الحصة، ومستوى صعوبة من الوقت والمكونات."
+}

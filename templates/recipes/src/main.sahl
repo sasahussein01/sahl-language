@@ -1,0 +1,31 @@
+# نقطة دخول قالب وصفاتي — كتلة تطبيق واحدة هنا بس
+# الصفحات والمكونات والخدمات والنماذج في ملفاتها، وmain بيجمعهم
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/recipe.sahl"
+استورد "services/storage.sahl"
+استورد "services/recipes.sahl"
+استورد "components/header.sahl"
+استورد "components/recipe_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "وصفاتي" {
+    صلاحية "اهتزاز"
+    صفحة "وصفاتي" ايقونة "menu" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تحجيم المقادير" ايقونة "calculate" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "وصفاتي" ايقونة "menu"
+        عنصر_تنقل "تحجيم المقادير" ايقونة "calculate"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}
