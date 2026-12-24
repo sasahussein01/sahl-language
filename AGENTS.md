@@ -9,8 +9,10 @@
    التطبيق. المترجم بيولد Java في `build/` لوحده — متلمسوش ومتعدلش فيه.
 2. **شجرة كاملة، مش ملف واحد أبداً.** ابدأ دايماً بـ:
    `python3 sahlc.py new <name> --template <template>`
-   القوالب: `app` عام، `browser` متصفح، `chat` محادثة ذكاء اصطناعي،
-   `media` وسائط، `expenses` مصروفات، `todo` مهام، `calculator` حاسبة.
+   القوالب (13): `app` عام، `browser` متصفح، `chat` محادثة،
+   `media` وسائط، `expenses` مصروفات، `todo` مهام، `calculator` حاسبة،
+   `store` متجر، `notes` ملاحظات، `weather` طقس، `game` لعبة نقاط،
+   `study` مذاكرة، `fitness` نشاط — `docs/templates-examples-wave24.md`.
    الهيكل: `src/main.sahl` (كتلة تطبيق وحيدة) + `src/screens/` +
    `src/components/` + `src/services/` + `src/models/` + `src/themes/` +
    `assets/{images,icons,fonts,lottie}` + `tests/` + `docs/` + `config/`
@@ -139,7 +141,7 @@ python3 sahlc.py registry info lib --index registry.json --json   # وكمان r
 | تخزين آمن وشهادة وSBOM | `احفظ_آمن` `اقرا_آمن` `امسح_آمن` (AES-GCM بـAndroidKeyStore؛ المفسر ذاكرة مؤقتة)؛ تثبيت شهادة SPKI في `sahl.json` تحت `security.certificate_pinning`؛ `sahlc.py sbom` — `docs/native-security.md` |
 | ناتيف C/JNI | كود C في `native/` معلن في `sahl.json` (`native.library/sources/functions/abi`) ونداء `ناتيف("add", 20, 22)`؛ بNDK كامل، ومن غيره freestanding من غير libc/C++ — المفسر بيرجع خطأ عربي، الناتيف في APK بس |
 | نتيجة وانعكاس وتسلسل وتحقق | `استورد نتيجة` (`نتيجة_نجاح`/`نتيجة_فشل`/`حول_نتيجة`/`اربط_نتيجة`/`حاول_نتيجة`/`فك_نتيجة`) `استورد انعكاس` (`حقول_صنف`/`دوال_صنف`/`احصل_عضو`/`عين_عضو`/`نادي_عضو`) `استورد تسلسل` (`الى_قاموس`/`من_قاموس`/`الى_جيسون_صنف`) `@تحقق(أدنى=0، أقصى=120)` على الحقول + `أخطاء_تحقق` مناطق زمنية في `وقت` (`فرق_منطقة`/`وقت_في_منطقة`) `استورد اختبار` (`تأكد_يساوي`/`اختبار`/`ملخص_اختبارات`) |
-| برامج وأمثلة جاهزة | 25 برنامج `examples/programs/` و`programs2/` + برنامجين نواة `programs3/`، وتطبيقات إثبات بأحجام مقاسة في README (209–257KB من غير تبعيات تقيلة، نور 505KB بخط وأصول) — انسخ النمط منها بدل اختراع صيغة |
+| برامج وأمثلة جاهزة | 41 برنامج `examples/programs/` و`programs2/` و`programs3/` و`programs4/`، وتطبيقات إثبات بأحجام مقاسة في README (209–257KB من غير تبعيات تقيلة، نور 505KB بخط وأصول) — انسخ النمط منها بدل اختراع صيغة |
 
 أدلة سريعة: `docs/learn-in-30-minutes.md` (أمثلة متشغلة بالمفسر)،
 `docs/comparison.md` (مقارنة صريحة بالقياسات والأحجام)،
@@ -147,7 +149,7 @@ python3 sahlc.py registry info lib --index registry.json --json   # وكمان r
 الباقية)، `docs/concurrency-strict.md`، `docs/dependencies.md`،
 `docs/browser.md`، `docs/game.md`، `docs/location-i18n.md`،
 `docs/stdlib-wave7.md`، `docs/stdlib-wave8.md`، `docs/native-security.md`،
-`docs/ai-network.md`، `docs/android-plus.md`،
+`docs/ai-network.md`، `docs/android-plus.md`، `docs/templates-examples-wave24.md` (قوالب/أمثلة موجة 24)،
 `docs/core-wave14.md` (نواة موجة 14)، `docs/ui-wave15.md` (واجهة موجة 15)، `docs/data-wave16.md` (بيانات وشبكة موجة 16)، `docs/perf-fuzz-wave19.md` (أداء/فاز موجة 19: خلايا التقاط حلقة، ارمي بنوعه، حدود أرقام ضخمة)، `docs/emulator-proof.md` (برهان محاكي، مش هاتف)،
 `docs/benchmarks.md`، `CHANGELOG.md`.
 

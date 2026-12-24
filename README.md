@@ -108,8 +108,9 @@
   Gradle metadata — الحل من POM.
 - **أدوات:** REPL وLSP وإضافة VS Code، مصحح مفسر بنقاط
   توقف، محلل أداء، تغطية اختبارات، حزم مكتبات محلية
-  (`publish`/`add`)، كاش تزايدي، و25 برنامج أمثلة
-  (`examples/programs/` و`examples/programs2/`).
+  (`publish`/`add`)، كاش تزايدي، و41 برنامج أمثلة
+  (`examples/programs/` و`examples/programs2/` و`examples/programs3/`
+  و`examples/programs4/`).
 - **إصدار إنتاجي:** `sahlc.py release` توقيع بمفتاحك (كلمة
   السر من البيئة بس) وR8 حقيقي وتقرير حجم وبصمة، وAAB
   حقيقي بـbundletool لما يكون متاح (اتثبت على Showcase).
@@ -380,9 +381,9 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
   و`publish`/`add` و`repl` و`lsp` و`sbom` و`export`
 - `stdlib/` — مكتبات سهل القياسية، و`integrations/` تكاملات
   APIs، و`design/` نظام التصميم، و`templates/` قوالب مشاريع
-- `examples/` — تطبيقات إثبات شجرة كاملة و25 برنامج أمثلة
+- `examples/` — تطبيقات إثبات شجرة كاملة و41 برنامج أمثلة
   وبراهين Lottie وAndroidX وGeckoView وNative وMCP
-- `tests/` — 35 مجموعة اختبار؛ العدد النهائي فوق
+- `tests/` — مجموعات اختبار لكل موجة؛ العدد النهائي في `WORKLOG.md`
 - `docs/` — دليل 30 دقيقة ومقارنة وتغطية وخارطة طريق وقياسات
   وبرهان محاكي وأدلة متصفح ولعبة وموقع وترجمة ومكتبات
 - `dist/` — APKs جاهزة، و`dist/release/` نسخ R8 موقعة

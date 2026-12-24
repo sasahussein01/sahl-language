@@ -694,3 +694,46 @@ honest, token estimate + cosine rendered), web tab opened
 — no external net), process alive, 0 FATAL EXCEPTION. Not A72.
 Limits: AI needs user provider+key (no fake local model), token
 estimate approximate, reader extraction simple, no VPN.
+
+## 2026-12-24 06:25 Cairo — wave11 templates/examples/docs started (wave24)
+Scope: new project templates (scaffold+check+doctor+smoke, build
+proof), new tested example programs/apps, docs accuracy audit vs
+code (links, CLI commands, sahl code blocks actually run, template
+lists, counts), learn guide expansion, full suite, CHANGELOG,
+push non-force. Baseline 1609 tests (wave23), 7 templates
+(app/expenses/todo/calculator/browser/chat/media), programs/
+15 + programs2/10 + programs3/4.
+
+## 2026-12-24 06:49 Cairo — wave24 templates/examples/docs done (wave11)
+Templates: 6 new scaffolder variants store (cart count+total
+persisted) / notes (count+last title) / weather (cities+chart,
+sample numbers declared in-app) / game (high score) / study
+(sessions) / fitness (manual steps, not health tracking) =>
+13 templates, all scaffold+doctor clean+semantic check+smoke
+run. Honest limits written inside templates (store needs real
+API, weather sample, fitness manual, notes no cloud sync).
+Examples: examples/programs4/ 12 deterministic programs (loan,
+BMI, Caesar, Roman, binary search, stack/queue, BFS, CSV
+stats, password strength, word frequency, coin change, matrix)
+exact outputs asserted; total programs 41 (15+10+4+12).
+Proof app examples/wave24-showcase (store template) +
+dist/SahlWave24.apk 459,651B, apk-audit min26/target34,
+debuggable=false, VIBRATE only; SBOM generated. Build/audit
+proof, not phone/A72, no emulator screenshot this wave.
+Docs audit: new tools/docs_audit.py (md links, backtick paths,
+sahlc.py commands vs cli+agent_tools parsers, every template
+documented in AGENTS+guide, learn-guide sahl blocks executed).
+Found+fixed: 3 stale paths (design/colors.md, design/
+gallery.sahl, docs/features.md), stale 25-program counts in
+README/coverage/AGENTS/learn (now 41), language-guide false
+limits (claimed no inheritance/Native; both exist) and 4
+non-runnable illustrative blocks made runnable/labelled.
+Learn guide expanded: template tour, data grouping, cart
+class, exercises with solutions; 21 sahl blocks all run.
+Docs docs/templates-examples-wave24.md + coverage/CHANGELOG/
+AGENTS/README rows. Tests: new
+tests/test_wave24_templates_docs.py 9 methods (13 templates,
+12 programs, 29 doc blocks inside); full suite 59 suites all
+exit 0 after SBOM fix (release_audit initially 12/13 missing
+wave24 SBOM, rerun 13/13) => 1618 by wave counting (1609+9).
+Push non-force via tools/push_branch.py.

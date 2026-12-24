@@ -184,7 +184,8 @@ Actions، محرر وترمينال كمكونات داخل التطبيقات،
 | `examples/android-plus` | ويدجت وخدمة وعمل وإشعارات غنية وروابط وبصمة وSAF | APK ‏132KB، فحص مانيفست |
 | `examples/mcp-server` | مثال MCP بايثون بسيط | متجرب JSON-RPC بالمفسر |
 | `examples/wave23-showcase` موجة الذكاء والويب 23 | أدوات ذكاء/نماذج/رموز + متصفح قراءة وأذونات ويب + شرح MCP | `dist/SahlWave23.apk` 449KB |
-| `examples/programs` + `programs2` | 25 برنامج (15 مبتدئين + 10 متقدمين) بنواتج ثابتة | مفسر، اختبارات برامج |
+| `examples/wave24-showcase` موجة القوالب 24 | قالب `store` الجديد (سلة محفوظة) + 5 قوالب جداد و12 برنامج `programs4` وتدقيق توثيق `tools/docs_audit.py` | `dist/SahlWave24.apk` 449KB، بناء وتدقيق مش هاتف |
+| `examples/programs` + `programs2` + `programs3` + `programs4` | 41 برنامج (15 مبتدئين + 10 متقدمين + 4 نواة + 12 موجة 24) بنواتج ثابتة | مفسر، اختبارات برامج |
 
 أمثلة التطبيقات شجرة كاملة وبتتبني بـ
 `python3 sahlc.py all examples/<name> -o dist/<Name>.apk`.

@@ -100,7 +100,7 @@ myapp/
 
 كل ميزة ليها تبعيات مقترحة (media/music → media3، database → room،
 notifications → workmanager، browser → webkit) بتظهر في الخطة وفي
-`docs/features.md` وفي قسم `agent` في `sahl.json` — **ومش بتتضاف
+قسم `agent` في `sahl.json` — **ومش بتتضاف
 لوحدها** عشان حجم APK وحصة النت. الإضافة صريحة بس:
 
 ```bash
