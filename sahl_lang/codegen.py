@@ -2503,8 +2503,15 @@ class Codegen:
             tail = "\n                return null;" if self._needs_return(body) else ""
             fn_java = f"(SahlRT.SahlFn) ({args_name}) -> {{\n" + inner + tail + "\n            }"
             if extras.get("is_async"):
-                return ("java.util.concurrent.CompletableFuture.supplyAsync(() -> "
-                        f"SahlRT.callFn({fn_java}))")
+                # موجة EN: غير_متزامن مهمة منظمة زي المفسر (بتتسجل
+                # في النطاق المحيط وابن للمهمة الحالية) مش supplyAsync
+                # منفصلة بتهرب من النطاق والإلغاء؛ والإطلاق عند
+                # النداء مش عند التعريف (قبل كده الجسم كان بيشتغل
+                # لحظة تعريف اللامبدا والقيمة مستقبل مش دالة)
+                return ("(SahlRT.SahlFn) (__asyncCallArgs) -> "
+                        "__sahlLaunchFuture((SahlRT.SahlFn) "
+                        "(__asyncArgs) -> SahlRT.callFn("
+                        + fn_java + ", __asyncCallArgs))")
             return fn_java
         if kind == "await":
             return f"__sahlAwait({self.expr(node[1], container)})"
@@ -5072,8 +5079,14 @@ class Codegen:
                 else:
                     lines += self.block(catch_body, container, indent + 1)
             if finally_body:
+                # موجة EN: اخيرا بتشتغل من غير نقاط إلغاء (زي
+                # finally_depth في المفسر) فـ نام/اطلق/انتظر جواها
+                # مايتقطعوش بإلغاء المهمة اللي بيتنضف منها
                 lines.append(f"{pad}}} finally {{")
-                lines += self.block(finally_body, container, indent + 1)
+                lines.append(f"{pad}    __sahlFinallyEnter();")
+                lines.append(f"{pad}    try {{")
+                lines += self.block(finally_body, container, indent + 2)
+                lines.append(f"{pad}    }} finally {{ __sahlFinallyExit(); }}")
             lines.append(f"{pad}}}")
             return lines
         if kind == "class":
@@ -5414,8 +5427,10 @@ class Codegen:
                 method.append(f"{pad}        return null;")
             method.append(f"{pad}    }});")
         elif extras.get("is_async"):
-            method.append(f"{pad}    return java.util.concurrent."
-                          f"CompletableFuture.supplyAsync(() -> {{")
+            # موجة EN: زي المفسر — النداء بيطلق مهمة منظمة
+            # (نطاق محيط + أب) ويرجع مستقبلها
+            method.append(f"{pad}    return __sahlLaunchFuture("
+                          f"(SahlRT.SahlFn) (__asyncArgs) -> {{")
             method += body_lines
             if self._needs_return(body):
                 method.append(f"{pad}        return null;")
@@ -6782,15 +6797,33 @@ __CASES__
         if (value instanceof java.util.concurrent.CompletableFuture) {
             java.util.concurrent.CompletableFuture<?> future =
                     (java.util.concurrent.CompletableFuture<?>) value;
-            // إغلاق مولد وهو منتظر: الغي المنتظر واقفل (اخيرا)
+            // إغلاق مولد وهو منتظر: الغي المنتظر واقفل (اخيرا)؛
+            // وإلغاء المنتظر نفسه بيلغي المستقبل (خطوة مولد
+            // بتتقفل) زي مهمة المفسر — جوه اخيرا الانتظار بيكمل
             while (!future.isDone()) {
                 SahlRT.Generator gen = SahlRT.currentGenerator();
-                if (gen != null && gen.closeRequested()) {
+                if (gen != null && gen.closeRequested()
+                        && !__sahlInFinally()) {
                     future.cancel(true);
                     throw new SahlRT.GeneratorClose();
                 }
+                __SahlTask waiter = __sahlCurrentTask.get();
+                if (waiter != null && waiter.cancelled
+                        && !__sahlInFinally()) {
+                    future.cancel(true);
+                    throw new __SahlCancelled();
+                }
                 try { Thread.sleep(2); }
                 catch (InterruptedException e) {
+                    // المقاطعة من إلغاء المنتظر: الغي المستقبل
+                    // نفسه قبل ما نرمي (خطوة مولد تتقفل واخيرا
+                    // تشتغل) — checkpoint لوحده كان بيهرب بيه
+                    __SahlTask interrupted = __sahlCurrentTask.get();
+                    if (interrupted != null && interrupted.cancelled
+                            && !__sahlInFinally()) {
+                        future.cancel(true);
+                        throw new __SahlCancelled();
+                    }
                     __sahlCheckpoint();
                 }
             }
@@ -7130,7 +7163,7 @@ __CASES__
             }
             if (op.equals("first") || op.equals("any")
                     || op.equals("all")) {
-                return gen.submit(a -> {
+                return __sahlStepFuture(gen.submit(a -> {
                     while (true) {
                         SahlRT.Generator.Step step =
                                 gen.core.resume("next", null);
@@ -7153,15 +7186,15 @@ __CASES__
                             return false;
                         }
                     }
-                });
+                }));
             }
             if (op.equals("contains")) {
                 return __sahlContains(receiver, fn);
             }
             // باقي العمليات بتجمع الباقي جوه مهمة وبعدين نفس
             // دلالات القائمة
-            return gen.submit(a -> __sahlColl(
-                    gen.core.drain(), op, args));
+            return __sahlStepFuture(gen.submit(a -> __sahlColl(
+                    gen.core.drain(), op, args)));
         }
         if (receiver instanceof SahlRT.Generator) {
             SahlRT.Generator gen = (SahlRT.Generator) receiver;
@@ -7475,18 +7508,29 @@ __SUBTYPE_CASES__
                 __sahlEmitterStack.get();
         java.util.ArrayDeque<Object> emitterCopy = emitters == null
                 ? null : new java.util.ArrayDeque<>(emitters);
+        // موجة EN (بند EG المؤجل): نطاقات المنشئ بتتنقل لخيط
+        // الجسم زي المفسر، فـ اطلق/مهمة جوه مولد بيتسجلوا في
+        // نطاق الإنشاء والنطاق يستناهم بدل الهروب منه
+        java.util.ArrayDeque<__SahlScope> scopes =
+                __sahlScopeStack.get();
+        java.util.ArrayDeque<__SahlScope> scopeCopy = scopes == null
+                ? null : new java.util.ArrayDeque<>(scopes);
         return args -> {
             __SahlTask prevTask = __sahlCurrentTask.get();
             java.util.ArrayDeque<Object> prevEmitters =
                     __sahlEmitterStack.get();
             java.util.ArrayDeque<__SahlScope> prevScopes =
                     __sahlScopeStack.get();
+            Integer prevFinally = __sahlFinallyDepth.get();
             if (task == null) __sahlCurrentTask.remove();
             else __sahlCurrentTask.set(task);
             if (emitterCopy == null) __sahlEmitterStack.remove();
             else __sahlEmitterStack.set(
                     new java.util.ArrayDeque<>(emitterCopy));
-            __sahlScopeStack.remove();
+            if (scopeCopy == null) __sahlScopeStack.remove();
+            else __sahlScopeStack.set(
+                    new java.util.ArrayDeque<>(scopeCopy));
+            __sahlFinallyDepth.remove();
             try {
                 return body.call();
             } finally {
@@ -7496,6 +7540,8 @@ __SUBTYPE_CASES__
                 else __sahlEmitterStack.set(prevEmitters);
                 if (prevScopes == null) __sahlScopeStack.remove();
                 else __sahlScopeStack.set(prevScopes);
+                if (prevFinally == null) __sahlFinallyDepth.remove();
+                else __sahlFinallyDepth.set(prevFinally);
             }
         };
     }
@@ -7680,7 +7726,7 @@ __SUBTYPE_CASES__
                     throw new RuntimeException(
                         "«التالي» بتاخد بديل اختياري واحد بس");
                 }
-                return gen.submit(a -> {
+                return __sahlStepFuture(gen.submit(a -> {
                     SahlRT.Generator.Step step =
                             gen.core.resume("next", null);
                     if (!step.done) return step.value;
@@ -7689,19 +7735,19 @@ __SUBTYPE_CASES__
                         "المولد غير المتزامن «" + gen.name()
                         + "» خلص ومفيهوش قيم تانية — استخدم "
                         + "خطوة() أو التالي(بديل) أو كرر في");
-                });
+                }));
             case "خطوة": case "step":
                 if (args.length != 0) {
                     throw new RuntimeException(
                         "«خطوة» مابتاخدش معاملات");
                 }
-                return gen.stepMap();
+                return __sahlStepFuture(gen.stepMap());
             case "ارسل": case "أرسل": case "ابعت": case "send":
                 if (args.length < 1 || args.length > 2) {
                     throw new RuntimeException(
                         "«ارسل» بتاخد قيمة وبديل اختياري");
                 }
-                return gen.submit(a -> {
+                return __sahlStepFuture(gen.submit(a -> {
                     SahlRT.Generator.Step step =
                             gen.core.resume("send", args[0]);
                     if (!step.done) return step.value;
@@ -7709,33 +7755,33 @@ __SUBTYPE_CASES__
                     throw new RuntimeException(
                         "المولد غير المتزامن «" + gen.name()
                         + "» خلص ومفيهوش قيم تانية");
-                });
+                }));
             case "ارمي_في": case "ارمي": case "throw":
                 if (args.length != 1) {
                     throw new RuntimeException(
                         "«ارمي_في» بتاخد قيمة واحدة");
                 }
-                return gen.throwValue(args[0]);
+                return __sahlStepFuture(gen.throwValue(args[0]));
             case "اقفل": case "اغلق": case "أغلق": case "close":
                 if (args.length != 0) {
                     throw new RuntimeException(
                         "«اقفل» مابتاخدش معاملات");
                 }
-                return gen.closeAsync();
+                return __sahlStepFuture(gen.closeAsync());
             case "الى_قائمة": case "اجمع_قائمة": case "قائمة":
             case "to_list": case "toList":
                 if (args.length != 0) {
                     throw new RuntimeException(
                         "«الى_قائمة» مابتاخدش معاملات");
                 }
-                return gen.drainAsync();
+                return __sahlStepFuture(gen.drainAsync());
             case "اجمع": case "collect": {
                 if (args.length != 1) {
                     throw new RuntimeException(
                         "«اجمع» بتاخد دالة واحدة");
                 }
                 Object fn = args[0];
-                return gen.submit(a -> {
+                return __sahlStepFuture(gen.submit(a -> {
                     long count = 0;
                     while (true) {
                         SahlRT.Generator.Step step =
@@ -7744,7 +7790,7 @@ __SUBTYPE_CASES__
                         count++;
                         __sahlAwait(SahlRT.callFn(fn, step.value));
                     }
-                });
+                }));
             }
             case "خد": case "خذ": case "take":
                 if (args.length != 1) {
@@ -7913,21 +7959,50 @@ __SUBTYPE_CASES__
             __sahlScopeStack = new ThreadLocal<>();
     private static final ThreadLocal<java.util.ArrayDeque<Object>>
             __sahlEmitterStack = new ThreadLocal<>();
+    private static final ThreadLocal<Integer> __sahlFinallyDepth =
+            new ThreadLocal<>();
+
+    private static void __sahlFinallyEnter() {
+        Integer depth = __sahlFinallyDepth.get();
+        __sahlFinallyDepth.set(depth == null ? 1 : depth + 1);
+    }
+
+    private static void __sahlFinallyExit() {
+        Integer depth = __sahlFinallyDepth.get();
+        if (depth == null || depth <= 1) __sahlFinallyDepth.remove();
+        else __sahlFinallyDepth.set(depth - 1);
+    }
+
+    private static boolean __sahlInFinally() {
+        Integer depth = __sahlFinallyDepth.get();
+        return depth != null && depth > 0;
+    }
 
     static class __SahlTask {
-        final java.util.concurrent.CompletableFuture<Object> future =
-                new java.util.concurrent.CompletableFuture<>();
+        java.util.concurrent.CompletableFuture<Object> future;
         volatile boolean cancelled;
         volatile Thread thread;
+        // مستقبل دالة غير_متزامن/خطوة مولد: نوعه «مستقبل» زي
+        // SahlFuture في المفسر، مش «مهمة»
+        boolean isFuture;
         final java.util.Set<__SahlScope> activeScopes =
                 java.util.Collections.synchronizedSet(
                         new java.util.HashSet<__SahlScope>());
+        // موجة EN (بند EG المؤجل): مهام اتطلقت من جوه المهمة دي
+        // (اطلق/مهمة/غير_متزامن/خطوة) — إلغاء الأب يوصلهم زي المفسر
+        final java.util.Set<__SahlTask> children =
+                java.util.Collections.synchronizedSet(
+                        new java.util.HashSet<__SahlTask>());
 
         boolean cancel() {
             cancelled = true;
             for (__SahlScope scope :
                     new java.util.ArrayList<>(activeScopes)) {
                 scope.cancelChildren();
+            }
+            for (__SahlTask child :
+                    new java.util.ArrayList<>(children)) {
+                child.cancel();
             }
             Thread t = thread;
             if (t != null) t.interrupt();
@@ -7937,18 +8012,21 @@ __SUBTYPE_CASES__
         Object awaitValue() {
             while (!future.isDone()) {
                 SahlRT.Generator gen = SahlRT.currentGenerator();
-                if (gen != null && gen.closeRequested()) {
+                if (gen != null && gen.closeRequested()
+                        && !__sahlInFinally()) {
                     cancel();
                     throw new SahlRT.GeneratorClose();
                 }
                 __SahlTask waiter = __sahlCurrentTask.get();
-                if (waiter != null && waiter.cancelled) {
+                if (waiter != null && waiter.cancelled
+                        && !__sahlInFinally()) {
                     cancel();
                     throw new __SahlCancelled();
                 }
                 try { Thread.sleep(2); }
                 catch (InterruptedException e) {
-                    if (waiter != null && waiter.cancelled) {
+                    if (waiter != null && waiter.cancelled
+                            && !__sahlInFinally()) {
                         cancel();
                         throw new __SahlCancelled();
                     }
@@ -8013,6 +8091,9 @@ __SUBTYPE_CASES__
     }
 
     private static Object __sahlCheckpoint() {
+        // جوه اخيرا مفيش نقاط إلغاء (finally_depth في المفسر):
+        // التنضيف بيكمل (نام/اطلق/انتظر) بدل ما يتقطع
+        if (__sahlInFinally()) return Boolean.TRUE;
         // إغلاق مولد مطلوب وهو شغال بيتحقن عند نقاط الفحص
         // (نام/قناة) فـ اخيرا تشتغل
         SahlRT.Generator gen = SahlRT.currentGenerator();
@@ -8025,30 +8106,68 @@ __SUBTYPE_CASES__
     }
 
     private static Object __sahlLaunch(Object fn) {
+        return __sahlLaunch(fn, false);
+    }
+
+    // مستقبل غير_متزامن/خطوة مولد غير متزامن: نفس المهمة
+    // المنظمة بس نوعها «مستقبل» زي المفسر
+    private static Object __sahlLaunchFuture(Object fn) {
+        return __sahlLaunch(fn, true);
+    }
+
+    private static Object __sahlLaunch(Object fn, boolean isFuture) {
         __sahlCheckpoint();
         final __SahlTask task = new __SahlTask();
-        __SahlScope scope = __sahlScopes().peek();
-        if (scope != null) scope.register(task);
-        Thread thread = new Thread(() -> {
+        task.isFuture = isFuture;
+        // موجة EN (بند EG المؤجل): النطاقات المحيطة بمكان الإطلاق
+        // والمهمة الأب بيتنقلوا لخيط الولد زي المفسر
+        // (_launch_callable)، فالحفيد بيتسجل في نفس النطاق
+        // والنطاق يستناه، وإلغاء الأب يوصل لأولاده. قبل كده
+        // الخيط كان بيبدأ بمكدس نطاقات فاضي ومن غير أب فالحفيد
+        // بيهرب من النطاق والابن بيكمل بعد إلغاء أبوه
+        final __SahlTask parent = __sahlCurrentTask.get();
+        final java.util.ArrayDeque<__SahlScope> parentScopes =
+                new java.util.ArrayDeque<>(__sahlScopes());
+        task.future = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
             __sahlCurrentTask.set(task);
-            __sahlScopeStack.set(new java.util.ArrayDeque<__SahlScope>());
+            __sahlScopeStack.set(
+                    new java.util.ArrayDeque<>(parentScopes));
             __sahlEmitterStack.set(new java.util.ArrayDeque<Object>());
+            __sahlFinallyDepth.remove();
             try {
                 if (task.cancelled) throw new __SahlCancelled();
                 Object result = SahlRT.callFn(fn);
                 result = __sahlAwait(result);
                 if (task.cancelled) throw new __SahlCancelled();
-                task.future.complete(result);
-            } catch (Throwable e) {
-                task.future.completeExceptionally(e);
+                return result;
             } finally {
                 __sahlCurrentTask.remove();
+                __sahlScopeStack.remove();
+                __sahlEmitterStack.remove();
+                __sahlFinallyDepth.remove();
             }
+        }, runnable -> {
+            Thread thread = new Thread(runnable, "sahl-task");
+            thread.setDaemon(true);
+            task.thread = thread;
+            thread.start();
         });
-        thread.setDaemon(true);
-        task.thread = thread;
-        thread.start();
+        __SahlScope scope = parentScopes.peek();
+        if (scope != null) scope.register(task);
+        if (parent != null && parent != task) {
+            parent.children.add(task);
+            if (parent.cancelled) task.cancel();
+        }
         return task;
+    }
+
+    // خطوة مولد غير متزامن اتقدمت خلاص لمستقبلها: لفها في مهمة
+    // منظمة فتتسجل في النطاق المحيط وتبقى ابن للمهمة الحالية
+    // (زي _submit في المفسر) بدل ما تهرب من الاتنين؛ إلغاء
+    // اللفة بيلغي مستقبل الخطوة فالمولد يتقفل واخيرا تشتغل
+    private static Object __sahlStepFuture(Object submitted) {
+        return __sahlLaunchFuture((SahlRT.SahlFn) (__stepArgs) ->
+                __sahlAwait(submitted));
     }
 
     private static Object __sahlTaskOf(Object fn, Object... args) {
@@ -8122,7 +8241,8 @@ __SUBTYPE_CASES__
             }
             if (!pending.isEmpty() && !progressed) {
                 __SahlTask waiter = __sahlCurrentTask.get();
-                if (waiter != null && waiter.cancelled) {
+                if (waiter != null && waiter.cancelled
+                        && !__sahlInFinally()) {
                     for (Integer other : pending) {
                         __sahlCancelQuietly(items.get(other));
                     }
@@ -8130,7 +8250,8 @@ __SUBTYPE_CASES__
                 }
                 try { Thread.sleep(2); }
                 catch (InterruptedException e) {
-                    if (waiter != null && waiter.cancelled) {
+                    if (waiter != null && waiter.cancelled
+                            && !__sahlInFinally()) {
                         throw new __SahlCancelled();
                     }
                 }
@@ -8154,13 +8275,15 @@ __SUBTYPE_CASES__
                 }
             }
             __SahlTask waiter = __sahlCurrentTask.get();
-            if (waiter != null && waiter.cancelled) {
+            if (waiter != null && waiter.cancelled
+                    && !__sahlInFinally()) {
                 for (Object other : items) __sahlCancelQuietly(other);
                 throw new __SahlCancelled();
             }
             try { Thread.sleep(2); }
             catch (InterruptedException e) {
-                if (waiter != null && waiter.cancelled) {
+                if (waiter != null && waiter.cancelled
+                        && !__sahlInFinally()) {
                     throw new __SahlCancelled();
                 }
             }
@@ -8177,7 +8300,10 @@ __SUBTYPE_CASES__
             return ((__SahlChannel) value).close();
         }
         if (value instanceof SahlRT.AsyncGenerator) {
-            ((SahlRT.AsyncGenerator) value).closeAsync();
+            // خطوة القفل مهمة منظمة زي المفسر: النطاق المحيط
+            // يستنى اخيرا المولد تخلص
+            __sahlStepFuture(((SahlRT.AsyncGenerator) value)
+                    .closeAsync());
             return true;
         }
         throw new RuntimeException(
@@ -8219,7 +8345,8 @@ __SUBTYPE_CASES__
             }
             if (allDone) break;
             __SahlTask current = __sahlCurrentTask.get();
-            if (current != null && current.cancelled) {
+            if (current != null && current.cancelled
+                    && !__sahlInFinally()) {
                 scope.cancelChildren();
                 for (__SahlTask task : tasks) {
                     try { task.future.join(); } catch (Throwable ignored) { }
@@ -8237,7 +8364,10 @@ __SUBTYPE_CASES__
                 }
             }
             try { Thread.sleep(2); }
-            catch (InterruptedException e) { __sahlCheckpoint(); }
+            catch (InterruptedException e) {
+                // مقاطعة إلغاء الحالي: اللفة الجاية بتلغي الأولاد
+                // وتستناهم قبل ما ترمي، مش checkpoint يهرب بيهم
+            }
         }
         for (__SahlTask task : new java.util.ArrayList<>(scope.tasks)) {
             Throwable error = __sahlTaskError(task);
@@ -8465,7 +8595,9 @@ __SUBTYPE_CASES__
     // نوع() زي المفسر: نسخة الصنف باسم صنفها، والحالة/المهمة/
     // القناة/التدفق بأسمائها — مش «عنصر واجهة» لكل حاجة
     private static Object __sahlTypeOf(Object value) {
-        if (value instanceof __SahlTask) return "مهمة";
+        if (value instanceof __SahlTask) {
+            return ((__SahlTask) value).isFuture ? "مستقبل" : "مهمة";
+        }
         if (value instanceof java.util.concurrent.CompletableFuture)
             return "مستقبل";
         if (value instanceof __SahlChannel) return "قناة";
