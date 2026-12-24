@@ -88,6 +88,7 @@ kw-interface  = "واجهة" | "interface" ;
 kw-enum       = "تعداد" | "enum" ;
 kw-dataclass  = "صنف_بيانات" | "dataclass" ;
 kw-abstract   = "مجرد" | "abstract" ;
+kw-static     = "مشترك" | "static" ;
 kw-typealias  = "اسم_نوع" | "typealias" ;
 kw-sealed     = "مختوم" | "sealed" ;
 kw-extension  = "امتداد" | "extension" ;
@@ -184,8 +185,12 @@ variance        = "منتج" | "out" | "مستهلك" | "in" ;
                       as kw-in. Bound: <نوع يرث حيوان> or <نوع: حيوان>. *)
 
 params          = "(" , [ param , { "," , param } ] , ")" ;
-param           = [ "..." ] , name , [ ":" , type ] ,
-                  [ "=" , expression ] ;
+param           = ( [ "..." | "**" ] , name , [ ":" , type ]
+                  | name , [ ":" , type ] , [ "=" , expression ]
+                  | "*" ) ;
+                   (* wave 30: bare "*" and params after "...باقي"
+                      are keyword-only; "**خيارات" collector must be
+                      last, no default *)
                    (* duplicate parameter names are a parse error.
                       No trailing comma. "...قيم" variadic (wave 14):
                       last parameter only, no default, collects a
@@ -291,7 +296,11 @@ type-list       = type , { "," , type } ;
                       dropped to the bare name *)
 class-body      = "{" , { class-member } , "}" ;
 class-member    = annotations ,
-                  ( kw-abstract , kw-fun , name , type-params , params ,
+                  ( kw-static , ( [ kw-async ] , kw-fun , fun-rest
+                                | let-decl )
+                      (* wave 30: static/shared member; never abstract,
+                         no mutable static field in an interface *)
+                  | kw-abstract , kw-fun , name , type-params , params ,
                       [ ":" , type ] , [ block ]
                   | kw-async , kw-fun , fun-rest
                   | kw-fun , name , type-params , params ,
@@ -305,7 +314,9 @@ class-member    = annotations ,
 
 enum-decl       = kw-enum , identifier , heritage , "{" ,
                   { enum-member } , "}" ;                  (* "class"+enum *)
-enum-member     = fun-decl | async-fun-decl
+enum-member     = kw-static , ( [ kw-async ] , kw-fun , fun-rest
+                              | let-decl )
+                | fun-decl | async-fun-decl
                 | kw-abstract , kw-fun , name , type-params , params ,
                       [ ":" , type ] , [ block ]
                 | name , [ "=" , expression ] , [ "," ] ;
@@ -490,7 +501,13 @@ primary         = number                                   (* "num" *)
                           { "," , expression } , [ "," ] ] , "]"
                                                            (* "list" *)
                 | "{" , [ dict-pair ,
-                          { "," , dict-pair } ] , "}" ;   (* "dict" *)
+                          { "," , dict-pair } ] , "}"   (* "dict" *)
+                | "{" , set-item , { "," , set-item } , "}"
+                                                           (* "set" *) ;
+set-item        = expression | "..." , expression ;
+                   (* wave 30: "{1, 2}" set literal, "{}" stays an
+                      empty dict, empty set is طقم(); mixing set
+                      items and dict pairs is a parse error *)
 dict-pair       = expression , ":" , expression ;
                    (* no trailing comma in dict literals *)
 lambda-expr     = [ kw-async ] , kw-fun , type-params , params ,

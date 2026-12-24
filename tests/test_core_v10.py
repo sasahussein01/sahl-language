@@ -378,8 +378,8 @@ check_java("Java: كل عامل بيتحول لندائه الصح", '''تطبي
     "SahlRT.text(SahlRT.mul(", "SahlRT.text(SahlRT.pow(",
     "SahlRT.text(SahlRT.div(", "SahlRT.text(SahlRT.idiv(",
     "SahlRT.text(SahlRT.mod(", "SahlRT.text(SahlRT.eq(",
-    "SahlRT.text((!SahlRT.eq(", "SahlRT.cmp(", "< 0))", "> 0))",
-    "<= 0))", ">= 0))",
+    "SahlRT.text((!SahlRT.eq(", "SahlRT.cmpOp(", "\"<\")", "\">\")",
+    "\"< =\")".replace(" ", ""), "\">=\")",
     # و/أو دلالة قيمة زي المفسر (موجة 14): الشمال مرة واحدة
     "-> SahlRT.truthy(__logic", "-> !SahlRT.truthy(__logic",
     "SahlRT.text((!SahlRT.truthy(true)))",

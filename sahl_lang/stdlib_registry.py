@@ -64,6 +64,10 @@ def _sahl_equal(a, b):
     if isinstance(a, dict) and isinstance(b, dict):
         return len(a) == len(b) and all(
             k in b and _sahl_equal(v, b[k]) for k, v in a.items())
+    from .builtins import SahlSet
+    if isinstance(a, SahlSet) and isinstance(b, SahlSet):
+        return len(a.items) == len(b.items) and all(
+            any(_sahl_equal(x, y) for y in b.items) for x in a.items)
     return a == b
 
 
@@ -155,6 +159,10 @@ def _jsonable(value, line, name):
         return value
     if isinstance(value, list):
         return [_jsonable(v, line, name) for v in value]
+    from .builtins import SahlSet
+    if isinstance(value, SahlSet):
+        # طقم -> مصفوفة جيسون بترتيب أول ظهور (زي Java)
+        return [_jsonable(v, line, name) for v in value.items]
     if is_result(value):
         # نتيجة بتتسلسل نضيفة: {"ناجح": صح، "القيمة": ...}
         key = "القيمة" if value["ناجح"] else "الخطأ"

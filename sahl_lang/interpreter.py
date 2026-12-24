@@ -11,6 +11,7 @@ from .ast_utils import (COLLECTION_BUILTINS, COLLECTION_METHODS,
                         is_const_decl, split_type, stmt_extras, stmt_line,
                         union_parts)
 from .builtins import (SahlCancelled, SahlChannel, SahlEmitter, SahlFlow,
+                       SahlSet,
                        check_arity, make_builtins, to_text, truthy)
 from .errors import SahlError, did_you_mean
 from .lexer import tokenize
@@ -162,7 +163,8 @@ class SahlFunction:
                  "param_types", "return_type", "is_async", "is_abstract",
                  "owner", "param_defaults", "type_bounds", "type_variance",
                  "annotations", "receiver_type", "extension_property",
-                 "variadic", "simple")
+                 "variadic", "kwargs_param", "keyword_only", "is_static",
+                 "simple")
 
     def __init__(self, name, params, body, closure, extras=None, owner=None):
         self.name, self.params, self.body, self.closure = name, params, body, closure
@@ -180,13 +182,17 @@ class SahlFunction:
         self.receiver_type = extras.get("receiver_type")
         self.extension_property = bool(extras.get("extension_property"))
         self.variadic = extras.get("variadic")  # اسم معامل ...باقي أو None
+        self.kwargs_param = extras.get("kwargs_param")  # **خيارات أو None
+        self.keyword_only = list(extras.get("keyword_only", []))
+        self.is_static = bool(extras.get("is_static"))
         # دالة «بسيطة»: مفيش أنواع/حدود/رجوع/غير متزامن — نداؤها الكامل
         # الموضعي بيتنفذ على المسار السريع من غير ربط وفحص أنواع.
         # (الافتراضيات مسموحة: المسار السريع بيشترط كل المعاملات موجودة)
         self.simple = (body is not None and not self.is_async
                        and not self.is_abstract and not self.type_params
                        and not self.param_types and not self.return_type
-                       and not self.type_bounds and not self.variadic)
+                       and not self.type_bounds and not self.variadic
+                       and not self.kwargs_param and not self.keyword_only)
 
 
 class SahlThrow(Exception):
@@ -220,6 +226,9 @@ class SahlClass:
         self.enum_members = {}   # اسم -> SahlEnumValue
         self.constants = {}      # ثوابت واجهة
         self.const_fields = set()  # حقول ثابت المعلنة في الصنف ده نفسه
+        self.static_fields = {}    # اسم -> قيمة مشتركة (موجة 30)
+        self.static_consts = set()  # أسماء مشترك ثابت
+        self.static_types = {}     # اسم -> نوع معلن لحقل مشترك
         for fn in self.methods.values():
             fn.owner = self
 
@@ -252,9 +261,33 @@ class SahlClass:
                 return cls.methods[name]
         for iface in self.all_interfaces():
             fn = iface.methods.get(name)
-            if fn is not None and not fn.is_abstract:
-                return fn  # دالة افتراضية في واجهة
+            if fn is not None and not fn.is_abstract and not fn.is_static:
+                return fn  # دالة افتراضية في واجهة (المشتركة مش بتتورث)
         return None
+
+    def lookup_static_method(self, name):
+        """دالة مشتركة: الصنف وأسلافه، أو الواجهة نفسها بس."""
+        for cls in [self] + self.ancestors():
+            fn = cls.methods.get(name)
+            if fn is not None and fn.is_static:
+                return fn
+        return None
+
+    def lookup_static_field(self, name):
+        """(المالك، القيمة) لحقل مشترك أو None — الابن يحجب الأب."""
+        for cls in [self] + self.ancestors():
+            if name in cls.static_fields:
+                return cls, cls.static_fields[name]
+        return None
+
+    def static_member_names(self):
+        names = []
+        for cls in [self] + self.ancestors():
+            for name in list(cls.static_fields) + [
+                    m for m, fn in cls.methods.items() if fn.is_static]:
+                if name not in names:
+                    names.append(name)
+        return names
 
     def all_fields(self):
         """حقول الأب الأول، والابن يغلب عند تكرار الاسم. [(اسم، افتراضي، نوع، مالك)]"""
@@ -292,9 +325,11 @@ class SahlClass:
             for mname, fn in iface.methods.items():
                 if fn.is_abstract and mname not in required:
                     required[mname] = fn
-        return {n: f for n, f in required.items()
-                if (self.lookup_method(n) is None
-                    or self.lookup_method(n).is_abstract)}
+        def satisfied(n):
+            fn = self.lookup_method(n)
+            return fn is not None and not fn.is_abstract \
+                and not fn.is_static
+        return {n: f for n, f in required.items() if not satisfied(n)}
 
 
 class SahlInstance:
@@ -980,6 +1015,7 @@ class Interpreter:
                       "منطقي": "boolean", "boolean": "boolean",
                       "قائمة": "list", "list": "list",
                       "قاموس": "dict", "dict": "dict",
+                      "طقم": "set", "set": "set",
                       "اي": "any", "أي": "any", "any": "any"}
 
     def _nav_type_ok(self, value, kind):
@@ -994,6 +1030,8 @@ class Interpreter:
             return isinstance(value, bool)
         if kind == "list":
             return isinstance(value, list)
+        if kind == "set":
+            return isinstance(value, SahlSet)
         if kind == "dict":
             return isinstance(value, dict)
         return False
@@ -1357,6 +1395,8 @@ class Interpreter:
             return "نص"
         if isinstance(v, list):
             return "قائمة"
+        if isinstance(v, SahlSet):
+            return "طقم"
         if isinstance(v, dict):
             if is_result(v):
                 return "نتيجة"
@@ -1459,6 +1499,7 @@ class Interpreter:
         primitives = {"رقم": (int, float), "number": (int, float),
                       "نص": str, "string": str, "منطقي": bool, "bool": bool,
                       "قائمة": list, "list": list, "قاموس": dict, "dict": dict,
+                      "طقم": SahlSet, "set": SahlSet,
                       "مدى": SahlRange, "range": SahlRange,
                       "دالة": (SahlFunction, BoundMethod),
                       "function": (SahlFunction, BoundMethod),
@@ -1472,6 +1513,9 @@ class Interpreter:
                 base in ("رقم", "number") and isinstance(value, bool))
             if ok and base in ("قائمة", "list") and args:
                 for item in value:
+                    self.check_value_type(item, args[0], line, what)
+            if ok and base in ("طقم", "set") and args:
+                for item in value.items:
                     self.check_value_type(item, args[0], line, what)
             if ok and base in ("قاموس", "dict") and len(args) > 1:
                 for item in value.values():
@@ -1524,7 +1568,9 @@ class Interpreter:
     def fmt(self, v, _seen=None):
         if isinstance(v, SahlEnumValue):
             return f"{v.cls.name}.{v.member}"
-        if isinstance(v, (list, dict)) or (
+        if isinstance(v, SahlSet) and not v.items:
+            return "طقم()"
+        if isinstance(v, (list, dict, SahlSet)) or (
                 isinstance(v, SahlInstance) and v.cls.kind == "data"):
             # قيمة بتشير لنفسها تتعرض بـ «...» مش تداخل لا نهائي
             if _seen is None:
@@ -1532,6 +1578,9 @@ class Interpreter:
             if id(v) in _seen:
                 return "..."
             _seen = _seen | {id(v)}
+            if isinstance(v, SahlSet):
+                return "{" + "، ".join(
+                    self.fmt(x, _seen) for x in v.items) + "}"
             if isinstance(v, SahlInstance):
                 inner = "، ".join(f"{k}: {self.fmt(val, _seen)}"
                                    for k, val in v.fields.items())
@@ -1687,6 +1736,7 @@ class Interpreter:
                 "نوع_الرجوع": fn.return_type,
                 "مجرد": bool(fn.is_abstract),
                 "abstract": bool(fn.is_abstract),
+                "مشترك": bool(fn.is_static), "static": bool(fn.is_static),
                 "غير_متزامن": bool(fn.is_async),
                 "تعليقات": self._annotation_dicts(fn.annotations),
                 "annotations": self._annotation_dicts(fn.annotations)})
@@ -1710,6 +1760,8 @@ class Interpreter:
             "fields": [f[0] for f in cls.all_fields()],
             "دوال": list(self._all_methods(cls)),
             "methods": list(self._all_methods(cls)),
+            "مشتركة": cls.static_member_names(),
+            "static_members": cls.static_member_names(),
             "متداخلة": list(cls.nested), "nested": list(cls.nested),
             "أعضاء_تعداد": list(cls.enum_members),
             "تعليقات": self._annotation_dicts(cls.annotations),
@@ -1726,6 +1778,14 @@ class Interpreter:
             out.append({"الاسم": mname, "name": mname,
                         "النوع": "عضو_تعداد", "kind": "enum_member",
                         "المالك": cls.name, "owner": cls.name,
+                        "تعليقات": []})
+        for sname in cls.static_fields:
+            out.append({"الاسم": sname, "name": sname,
+                        "النوع": "حقل_مشترك", "kind": "static_field",
+                        "المالك": cls.name, "owner": cls.name,
+                        "مشترك": True, "static": True,
+                        "ثابت": sname in cls.static_consts,
+                        "const": sname in cls.static_consts,
                         "تعليقات": []})
         consts = dict(cls.constants)
         for iface in cls.all_interfaces():
@@ -1757,6 +1817,9 @@ class Interpreter:
         if isinstance(value, SahlInstance):
             return {k: self._to_dict_value(v, line, _seen)
                     for k, v in value.fields.items()}
+        if isinstance(value, SahlSet):
+            return [self._to_dict_value(v, line, _seen)
+                    for v in value.items]
         if isinstance(value, list):
             return [self._to_dict_value(v, line, _seen) for v in value]
         if isinstance(value, dict):
@@ -1825,6 +1888,20 @@ class Interpreter:
                                             line, strict)
                         for i, v in enumerate(value)]
             return list(value)
+        if base in ("طقم", "set"):
+            if isinstance(value, SahlSet):
+                items = list(value.items)
+            elif isinstance(value, list):
+                items = value
+            else:
+                raise SahlError(
+                    f"«{path}» مستني طقم (قائمة في القاموس) بس جاله "
+                    f"«{self.value_type_name(value)}» في القاموس", line)
+            if args:
+                items = [self._convert_value(v, args[0], f"{path}[{i}]",
+                                             line, strict)
+                         for i, v in enumerate(items)]
+            return SahlSet(items)
         if base in ("قاموس", "dict"):
             if not isinstance(value, dict):
                 raise SahlError(
@@ -2797,7 +2874,8 @@ class Interpreter:
         if bbase in ("اي", "أي", "عنصر", "any"):
             return True
         aliases = {"number": "رقم", "string": "نص", "bool": "منطقي",
-                   "list": "قائمة", "dict": "قاموس", "range": "مدى"}
+                   "list": "قائمة", "dict": "قاموس", "range": "مدى",
+                   "set": "طقم"}
         abase = aliases.get(abase, abase)
         bbase = aliases.get(bbase, bbase)
         if abase in ("اي", "أي", "عنصر", "any"):
@@ -2821,14 +2899,20 @@ class Interpreter:
 
     # ---------- ربط معاملات: موضعية/مسماة/افتراضية (1.0) ----------
     def _bind_arguments(self, owner_name, params, defaults, args, kwargs,
-                        line, eval_default, variadic=None):
-        """يرجع {اسم: قيمة}؛ eval_default(اسم، المربوط_لحد_دلوقتي) للقيم الافتراضية.
+                        line, eval_default, variadic=None,
+                        kwargs_param=None, keyword_only=()):
+        """يرجع {اسم: قيمة}؛ eval_default(اسم، المربوط_لحد_دلوقتي).
 
-        variadic: اسم معامل ...باقي (آخر معامل) بيجمع الزيادة في
-        قائمة؛ ممكن يتبعت مسمى بقائمة كاملة: ف(باقي = [1، 2]).
+        variadic: ...باقي بيجمع الزيادة الموضعية في قائمة (وممكن
+        يتبعت مسمى بقائمة كاملة). keyword_only: معاملات مسماة بس
+        (بعد * أو ...باقي) ماينفعش تتبعت موضعية. kwargs_param:
+        **خيارات بيجمع أي مسماة زيادة في قاموس.
         """
         kwargs = kwargs or {}
-        fixed = params[:-1] if variadic else params
+        keyword_only = list(keyword_only or ())
+        fixed = [p for p in params
+                 if p != variadic and p != kwargs_param
+                 and p not in keyword_only]
         if variadic and variadic in kwargs:
             if len(args) > len(fixed):
                 raise SahlError(
@@ -2838,18 +2922,25 @@ class Interpreter:
                 raise SahlError(
                     f"معامل متغير العدد «{variadic}» في «{owner_name}» "
                     f"لما يتبعت مسمى لازم يكون قائمة", line)
-        if not variadic and len(args) > len(params):
+        if not variadic and len(args) > len(fixed):
+            extra = (f" — والمعاملات المسماة بس "
+                     f"({'، '.join(keyword_only)}) لازم تتبعت بالاسم"
+                     if keyword_only else "")
             raise SahlError(
-                f"«{owner_name}» بياخد {len(params)} قيمة "
-                f"({'، '.join(params) if params else 'ولا حاجة'})، "
-                f"جاله {len(args)} موضعية", line)
+                f"«{owner_name}» بياخد {len(fixed)} قيمة موضعية "
+                f"({'، '.join(fixed) if fixed else 'ولا حاجة'})، "
+                f"جاله {len(args)}{extra}", line)
         bound = {}
         for pname, value in zip(fixed, args):
             bound[pname] = value
         if variadic and variadic not in kwargs:
             bound[variadic] = list(args[len(fixed):])
+        extra_kwargs = {}
         for kname, value in kwargs.items():
-            if kname not in params:
+            if kname == kwargs_param or kname not in params:
+                if kwargs_param:
+                    extra_kwargs[kname] = value
+                    continue
                 raise SahlError(
                     f"«{owner_name}» مفيهوش معامل اسمه «{kname}» — "
                     f"المعاملات: {'، '.join(params) if params else 'ولا حاجة'}",
@@ -2859,14 +2950,19 @@ class Interpreter:
                     f"المعامل «{kname}» في «{owner_name}» اتبعت مرتين "
                     f"(موضعي ومسمى)", line)
             bound[kname] = value
+        if kwargs_param:
+            bound[kwargs_param] = extra_kwargs
         for pname in params:
             if pname not in bound:
                 if pname in (defaults or {}):
                     bound[pname] = eval_default(pname, bound)
                 else:
+                    hint = (f" (دي مسماة بس: {pname} = ...)"
+                            if pname in keyword_only else
+                            f" (ابعتها موضعية أو مسماة: {pname} = ...)")
                     raise SahlError(
-                        f"«{owner_name}» ناقصه قيمة المعامل «{pname}» "
-                        f"(ابعتها موضعية أو مسماة: {pname} = ...)", line)
+                        f"«{owner_name}» ناقصه قيمة المعامل «{pname}»"
+                        f"{hint}", line)
         return bound
 
     def _call_builtin(self, fn, args, line):
@@ -2913,8 +3009,10 @@ class Interpreter:
             return list(receiver)
         if isinstance(receiver, dict):
             return list(receiver.keys())
+        if isinstance(receiver, SahlSet):
+            return list(receiver.items)
         raise SahlError(
-            f"«{name}» بتشتغل على قائمة أو مدى أو نص، مش على "
+            f"«{name}» بتشتغل على قائمة أو مدى أو نص أو طقم، مش على "
             f"«{self.value_type_name(receiver)}»", line)
 
     def collection_op(self, op, receiver, args, line, name="مجموعة"):
@@ -2936,7 +3034,7 @@ class Interpreter:
                 raise SahlError(
                     f"«{name}» بتاخد {want} قيمة، جالها {len(args)}", line)
         if op == "length":
-            if isinstance(receiver, (list, str, dict, SahlRange)):
+            if isinstance(receiver, (list, str, dict, SahlRange, SahlSet)):
                 return len(receiver)
             raise SahlError(f"«طول» مابتشتغلش على «{self.value_type_name(receiver)}»",
                             line)
@@ -3119,6 +3217,9 @@ class Interpreter:
     def _contains(self, container, item, line):
         if isinstance(container, SahlRange):
             return container.contains(item)
+        if isinstance(container, SahlSet):
+            return any(self._values_equal(item, x)
+                       for x in container.items)
         if isinstance(container, list):
             return any(self._values_equal(item, x) for x in container)
         if isinstance(container, dict):
@@ -3132,7 +3233,7 @@ class Interpreter:
             return item in container
         raise SahlError(
             f"«في» مابتشتغلش على «{self.value_type_name(container)}» — "
-            f"بتشتغل على قائمة/مدى/قاموس/نص", line)
+            f"بتشتغل على قائمة/مدى/قاموس/نص/طقم", line)
 
     # ---------- دوال الامتداد (1.0) ----------
     def _receiver_matches(self, receiver_type, value):
@@ -3140,7 +3241,8 @@ class Interpreter:
         if base in ("اي", "أي", "عنصر", "any"):
             return True
         aliases = {"number": "رقم", "string": "نص", "bool": "منطقي",
-                   "list": "قائمة", "dict": "قاموس", "range": "مدى"}
+                   "list": "قائمة", "dict": "قاموس", "range": "مدى",
+                   "set": "طقم"}
         base = aliases.get(base, base)
         if isinstance(value, SahlInstance):
             target = self.classes.get(base)
@@ -3425,10 +3527,41 @@ class Interpreter:
             interfaces.append(iface)
         fields, methods, constants, nested_stmts = [], {}, {}, []
         const_fields = set()
+        static_fields, static_consts, static_types = {}, set(), {}
+        seen_members = {}  # اسم -> وصف، لمنع تصادم مشترك/عادي
         field_annotations = {}
         for member in body:
+            if member[0] in ("let", "fun"):
+                mex0 = stmt_extras(member)
+                if mex0.get("is_static"):
+                    if member[1] in seen_members:
+                        raise SahlError(
+                            f"العضو «{member[1]}» معرف قبل كده في "
+                            f"«{name}» ({seen_members[member[1]]}) — "
+                            f"المشترك والعادي مايتشاركوش نفس الاسم", line)
+                    seen_members[member[1]] = "مشترك"
+                elif member[1] in seen_members and \
+                        seen_members[member[1]] == "مشترك":
+                    raise SahlError(
+                        f"العضو «{member[1]}» معرف مشترك قبل كده في "
+                        f"«{name}» — المشترك والعادي مايتشاركوش نفس "
+                        f"الاسم", line)
+                else:
+                    seen_members.setdefault(member[1], "عادي")
             if member[0] == "let":
-                if kind == "interface":
+                if stmt_extras(member).get("is_static"):
+                    value = (self.eval(member[2], env)
+                             if member[2] is not None else None)
+                    ftype = member[4] if len(member) > 4 else None
+                    if ftype and value is not None:
+                        self.check_value_type(
+                            value, ftype, line, f"«{member[1]}»")
+                    static_fields[member[1]] = value
+                    if ftype:
+                        static_types[member[1]] = ftype
+                    if is_const_decl(member):
+                        static_consts.add(member[1])
+                elif kind == "interface":
                     constants[member[1]] = (self.eval(member[2], env)
                                             if member[2] is not None else None)
                 else:
@@ -3448,6 +3581,17 @@ class Interpreter:
                     fields.append((member[1], member[2],
                                    member[4] if len(member) > 4 else None))
             elif member[0] == "fun":
+                if stmt_extras(member).get("is_static") and \
+                        member[1] in INIT_NAMES:
+                    raise SahlError(
+                        "«انشئ» مابتكونش مشتركة — البناء لكل نسخة، "
+                        "والمصنع المشترك سمّيه اسم تاني زي «من_قيمة»",
+                        line)
+                if stmt_extras(member).get("is_static") and \
+                        member[3] is None:
+                    raise SahlError(
+                        f"الدالة المشتركة «{member[1]}» لازم يبقى "
+                        f"ليها جسم", line)
                 if kind == "data" and member[1] in INIT_NAMES:
                     raise SahlError(
                         "صنف_بيانات بيتبني لوحده من حقوله — مفيهوش دالة انشئ", line)
@@ -3464,6 +3608,9 @@ class Interpreter:
         cls.field_annotations = field_annotations
         cls.constants = constants
         cls.const_fields = const_fields
+        cls.static_fields = static_fields
+        cls.static_consts = static_consts
+        cls.static_types = static_types
         cls.annotations = self._eval_annotations(extras, env)
         if kind == "enum":
             seen = set()
@@ -3511,7 +3658,8 @@ class Interpreter:
             return False
         if isinstance(a, SahlEnumValue) or isinstance(b, SahlEnumValue):
             return False
-        if isinstance(a, (list, dict)) or isinstance(b, (list, dict)) or (
+        if isinstance(a, (list, dict, SahlSet)) or \
+                isinstance(b, (list, dict, SahlSet)) or (
                 isinstance(a, SahlInstance) and isinstance(b, SahlInstance)):
             if _seen is None:
                 _seen = set()
@@ -3522,6 +3670,10 @@ class Interpreter:
             if isinstance(a, list) and isinstance(b, list):
                 return len(a) == len(b) and all(
                     self._values_equal(x, y, _seen) for x, y in zip(a, b))
+            if isinstance(a, SahlSet) and isinstance(b, SahlSet):
+                return len(a.items) == len(b.items) and all(
+                    any(self._values_equal(x, y, _seen) for y in b.items)
+                    for x in a.items)
             if isinstance(a, dict) and isinstance(b, dict):
                 if len(a) != len(b):
                     return False
@@ -3780,25 +3932,8 @@ class Interpreter:
             if op != "=":
                 cur = self.eval(target, env)
                 val = self._binop(op[:-1], cur, val, line)
-            if target[0] == "safe_index":
-                obj = self.eval(target[1], env)
-                if obj is None:
-                    return  # تعيين آمن على فاضي: ولا حاجة
-                key = self.eval(target[2], env)
-                if isinstance(obj, SuperProxy):
-                    obj = obj.instance
-                if isinstance(obj, SahlInstance):
-                    self._check_const_field(obj, key, line)
-                    self._validate_field(obj, key, val, line)
-                    obj.fields[key] = val
-                elif isinstance(obj, SahlClass):
-                    raise SahlError(
-                        f"«{key}» ثابت في «{obj.name}» ماينفعش يتغير", line)
-                else:
-                    try:
-                        obj[key] = val
-                    except Exception:
-                        raise SahlError(f"مش قادر أعين العنصر {key!r}", line)
+            if target[0] in ("index", "safe_index"):
+                self._assign_target(target, val, env, line)
             elif target[0] == "var":
                 hint = env.lookup_type(target[1])
                 if hint:
@@ -3809,29 +3944,7 @@ class Interpreter:
                     validate_value(val, annots, target[1], line)
                 env.assign(target[1], val, line)
             else:
-                obj = self.eval(target[1], env)
-                key = self.eval(target[2], env)
-                if isinstance(obj, SuperProxy):
-                    obj = obj.instance
-                if isinstance(obj, SahlEnumValue):
-                    raise SahlError("أعضاء التعداد ثوابت ماينفعش تتغير", line)
-                if isinstance(obj, SahlClass):
-                    raise SahlError(
-                        f"«{key}» ثابت في «{obj.name}» ماينفعش يتغير", line)
-                if isinstance(obj, SahlInstance):
-                    self._check_const_field(obj, key, line)
-                    for fname, _d, ftype, _owner in obj.cls.all_fields():
-                        if fname == key and ftype:
-                            self.check_value_type(
-                                val, ftype, line, f"«{key}»",
-                                self.class_bindings(obj.cls, obj.type_args))
-                    self._validate_field(obj, key, val, line)
-                    obj.fields[key] = val
-                else:
-                    try:
-                        obj[key] = val
-                    except Exception:
-                        raise SahlError(f"مش قادر أعين العنصر {key!r}", line)
+                raise SahlError("هدف تعيين مش مفهوم", line)
         elif kind == "expr":
             self.eval(stmt[1], env)
         elif kind == "let":
@@ -3942,14 +4055,15 @@ class Interpreter:
                     except BreakSignal:
                         break
                 return
-            if not isinstance(items, (list, str, dict)):
+            if not isinstance(items, (list, str, dict, SahlSet)):
                 raise SahlError(
                     "«كرر في» بتشتغل على قائمة أو مدى أو نص أو قاموس "
-                    "أو قناة أو تدفق", line)
+                    "أو طقم أو قناة أو تدفق", line)
             # لقطة ثابتة: تعديل القائمة/القاموس جوه الحلقة مايغيرش
             # اللفات (قبل كده ضيف جوه الحلقة = حلقة لا نهائية، وفي
             # Java كان ConcurrentModification) — نفس دلالة Java.
             snapshot = list(items.keys()) if isinstance(items, dict) \
+                else list(items.items) if isinstance(items, SahlSet) \
                 else list(items)
             for item in snapshot:
                 scope = shared if shared is not None else Env(env)
@@ -4157,9 +4271,13 @@ class Interpreter:
                 f"استخدم ?. أو ?: لو ممكن تبقى فاضية", line)
         if isinstance(obj, SuperProxy):
             if obj.start_class is not None:
+                found = obj.start_class.lookup_static_field(key)
+                if found is not None:
+                    return found[1]
                 fn = obj.start_class.lookup_method(key)
                 if fn is not None:
-                    return BoundMethod(obj.instance, fn)
+                    return BoundMethod(
+                        None if fn.is_static else obj.instance, fn)
             for iface in obj.interfaces:
                 fn = iface.methods.get(key)
                 if fn is not None and not fn.is_abstract:
@@ -4277,16 +4395,31 @@ class Interpreter:
                     return ("builtin", _from_name)
             if key in obj.constants:
                 return obj.constants[key]
+            found = obj.lookup_static_field(key)
+            if found is not None:
+                return found[1]
+            fn = obj.lookup_static_method(key)
+            if fn is not None:
+                return BoundMethod(None, fn)
+            if obj.lookup_method(key) is not None or \
+                    any(key == f[0] for f in obj.all_fields()):
+                raise SahlError(
+                    f"«{key}» عضو عادي في «{obj.name}» محتاج نسخة — "
+                    f"ابني نسخة الأول أو عرّفه مشترك", line)
             raise SahlError(
                 f"الصنف «{obj.name}» مفيهوش «{key}»" + did_you_mean(
                     key, list(obj.nested) + list(obj.enum_members)
-                    + list(obj.constants)), line)
+                    + list(obj.constants) + obj.static_member_names()),
+                line)
         if isinstance(obj, SahlInstance):
             if key in obj.fields:
                 return obj.fields[key]
+            found = obj.cls.lookup_static_field(key)
+            if found is not None:
+                return found[1]
             fn = obj.cls.lookup_method(key)
             if fn is not None:
-                return BoundMethod(obj, fn)
+                return BoundMethod(None if fn.is_static else obj, fn)
             if key in ("الى_قاموس", "to_dict"):
                 return ("builtin", lambda a, line, inst=obj:
                         self._to_dict_value(inst, line))
@@ -4323,17 +4456,67 @@ class Interpreter:
                 return BoundMethod(obj, ext)
             raise SahlError(
                 f"الصنف «{obj.cls.name}» مفيهوش «{key}»" + did_you_mean(
-                    key, list(obj.fields)
+                    key, list(obj.fields) + obj.cls.static_member_names()
                     + [m for cls in [obj.cls] + obj.cls.ancestors()
                        for m in cls.methods]), line)
+        if isinstance(obj, SahlSet) and isinstance(key, str):
+            set_ops = {
+                "ضيف": "add", "اضف": "add", "أضف": "add", "add": "add",
+                "احذف": "discard", "شيل": "discard",
+                "discard": "discard", "remove": "discard",
+                "امسح": "clear", "فرغ": "clear", "clear": "clear",
+                "اتحاد": "union", "union": "union",
+                "تقاطع": "intersection", "intersection": "intersection",
+                "فرق": "difference", "difference": "difference",
+                "فرق_متماثل": "symdiff",
+                "symmetric_difference": "symdiff",
+                "جزئي_من": "subset", "issubset": "subset",
+                "يحتوي_الكل": "superset", "issuperset": "superset",
+                "الى_قائمة": "to_list", "قائمة": "to_list",
+                "to_list": "to_list", "نسخة": "copy", "copy": "copy",
+            }
+            if key in set_ops:
+                def _set_op(a, line, o=obj, op=set_ops[key], n=key):
+                    if op in ("clear", "to_list", "copy"):
+                        check_arity(a, 0, n, line)
+                        if op == "clear":
+                            o.items.clear()
+                            return o
+                        if op == "to_list":
+                            return list(o.items)
+                        return o.copy()
+                    check_arity(a, 1, n, line)
+                    if op == "add":
+                        o.add(a[0])
+                        return o
+                    if op == "discard":
+                        return o.discard(a[0])
+                    other = a[0]
+                    if isinstance(other, (list, SahlRange)):
+                        other = SahlSet(
+                            other.to_list(line)
+                            if isinstance(other, SahlRange) else other)
+                    if not isinstance(other, SahlSet):
+                        raise SahlError(
+                            f"«{n}» على طقم بتاخد طقم أو قائمة، جالها "
+                            f"«{self.value_type_name(a[0])}»", line)
+                    return {
+                        "union": o.union,
+                        "intersection": o.intersection,
+                        "difference": o.difference,
+                        "symdiff": o.symmetric_difference,
+                        "subset": o.issubset,
+                        "superset": lambda x: x.issubset(o),
+                    }[op](other)
+                return ("builtin", _set_op)
         if isinstance(key, str):
             if isinstance(obj, dict) and key in obj:
                 return obj[key]
             if key in ("طول", "length") and isinstance(
-                    obj, (list, str, dict, SahlRange)):
+                    obj, (list, str, dict, SahlRange, SahlSet)):
                 return len(obj)
             if key in COLLECTION_METHODS and isinstance(
-                    obj, (list, str, dict, SahlRange)):
+                    obj, (list, str, dict, SahlRange, SahlSet)):
                 op = COLLECTION_METHODS[key]
                 return ("builtin",
                         lambda a, line, o=obj, p=op, n=key:
@@ -4364,9 +4547,11 @@ class Interpreter:
             return list(value)
         if isinstance(value, dict):
             return list(value.keys())
+        if isinstance(value, SahlSet):
+            return list(value.items)
         raise SahlError(
             f"الانتشار (...قيمة) بيشتغل على قائمة أو مدى أو نص أو "
-            f"قاموس، مش على «{self.value_type_name(value)}»", line)
+            f"قاموس أو طقم، مش على «{self.value_type_name(value)}»", line)
 
     def _assign_target(self, target, value, env, line, obj_key=None):
         """تعيين لقيمة جاهزة لهدف var/index/safe_index (تفكيك/تبديل/++).
@@ -4389,13 +4574,63 @@ class Interpreter:
                 return
             key = self.eval(target[2], env)
         if isinstance(obj, SuperProxy):
+            if obj.start_class is not None:
+                found = obj.start_class.lookup_static_field(key)
+                if found is not None:
+                    owner = found[0]
+                    if key in owner.static_consts:
+                        raise SahlError(
+                            f"الحقل المشترك «{key}» ثابت في "
+                            f"«{owner.name}» ماينفعش يتغير", line)
+                    owner.static_fields[key] = value
+                    return
             obj = obj.instance
         if isinstance(obj, SahlEnumValue):
+            found = obj.cls.lookup_static_field(key)
+            if found is not None:
+                owner = found[0]
+                if key in owner.static_consts:
+                    raise SahlError(
+                        f"الحقل المشترك «{key}» ثابت في «{owner.name}» "
+                        f"ماينفعش يتغير", line)
+                owner.static_fields[key] = value
+                return
             raise SahlError("أعضاء التعداد ثوابت ماينفعش تتغير", line)
         if isinstance(obj, SahlClass):
+            found = obj.lookup_static_field(key)
+            if found is not None:
+                owner = found[0]
+                if key in owner.static_consts:
+                    raise SahlError(
+                        f"الحقل المشترك «{key}» ثابت في «{owner.name}» "
+                        f"ماينفعش يتغير — عرفه مشترك متغير لو عايز "
+                        f"تغيره", line)
+                ftype = owner.static_types.get(key)
+                if ftype:
+                    self.check_value_type(value, ftype, line, f"«{key}»")
+                owner.static_fields[key] = value
+                return
+            if any(key in cls.const_fields
+                   for cls in [obj] + obj.ancestors()):
+                raise SahlError(
+                    f"«{key}» حقل ثابت في «{obj.name}» ماينفعش "
+                    f"يتغير — ولا من اسم الصنف", line)
             raise SahlError(
-                f"«{key}» ثابت في «{obj.name}» ماينفعش يتغير", line)
+                f"«{key}» مش حقل مشترك في «{obj.name}» ماينفعش "
+                f"يتعين من الصنف — اعمل نسخة أو عرفه مشترك", line)
         if isinstance(obj, SahlInstance):
+            found = obj.cls.lookup_static_field(key)
+            if found is not None and key not in obj.fields:
+                owner = found[0]
+                if key in owner.static_consts:
+                    raise SahlError(
+                        f"الحقل المشترك «{key}» ثابت في «{owner.name}» "
+                        f"ماينفعش يتغير", line)
+                ftype = owner.static_types.get(key)
+                if ftype:
+                    self.check_value_type(value, ftype, line, f"«{key}»")
+                owner.static_fields[key] = value
+                return
             self._check_const_field(obj, key, line)
             for fname, _d, ftype, _owner in obj.cls.all_fields():
                 if fname == key and ftype:
@@ -4636,6 +4871,16 @@ class Interpreter:
                         self.eval(x[1], env), x[2]))
                 else:
                     out.append(self.eval(x, env))
+            return out
+        if kind == "set":
+            out = SahlSet()
+            for x in node[1]:
+                if x[0] == "spread":
+                    for item in self._spread_items(
+                            self.eval(x[1], env), x[2]):
+                        out.add(item)
+                else:
+                    out.add(self.eval(x, env))
             return out
         if kind == "dict":
             result = {}
@@ -4960,7 +5205,9 @@ class Interpreter:
 
         bound = self._bind_arguments(fn.name, fn.params, fn.param_defaults,
                                      args, kwargs, line, eval_default,
-                                     variadic=fn.variadic)
+                                     variadic=fn.variadic,
+                                     kwargs_param=fn.kwargs_param,
+                                     keyword_only=fn.keyword_only)
         ordered = [bound[p] for p in fn.params]
         # ربط معاملات النوع: صريحة <...> أو مستنتجة من القيم أو من الصنف المالك
         bindings = {}
@@ -5105,6 +5352,33 @@ class Interpreter:
         return x << y if op == "<<" else x >> y
 
     def _binop(self, op, a, b, line):
+        if isinstance(a, SahlSet) or isinstance(b, SahlSet):
+            if op in ("==", "!="):
+                eq = self._values_equal(a, b)
+                return eq if op == "==" else not eq
+            if not (isinstance(a, SahlSet) and isinstance(b, SahlSet)):
+                raise SahlError(
+                    f"عملية الطقم «{op}» محتاجة طقمين، جالها "
+                    f"«{self.value_type_name(a)}» و"
+                    f"«{self.value_type_name(b)}» — حول القائمة بـ "
+                    f"طقم(قائمة) الأول", line)
+            if op in ("|", "+"):
+                return a.union(b)
+            if op == "&":
+                return a.intersection(b)
+            if op == "-":
+                return a.difference(b)
+            if op == "^":
+                return a.symmetric_difference(b)
+            if op == "<=":
+                return a.issubset(b)
+            if op == ">=":
+                return b.issubset(a)
+            if op == "<":
+                return len(a) < len(b) and a.issubset(b)
+            if op == ">":
+                return len(a) > len(b) and b.issubset(a)
+            raise SahlError(f"«{op}» مابتشتغلش على طقم", line)
         try:
             if op == "+":
                 if isinstance(a, str) or isinstance(b, str):

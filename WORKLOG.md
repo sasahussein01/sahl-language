@@ -879,3 +879,56 @@ Scope: adversarial review waves14-27 (core/ui/data/tools/android/perf/libs/media
   clean. Limits: demo local data, no accounts/cloud sync, added
   tasks saved/counted in table DB but not yet shown in list.
 - Push non-force via tools/push_branch.py.
+
+## 2026-12-24 09:16 Cairo — wave17 language gaps started (wave30)
+Scope: static/shared members (مشترك/static methods+fields,
+inheritance, class/instance access), first-class set type طقم
+(literal {1,2}, ops | & - ^, in, iteration, methods, type
+طقم<...>), kwargs completion (**catch-all dict param +
+keyword-only params after *), interpreter+Java parity, proof
+app APK, full suite, docs/CHANGELOG, push non-force. Baseline
+1679 tests (wave29). Existing: named args + defaults + ...variadic
+already; no static, no set, no **kwargs/keyword-only. Generators
+(yield) deferred honestly: lazy needs thread-per-generator design
+both sides, not faked eager.
+
+## 2026-12-24 09:43 Cairo — wave30 language gaps done (wave17)
+- Static/shared members: مشترك متغير/ثابت/دالة (+async) in class,
+  data, enum, interface (interface static not inherited, Java-like);
+  class+instance access/assign/compound, inheritance writes owner,
+  child shadowing, super access, reflection مشتركة/static_members
+  (fields+methods, interpreter+Java). Arabic errors: abstract
+  static, interface mutable static field, top-level مشترك, const
+  assign, instance member via class. Codegen limit stated: نفسه/الأب
+  in static and promoted-lambda capture in static are Arabic
+  compile errors in APK (interpreter supports capture).
+- Set type طقم/set first-class: literal {1,2} ({} stays dict,
+  empty طقم()), insertion order, deep Sahl equality (صح!=1,
+  1==1.0, composite/self-referential {1, ...}), ops | + & - ^
+  and subset/superset <= >= < >, methods ضيف/احذف/اتحاد/تقاطع/
+  فرق/جزئي_من/يحتوي_الكل/الى_قائمة/نسخة (+English), conversions
+  طقم()/قائمة() (+set/list), في/كرر/spread/pipeline, طقم<رقم>
+  type checks, JSON array. Java LinkedHashSet + setLiteral so
+  {7} is not confused with طقم(list) conversion; cmpOp for
+  subset comparisons; text cycle guard both sides.
+- kwargs completion: **خيارات collector + keyword-only after *
+  or after ...باقي, in functions/methods/lambdas/fn-values/static
+  factories, interpreter+Java parity (BoundValue binding; fixed
+  variadic-lambda unwrap leak found by wave14 suite). Positional
+  keyword-only and missing required are Arabic errors.
+- Proof: examples/programs6/ (4 programs) + examples/wave30-showcase
+  full tree (static skill profiles, set tags, kwargs report service);
+  doctor/check/run/test/fmt clean, dist/SahlWave30.apk 488,323B,
+  apk-audit --strict min26/target34 debuggable=false 1 perm
+  (VIBRATE), SBOM generated. Host JVM: generated Java compiles with
+  runtime+android.jar and SahlRT set runtime exercised directly.
+  No emulator run this wave, A72 NOT verified.
+- Tests: +36 tests/test_wave30_lang.py and +1 wave14 keyword-only
+  check; full suite 65 suites all exit 0 (3 regressions found and
+  fixed: cmpOp mutation anchors, grammar مشترك/set, const-via-class
+  message) => 1716 by wave counting (1679+36+1). Docs
+  docs/lang-wave30.md + language-guide/grammar/coverage/README/
+  AGENTS/CHANGELOG; docs_audit clean (62 files).
+- Generators/yield still deferred honestly (thread-per-generator
+  design needed both sides, no eager fake).
+- Push non-force via tools/push_branch.py.

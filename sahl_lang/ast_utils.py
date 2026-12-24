@@ -350,5 +350,6 @@ def literal_type(expr):
     if not isinstance(expr, tuple) or not expr:
         return None
     return {"num": "رقم", "str": "نص", "interp": "نص", "bool": "منطقي",
-            "list": "قائمة", "dict": "قاموس", "null": "فاضي",
+            "list": "قائمة", "dict": "قاموس", "set": "طقم",
+            "null": "فاضي",
             "range": "مدى"}.get(expr[0])

@@ -130,6 +130,11 @@ public final class SahlWave16Data {
             for (Object x : (List<?>) v) out.add(deepCopy(x));
             return out;
         }
+        if (v instanceof java.util.Set) {
+            java.util.Set<Object> out = new java.util.LinkedHashSet<>();
+            for (Object x : (java.util.Set<?>) v) out.add(deepCopy(x));
+            return out;
+        }
         return v;
     }
 
@@ -157,8 +162,21 @@ public final class SahlWave16Data {
                 if (!deepEq(lx.get(i), ly.get(i))) return false;
             return true;
         }
+        if (x instanceof java.util.Set && y instanceof java.util.Set) {
+            java.util.Set<?> sx = (java.util.Set<?>) x;
+            java.util.Set<?> sy = (java.util.Set<?>) y;
+            if (sx.size() != sy.size()) return false;
+            for (Object e : sx) {
+                boolean found = false;
+                for (Object f : sy) if (deepEq(e, f)) { found = true; break; }
+                if (!found) return false;
+            }
+            return true;
+        }
         if (x instanceof Map || y instanceof Map
-                || x instanceof List || y instanceof List) return false;
+                || x instanceof List || y instanceof List
+                || x instanceof java.util.Set
+                || y instanceof java.util.Set) return false;
         return x.equals(y);
     }
 

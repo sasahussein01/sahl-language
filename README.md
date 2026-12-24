@@ -383,7 +383,10 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
    والتطبيق الرئيسي «يومي برو» (`examples/flagship-yawmy-pro/`،
    موجة 29) بيجمع كل ده في تطبيق إنتاجي واحد بسهل بس: مهام
    ومصروفات ومذاكرة وعادات وخزنة محروسة ورابط عميق —
-   `docs/flagship-wave29.md`.
+   `docs/flagship-wave29.md`. وفجوات لغوية (موجة 30): أعضاء
+   مشتركة `مشترك` (static)، نوع طقم `{1، 2}` بعمليات
+   مجموعات، وkwargs بجامع `**خيارات` ومعاملات مسماة بس —
+   `docs/lang-wave30.md` وبرامج `examples/programs6/`.
 
 ## الملفات
 

@@ -130,20 +130,42 @@ class Parser:
         return params, bounds, variance
 
     def parse_params(self):
-        """(أ، ب: رقم = 5، ...باقي) -> (أسماء، أنواع، افتراضيات، متغير_العدد).
+        """(أ، ب: رقم = 5، ...باقي، *، ج، **خيارات) ->
+        (أسماء، أنواع، افتراضيات، متغير_العدد، جامع_المسماة، مسماة_بس).
 
-        معامل متغير العدد ...اسم بيجمع القيم الموضعية الزيادة في
-        قائمة، ولازم يكون آخر معامل ومن غير قيمة افتراضية (الفاضي
-        قائمة فاضية). نوعه نوع القائمة كلها: ...قيم: قائمة<رقم>.
+        ...اسم بيجمع القيم الموضعية الزيادة في قائمة (من غير قيمة
+        افتراضية). اللي بعده أو بعد فاصل * معاملات مسماة بس: لازم
+        تتبعت بالاسم. **اسم آخر معامل وبيجمع أي معاملات مسماة
+        زيادة في قاموس (من غير قيمة افتراضية، نوعه قاموس).
         """
         self.expect("(", "(")
-        params, param_types, param_defaults, variadic = [], {}, {}, None
+        params, param_types, param_defaults = [], {}, {}
+        variadic, kwargs_param, keyword_only = None, None, []
+        kw_only_mode = False
         if self.peek().type != ")":
             while True:
-                is_variadic = bool(self.match("..."))
-                if variadic is not None:
+                if kwargs_param is not None:
                     raise SahlError(
-                        "معامل متغير العدد (...اسم) لازم يكون آخر معامل",
+                        "جامع المسماة (**اسم) لازم يكون آخر معامل",
+                        self.peek().line)
+                if self.peek().type == "*":
+                    star = self.advance()
+                    if kw_only_mode or variadic is not None:
+                        raise SahlError(
+                            "فاصل المسماة بس (*) بييجي مرة واحدة وقبل "
+                            "...باقي مالوش لازمة — اللي بعد ...باقي مسماة "
+                            "بس أصلاً", star.line)
+                    kw_only_mode = True
+                    if not self.match(",") or self.peek().type == ")":
+                        raise SahlError(
+                            "فاصل (*) لازم ييجي بعده معامل مسمى بس "
+                            "واحد على الأقل: دالة ف(أ، *، ب)", star.line)
+                    continue
+                is_kwargs = bool(self.match("**"))
+                is_variadic = False if is_kwargs else bool(self.match("..."))
+                if is_variadic and variadic is not None:
+                    raise SahlError(
+                        "معامل متغير العدد (...اسم) بييجي مرة واحدة بس",
                         self.peek().line)
                 if self.peek().type in ("IDENT",) + _NAME_TOKEN_TYPES:
                     ptok = self.advance()
@@ -157,27 +179,37 @@ class Parser:
                 params.append(pname)
                 if is_variadic:
                     variadic = pname
+                elif is_kwargs:
+                    kwargs_param = pname
+                elif kw_only_mode or variadic is not None:
+                    keyword_only.append(pname)
                 if self.match(":"):
                     param_types[pname] = self.parse_type()
                 if self.peek().type == "=":
-                    if is_variadic:
+                    if is_variadic or is_kwargs:
+                        kind = "..." if is_variadic else "**"
                         raise SahlError(
-                            f"معامل متغير العدد «...{pname}» ماياخدش قيمة "
-                            f"افتراضية — من غير قيم بيبقى قائمة فاضية",
+                            f"المعامل «{kind}{pname}» ماياخدش قيمة "
+                            f"افتراضية — من غير قيم بيبقى "
+                            f"{'قائمة' if is_variadic else 'قاموس'} فاضي",
                             ptok.line)
                     self.advance()
                     param_defaults[pname] = self.expression()
                 if not self.match(","):
                     break
+                if self.peek().type == ")":
+                    break
         self.expect(")", ")")
-        return params, param_types, param_defaults, variadic
+        return (params, param_types, param_defaults, variadic,
+                kwargs_param, keyword_only)
 
     @staticmethod
     def _fun_tuple(name, params, body, line, type_params=(), param_types=None,
                    return_type=None, is_async=False, is_abstract=False,
                    param_defaults=None, type_bounds=None, annotations=None,
                    receiver_type=None, extension_property=False,
-                   type_variance=None, variadic=None):
+                   type_variance=None, variadic=None, kwargs_param=None,
+                   keyword_only=None, is_static=False):
         extras = {}
         if type_params:
             extras["type_params"] = list(type_params)
@@ -187,6 +219,12 @@ class Parser:
             extras["type_variance"] = dict(type_variance)
         if variadic:
             extras["variadic"] = variadic
+        if kwargs_param:
+            extras["kwargs_param"] = kwargs_param
+        if keyword_only:
+            extras["keyword_only"] = list(keyword_only)
+        if is_static:
+            extras["is_static"] = True
         if param_types:
             extras["param_types"] = dict(param_types)
         if param_defaults:
@@ -266,11 +304,12 @@ class Parser:
         name = self.expect_name("اسم دالة الامتداد")
         type_params, type_bounds, type_variance = self.parse_type_params()
         if self.peek().type == "(":
-            params, param_types, param_defaults, variadic = \
-                self.parse_params()
+            (params, param_types, param_defaults, variadic,
+             kwargs_param, keyword_only) = self.parse_params()
             is_property = False
         elif self.peek().type == "{":
             params, param_types, param_defaults, variadic = [], {}, {}, None
+            kwargs_param, keyword_only = None, []
             is_property = True
         else:
             raise SahlError(
@@ -282,19 +321,25 @@ class Parser:
             name, params, body, line, type_params, param_types, return_type,
             is_async, False, param_defaults, type_bounds, annotations,
             receiver_type=receiver, extension_property=is_property,
-            type_variance=type_variance, variadic=variadic)
+            type_variance=type_variance, variadic=variadic,
+            kwargs_param=kwargs_param, keyword_only=keyword_only)
 
     def parse_fun(self, line, is_async=False, is_abstract=False,
-                  allow_no_body=False, annotations=None):
+                  allow_no_body=False, annotations=None, is_static=False):
         """دالة اسم<نوع>(معاملات): نوع_الرجوع { ... } — بعد كلمة دالة."""
         if self._looks_like_extension():
+            if is_static:
+                raise SahlError(
+                    "دالة الامتداد مابتكونش مشتركة — المشترك جوه صنف بس",
+                    line)
             if is_abstract or allow_no_body:
                 raise SahlError("دالة الامتداد ماينفعش تكون مجردة أو في واجهة",
                                 line)
             return self.parse_extension_fun(line, is_async, annotations)
         name = self.expect_name("اسم الدالة")
         type_params, type_bounds, type_variance = self.parse_type_params()
-        params, param_types, param_defaults, variadic = self.parse_params()
+        (params, param_types, param_defaults, variadic,
+         kwargs_param, keyword_only) = self.parse_params()
         return_type = self.parse_type() if self.match(":") else None
         if allow_no_body and self.peek().type != "{":
             body, is_abstract = None, True
@@ -304,7 +349,10 @@ class Parser:
                                param_types, return_type, is_async, is_abstract,
                                param_defaults, type_bounds, annotations,
                                type_variance=type_variance,
-                               variadic=variadic)
+                               variadic=variadic,
+                               kwargs_param=kwargs_param,
+                               keyword_only=keyword_only,
+                               is_static=is_static)
 
     def parse_class_body(self, kind="class"):
         """جسم صنف/واجهة: متغيرات ودوال (مجرد/غير_متزامن مسموحة)."""
@@ -313,12 +361,60 @@ class Parser:
         while self.peek().type not in ("}", "EOF"):
             annotations = self.parse_annotations()
             t = self.peek()
-            if t.type == "ABSTRACT":
+            if t.type == "STATIC":
+                self.advance()
+                nt = self.peek()
+                if nt.type == "ABSTRACT":
+                    raise SahlError(
+                        "الدالة المشتركة مابتكونش مجردة — المشترك لازم "
+                        "يبقى ليه جسم", t.line)
+                if nt.type == "ASYNC":
+                    self.advance()
+                    self.expect("FUN", "دالة بعد مشترك غير_متزامن")
+                    members.append(self.parse_fun(
+                        t.line, is_async=True, is_static=True,
+                        annotations=annotations))
+                elif nt.type == "FUN":
+                    self.advance()
+                    if self._looks_like_extension():
+                        raise SahlError(
+                            "دالة الامتداد بتتعرف بره الصنف في المستوى "
+                            "الأعلى", t.line)
+                    members.append(self.parse_fun(
+                        t.line, is_static=True, annotations=annotations))
+                elif nt.type in ("LET", "CONST"):
+                    if kind == "interface":
+                        raise SahlError(
+                            "الواجهة مفيهاش حقل مشترك متغير — ثوابت "
+                            "الواجهة مشتركة أصلاً، اكتب ثابت من غير "
+                            "مشترك", t.line)
+                    member = self.statement()
+                    if member[0] != "let":
+                        raise SahlError(
+                            "المشترك بييجي قبل دالة أو متغير أو ثابت بس",
+                            t.line)
+                    extras = dict(member[-1]) if isinstance(
+                        member[-1], dict) else {}
+                    extras["is_static"] = True
+                    if annotations:
+                        extras["annotations"] = list(annotations)
+                    base = member[:-1] if isinstance(
+                        member[-1], dict) else member
+                    members.append(base + (extras,))
+                else:
+                    raise SahlError(
+                        "«مشترك» بييجي قبل دالة أو متغير أو ثابت جوه "
+                        "الصنف بس", t.line)
+            elif t.type == "ABSTRACT":
                 if self.peek(1).type in ("CLASS", "SEALED"):
                     members.append(self._attach_annotations(
                         self.statement(), annotations))
                     continue
                 self.advance()
+                if self.peek().type == "STATIC":
+                    raise SahlError(
+                        "الدالة المشتركة مابتكونش مجردة — المشترك لازم "
+                        "يبقى ليه جسم", t.line)
                 self.expect("FUN", "دالة بعد مجرد")
                 members.append(self.parse_fun(t.line, is_abstract=True,
                                               allow_no_body=True,
@@ -521,6 +617,10 @@ class Parser:
                     annotations[0][3])
             return self._attach_annotations(stmt, annotations)
         t = self.peek()
+        if t.type == "STATIC":
+            raise SahlError(
+                "«مشترك» بييجي جوه صنف بس قبل دالة أو متغير أو ثابت: "
+                "صنف س { مشترك دالة ف() { ... } }", t.line)
         if t.type == "EXTENSION":
             self.advance()
             is_async = bool(self.match("ASYNC"))
@@ -604,6 +704,32 @@ class Parser:
             members, methods = [], []
             while self.peek().type not in ("}", "EOF"):
                 mt = self.peek()
+                if mt.type == "STATIC":
+                    # مشترك جوه تعداد: دالة/حقل على الصنف نفسه (موجة 30)
+                    self.advance()
+                    nt = self.peek()
+                    if nt.type == "ASYNC":
+                        self.advance()
+                        self.expect("FUN", "دالة بعد مشترك غير_متزامن")
+                        methods.append(self.parse_fun(
+                            mt.line, is_async=True, is_static=True))
+                    elif nt.type == "FUN":
+                        self.advance()
+                        methods.append(self.parse_fun(
+                            mt.line, is_static=True))
+                    elif nt.type in ("LET", "CONST"):
+                        member = self.statement()
+                        extras_m = dict(member[-1]) if isinstance(
+                            member[-1], dict) else {}
+                        extras_m["is_static"] = True
+                        base = member[:-1] if isinstance(
+                            member[-1], dict) else member
+                        methods.append(base + (extras_m,))
+                    else:
+                        raise SahlError(
+                            "«مشترك» بييجي قبل دالة أو متغير أو ثابت جوه "
+                            "التعداد بس", mt.line)
+                    continue
                 if mt.type in ("FUN", "ASYNC", "ABSTRACT"):
                     methods.append(self.statement())
                     continue
@@ -1368,8 +1494,8 @@ class Parser:
             if is_async:
                 self.expect("FUN", "دالة بعد غير_متزامن")
             type_params, type_bounds, type_variance = self.parse_type_params()
-            params, param_types, param_defaults, variadic = \
-                self.parse_params()
+            (params, param_types, param_defaults, variadic,
+             kwargs_param, keyword_only) = self.parse_params()
             return_type = self.parse_type() if self.match(":") else None
             extras = {}
             if type_params:
@@ -1388,6 +1514,10 @@ class Parser:
                 extras["is_async"] = True
             if variadic:
                 extras["variadic"] = variadic
+            if kwargs_param:
+                extras["kwargs_param"] = kwargs_param
+            if keyword_only:
+                extras["keyword_only"] = list(keyword_only)
             base = ("lambda", params, self.block(), t.line)
             return base + (extras,) if extras else base
         if t.type == "(":
@@ -1410,22 +1540,51 @@ class Parser:
             self.expect("]", "]")
             return ("list", items, t.line)
         if t.type == "{":
-            pairs = []
+            # {مفتاح: قيمة} قاموس، {قيمة، قيمة} طقم (مجموعة فريدة).
+            # {} الفاضي قاموس زي ما كان؛ الطقم الفاضي طقم().
+            pairs, items, pending, mode = [], [], [], None
             if self.peek().type != "}":
                 while True:
                     if self.peek().type == "...":
                         line = self.advance().line
-                        pairs.append((("spread", self.expression(), line),
-                                      None))
+                        spread = ("spread", self.expression(), line)
+                        if mode == "dict":
+                            pairs.append((spread, None))
+                        elif mode == "set":
+                            items.append(spread)
+                        else:
+                            pending.append(spread)
                     else:
-                        k = self.expression()
-                        self.expect(":", ":")
-                        pairs.append((k, self.expression()))
+                        first = self.expression()
+                        if self.peek().type == ":":
+                            if mode == "set":
+                                raise self._err(
+                                    "ماينفعش تخلط طقم {1، 2} وقاموس "
+                                    "{مفتاح: قيمة} في نفس الأقواس", t)
+                            mode = "dict"
+                            pairs.extend((sp, None) for sp in pending)
+                            pending = []
+                            self.advance()
+                            pairs.append((first, self.expression()))
+                        else:
+                            if mode == "dict":
+                                raise self._err(
+                                    "ماينفعش تخلط قاموس {مفتاح: قيمة} "
+                                    "وطقم {1، 2} في نفس الأقواس", t)
+                            mode = "set"
+                            items.extend(pending)
+                            pending = []
+                            items.append(first)
                     if not self.match(","):
                         break
                     if self.peek().type == "}":
                         break
             self.expect("}", "}")
+            if pending:
+                # {...ق} لوحده: انتشار قاموس زي ما كان قبل الطقم
+                pairs.extend((sp, None) for sp in pending)
+            if mode == "set":
+                return ("set", items, t.line)
             return ("dict", pairs, t.line)
         if t.type == "...":
             raise self._err(

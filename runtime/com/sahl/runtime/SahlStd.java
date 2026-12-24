@@ -271,6 +271,12 @@ public final class SahlStd {
             return;
         }
         if (v instanceof String) { writeJsonString(sb, (String) v); return; }
+        if (v instanceof java.util.Set) {
+            // الطقم في جيسون قائمة بترتيب أول ظهور (زي المفسر)
+            writeJson(sb, new java.util.ArrayList<>((java.util.Set<?>) v),
+                    pretty, depth);
+            return;
+        }
         if (v instanceof List) {
             List<?> list = (List<?>) v;
             if (list.isEmpty()) { sb.append("[]"); return; }

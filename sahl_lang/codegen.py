@@ -34,6 +34,8 @@ BUILTINS = {
     "رقم": "SahlRT.num", "num": "SahlRT.num",
     "نوع": "__sahlTypeOf", "type": "__sahlTypeOf",
     "مدى": "SahlRT.range", "range": "SahlRT.range",
+    "طقم": "SahlRT.setOf", "set": "SahlRT.setOf",
+    "قائمة": "SahlRT.listOf", "list": "SahlRT.listOf",
     "اطبع": "SahlRT.print",
     "نص_عرض": None,      # handled: needs container
     "حدث": "SahlUI.setText",
@@ -722,7 +724,7 @@ STD_ARITY = {
     "صفر_اختبارات": (0, 0, "SahlStd.resetTests"),
     "reset_tests": (0, 0, "SahlStd.resetTests"),
 }
-WAVE8_HELPERS_JAVA = '    // ---------- مساعدات wave8: انعكاس/تسلسل/تحقق ----------\n    private static final java.util.Map<String, java.util.Map<String, Object>>\n            __sahlClassMeta = new java.util.LinkedHashMap<>();\n    private static final java.util.Map<Class<?>, String> __sahlJavaClassNames =\n            new java.util.HashMap<>();\n\n    @SuppressWarnings("unchecked")\n    private static Object __sahlRegisterClassMeta(Object metaObj) {\n        java.util.Map<String, Object> meta =\n                (java.util.Map<String, Object>) metaObj;\n        String name = String.valueOf(meta.get("الاسم"));\n        __sahlClassMeta.put(name, meta);\n        if (meta.get("javaClass") instanceof Class) {\n            __sahlJavaClassNames.put((Class<?>) meta.get("javaClass"), name);\n        }\n        // قواعد @تحقق غلط بتترفض عند تسجيل الصنف (زي المفسر عند التعريف)\n        for (Object fObj : __sahlMetaList(meta, "fields")) {\n            java.util.Map<String, Object> field =\n                    (java.util.Map<String, Object>) fObj;\n            SahlStd.validationRules(field.get("annotations"));\n        }\n        return meta;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static java.util.List<Object> __sahlMetaList(\n            java.util.Map<String, Object> meta, String key) {\n        Object v = meta.get(key);\n        return v instanceof java.util.List\n                ? (java.util.List<Object>) v : new java.util.ArrayList<>();\n    }\n\n    @SuppressWarnings("unchecked")\n    private static java.util.Map<String, Object> __sahlMetaOf(Object target) {\n        if (target instanceof String) {\n            java.util.Map<String, Object> meta =\n                    __sahlClassMeta.get((String) target);\n            if (meta == null)\n                throw new RuntimeException("مفيش صنف اسمه «" + target\n                        + "» — عرفه قبل الانعكاس عليه");\n            return meta;\n        }\n        if (target instanceof Class) {\n            String name = __sahlJavaClassNames.get((Class<?>) target);\n            if (name != null) return __sahlClassMeta.get(name);\n        }\n        if (target != null) {\n            Class<?> cls = target.getClass();\n            while (cls != null) {\n                String name = __sahlJavaClassNames.get(cls);\n                if (name != null) return __sahlClassMeta.get(name);\n                cls = cls.getSuperclass();\n            }\n        }\n        throw new RuntimeException("الهدف لازم يكون صنف أو نسخة أو اسم صنف، جاله «"\n                + SahlRT.typeOf(target) + "»");\n    }\n\n    private static java.util.List<java.util.Map<String, Object>>\n            __sahlMetaChain(java.util.Map<String, Object> meta) {\n        // الأب الأول، والابن يغلب عند تكرار الاسم\n        java.util.List<java.util.Map<String, Object>> chain =\n                new java.util.ArrayList<>();\n        java.util.Set<String> seen = new java.util.HashSet<>();\n        java.util.Map<String, Object> cur = meta;\n        while (cur != null && seen.add(String.valueOf(cur.get("الاسم")))) {\n            chain.add(0, cur);\n            Object parent = cur.get("parent");\n            cur = parent instanceof String\n                    ? __sahlClassMeta.get((String) parent) : null;\n        }\n        return chain;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static java.util.List<Object> __sahlAllFieldMeta(\n            java.util.Map<String, Object> meta) {\n        java.util.Map<String, Object> merged = new java.util.LinkedHashMap<>();\n        for (java.util.Map<String, Object> owner : __sahlMetaChain(meta)) {\n            for (Object fObj : __sahlMetaList(owner, "fields")) {\n                java.util.Map<String, Object> field =\n                        (java.util.Map<String, Object>) fObj;\n                merged.put(String.valueOf(field.get("الاسم")), field);\n            }\n        }\n        return new java.util.ArrayList<>(merged.values());\n    }\n\n    @SuppressWarnings("unchecked")\n    private static java.util.List<Object> __sahlAllMethodMeta(\n            java.util.Map<String, Object> meta) {\n        java.util.Map<String, Object> merged = new java.util.LinkedHashMap<>();\n        // الواجهات الأول عشان تنفيذ الصنف يغلب الافتراضي\n        java.util.List<java.util.Map<String, Object>> sources =\n                new java.util.ArrayList<>();\n        for (Object ifaceName : __sahlMetaList(meta, "interfaces")) {\n            java.util.Map<String, Object> iface =\n                    __sahlClassMeta.get(String.valueOf(ifaceName));\n            if (iface != null) sources.add(iface);\n        }\n        sources.addAll(__sahlMetaChain(meta));\n        for (java.util.Map<String, Object> owner : sources) {\n            for (Object mObj : __sahlMetaList(owner, "methods")) {\n                java.util.Map<String, Object> method =\n                        (java.util.Map<String, Object>) mObj;\n                merged.put(String.valueOf(method.get("الاسم")), method);\n            }\n        }\n        return new java.util.ArrayList<>(merged.values());\n    }\n\n    private static java.util.Map<String, Object> __sahlPublicFieldMeta(\n            java.util.Map<String, Object> field) {\n        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();\n        out.put("الاسم", field.get("الاسم"));\n        out.put("name", field.get("الاسم"));\n        out.put("النوع", "حقل");\n        out.put("kind", "field");\n        out.put("المالك", field.get("owner"));\n        out.put("owner", field.get("owner"));\n        out.put("النوع_المعلن", field.get("type"));\n        out.put("type", field.get("type"));\n        out.put("ثابت", field.get("const"));\n        out.put("const", field.get("const"));\n        out.put("ليه_افتراضي", field.get("hasDefault"));\n        out.put("has_default", field.get("hasDefault"));\n        out.put("تعليقات", field.get("annotations"));\n        out.put("annotations", field.get("annotations"));\n        return out;\n    }\n\n    private static java.util.Map<String, Object> __sahlPublicMethodMeta(\n            java.util.Map<String, Object> method) {\n        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();\n        out.put("الاسم", method.get("الاسم"));\n        out.put("name", method.get("الاسم"));\n        out.put("النوع", "دالة");\n        out.put("kind", "method");\n        out.put("المالك", method.get("owner"));\n        out.put("owner", method.get("owner"));\n        out.put("معاملات", method.get("params"));\n        out.put("params", method.get("params"));\n        out.put("أنواع_المعاملات", method.get("paramTypes"));\n        out.put("نوع_الرجوع", method.get("returnType"));\n        out.put("مجرد", method.get("abstract"));\n        out.put("abstract", method.get("abstract"));\n        out.put("غير_متزامن", method.get("async"));\n        out.put("تعليقات", method.get("annotations"));\n        out.put("annotations", method.get("annotations"));\n        return out;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static Object __sahlClassFields(Object target) {\n        java.util.List<Object> out = new java.util.ArrayList<>();\n        for (Object fObj : __sahlAllFieldMeta(__sahlMetaOf(target)))\n            out.add(__sahlPublicFieldMeta(\n                    (java.util.Map<String, Object>) fObj));\n        return out;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static Object __sahlClassMethods(Object target) {\n        java.util.List<Object> out = new java.util.ArrayList<>();\n        for (Object mObj : __sahlAllMethodMeta(__sahlMetaOf(target)))\n            out.add(__sahlPublicMethodMeta(\n                    (java.util.Map<String, Object>) mObj));\n        return out;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static Object __sahlClassMembers(Object target) {\n        java.util.Map<String, Object> meta = __sahlMetaOf(target);\n        java.util.List<Object> out = new java.util.ArrayList<>();\n        out.addAll((java.util.List<Object>) __sahlClassFields(target));\n        out.addAll((java.util.List<Object>) __sahlClassMethods(target));\n        for (Object nested : __sahlMetaList(meta, "nested")) {\n            java.util.Map<String, Object> entry =\n                    new java.util.LinkedHashMap<>();\n            entry.put("الاسم", nested);\n            entry.put("name", nested);\n            entry.put("النوع", "صنف_متداخل");\n            entry.put("kind", "nested_class");\n            entry.put("المالك", meta.get("الاسم"));\n            entry.put("owner", meta.get("الاسم"));\n            java.util.Map<String, Object> child =\n                    __sahlClassMeta.get(String.valueOf(nested));\n            entry.put("تعليقات", child != null\n                    ? child.get("annotations") : new java.util.ArrayList<>());\n            out.add(entry);\n        }\n        for (Object member : __sahlMetaList(meta, "enumMembers")) {\n            java.util.Map<String, Object> entry =\n                    new java.util.LinkedHashMap<>();\n            entry.put("الاسم", member);\n            entry.put("name", member);\n            entry.put("النوع", "عضو_تعداد");\n            entry.put("kind", "enum_member");\n            entry.put("المالك", meta.get("الاسم"));\n            entry.put("owner", meta.get("الاسم"));\n            entry.put("تعليقات", new java.util.ArrayList<>());\n            out.add(entry);\n        }\n        for (Object cObj : __sahlMetaList(meta, "constants")) {\n            java.util.Map<String, Object> constant =\n                    (java.util.Map<String, Object>) cObj;\n            java.util.Map<String, Object> entry =\n                    new java.util.LinkedHashMap<>();\n            entry.put("الاسم", constant.get("الاسم"));\n            entry.put("name", constant.get("الاسم"));\n            entry.put("النوع", "ثابت");\n            entry.put("kind", "constant");\n            entry.put("المالك", meta.get("الاسم"));\n            entry.put("owner", meta.get("الاسم"));\n            entry.put("تعليقات", new java.util.ArrayList<>());\n            out.add(entry);\n        }\n        return out;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static Object __sahlClassInfo(Object target) {\n        java.util.Map<String, Object> meta = __sahlMetaOf(target);\n        String kind = String.valueOf(meta.get("kind"));\n        String kindAr = kind.equals("data") ? "صنف_بيانات"\n                : kind.equals("interface") ? "واجهة"\n                : kind.equals("enum") ? "تعداد" : "صنف";\n        java.util.List<Object> fieldNames = new java.util.ArrayList<>();\n        for (Object fObj : __sahlAllFieldMeta(meta))\n            fieldNames.add(((java.util.Map<String, Object>) fObj).get("الاسم"));\n        java.util.List<Object> methodNames = new java.util.ArrayList<>();\n        for (Object mObj : __sahlAllMethodMeta(meta))\n            methodNames.add(((java.util.Map<String, Object>) mObj).get("الاسم"));\n        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();\n        out.put("الاسم", meta.get("الاسم"));\n        out.put("name", meta.get("الاسم"));\n        out.put("النوع", kindAr);\n        out.put("kind", kind);\n        out.put("الأب", meta.get("parent"));\n        out.put("parent", meta.get("parent"));\n        out.put("الواجهات", meta.get("interfaces"));\n        out.put("interfaces", meta.get("interfaces"));\n        out.put("مختوم", meta.get("sealed"));\n        out.put("sealed", meta.get("sealed"));\n        out.put("مجرد", meta.get("abstract"));\n        out.put("abstract", meta.get("abstract"));\n        out.put("معاملات_النوع", meta.get("typeParams"));\n        out.put("حقول", fieldNames);\n        out.put("fields", fieldNames);\n        out.put("دوال", methodNames);\n        out.put("methods", methodNames);\n        out.put("متداخلة", meta.get("nested"));\n        out.put("nested", meta.get("nested"));\n        out.put("أعضاء_تعداد", meta.get("enumMembers"));\n        out.put("تعليقات", meta.get("annotations"));\n        out.put("annotations", meta.get("annotations"));\n        return out;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static boolean __sahlHasMember(Object target, Object name) {\n        for (Object mObj : (java.util.List<Object>)\n                __sahlClassMembers(target)) {\n            if (SahlRT.eq(((java.util.Map<String, Object>) mObj).get("الاسم"),\n                    name)) return true;\n        }\n        return false;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static java.util.Map<String, Object> __sahlFieldMetaByName(\n            java.util.Map<String, Object> meta, String name) {\n        for (Object fObj : __sahlAllFieldMeta(meta)) {\n            java.util.Map<String, Object> field =\n                    (java.util.Map<String, Object>) fObj;\n            if (name.equals(field.get("الاسم"))) return field;\n        }\n        return null;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static java.util.Map<String, Object> __sahlMethodMetaByName(\n            java.util.Map<String, Object> meta, String name) {\n        for (Object mObj : __sahlAllMethodMeta(meta)) {\n            java.util.Map<String, Object> method =\n                    (java.util.Map<String, Object>) mObj;\n            if (name.equals(method.get("الاسم"))) return method;\n        }\n        return null;\n    }\n\n    private static Object __sahlValidateFieldValue(Object instance,\n                                                   String fieldName,\n                                                   Object value) {\n        java.util.Map<String, Object> meta;\n        try {\n            meta = __sahlMetaOf(instance);\n        } catch (RuntimeException e) {\n            return value;\n        }\n        java.util.Map<String, Object> field =\n                __sahlFieldMetaByName(meta, fieldName);\n        if (field == null) return value;\n        return SahlStd.validateValue(value, fieldName,\n                field.get("annotations"));\n    }\n\n    private static Object __sahlGetMemberByName(Object instance, Object nameObj) {\n        String name = SahlRT.text(nameObj);\n        java.util.Map<String, Object> meta = __sahlMetaOf(instance);\n        java.util.Map<String, Object> field =\n                __sahlFieldMetaByName(meta, name);\n        if (field != null) {\n            try {\n                java.lang.reflect.Field f = instance.getClass()\n                        .getDeclaredField(String.valueOf(field.get("java")));\n                f.setAccessible(true);\n                return f.get(instance);\n            } catch (Exception e) {\n                // حقل موروث: دور في الأسلاف\n                Class<?> cls = instance.getClass().getSuperclass();\n                while (cls != null) {\n                    try {\n                        java.lang.reflect.Field f = cls.getDeclaredField(\n                                String.valueOf(field.get("java")));\n                        f.setAccessible(true);\n                        return f.get(instance);\n                    } catch (Exception ignored) {\n                        cls = cls.getSuperclass();\n                    }\n                }\n                throw new RuntimeException("مش قادر أقرا الحقل «" + name + "»");\n            }\n        }\n        java.util.Map<String, Object> method =\n                __sahlMethodMetaByName(meta, name);\n        if (method != null) {\n            String javaName = String.valueOf(method.get("java"));\n            return (SahlRT.SahlFn) (args) ->\n                    __sahlCallMethod(instance, javaName, args);\n        }\n        throw new RuntimeException("الصنف «" + meta.get("الاسم")\n                + "» مفيهوش «" + name + "»");\n    }\n\n    private static Object __sahlSetMemberByName(Object instance, Object nameObj,\n                                                Object value) {\n        String name = SahlRT.text(nameObj);\n        java.util.Map<String, Object> meta = __sahlMetaOf(instance);\n        java.util.Map<String, Object> field =\n                __sahlFieldMetaByName(meta, name);\n        if (field == null)\n            throw new RuntimeException("الصنف «" + meta.get("الاسم")\n                    + "» مفيهوش حقل «" + name + "»");\n        if (Boolean.TRUE.equals(field.get("const")))\n            throw new RuntimeException("«" + name + "» ثابت في «"\n                    + meta.get("الاسم") + "» ماينفعش يتغير");\n        Object checked = value;\n        if (field.get("type") instanceof String)\n            checked = __sahlCheckType(checked,\n                    String.valueOf(field.get("type")));\n        checked = SahlStd.validateValue(checked, name,\n                field.get("annotations"));\n        __sahlSetJavaField(instance, String.valueOf(field.get("java")),\n                checked);\n        return checked;\n    }\n\n    private static void __sahlSetJavaField(Object instance, String javaName,\n                                           Object value) {\n        Class<?> cls = instance.getClass();\n        while (cls != null) {\n            try {\n                java.lang.reflect.Field f = cls.getDeclaredField(javaName);\n                f.setAccessible(true);\n                f.set(instance, value);\n                return;\n            } catch (NoSuchFieldException e) {\n                cls = cls.getSuperclass();\n            } catch (Exception e) {\n                throw new RuntimeException("مش قادر أعين الحقل: "\n                        + e.getMessage());\n            }\n        }\n        throw new RuntimeException("مش قادر أعين الحقل «" + javaName + "»");\n    }\n\n    private static Object __sahlSetValidated(Object target, Object key,\n                                             Object value) {\n        if (target != null && key instanceof String\n                && !(target instanceof java.util.Map)\n                && !(target instanceof java.util.List)\n                && !(target instanceof String)) {\n            try {\n                java.util.Map<String, Object> meta = __sahlMetaOf(target);\n                if (__sahlFieldMetaByName(meta, (String) key) != null)\n                    return __sahlSetMemberByName(target, key, value);\n            } catch (RuntimeException e) {\n                if (e.getMessage() != null\n                        && (e.getMessage().startsWith("تحقق فشل")\n                                || e.getMessage().startsWith("النوع غلط")\n                                || e.getMessage().contains("ثابت في")))\n                    throw e;\n            }\n        }\n        SahlRT.set(target, key, value);\n        return value;\n    }\n\n    private static Object __sahlCallMemberByName(Object instance,\n                                                 Object nameObj,\n                                                 Object... rest) {\n        String name = SahlRT.text(nameObj);\n        java.util.Map<String, Object> meta = __sahlMetaOf(instance);\n        java.util.Map<String, Object> method =\n                __sahlMethodMetaByName(meta, name);\n        if (method == null)\n            throw new RuntimeException("الصنف «" + meta.get("الاسم")\n                    + "» مفيهوش دالة «" + name + "»");\n        Object[] callArgs = new Object[0];\n        if (rest.length > 0 && rest[0] != null) {\n            if (!(rest[0] instanceof java.util.List))\n                throw new RuntimeException("«نادي_عضو» القيم لازم تكون قائمة: "\n                        + "نادي_عضو(نسخة، \\"دالة\\"، [قيم])");\n            callArgs = ((java.util.List<?>) rest[0]).toArray();\n        }\n        return __sahlCallMethod(instance,\n                String.valueOf(method.get("java")), callArgs);\n    }\n\n    @SuppressWarnings("unchecked")\n    private static Object __sahlValidationErrors(Object instance) {\n        java.util.Map<String, Object> meta = __sahlMetaOf(instance);\n        java.util.List<Object> errors = new java.util.ArrayList<>();\n        for (Object fObj : __sahlAllFieldMeta(meta)) {\n            java.util.Map<String, Object> field =\n                    (java.util.Map<String, Object>) fObj;\n            Object value = __sahlGetMemberByName(instance, field.get("الاسم"));\n            errors.addAll(SahlStd.validationErrors(value,\n                    String.valueOf(field.get("الاسم")),\n                    field.get("annotations")));\n        }\n        return errors;\n    }\n\n    private static Object __sahlIsValid(Object instance) {\n        return ((java.util.List<?>) __sahlValidationErrors(instance)).isEmpty();\n    }\n\n    private static Object __sahlValidateInstance(Object instance) {\n        java.util.List<?> errors =\n                (java.util.List<?>) __sahlValidationErrors(instance);\n        if (!errors.isEmpty()) {\n            StringBuilder sb = new StringBuilder("تحقق فشل: ");\n            for (int i = 0; i < errors.size(); i++) {\n                if (i > 0) sb.append("؛ ");\n                sb.append(errors.get(i));\n            }\n            throw new RuntimeException(sb.toString());\n        }\n        return instance;\n    }\n\n    // ----- تسلسل تلقائي -----\n    private static Object __sahlToDict(Object value) {\n        return __sahlToDictInner(value,\n                java.util.Collections.newSetFromMap(\n                        new java.util.IdentityHashMap<>()));\n    }\n\n    @SuppressWarnings("unchecked")\n    private static Object __sahlToDictInner(Object value,\n                                            java.util.Set<Object> seen) {\n        if (value == null || value instanceof Boolean\n                || value instanceof Number || value instanceof String)\n            return value;\n        if (!seen.add(value))\n            throw new RuntimeException(\n                    "قيمة بتشير لنفسها ماينفعش تتسلسل لقاموس/جيسون");\n        try {\n            if (SahlStd.isResultValue(value)) {\n                java.util.Map<String, Object> r =\n                        (java.util.Map<String, Object>) value;\n                boolean ok = Boolean.TRUE.equals(r.get("ناجح"));\n                java.util.Map<String, Object> out =\n                        new java.util.LinkedHashMap<>();\n                out.put("ناجح", ok);\n                out.put(ok ? "القيمة" : "الخطأ", __sahlToDictInner(\n                        r.get(ok ? "القيمة" : "الخطأ"), seen));\n                return out;\n            }\n            if (value instanceof java.util.List) {\n                java.util.List<Object> out = new java.util.ArrayList<>();\n                for (Object item : (java.util.List<?>) value)\n                    out.add(__sahlToDictInner(item, seen));\n                return out;\n            }\n            if (value instanceof java.util.Map) {\n                java.util.Map<String, Object> out =\n                        new java.util.LinkedHashMap<>();\n                for (java.util.Map.Entry<?, ?> e\n                        : ((java.util.Map<?, ?>) value).entrySet()) {\n                    String key = SahlRT.text(e.getKey());\n                    if (key.startsWith("__")) continue;\n                    out.put(key, __sahlToDictInner(e.getValue(), seen));\n                }\n                return out;\n            }\n            if (value instanceof Enum) {\n                try {\n                    return value.getClass().getField("__sahlName").get(value);\n                } catch (Exception ignored) {\n                    return ((Enum<?>) value).name();\n                }\n            }\n            java.util.Map<String, Object> meta = __sahlMetaOf(value);\n            java.util.Map<String, Object> out =\n                    new java.util.LinkedHashMap<>();\n            for (Object fObj : __sahlAllFieldMeta(meta)) {\n                java.util.Map<String, Object> field =\n                        (java.util.Map<String, Object>) fObj;\n                out.put(String.valueOf(field.get("الاسم")),\n                        __sahlToDictInner(__sahlGetMemberByName(\n                                value, field.get("الاسم")), seen));\n            }\n            return out;\n        } finally {\n            seen.remove(value);\n        }\n    }\n\n    private static Object __sahlToJsonClass(Object value, Object... rest) {\n        boolean pretty = rest.length > 0 && SahlRT.truthy(rest[0]);\n        return SahlStd.jsonStringify(__sahlToDict(value), pretty);\n    }\n\n    private static Object __sahlConvertValue(Object value, String hint,\n                                             String path, boolean strict) {\n        if (hint == null) return value;\n        String base = __sahlTypeBase(hint);\n        boolean nullable = hint.trim().endsWith("؟")\n                || hint.trim().endsWith("?");\n        if (value == null) {\n            if (nullable || base.equals("اي") || base.equals("أي")\n                    || base.equals("عنصر") || base.equals("any")\n                    || base.equals("فاضي")) return null;\n            throw new RuntimeException("«" + path + "» مستني «" + hint\n                    + "» بس جاله فاضي في القاموس");\n        }\n        if (base.equals("اي") || base.equals("أي") || base.equals("عنصر")\n                || base.equals("any")) return value;\n        if (base.equals("نتيجة") || base.equals("result")) {\n            Object result;\n            if (SahlStd.isResultValue(value)) {\n                result = value;\n            } else if (value instanceof java.util.Map\n                    && ((java.util.Map<?, ?>) value).containsKey("ناجح")) {\n                java.util.Map<?, ?> map = (java.util.Map<?, ?>) value;\n                result = SahlRT.truthy(map.get("ناجح"))\n                        ? SahlStd.resultOk(map.get("القيمة"))\n                        : SahlStd.resultErr(map.get("الخطأ"));\n            } else {\n                throw new RuntimeException("«" + path\n                        + "» مستني نتيجة (قاموس ناجح/قيمة) بس جاله «"\n                        + SahlRT.text(value) + "»");\n            }\n            String arg = __sahlTypeArg(hint, 0);\n            if (arg != null && Boolean.TRUE.equals(\n                    ((java.util.Map<?, ?>) result).get("ناجح"))) {\n                return SahlStd.resultOk(__sahlConvertValue(\n                        ((java.util.Map<?, ?>) result).get("القيمة"),\n                        arg, path, strict));\n            }\n            return result;\n        }\n        if (base.equals("رقم") || base.equals("number")) {\n            if (!(value instanceof Number) || value instanceof Boolean)\n                throw new RuntimeException("«" + path + "» مستني «" + hint\n                        + "» بس جاله «" + SahlRT.typeOf(value) + "» في القاموس");\n            return value;\n        }\n        if (base.equals("نص") || base.equals("string")) {\n            if (!(value instanceof String))\n                throw new RuntimeException("«" + path + "» مستني «" + hint\n                        + "» بس جاله «" + SahlRT.typeOf(value) + "» في القاموس");\n            return value;\n        }\n        if (base.equals("منطقي") || base.equals("bool")) {\n            if (!(value instanceof Boolean))\n                throw new RuntimeException("«" + path + "» مستني «" + hint\n                        + "» بس جاله «" + SahlRT.typeOf(value) + "» في القاموس");\n            return value;\n        }\n        if (base.equals("قائمة") || base.equals("list")) {\n            if (!(value instanceof java.util.List))\n                throw new RuntimeException("«" + path\n                        + "» مستني قائمة بس جاله «" + SahlRT.typeOf(value)\n                        + "» في القاموس");\n            String arg = __sahlTypeArg(hint, 0);\n            java.util.List<Object> out = new java.util.ArrayList<>();\n            int i = 0;\n            for (Object item : (java.util.List<?>) value) {\n                out.add(arg != null ? __sahlConvertValue(\n                        item, arg, path + "[" + i + "]", strict) : item);\n                i++;\n            }\n            return out;\n        }\n        if (base.equals("قاموس") || base.equals("dict")) {\n            if (!(value instanceof java.util.Map))\n                throw new RuntimeException("«" + path\n                        + "» مستني قاموس بس جاله «" + SahlRT.typeOf(value)\n                        + "» في القاموس");\n            String arg = __sahlTypeArg(hint, 1);\n            java.util.Map<String, Object> out =\n                    new java.util.LinkedHashMap<>();\n            for (java.util.Map.Entry<?, ?> e\n                    : ((java.util.Map<?, ?>) value).entrySet()) {\n                out.put(SahlRT.text(e.getKey()), arg != null\n                        ? __sahlConvertValue(e.getValue(), arg,\n                                path + "." + e.getKey(), strict)\n                        : e.getValue());\n            }\n            return out;\n        }\n        java.util.Map<String, Object> meta = __sahlClassMeta.get(base);\n        if (meta != null) {\n            if ("enum".equals(meta.get("kind"))) {\n                Class<?> javaClass = (Class<?>) meta.get("javaClass");\n                Object[] constants = javaClass.getEnumConstants();\n                if (constants != null) {\n                    for (Object constant : constants) {\n                        try {\n                            Object memberName = javaClass\n                                    .getField("__sahlName").get(constant);\n                            Object memberValue = javaClass\n                                    .getField("__sahlValue").get(constant);\n                            if (SahlRT.eq(memberName, value)\n                                    || SahlRT.eq(memberValue, value))\n                                return constant;\n                        } catch (Exception ignored) { }\n                    }\n                }\n                throw new RuntimeException("«" + path\n                        + "» مستني عضو من التعداد «" + base + "» بس جاله «"\n                        + SahlRT.text(value) + "»");\n            }\n            if (value instanceof java.util.Map)\n                return __sahlFromDictMeta(meta, value, strict, path);\n            Class<?> javaClass = (Class<?>) meta.get("javaClass");\n            if (javaClass != null && javaClass.isInstance(value))\n                return value;\n            throw new RuntimeException("«" + path + "» مستني «" + base\n                    + "» (قاموس حقوله) بس جاله «" + SahlRT.typeOf(value)\n                    + "» في القاموس");\n        }\n        return value;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static Object __sahlFromDictMeta(\n            java.util.Map<String, Object> meta, Object data,\n            boolean strict, String path) {\n        String kind = String.valueOf(meta.get("kind"));\n        if (kind.equals("interface") || kind.equals("enum"))\n            throw new RuntimeException("من_قاموس بيشتغل على صنف_بيانات/صنف، مش "\n                    + (kind.equals("interface") ? "واجهة" : "تعداد")\n                    + " «" + meta.get("الاسم") + "»");\n        if (Boolean.TRUE.equals(meta.get("sealed"))\n                || Boolean.TRUE.equals(meta.get("abstract")))\n            throw new RuntimeException("«" + meta.get("الاسم") + "» "\n                    + (Boolean.TRUE.equals(meta.get("sealed"))\n                            ? "مختوم" : "مجرد")\n                    + " ماينفعش يتبني من قاموس مباشرة — استخدم صنف ابن خرساني");\n        if (!(data instanceof java.util.Map))\n            throw new RuntimeException("من_قاموس مستني قاموس حقول «"\n                    + meta.get("الاسم") + "»، جاله «"\n                    + SahlRT.typeOf(data) + "»");\n        java.util.Map<String, Object> map =\n                (java.util.Map<String, Object>) data;\n        java.util.List<Object> fields = __sahlAllFieldMeta(meta);\n        java.util.Set<String> names = new java.util.HashSet<>();\n        for (Object fObj : fields)\n            names.add(String.valueOf(\n                    ((java.util.Map<String, Object>) fObj).get("الاسم")));\n        if (strict) {\n            java.util.List<String> unknown = new java.util.ArrayList<>();\n            for (String key : map.keySet())\n                if (!names.contains(key)) unknown.add(key);\n            if (!unknown.isEmpty())\n                throw new RuntimeException("مفاتيح مش معروفة في قاموس «"\n                        + meta.get("الاسم") + "»: "\n                        + String.join("، ", unknown) + " — الحقول: "\n                        + String.join("، ", names)\n                        + " (ابعت غلط كقيمة تالتة للتجاهل)");\n        }\n        java.util.List<Object> values = new java.util.ArrayList<>();\n        for (Object fObj : fields) {\n            java.util.Map<String, Object> field =\n                    (java.util.Map<String, Object>) fObj;\n            String fname = String.valueOf(field.get("الاسم"));\n            Object value;\n            if (map.containsKey(fname)) {\n                String type = field.get("type") instanceof String\n                        ? (String) field.get("type") : null;\n                value = __sahlConvertValue(map.get(fname), type,\n                        path + "." + fname, strict);\n            } else if (Boolean.TRUE.equals(field.get("hasDefault"))) {\n                Object defaultFn = field.get("defaultFn");\n                value = defaultFn != null\n                        ? SahlRT.callFn(defaultFn) : null;\n            } else {\n                throw new RuntimeException("حقل إجباري ناقص في قاموس «"\n                        + meta.get("الاسم") + "»: «" + fname + "»");\n            }\n            if (field.get("type") instanceof String)\n                value = __sahlCheckType(value,\n                        String.valueOf(field.get("type")));\n            value = SahlStd.validateValue(value, fname,\n                    field.get("annotations"));\n            values.add(value);\n        }\n        Class<?> javaClass = (Class<?> ) meta.get("javaClass");\n        Object instance;\n        try {\n            if (kind.equals("data")) {\n                Class<?>[] types = new Class<?>[values.size()];\n                java.util.Arrays.fill(types, Object.class);\n                instance = javaClass.getDeclaredConstructor(types)\n                        .newInstance(values.toArray());\n            } else {\n                // صنف عادي: منشئ من غير معاملات أو بمعاملات بعدد الحقول\n                java.lang.reflect.Constructor<?> ctor = null;\n                for (java.lang.reflect.Constructor<?> candidate\n                        : javaClass.getDeclaredConstructors()) {\n                    if (candidate.getParameterCount() == 0\n                            || candidate.getParameterCount() == values.size()) {\n                        ctor = candidate;\n                        break;\n                    }\n                }\n                if (ctor == null)\n                    throw new RuntimeException("من_قاموس في APK لصنف عادي «"\n                            + meta.get("الاسم")\n                            + "» محتاج انشئ من غير معاملات أو بمعاملات "\n                            + "بعدد حقوله — صنف_بيانات بيشتغل دايماً");\n                ctor.setAccessible(true);\n                instance = ctor.getParameterCount() == 0\n                        ? ctor.newInstance()\n                        : ctor.newInstance(values.toArray());\n                for (int i = 0; i < fields.size(); i++) {\n                    java.util.Map<String, Object> field =\n                            (java.util.Map<String, Object>) fields.get(i);\n                    __sahlSetJavaField(instance,\n                            String.valueOf(field.get("java")), values.get(i));\n                }\n            }\n        } catch (java.lang.reflect.InvocationTargetException e) {\n            Throwable cause = e.getCause() != null ? e.getCause() : e;\n            if (cause instanceof RuntimeException)\n                throw (RuntimeException) cause;\n            throw new RuntimeException(String.valueOf(cause.getMessage()));\n        } catch (RuntimeException e) {\n            throw e;\n        } catch (Exception e) {\n            throw new RuntimeException("مش قادر أبني «" + meta.get("الاسم")\n                    + "» من قاموس: " + e.getMessage());\n        }\n        return instance;\n    }\n\n    private static Object __sahlFromDict(Object target, Object data,\n                                        Object... rest) {\n        boolean strict = rest.length == 0 || SahlRT.truthy(rest[0]);\n        java.util.Map<String, Object> meta = __sahlMetaOf(target);\n        return __sahlFromDictMeta(meta, data, strict,\n                String.valueOf(meta.get("الاسم")));\n    }\n\n    private static Object __sahlFromJsonClass(Object target, Object text,\n                                              Object... rest) {\n        if (!(text instanceof String))\n            throw new RuntimeException("«من_جيسون_صنف» مستنية نص جيسون");\n        Object data = SahlStd.jsonParse(text);\n        boolean strict = rest.length == 0 || SahlRT.truthy(rest[0]);\n        java.util.Map<String, Object> meta = __sahlMetaOf(target);\n        return __sahlFromDictMeta(meta, data, strict,\n                String.valueOf(meta.get("الاسم")));\n    }\n\n'
+WAVE8_HELPERS_JAVA = '    // ---------- مساعدات wave8: انعكاس/تسلسل/تحقق ----------\n    private static final java.util.Map<String, java.util.Map<String, Object>>\n            __sahlClassMeta = new java.util.LinkedHashMap<>();\n    private static final java.util.Map<Class<?>, String> __sahlJavaClassNames =\n            new java.util.HashMap<>();\n\n    @SuppressWarnings("unchecked")\n    private static Object __sahlRegisterClassMeta(Object metaObj) {\n        java.util.Map<String, Object> meta =\n                (java.util.Map<String, Object>) metaObj;\n        String name = String.valueOf(meta.get("الاسم"));\n        __sahlClassMeta.put(name, meta);\n        if (meta.get("javaClass") instanceof Class) {\n            __sahlJavaClassNames.put((Class<?>) meta.get("javaClass"), name);\n        }\n        // قواعد @تحقق غلط بتترفض عند تسجيل الصنف (زي المفسر عند التعريف)\n        for (Object fObj : __sahlMetaList(meta, "fields")) {\n            java.util.Map<String, Object> field =\n                    (java.util.Map<String, Object>) fObj;\n            SahlStd.validationRules(field.get("annotations"));\n        }\n        return meta;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static java.util.List<Object> __sahlMetaList(\n            java.util.Map<String, Object> meta, String key) {\n        Object v = meta.get(key);\n        return v instanceof java.util.List\n                ? (java.util.List<Object>) v : new java.util.ArrayList<>();\n    }\n\n    @SuppressWarnings("unchecked")\n    private static java.util.Map<String, Object> __sahlMetaOf(Object target) {\n        if (target instanceof String) {\n            java.util.Map<String, Object> meta =\n                    __sahlClassMeta.get((String) target);\n            if (meta == null)\n                throw new RuntimeException("مفيش صنف اسمه «" + target\n                        + "» — عرفه قبل الانعكاس عليه");\n            return meta;\n        }\n        if (target instanceof Class) {\n            String name = __sahlJavaClassNames.get((Class<?>) target);\n            if (name != null) return __sahlClassMeta.get(name);\n        }\n        if (target != null) {\n            Class<?> cls = target.getClass();\n            while (cls != null) {\n                String name = __sahlJavaClassNames.get(cls);\n                if (name != null) return __sahlClassMeta.get(name);\n                cls = cls.getSuperclass();\n            }\n        }\n        throw new RuntimeException("الهدف لازم يكون صنف أو نسخة أو اسم صنف، جاله «"\n                + SahlRT.typeOf(target) + "»");\n    }\n\n    private static java.util.List<java.util.Map<String, Object>>\n            __sahlMetaChain(java.util.Map<String, Object> meta) {\n        // الأب الأول، والابن يغلب عند تكرار الاسم\n        java.util.List<java.util.Map<String, Object>> chain =\n                new java.util.ArrayList<>();\n        java.util.Set<String> seen = new java.util.HashSet<>();\n        java.util.Map<String, Object> cur = meta;\n        while (cur != null && seen.add(String.valueOf(cur.get("الاسم")))) {\n            chain.add(0, cur);\n            Object parent = cur.get("parent");\n            cur = parent instanceof String\n                    ? __sahlClassMeta.get((String) parent) : null;\n        }\n        return chain;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static java.util.List<Object> __sahlAllFieldMeta(\n            java.util.Map<String, Object> meta) {\n        java.util.Map<String, Object> merged = new java.util.LinkedHashMap<>();\n        for (java.util.Map<String, Object> owner : __sahlMetaChain(meta)) {\n            for (Object fObj : __sahlMetaList(owner, "fields")) {\n                java.util.Map<String, Object> field =\n                        (java.util.Map<String, Object>) fObj;\n                merged.put(String.valueOf(field.get("الاسم")), field);\n            }\n        }\n        return new java.util.ArrayList<>(merged.values());\n    }\n\n    @SuppressWarnings("unchecked")\n    private static java.util.List<Object> __sahlAllMethodMeta(\n            java.util.Map<String, Object> meta) {\n        java.util.Map<String, Object> merged = new java.util.LinkedHashMap<>();\n        // الواجهات الأول عشان تنفيذ الصنف يغلب الافتراضي\n        java.util.List<java.util.Map<String, Object>> sources =\n                new java.util.ArrayList<>();\n        for (Object ifaceName : __sahlMetaList(meta, "interfaces")) {\n            java.util.Map<String, Object> iface =\n                    __sahlClassMeta.get(String.valueOf(ifaceName));\n            if (iface != null) sources.add(iface);\n        }\n        sources.addAll(__sahlMetaChain(meta));\n        for (java.util.Map<String, Object> owner : sources) {\n            for (Object mObj : __sahlMetaList(owner, "methods")) {\n                java.util.Map<String, Object> method =\n                        (java.util.Map<String, Object>) mObj;\n                merged.put(String.valueOf(method.get("الاسم")), method);\n            }\n        }\n        return new java.util.ArrayList<>(merged.values());\n    }\n\n    private static java.util.Map<String, Object> __sahlPublicFieldMeta(\n            java.util.Map<String, Object> field) {\n        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();\n        out.put("الاسم", field.get("الاسم"));\n        out.put("name", field.get("الاسم"));\n        out.put("النوع", "حقل");\n        out.put("kind", "field");\n        out.put("المالك", field.get("owner"));\n        out.put("owner", field.get("owner"));\n        out.put("النوع_المعلن", field.get("type"));\n        out.put("type", field.get("type"));\n        out.put("ثابت", field.get("const"));\n        out.put("const", field.get("const"));\n        out.put("ليه_افتراضي", field.get("hasDefault"));\n        out.put("has_default", field.get("hasDefault"));\n        out.put("تعليقات", field.get("annotations"));\n        out.put("annotations", field.get("annotations"));\n        return out;\n    }\n\n    private static java.util.Map<String, Object> __sahlPublicMethodMeta(\n            java.util.Map<String, Object> method) {\n        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();\n        out.put("الاسم", method.get("الاسم"));\n        out.put("name", method.get("الاسم"));\n        out.put("النوع", "دالة");\n        out.put("kind", "method");\n        out.put("المالك", method.get("owner"));\n        out.put("owner", method.get("owner"));\n        out.put("معاملات", method.get("params"));\n        out.put("params", method.get("params"));\n        out.put("أنواع_المعاملات", method.get("paramTypes"));\n        out.put("نوع_الرجوع", method.get("returnType"));\n        out.put("مجرد", method.get("abstract"));\n        out.put("abstract", method.get("abstract"));\n        out.put("مشترك", method.get("static"));\n        out.put("static", method.get("static"));\n        out.put("غير_متزامن", method.get("async"));\n        out.put("تعليقات", method.get("annotations"));\n        out.put("annotations", method.get("annotations"));\n        return out;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static Object __sahlClassFields(Object target) {\n        java.util.List<Object> out = new java.util.ArrayList<>();\n        for (Object fObj : __sahlAllFieldMeta(__sahlMetaOf(target)))\n            out.add(__sahlPublicFieldMeta(\n                    (java.util.Map<String, Object>) fObj));\n        return out;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static Object __sahlClassMethods(Object target) {\n        java.util.List<Object> out = new java.util.ArrayList<>();\n        for (Object mObj : __sahlAllMethodMeta(__sahlMetaOf(target)))\n            out.add(__sahlPublicMethodMeta(\n                    (java.util.Map<String, Object>) mObj));\n        return out;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static Object __sahlClassMembers(Object target) {\n        java.util.Map<String, Object> meta = __sahlMetaOf(target);\n        java.util.List<Object> out = new java.util.ArrayList<>();\n        out.addAll((java.util.List<Object>) __sahlClassFields(target));\n        out.addAll((java.util.List<Object>) __sahlClassMethods(target));\n        for (Object nested : __sahlMetaList(meta, "nested")) {\n            java.util.Map<String, Object> entry =\n                    new java.util.LinkedHashMap<>();\n            entry.put("الاسم", nested);\n            entry.put("name", nested);\n            entry.put("النوع", "صنف_متداخل");\n            entry.put("kind", "nested_class");\n            entry.put("المالك", meta.get("الاسم"));\n            entry.put("owner", meta.get("الاسم"));\n            java.util.Map<String, Object> child =\n                    __sahlClassMeta.get(String.valueOf(nested));\n            entry.put("تعليقات", child != null\n                    ? child.get("annotations") : new java.util.ArrayList<>());\n            out.add(entry);\n        }\n        for (Object member : __sahlMetaList(meta, "enumMembers")) {\n            java.util.Map<String, Object> entry =\n                    new java.util.LinkedHashMap<>();\n            entry.put("الاسم", member);\n            entry.put("name", member);\n            entry.put("النوع", "عضو_تعداد");\n            entry.put("kind", "enum_member");\n            entry.put("المالك", meta.get("الاسم"));\n            entry.put("owner", meta.get("الاسم"));\n            entry.put("تعليقات", new java.util.ArrayList<>());\n            out.add(entry);\n        }\n        for (Object cObj : __sahlMetaList(meta, "constants")) {\n            java.util.Map<String, Object> constant =\n                    (java.util.Map<String, Object>) cObj;\n            java.util.Map<String, Object> entry =\n                    new java.util.LinkedHashMap<>();\n            entry.put("الاسم", constant.get("الاسم"));\n            entry.put("name", constant.get("الاسم"));\n            entry.put("النوع", "ثابت");\n            entry.put("kind", "constant");\n            entry.put("المالك", meta.get("الاسم"));\n            entry.put("owner", meta.get("الاسم"));\n            entry.put("تعليقات", new java.util.ArrayList<>());\n            out.add(entry);\n        }\n        return out;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static Object __sahlClassInfo(Object target) {\n        java.util.Map<String, Object> meta = __sahlMetaOf(target);\n        String kind = String.valueOf(meta.get("kind"));\n        String kindAr = kind.equals("data") ? "صنف_بيانات"\n                : kind.equals("interface") ? "واجهة"\n                : kind.equals("enum") ? "تعداد" : "صنف";\n        java.util.List<Object> fieldNames = new java.util.ArrayList<>();\n        for (Object fObj : __sahlAllFieldMeta(meta))\n            fieldNames.add(((java.util.Map<String, Object>) fObj).get("الاسم"));\n        java.util.List<Object> methodNames = new java.util.ArrayList<>();\n        for (Object mObj : __sahlAllMethodMeta(meta))\n            methodNames.add(((java.util.Map<String, Object>) mObj).get("الاسم"));\n        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();\n        out.put("الاسم", meta.get("الاسم"));\n        out.put("name", meta.get("الاسم"));\n        out.put("النوع", kindAr);\n        out.put("kind", kind);\n        out.put("الأب", meta.get("parent"));\n        out.put("parent", meta.get("parent"));\n        out.put("الواجهات", meta.get("interfaces"));\n        out.put("interfaces", meta.get("interfaces"));\n        out.put("مختوم", meta.get("sealed"));\n        out.put("sealed", meta.get("sealed"));\n        out.put("مجرد", meta.get("abstract"));\n        out.put("abstract", meta.get("abstract"));\n        out.put("معاملات_النوع", meta.get("typeParams"));\n        out.put("حقول", fieldNames);\n        out.put("fields", fieldNames);\n        out.put("دوال", methodNames);\n        out.put("methods", methodNames);\n        java.util.List<Object> staticNames = new java.util.ArrayList<>();\n        for (java.util.Map<String, Object> owner : __sahlMetaChain(meta))\n            for (Object sf : __sahlMetaList(owner, "staticFields"))\n                if (!staticNames.contains(sf)) staticNames.add(sf);\n        for (Object mObj : __sahlAllMethodMeta(meta)) {\n            java.util.Map<String, Object> mm =\n                    (java.util.Map<String, Object>) mObj;\n            if (Boolean.TRUE.equals(mm.get("static"))\n                    && !staticNames.contains(mm.get("الاسم")))\n                staticNames.add(mm.get("الاسم"));\n        }\n        out.put("مشتركة", staticNames);\n        out.put("static_members", staticNames);\n        out.put("متداخلة", meta.get("nested"));\n        out.put("nested", meta.get("nested"));\n        out.put("أعضاء_تعداد", meta.get("enumMembers"));\n        out.put("تعليقات", meta.get("annotations"));\n        out.put("annotations", meta.get("annotations"));\n        return out;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static boolean __sahlHasMember(Object target, Object name) {\n        for (Object mObj : (java.util.List<Object>)\n                __sahlClassMembers(target)) {\n            if (SahlRT.eq(((java.util.Map<String, Object>) mObj).get("الاسم"),\n                    name)) return true;\n        }\n        return false;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static java.util.Map<String, Object> __sahlFieldMetaByName(\n            java.util.Map<String, Object> meta, String name) {\n        for (Object fObj : __sahlAllFieldMeta(meta)) {\n            java.util.Map<String, Object> field =\n                    (java.util.Map<String, Object>) fObj;\n            if (name.equals(field.get("الاسم"))) return field;\n        }\n        return null;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static java.util.Map<String, Object> __sahlMethodMetaByName(\n            java.util.Map<String, Object> meta, String name) {\n        for (Object mObj : __sahlAllMethodMeta(meta)) {\n            java.util.Map<String, Object> method =\n                    (java.util.Map<String, Object>) mObj;\n            if (name.equals(method.get("الاسم"))) return method;\n        }\n        return null;\n    }\n\n    private static Object __sahlValidateFieldValue(Object instance,\n                                                   String fieldName,\n                                                   Object value) {\n        java.util.Map<String, Object> meta;\n        try {\n            meta = __sahlMetaOf(instance);\n        } catch (RuntimeException e) {\n            return value;\n        }\n        java.util.Map<String, Object> field =\n                __sahlFieldMetaByName(meta, fieldName);\n        if (field == null) return value;\n        return SahlStd.validateValue(value, fieldName,\n                field.get("annotations"));\n    }\n\n    private static Object __sahlGetMemberByName(Object instance, Object nameObj) {\n        String name = SahlRT.text(nameObj);\n        java.util.Map<String, Object> meta = __sahlMetaOf(instance);\n        java.util.Map<String, Object> field =\n                __sahlFieldMetaByName(meta, name);\n        if (field != null) {\n            try {\n                java.lang.reflect.Field f = instance.getClass()\n                        .getDeclaredField(String.valueOf(field.get("java")));\n                f.setAccessible(true);\n                return f.get(instance);\n            } catch (Exception e) {\n                // حقل موروث: دور في الأسلاف\n                Class<?> cls = instance.getClass().getSuperclass();\n                while (cls != null) {\n                    try {\n                        java.lang.reflect.Field f = cls.getDeclaredField(\n                                String.valueOf(field.get("java")));\n                        f.setAccessible(true);\n                        return f.get(instance);\n                    } catch (Exception ignored) {\n                        cls = cls.getSuperclass();\n                    }\n                }\n                throw new RuntimeException("مش قادر أقرا الحقل «" + name + "»");\n            }\n        }\n        java.util.Map<String, Object> method =\n                __sahlMethodMetaByName(meta, name);\n        if (method != null) {\n            String javaName = String.valueOf(method.get("java"));\n            return (SahlRT.SahlFn) (args) ->\n                    __sahlCallMethod(instance, javaName, args);\n        }\n        throw new RuntimeException("الصنف «" + meta.get("الاسم")\n                + "» مفيهوش «" + name + "»");\n    }\n\n    private static Object __sahlSetMemberByName(Object instance, Object nameObj,\n                                                Object value) {\n        String name = SahlRT.text(nameObj);\n        java.util.Map<String, Object> meta = __sahlMetaOf(instance);\n        java.util.Map<String, Object> field =\n                __sahlFieldMetaByName(meta, name);\n        if (field == null)\n            throw new RuntimeException("الصنف «" + meta.get("الاسم")\n                    + "» مفيهوش حقل «" + name + "»");\n        if (Boolean.TRUE.equals(field.get("const")))\n            throw new RuntimeException("«" + name + "» ثابت في «"\n                    + meta.get("الاسم") + "» ماينفعش يتغير");\n        Object checked = value;\n        if (field.get("type") instanceof String)\n            checked = __sahlCheckType(checked,\n                    String.valueOf(field.get("type")));\n        checked = SahlStd.validateValue(checked, name,\n                field.get("annotations"));\n        __sahlSetJavaField(instance, String.valueOf(field.get("java")),\n                checked);\n        return checked;\n    }\n\n    private static void __sahlSetJavaField(Object instance, String javaName,\n                                           Object value) {\n        Class<?> cls = instance.getClass();\n        while (cls != null) {\n            try {\n                java.lang.reflect.Field f = cls.getDeclaredField(javaName);\n                f.setAccessible(true);\n                f.set(instance, value);\n                return;\n            } catch (NoSuchFieldException e) {\n                cls = cls.getSuperclass();\n            } catch (Exception e) {\n                throw new RuntimeException("مش قادر أعين الحقل: "\n                        + e.getMessage());\n            }\n        }\n        throw new RuntimeException("مش قادر أعين الحقل «" + javaName + "»");\n    }\n\n    private static Object __sahlSetValidated(Object target, Object key,\n                                             Object value) {\n        if (target != null && key instanceof String\n                && !(target instanceof java.util.Map)\n                && !(target instanceof java.util.List)\n                && !(target instanceof String)) {\n            try {\n                java.util.Map<String, Object> meta = __sahlMetaOf(target);\n                if (__sahlFieldMetaByName(meta, (String) key) != null)\n                    return __sahlSetMemberByName(target, key, value);\n            } catch (RuntimeException e) {\n                if (e.getMessage() != null\n                        && (e.getMessage().startsWith("تحقق فشل")\n                                || e.getMessage().startsWith("النوع غلط")\n                                || e.getMessage().contains("ثابت في")))\n                    throw e;\n            }\n        }\n        SahlRT.set(target, key, value);\n        return value;\n    }\n\n    private static Object __sahlCallMemberByName(Object instance,\n                                                 Object nameObj,\n                                                 Object... rest) {\n        String name = SahlRT.text(nameObj);\n        java.util.Map<String, Object> meta = __sahlMetaOf(instance);\n        java.util.Map<String, Object> method =\n                __sahlMethodMetaByName(meta, name);\n        if (method == null)\n            throw new RuntimeException("الصنف «" + meta.get("الاسم")\n                    + "» مفيهوش دالة «" + name + "»");\n        Object[] callArgs = new Object[0];\n        if (rest.length > 0 && rest[0] != null) {\n            if (!(rest[0] instanceof java.util.List))\n                throw new RuntimeException("«نادي_عضو» القيم لازم تكون قائمة: "\n                        + "نادي_عضو(نسخة، \\"دالة\\"، [قيم])");\n            callArgs = ((java.util.List<?>) rest[0]).toArray();\n        }\n        return __sahlCallMethod(instance,\n                String.valueOf(method.get("java")), callArgs);\n    }\n\n    @SuppressWarnings("unchecked")\n    private static Object __sahlValidationErrors(Object instance) {\n        java.util.Map<String, Object> meta = __sahlMetaOf(instance);\n        java.util.List<Object> errors = new java.util.ArrayList<>();\n        for (Object fObj : __sahlAllFieldMeta(meta)) {\n            java.util.Map<String, Object> field =\n                    (java.util.Map<String, Object>) fObj;\n            Object value = __sahlGetMemberByName(instance, field.get("الاسم"));\n            errors.addAll(SahlStd.validationErrors(value,\n                    String.valueOf(field.get("الاسم")),\n                    field.get("annotations")));\n        }\n        return errors;\n    }\n\n    private static Object __sahlIsValid(Object instance) {\n        return ((java.util.List<?>) __sahlValidationErrors(instance)).isEmpty();\n    }\n\n    private static Object __sahlValidateInstance(Object instance) {\n        java.util.List<?> errors =\n                (java.util.List<?>) __sahlValidationErrors(instance);\n        if (!errors.isEmpty()) {\n            StringBuilder sb = new StringBuilder("تحقق فشل: ");\n            for (int i = 0; i < errors.size(); i++) {\n                if (i > 0) sb.append("؛ ");\n                sb.append(errors.get(i));\n            }\n            throw new RuntimeException(sb.toString());\n        }\n        return instance;\n    }\n\n    // ----- تسلسل تلقائي -----\n    private static Object __sahlToDict(Object value) {\n        return __sahlToDictInner(value,\n                java.util.Collections.newSetFromMap(\n                        new java.util.IdentityHashMap<>()));\n    }\n\n    @SuppressWarnings("unchecked")\n    private static Object __sahlToDictInner(Object value,\n                                            java.util.Set<Object> seen) {\n        if (value == null || value instanceof Boolean\n                || value instanceof Number || value instanceof String)\n            return value;\n        if (!seen.add(value))\n            throw new RuntimeException(\n                    "قيمة بتشير لنفسها ماينفعش تتسلسل لقاموس/جيسون");\n        try {\n            if (SahlStd.isResultValue(value)) {\n                java.util.Map<String, Object> r =\n                        (java.util.Map<String, Object>) value;\n                boolean ok = Boolean.TRUE.equals(r.get("ناجح"));\n                java.util.Map<String, Object> out =\n                        new java.util.LinkedHashMap<>();\n                out.put("ناجح", ok);\n                out.put(ok ? "القيمة" : "الخطأ", __sahlToDictInner(\n                        r.get(ok ? "القيمة" : "الخطأ"), seen));\n                return out;\n            }\n            if (value instanceof java.util.List) {\n                java.util.List<Object> out = new java.util.ArrayList<>();\n                for (Object item : (java.util.List<?>) value)\n                    out.add(__sahlToDictInner(item, seen));\n                return out;\n            }\n            if (value instanceof java.util.Map) {\n                java.util.Map<String, Object> out =\n                        new java.util.LinkedHashMap<>();\n                for (java.util.Map.Entry<?, ?> e\n                        : ((java.util.Map<?, ?>) value).entrySet()) {\n                    String key = SahlRT.text(e.getKey());\n                    if (key.startsWith("__")) continue;\n                    out.put(key, __sahlToDictInner(e.getValue(), seen));\n                }\n                return out;\n            }\n            if (value instanceof Enum) {\n                try {\n                    return value.getClass().getField("__sahlName").get(value);\n                } catch (Exception ignored) {\n                    return ((Enum<?>) value).name();\n                }\n            }\n            java.util.Map<String, Object> meta = __sahlMetaOf(value);\n            java.util.Map<String, Object> out =\n                    new java.util.LinkedHashMap<>();\n            for (Object fObj : __sahlAllFieldMeta(meta)) {\n                java.util.Map<String, Object> field =\n                        (java.util.Map<String, Object>) fObj;\n                out.put(String.valueOf(field.get("الاسم")),\n                        __sahlToDictInner(__sahlGetMemberByName(\n                                value, field.get("الاسم")), seen));\n            }\n            return out;\n        } finally {\n            seen.remove(value);\n        }\n    }\n\n    private static Object __sahlToJsonClass(Object value, Object... rest) {\n        boolean pretty = rest.length > 0 && SahlRT.truthy(rest[0]);\n        return SahlStd.jsonStringify(__sahlToDict(value), pretty);\n    }\n\n    private static Object __sahlConvertValue(Object value, String hint,\n                                             String path, boolean strict) {\n        if (hint == null) return value;\n        String base = __sahlTypeBase(hint);\n        boolean nullable = hint.trim().endsWith("؟")\n                || hint.trim().endsWith("?");\n        if (value == null) {\n            if (nullable || base.equals("اي") || base.equals("أي")\n                    || base.equals("عنصر") || base.equals("any")\n                    || base.equals("فاضي")) return null;\n            throw new RuntimeException("«" + path + "» مستني «" + hint\n                    + "» بس جاله فاضي في القاموس");\n        }\n        if (base.equals("اي") || base.equals("أي") || base.equals("عنصر")\n                || base.equals("any")) return value;\n        if (base.equals("نتيجة") || base.equals("result")) {\n            Object result;\n            if (SahlStd.isResultValue(value)) {\n                result = value;\n            } else if (value instanceof java.util.Map\n                    && ((java.util.Map<?, ?>) value).containsKey("ناجح")) {\n                java.util.Map<?, ?> map = (java.util.Map<?, ?>) value;\n                result = SahlRT.truthy(map.get("ناجح"))\n                        ? SahlStd.resultOk(map.get("القيمة"))\n                        : SahlStd.resultErr(map.get("الخطأ"));\n            } else {\n                throw new RuntimeException("«" + path\n                        + "» مستني نتيجة (قاموس ناجح/قيمة) بس جاله «"\n                        + SahlRT.text(value) + "»");\n            }\n            String arg = __sahlTypeArg(hint, 0);\n            if (arg != null && Boolean.TRUE.equals(\n                    ((java.util.Map<?, ?>) result).get("ناجح"))) {\n                return SahlStd.resultOk(__sahlConvertValue(\n                        ((java.util.Map<?, ?>) result).get("القيمة"),\n                        arg, path, strict));\n            }\n            return result;\n        }\n        if (base.equals("رقم") || base.equals("number")) {\n            if (!(value instanceof Number) || value instanceof Boolean)\n                throw new RuntimeException("«" + path + "» مستني «" + hint\n                        + "» بس جاله «" + SahlRT.typeOf(value) + "» في القاموس");\n            return value;\n        }\n        if (base.equals("نص") || base.equals("string")) {\n            if (!(value instanceof String))\n                throw new RuntimeException("«" + path + "» مستني «" + hint\n                        + "» بس جاله «" + SahlRT.typeOf(value) + "» في القاموس");\n            return value;\n        }\n        if (base.equals("منطقي") || base.equals("bool")) {\n            if (!(value instanceof Boolean))\n                throw new RuntimeException("«" + path + "» مستني «" + hint\n                        + "» بس جاله «" + SahlRT.typeOf(value) + "» في القاموس");\n            return value;\n        }\n        if (base.equals("قائمة") || base.equals("list")) {\n            if (!(value instanceof java.util.List))\n                throw new RuntimeException("«" + path\n                        + "» مستني قائمة بس جاله «" + SahlRT.typeOf(value)\n                        + "» في القاموس");\n            String arg = __sahlTypeArg(hint, 0);\n            java.util.List<Object> out = new java.util.ArrayList<>();\n            int i = 0;\n            for (Object item : (java.util.List<?>) value) {\n                out.add(arg != null ? __sahlConvertValue(\n                        item, arg, path + "[" + i + "]", strict) : item);\n                i++;\n            }\n            return out;\n        }\n        if (base.equals("قاموس") || base.equals("dict")) {\n            if (!(value instanceof java.util.Map))\n                throw new RuntimeException("«" + path\n                        + "» مستني قاموس بس جاله «" + SahlRT.typeOf(value)\n                        + "» في القاموس");\n            String arg = __sahlTypeArg(hint, 1);\n            java.util.Map<String, Object> out =\n                    new java.util.LinkedHashMap<>();\n            for (java.util.Map.Entry<?, ?> e\n                    : ((java.util.Map<?, ?>) value).entrySet()) {\n                out.put(SahlRT.text(e.getKey()), arg != null\n                        ? __sahlConvertValue(e.getValue(), arg,\n                                path + "." + e.getKey(), strict)\n                        : e.getValue());\n            }\n            return out;\n        }\n        java.util.Map<String, Object> meta = __sahlClassMeta.get(base);\n        if (meta != null) {\n            if ("enum".equals(meta.get("kind"))) {\n                Class<?> javaClass = (Class<?>) meta.get("javaClass");\n                Object[] constants = javaClass.getEnumConstants();\n                if (constants != null) {\n                    for (Object constant : constants) {\n                        try {\n                            Object memberName = javaClass\n                                    .getField("__sahlName").get(constant);\n                            Object memberValue = javaClass\n                                    .getField("__sahlValue").get(constant);\n                            if (SahlRT.eq(memberName, value)\n                                    || SahlRT.eq(memberValue, value))\n                                return constant;\n                        } catch (Exception ignored) { }\n                    }\n                }\n                throw new RuntimeException("«" + path\n                        + "» مستني عضو من التعداد «" + base + "» بس جاله «"\n                        + SahlRT.text(value) + "»");\n            }\n            if (value instanceof java.util.Map)\n                return __sahlFromDictMeta(meta, value, strict, path);\n            Class<?> javaClass = (Class<?>) meta.get("javaClass");\n            if (javaClass != null && javaClass.isInstance(value))\n                return value;\n            throw new RuntimeException("«" + path + "» مستني «" + base\n                    + "» (قاموس حقوله) بس جاله «" + SahlRT.typeOf(value)\n                    + "» في القاموس");\n        }\n        return value;\n    }\n\n    @SuppressWarnings("unchecked")\n    private static Object __sahlFromDictMeta(\n            java.util.Map<String, Object> meta, Object data,\n            boolean strict, String path) {\n        String kind = String.valueOf(meta.get("kind"));\n        if (kind.equals("interface") || kind.equals("enum"))\n            throw new RuntimeException("من_قاموس بيشتغل على صنف_بيانات/صنف، مش "\n                    + (kind.equals("interface") ? "واجهة" : "تعداد")\n                    + " «" + meta.get("الاسم") + "»");\n        if (Boolean.TRUE.equals(meta.get("sealed"))\n                || Boolean.TRUE.equals(meta.get("abstract")))\n            throw new RuntimeException("«" + meta.get("الاسم") + "» "\n                    + (Boolean.TRUE.equals(meta.get("sealed"))\n                            ? "مختوم" : "مجرد")\n                    + " ماينفعش يتبني من قاموس مباشرة — استخدم صنف ابن خرساني");\n        if (!(data instanceof java.util.Map))\n            throw new RuntimeException("من_قاموس مستني قاموس حقول «"\n                    + meta.get("الاسم") + "»، جاله «"\n                    + SahlRT.typeOf(data) + "»");\n        java.util.Map<String, Object> map =\n                (java.util.Map<String, Object>) data;\n        java.util.List<Object> fields = __sahlAllFieldMeta(meta);\n        java.util.Set<String> names = new java.util.HashSet<>();\n        for (Object fObj : fields)\n            names.add(String.valueOf(\n                    ((java.util.Map<String, Object>) fObj).get("الاسم")));\n        if (strict) {\n            java.util.List<String> unknown = new java.util.ArrayList<>();\n            for (String key : map.keySet())\n                if (!names.contains(key)) unknown.add(key);\n            if (!unknown.isEmpty())\n                throw new RuntimeException("مفاتيح مش معروفة في قاموس «"\n                        + meta.get("الاسم") + "»: "\n                        + String.join("، ", unknown) + " — الحقول: "\n                        + String.join("، ", names)\n                        + " (ابعت غلط كقيمة تالتة للتجاهل)");\n        }\n        java.util.List<Object> values = new java.util.ArrayList<>();\n        for (Object fObj : fields) {\n            java.util.Map<String, Object> field =\n                    (java.util.Map<String, Object>) fObj;\n            String fname = String.valueOf(field.get("الاسم"));\n            Object value;\n            if (map.containsKey(fname)) {\n                String type = field.get("type") instanceof String\n                        ? (String) field.get("type") : null;\n                value = __sahlConvertValue(map.get(fname), type,\n                        path + "." + fname, strict);\n            } else if (Boolean.TRUE.equals(field.get("hasDefault"))) {\n                Object defaultFn = field.get("defaultFn");\n                value = defaultFn != null\n                        ? SahlRT.callFn(defaultFn) : null;\n            } else {\n                throw new RuntimeException("حقل إجباري ناقص في قاموس «"\n                        + meta.get("الاسم") + "»: «" + fname + "»");\n            }\n            if (field.get("type") instanceof String)\n                value = __sahlCheckType(value,\n                        String.valueOf(field.get("type")));\n            value = SahlStd.validateValue(value, fname,\n                    field.get("annotations"));\n            values.add(value);\n        }\n        Class<?> javaClass = (Class<?> ) meta.get("javaClass");\n        Object instance;\n        try {\n            if (kind.equals("data")) {\n                Class<?>[] types = new Class<?>[values.size()];\n                java.util.Arrays.fill(types, Object.class);\n                instance = javaClass.getDeclaredConstructor(types)\n                        .newInstance(values.toArray());\n            } else {\n                // صنف عادي: منشئ من غير معاملات أو بمعاملات بعدد الحقول\n                java.lang.reflect.Constructor<?> ctor = null;\n                for (java.lang.reflect.Constructor<?> candidate\n                        : javaClass.getDeclaredConstructors()) {\n                    if (candidate.getParameterCount() == 0\n                            || candidate.getParameterCount() == values.size()) {\n                        ctor = candidate;\n                        break;\n                    }\n                }\n                if (ctor == null)\n                    throw new RuntimeException("من_قاموس في APK لصنف عادي «"\n                            + meta.get("الاسم")\n                            + "» محتاج انشئ من غير معاملات أو بمعاملات "\n                            + "بعدد حقوله — صنف_بيانات بيشتغل دايماً");\n                ctor.setAccessible(true);\n                instance = ctor.getParameterCount() == 0\n                        ? ctor.newInstance()\n                        : ctor.newInstance(values.toArray());\n                for (int i = 0; i < fields.size(); i++) {\n                    java.util.Map<String, Object> field =\n                            (java.util.Map<String, Object>) fields.get(i);\n                    __sahlSetJavaField(instance,\n                            String.valueOf(field.get("java")), values.get(i));\n                }\n            }\n        } catch (java.lang.reflect.InvocationTargetException e) {\n            Throwable cause = e.getCause() != null ? e.getCause() : e;\n            if (cause instanceof RuntimeException)\n                throw (RuntimeException) cause;\n            throw new RuntimeException(String.valueOf(cause.getMessage()));\n        } catch (RuntimeException e) {\n            throw e;\n        } catch (Exception e) {\n            throw new RuntimeException("مش قادر أبني «" + meta.get("الاسم")\n                    + "» من قاموس: " + e.getMessage());\n        }\n        return instance;\n    }\n\n    private static Object __sahlFromDict(Object target, Object data,\n                                        Object... rest) {\n        boolean strict = rest.length == 0 || SahlRT.truthy(rest[0]);\n        java.util.Map<String, Object> meta = __sahlMetaOf(target);\n        return __sahlFromDictMeta(meta, data, strict,\n                String.valueOf(meta.get("الاسم")));\n    }\n\n    private static Object __sahlFromJsonClass(Object target, Object text,\n                                              Object... rest) {\n        if (!(text instanceof String))\n            throw new RuntimeException("«من_جيسون_صنف» مستنية نص جيسون");\n        Object data = SahlStd.jsonParse(text);\n        boolean strict = rest.length == 0 || SahlRT.truthy(rest[0]);\n        java.util.Map<String, Object> meta = __sahlMetaOf(target);\n        return __sahlFromDictMeta(meta, data, strict,\n                String.valueOf(meta.get("الاسم")));\n    }\n\n'
 
 # معاملات wave8 المسماة (نفس أسماء المفسر)
 WAVE8_PARAMS = {
@@ -1213,6 +1215,7 @@ class Codegen:
         seen.add(name)
         info = self.classes[name]
         out = set(info.get("const_fields", ()))
+        out |= set(info.get("static_consts", ()))
         if info["kind"] == "interface":
             out |= {m[1] for m in info["constants"]}
         if info.get("parent"):
@@ -1538,34 +1541,47 @@ class Codegen:
         return node
 
     def _bind_call_nodes(self, owner, params, defaults, args, kwargs, line,
-                         variadic=None):
+                         variadic=None, kwargs_param=None,
+                         keyword_only=()):
         """يرجع عقد القيم بترتيب المعاملات (مسماة/افتراضية محلولة).
 
-        variadic: اسم معامل ...باقي — الزيادة بتتجمع عقدة قائمة،
-        والمسمى بقائمة كاملة مقبول زي المفسر.
+        variadic: ...باقي الزيادة بتتجمع عقدة قائمة، والمسمى بقائمة
+        كاملة مقبول. keyword_only: مسماة بس ماينفعش موضعية.
+        kwargs_param: **خيارات بيجمع المسماة الزيادة عقدة قاموس.
+        زي المفسر بالظبط.
         """
         defaults = defaults or {}
         kwargs = kwargs or {}
+        keyword_only = list(keyword_only or ())
         if any(a[0] == "spread" for a in args):
             raise SahlError(
                 f"انتشار (...قائمة) في نداء «{owner}» مش مدعوم في "
                 f"المحول هنا — ابعت القيم واحدة واحدة أو خزن الدالة "
                 f"في متغير وناديها", line)
-        fixed = params[:-1] if variadic else params
+        fixed = [p for p in params
+                 if p != variadic and p != kwargs_param
+                 and p not in keyword_only]
         if variadic and variadic in kwargs and len(args) > len(fixed):
             raise SahlError(
                 f"المعامل «{variadic}» في «{owner}» اتبعت مرتين", line)
-        if not variadic and len(args) > len(params):
+        if not variadic and len(args) > len(fixed):
+            extra = (f" — والمعاملات المسماة بس "
+                     f"({'، '.join(keyword_only)}) لازم تتبعت بالاسم"
+                     if keyword_only else "")
             raise SahlError(
-                f"«{owner}» بياخد {len(params)} قيمة، جاله {len(args)} موضعية",
-                line)
+                f"«{owner}» بياخد {len(fixed)} قيمة موضعية، "
+                f"جاله {len(args)}{extra}", line)
         bound = {}
         for pname, arg in zip(fixed, args):
             bound[pname] = arg
         if variadic and variadic not in kwargs:
             bound[variadic] = ("list", list(args[len(fixed):]), line)
+        extra_kwargs = []
         for kname, arg in kwargs.items():
-            if kname not in params:
+            if kname == kwargs_param or kname not in params:
+                if kwargs_param:
+                    extra_kwargs.append((("str", kname, line), arg))
+                    continue
                 raise SahlError(
                     f"«{owner}» مفيهوش معامل اسمه «{kname}» — المعاملات: "
                     f"{'، '.join(params) or 'ولا حاجة'}", line)
@@ -1573,20 +1589,27 @@ class Codegen:
                 raise SahlError(
                     f"المعامل «{kname}» في «{owner}» اتبعت مرتين", line)
             bound[kname] = arg
+        if kwargs_param:
+            bound[kwargs_param] = ("dict", extra_kwargs, line)
         for pname in params:
             if pname not in bound:
                 if pname in defaults:
                     bound[pname] = self._subst_params(defaults[pname], bound)
                 else:
+                    hint = (f" (دي مسماة بس: {pname} = ...)"
+                            if pname in keyword_only else "")
                     raise SahlError(
-                        f"«{owner}» ناقصه قيمة المعامل «{pname}»", line)
+                        f"«{owner}» ناقصه قيمة المعامل «{pname}»{hint}",
+                        line)
         return [bound[p] for p in params]
 
     def _bound_java(self, owner, params, defaults, args, kwargs, line,
                     container, param_types=None, bindings=None,
-                    variadic=None):
-        nodes = self._bind_call_nodes(owner, params, defaults, args, kwargs,
-                                      line, variadic=variadic)
+                    variadic=None, kwargs_param=None, keyword_only=()):
+        nodes = self._bind_call_nodes(
+            owner, params, defaults, args, kwargs, line,
+            variadic=variadic, kwargs_param=kwargs_param,
+            keyword_only=keyword_only)
         out = []
         for pname, node in zip(params, nodes):
             hint = (param_types or {}).get(pname)
@@ -1648,8 +1671,8 @@ class Codegen:
             return then_hint if then_hint == self._receiver_hint(
                 obj_node[3]) else None
         return {"str": "نص", "interp": "نص", "num": "رقم", "bool": "منطقي",
-                "list": "قائمة", "dict": "قاموس", "range": "مدى"}.get(
-                    obj_node[0])
+                "list": "قائمة", "dict": "قاموس", "range": "مدى",
+                "set": "طقم"}.get(obj_node[0])
 
     # متغيرات محلية بتتلقط جوه زر/حوار/دالة مجهولة لازم تبقى حقول Java
     # (اللامبدا في Java مابتقبلش متغير محلي بيتغير)
@@ -1873,7 +1896,9 @@ class Codegen:
                         f"{java_name}({{args}})",
                         stmt[2], extras.get("param_defaults", {}),
                         extras.get("param_types", {}), container,
-                        variadic=extras.get("variadic"), owner=node[1])
+                        variadic=extras.get("variadic"), owner=node[1],
+                        kwargs_param=extras.get("kwargs_param"),
+                        keyword_only=extras.get("keyword_only", ()))
                 info = self._resolve_cls(node[1]) or \
                     self.classes.get(node[1])
                 if info is not None and info["kind"] in ("class", "data"):
@@ -1897,7 +1922,12 @@ class Codegen:
                         params, defaults, param_types, container,
                         variadic=(stmt_extras(_init).get("variadic")
                                   if _init is not None else None),
-                        owner=node[1])
+                        owner=node[1],
+                        kwargs_param=(stmt_extras(_init).get(
+                            "kwargs_param") if _init is not None else None),
+                        keyword_only=(stmt_extras(_init).get(
+                            "keyword_only", ())
+                            if _init is not None else ()))
             return self.ident(node[1])
         if kind == "lambda":
             _, params, body = node[:3]
@@ -1948,7 +1978,24 @@ class Codegen:
             for i, p in enumerate(params):
                 hint = extras.get("param_types", {}).get(p)
                 if p == extras.get("variadic"):
-                    raw = f"SahlRT.listFrom({args_name}, {i})"
+                    # نداء معروف بيبعت القائمة مربوطة في موضعها؛
+                    # نداء ديناميكي خام الزيادة من الموضع ده لآخره
+                    raw = (f"({args_name}.length > {i} && "
+                           f"{args_name}[{i}] instanceof "
+                           f"SahlRT.BoundValue ? ((SahlRT.BoundValue) "
+                           f"{args_name}[{i}]).value : "
+                           f"SahlRT.listFrom({args_name}, {i}))")
+                    value = self.check_expr(raw, hint)
+                    if p in promoted:
+                        binds.append(f"                {self.ident(p)} = {value}; // {p}")
+                    else:
+                        binds.append(f"                Object {self.ident(p)} = {value}; // {p}")
+                    continue
+                elif p == extras.get("kwargs_param"):
+                    raw = (f"({args_name}.length > {i} && "
+                           f"{args_name}[{i}] instanceof "
+                           f"SahlRT.BoundValue ? ((SahlRT.BoundValue) "
+                           f"{args_name}[{i}]).value : SahlRT.map())")
                     value = self.check_expr(raw, hint)
                     if p in promoted:
                         binds.append(f"                {self.ident(p)} = {value}; // {p}")
@@ -2016,6 +2063,15 @@ class Codegen:
                 return f"SahlRT.listSpread({inner})"
             inner = ", ".join(self.expr(x, container) for x in node[1])
             return f"SahlRT.list({inner})"
+        if kind == "set":
+            if any(x[0] == "spread" for x in node[1]):
+                inner = ", ".join(
+                    f"SahlRT.spread({self.expr(x[1], container)})"
+                    if x[0] == "spread" else self.expr(x, container)
+                    for x in node[1])
+                return f"SahlRT.setOf(SahlRT.listSpread({inner}))"
+            inner = ", ".join(self.expr(x, container) for x in node[1])
+            return f"SahlRT.setLiteral({inner})"
         if kind == "dict":
             if any(k[0] == "spread" for k, _v in node[1]):
                 parts = []
@@ -2046,6 +2102,25 @@ class Codegen:
                 if obj[0] == "var" and obj[1] in self.classes and \
                         key[1] in self.classes:
                     return self.classes[key[1]]["java"] + ".class"
+                if obj[0] == "var" and obj[1] in self.classes and \
+                        not self.is_local(obj[1]):
+                    _info = self.classes[obj[1]]
+                    _sf = self._static_field_decl(_info, key[1])
+                    if _sf is not None:
+                        return (f"{_sf[0]['java']}."
+                                f"{self._member_ident(key[1])}")
+                    _sm = self._static_method_decl(_info, key[1])
+                    if _sm is not None:
+                        _owner, _method = _sm
+                        _mex = stmt_extras(_method)
+                        return self._callable_value_java(
+                            f"{_owner['java']}."
+                            f"{self._member_ident(key[1])}({{args}})",
+                            _method[2], _mex.get("param_defaults", {}),
+                            _mex.get("param_types", {}), container,
+                            variadic=_mex.get("variadic"), owner=key[1],
+                            kwargs_param=_mex.get("kwargs_param"),
+                            keyword_only=_mex.get("keyword_only", ()))
                 hint = self._receiver_hint(obj)
                 own_method = self._method_decl(key[1], hint) if hint else None
                 own_field = False
@@ -2061,6 +2136,12 @@ class Codegen:
                     dispatcher = self._extension_dispatcher_name(key[1])
                     return (f"(SahlRT.SahlFn) (__extArgs) -> "
                             f"{dispatcher}({recv}, __extArgs)")
+                if key[1] in self._SET_METHODS and not own_method \
+                        and not own_field and hint not in self.classes:
+                    recv = self.expr(obj, container)
+                    return (f"__sahlSetMemberValue({recv}, "
+                            f"{java_string(self._member_ident(key[1]))}, "
+                            f"{java_string(key[1])})")
                 if key[1] in COLLECTION_METHODS and not own_method \
                         and not own_field and hint not in self.classes:
                     # المفسر: مفتاح قاموس/حقل نسخة بنفس اسم عملية
@@ -2090,14 +2171,18 @@ class Codegen:
                         template, own_method[2],
                         mex.get("param_defaults", {}),
                         mex.get("param_types", {}), container,
-                        variadic=mex.get("variadic"), owner=key[1])
+                        variadic=mex.get("variadic"), owner=key[1],
+                        kwargs_param=mex.get("kwargs_param"),
+                        keyword_only=mex.get("keyword_only", ()))
                 if obj[0] == "var" and obj[1] in ("الأب", "فوق", "super"):
                     template = f"super.{mangled}({{args}})"
                     return self._callable_value_java(
                         template, own_method[2],
                         mex.get("param_defaults", {}),
                         mex.get("param_types", {}), container,
-                        variadic=mex.get("variadic"), owner=key[1])
+                        variadic=mex.get("variadic"), owner=key[1],
+                        kwargs_param=mex.get("kwargs_param"),
+                        keyword_only=mex.get("keyword_only", ()))
                 cls = self.classes[hint]["java"]
                 recv_var = self.fresh("__recv")
                 inner = self._callable_value_java(
@@ -2159,7 +2244,8 @@ class Codegen:
                     # بيكسر javac بدل خطأ عربي وقت التشغيل (أو سمة
                     # ديناميكية اتعينت قبل كده) — الحسم العام تحت
                     if is_enum or any(f[0] == key[1] for f in
-                                      self._all_fields(info)):
+                                      self._all_fields(info)) or \
+                            self._static_field_decl(info, key[1]):
                         member = {"الاسم": "__sahlName", "name": "__sahlName",
                                   "القيمة": "__sahlValue", "value": "__sahlValue"}.get(
                                       key[1], self._member_ident(key[1])) if is_enum \
@@ -2193,6 +2279,19 @@ class Codegen:
                 # تعبير بيرجع الجديد) — من غير تقييم الهدف مرتين
                 return (f"SahlRT.incBack({ident} = {updated}, "
                         f"{delta_java})")
+            if target[1][0] == "var" and target[2][0] == "str" \
+                    and target[1][1] in self.classes \
+                    and not self.is_local(target[1][1]):
+                _sf = self._static_field_decl(
+                    self.classes[target[1][1]], target[2][1])
+                if _sf is not None:
+                    _ref = (f"{_sf[0]['java']}."
+                            f"{self._member_ident(target[2][1])}")
+                    _upd = f"SahlRT.inc({_ref}, {delta_java})"
+                    if prefix:
+                        return f"({_ref} = {_upd})"
+                    return (f"SahlRT.incBack({_ref} = {_upd}, "
+                            f"{delta_java})")
             obj = self.expr(target[1], container)
             if target[2][0] == "str":
                 key_java = java_string(self._member_ident(target[2][1]))
@@ -2238,10 +2337,10 @@ class Codegen:
                 "%": f"SahlRT.mod({l}, {r})",
                 "==": f"SahlRT.eq({l}, {r})",
                 "!=": f"(!SahlRT.eq({l}, {r}))",
-                "<": f"(SahlRT.cmp({l}, {r}) < 0)",
-                ">": f"(SahlRT.cmp({l}, {r}) > 0)",
-                "<=": f"(SahlRT.cmp({l}, {r}) <= 0)",
-                ">=": f"(SahlRT.cmp({l}, {r}) >= 0)",
+                "<": f"SahlRT.cmpOp({l}, {r}, \"<\")",
+                ">": f"SahlRT.cmpOp({l}, {r}, \">\")",
+                "<=": f"SahlRT.cmpOp({l}, {r}, \"<=\")",
+                ">=": f"SahlRT.cmpOp({l}, {r}, \">=\")",
                 "&": f"SahlRT.bitAnd({l}, {r})",
                 "|": f"SahlRT.bitOr({l}, {r})",
                 "^": f"SahlRT.bitXor({l}, {r})",
@@ -2647,7 +2746,11 @@ class Codegen:
                             self.ident(name), name, lam[1],
                             stmt_extras(lam).get("param_defaults", {}),
                             args, kwargs, line, container,
-                            variadic=stmt_extras(lam).get("variadic"))
+                            variadic=stmt_extras(lam).get("variadic"),
+                            kwargs_param=stmt_extras(lam).get(
+                                "kwargs_param"),
+                            keyword_only=stmt_extras(lam).get(
+                                "keyword_only", ()))
                     if kwargs:
                         raise SahlError(
                             f"مش عارف معاملات «{name}» عشان أربط المسماة",
@@ -2699,7 +2802,10 @@ class Codegen:
                     self.expr(callee, container), "مجهولة", callee[1],
                     stmt_extras(callee).get("param_defaults", {}),
                     args, kwargs, line, container,
-                    variadic=stmt_extras(callee).get("variadic"))
+                    variadic=stmt_extras(callee).get("variadic"),
+                    kwargs_param=stmt_extras(callee).get("kwargs_param"),
+                    keyword_only=stmt_extras(callee).get(
+                        "keyword_only", ()))
             if kwargs:
                 raise SahlError("النداء بمعاملات مسماة محتاج دالة معروفة", line)
             extra = f", {arg_str}" if arg_str else ""
@@ -2717,9 +2823,11 @@ class Codegen:
         return f"SahlRT.spreadArgs({', '.join(parts)})"
 
     def _lambda_call_java(self, fn_java, owner, params, defaults, args,
-                          kwargs, line, container, variadic=None):
-        """نداء لامبدا مباشر: الافتراضيات تتملى و...باقي يستلم خام
-        (اللامبدا نفسها بتجمعه قائمة بـ listFrom)."""
+                          kwargs, line, container, variadic=None,
+                          kwargs_param=None, keyword_only=()):
+        """نداء لامبدا معروف: القيم مربوطة بترتيب المعاملات
+        (...باقي قائمة، **خيارات قاموس، مسماة بس بقيمتها) واللامبدا
+        بتفكها بنفس الترتيب."""
         if any(a[0] == "spread" for a in args):
             if kwargs:
                 raise SahlError(
@@ -2728,25 +2836,17 @@ class Codegen:
                     "المسماة موضعية أو من غير انتشار", line)
             return (f"SahlRT.callFn({fn_java}, "
                     f"{self._spread_args_java(args, container)})")
-        if variadic:
-            fixed = params[:-1]
-            nodes = self._bind_call_nodes(
-                owner, params, defaults, args, kwargs, line,
-                variadic=variadic)
-            parts = [self.expr(n, container) for n in nodes[:-1]]
-            if variadic in (kwargs or {}):
-                parts.append(
-                    f"SahlRT.spread({self.expr(kwargs[variadic], container)})")
-                return (f"SahlRT.callFn({fn_java}, SahlRT.spreadArgs("
-                        f"{', '.join(parts)}))")
-            extra = args[len(fixed):]
-            parts += [self.expr(a, container) for a in extra]
-            joined = ", ".join(parts)
-            return (f"SahlRT.callFn({fn_java}, {joined})" if joined
-                    else f"SahlRT.callFn({fn_java})")
-        nodes = self._bind_call_nodes(owner, params, defaults, args,
-                                      kwargs, line)
-        bound_str = ", ".join(self.expr(a, container) for a in nodes)
+        nodes = self._bind_call_nodes(
+            owner, params, defaults, args, kwargs, line,
+            variadic=variadic, kwargs_param=kwargs_param,
+            keyword_only=keyword_only)
+        parts = []
+        for pname, node in zip(params, nodes):
+            value = self.expr(node, container)
+            if pname in (variadic, kwargs_param):
+                value = f"SahlRT.boundValue({value})"
+            parts.append(value)
+        bound_str = ", ".join(parts)
         extra = f", {bound_str}" if bound_str else ""
         return f"SahlRT.callFn({fn_java}{extra})"
 
@@ -2790,7 +2890,11 @@ class Codegen:
                 key, hint if hint in self.classes else None)
             recv = self.expr(obj, container)
             if decl is not None and stmt_extras(decl).get("variadic"):
-                fixed = len(decl[2]) - 1
+                _ex = stmt_extras(decl)
+                fixed = len([q for q in decl[2]
+                             if q != _ex.get("variadic")
+                             and q != _ex.get("kwargs_param")
+                             and q not in (_ex.get("keyword_only") or [])])
                 return (f"__sahlCallMethod({recv}, "
                         f"{java_string(self._member_ident(key))}, "
                         f"__sahlPackVariadic({spread}, {fixed}))")
@@ -2820,11 +2924,22 @@ class Codegen:
                                  extras.get("param_defaults", {}), args,
                                  kwargs, line, container,
                                  extras.get("param_types", {}),
-                                 variadic=extras.get("variadic"))
+                                 variadic=extras.get("variadic"),
+                                 kwargs_param=extras.get("kwargs_param"),
+                                 keyword_only=extras.get("keyword_only", ()))
         recv = self.expr(obj, container)
         dispatcher = self._extension_dispatcher_name(ext[1])
         extra = "".join(f", {b}" for b in bound)
         return f"{dispatcher}({recv}{extra})"
+
+    _SET_METHODS = {
+        "ضيف", "اضف", "أضف", "add", "احذف", "شيل", "discard",
+        "remove", "امسح", "فرغ", "clear", "اتحاد", "union",
+        "تقاطع", "intersection", "فرق", "difference",
+        "فرق_متماثل", "symmetric_difference", "جزئي_من",
+        "issubset", "يحتوي_الكل", "issuperset", "الى_قائمة",
+        "to_list", "نسخة", "copy",
+    }
 
     _CONCURRENCY_METHODS = {
         "ابعت", "ارسال", "استقبل", "حاول_ابعت", "حاول_استقبل", "اقفل",
@@ -2882,6 +2997,27 @@ class Codegen:
         if obj[0] == "var" and obj[1] in self.classes and key in self.classes:
             return self._construct_java(key, args, None, container, kwargs,
                                         line)
+        if obj[0] == "var" and obj[1] in self.classes and \
+                not self.is_local(obj[1]):
+            _info = self.classes[obj[1]]
+            _found = self._static_method_decl(_info, key)
+            if _found is not None:
+                _owner, _method = _found
+                _extras = stmt_extras(_method)
+                _bound = ", ".join(self._bound_java(
+                    key, _method[2], _extras.get("param_defaults", {}),
+                    args, kwargs, line, container,
+                    _extras.get("param_types", {}),
+                    variadic=_extras.get("variadic"),
+                    kwargs_param=_extras.get("kwargs_param"),
+                    keyword_only=_extras.get("keyword_only", ())))
+                return (f"{_owner['java']}.{self._member_ident(key)}"
+                        f"({_bound})")
+            if _info["kind"] == "enum" and key in (
+                    "كل_القيم", "values", "من_اسم", "valueOf"):
+                _arg_str = ", ".join(self.expr(a, container) for a in args)
+                return (f"{_info['java']}.{self._member_ident(key)}"
+                        f"({_arg_str})")
         hint = self._receiver_hint(obj)
         decl = self._method_decl(key, hint if hint in self.classes else None)
         own_field = hint in self.classes and any(
@@ -2897,7 +3033,9 @@ class Codegen:
             return ", ".join(self._bound_java(
                 key, method[2], extras.get("param_defaults", {}), args,
                 kwargs, line, container, extras.get("param_types", {}),
-                variadic=extras.get("variadic")))
+                variadic=extras.get("variadic"),
+                kwargs_param=extras.get("kwargs_param"),
+                keyword_only=extras.get("keyword_only", ())))
 
         if obj[0] == "var" and obj[1] in ("الأب", "فوق", "super"):
             if self.current_class is not None and \
@@ -2935,6 +3073,16 @@ class Codegen:
                         f"{self._call_ident(hint, key)}({bound_str(decl)})")
             return (f"(({cls}) {recv}).{self._call_ident(hint, key)}"
                     f"({bound_str(decl)})")
+        if key in self._SET_METHODS and hint not in self.classes \
+                and not own_field:
+            if kwargs:
+                raise SahlError(
+                    f"طريقة الطقم «{key}» مابتاخدش معاملات مسماة", line)
+            recv = self.expr(obj, container)
+            extra = "".join(f", {self.expr(a, container)}" for a in args)
+            return (f"__sahlSetMethodCall({recv}, "
+                    f"{java_string(self._member_ident(key))}, "
+                    f"{java_string(key)}{extra})")
         ext = self._extension_decl(key, hint)
         if ext is not None and not own_field:
             return self._extension_call_java(ext, obj, args, kwargs, line,
@@ -3177,14 +3325,19 @@ class Codegen:
                 if init else {}
             param_types = stmt_extras(init).get("param_types", {}) \
                 if init else {}
-        init_variadic = None
+        init_variadic = init_kwargs = None
+        init_kwonly = ()
         if info["kind"] != "data":
             _init = self._init_method(info)
             if _init is not None:
-                init_variadic = stmt_extras(_init).get("variadic")
-        nodes = self._bind_call_nodes(name, params, defaults, args,
-                                      kwargs or {}, line,
-                                      variadic=init_variadic)
+                _iex = stmt_extras(_init)
+                init_variadic = _iex.get("variadic")
+                init_kwargs = _iex.get("kwargs_param")
+                init_kwonly = _iex.get("keyword_only", ())
+        nodes = self._bind_call_nodes(
+            name, params, defaults, args, kwargs or {}, line,
+            variadic=init_variadic, kwargs_param=init_kwargs,
+            keyword_only=init_kwonly)
         bindings = self._infer_bindings(info["type_params"], param_types,
                                         params, nodes)
         if type_args:
@@ -3207,7 +3360,8 @@ class Codegen:
 
     def _callable_value_java(self, template, params, defaults,
                              param_types, container, variadic=None,
-                             owner="الدالة"):
+                             owner="الدالة", kwargs_param=None,
+                             keyword_only=()):
         """دالة/صنف كقيمة: SahlFn بيمرر __fnArgs مع الافتراضيات.
 
         معامل ...باقي بيجمع الزيادة قائمة، والقيم الناقصة من غير
@@ -3215,9 +3369,19 @@ class Codegen:
         """
         parts = []
         required = 0
+        keyword_only = list(keyword_only or ())
         for i, pname in enumerate(params):
             if pname == variadic:
                 raw = f"SahlRT.listFrom(__fnArgs, {i})"
+            elif pname == kwargs_param:
+                # نداء ديناميكي موضعي مفيهوش مسماة زيادة
+                raw = "SahlRT.map()"
+            elif pname in keyword_only:
+                if pname in defaults:
+                    raw = self.expr(defaults[pname], container)
+                else:
+                    raw = (f"SahlRT.kwOnlyMissing({java_string(owner)}, "
+                           f"{java_string(pname)})")
             else:
                 raw = f"__fnArgs[{i}]"
                 if pname in defaults:
@@ -3244,7 +3408,9 @@ class Codegen:
         extras = stmt_extras(stmt)
         nodes = self._bind_call_nodes(
             name, stmt[2], extras.get("param_defaults", {}), args,
-            kwargs or {}, line, variadic=extras.get("variadic"))
+            kwargs or {}, line, variadic=extras.get("variadic"),
+            kwargs_param=extras.get("kwargs_param"),
+            keyword_only=extras.get("keyword_only", ()))
         bindings = self._infer_bindings(extras.get("type_params", []),
                                         extras.get("param_types", {}),
                                         stmt[2], nodes)
@@ -3556,9 +3722,23 @@ class Codegen:
                 return [f"{pad}__sahlSafeSetIndex({obj}, "
                         f"{self.expr(tkey, container)}, {val});"]
             if tkey[0] == "str" and tobj[0] == "var" \
-                    and tobj[1] in self.var_types and any(
-                        f[0] == tkey[1] for f in self._all_fields(
-                            self.classes[self.var_types[tobj[1]]])):
+                    and tobj[1] in self.classes \
+                    and not self.is_local(tobj[1]) \
+                    and self._static_field_decl(
+                        self.classes[tobj[1]], tkey[1]):
+                _owner, _field = self._static_field_decl(
+                    self.classes[tobj[1]], tkey[1])
+                if _field[2]:
+                    val = self.check_expr(val, _field[2])
+                return [f"{pad}{_owner['java']}."
+                        f"{self._member_ident(tkey[1])} = {val};"]
+            if tkey[0] == "str" and tobj[0] == "var" \
+                    and tobj[1] in self.var_types and (
+                        any(f[0] == tkey[1] for f in self._all_fields(
+                            self.classes[self.var_types[tobj[1]]]))
+                        or self._static_field_decl(
+                            self.classes[self.var_types[tobj[1]]],
+                            tkey[1])):
                 info = self.classes[self.var_types[tobj[1]]]
                 cls = info["java"]
                 for fname, _d, ftype in self._all_fields(info):
@@ -3572,6 +3752,9 @@ class Codegen:
                                    f"{java_string(self.resolve_hint(bound))})")
                         else:
                             val = self.check_expr(val, ftype)
+                _sf = self._static_field_decl(info, tkey[1])
+                if _sf is not None and _sf[1][2]:
+                    val = self.check_expr(val, _sf[1][2])
                 val = (f"__sahlValidateFieldValue({self.ident(tobj[1])}, "
                        f"{java_string(tkey[1])}, {val})")
                 return [f"{pad}(({cls}) {self.ident(tobj[1])}).{self._member_ident(tkey[1])} = {val};"]
@@ -4045,8 +4228,25 @@ class Codegen:
         if body_override is not None:
             body = body_override
         extras = stmt_extras(stmt)
+        if extras.get("is_static"):
+            for _stmt in walk_stmts(body or []):
+                for _expr in stmt_exprs(_stmt):
+                    for _sub in walk_exprs(_expr):
+                        if _sub[0] == "var" and _sub[1] in (
+                                "نفسه", "this", "الأب", "فوق", "super"):
+                            raise SahlError(
+                                f"الدالة المشتركة «{name}» مفيهاش "
+                                f"«نفسه» — هي بتشتغل على الصنف كله، "
+                                f"مش نسخة. استخدم اسم الصنف للحقول "
+                                f"المشتركة", stmt[4])
         pad = "    " * indent
         promoted = self._captured_locals(params, body)
+        if extras.get("is_static") and promoted:
+            raise SahlError(
+                f"الدالة المشتركة «{name}» بتلتقط معامل بيتغير جوه "
+                f"دالة مجهولة ({'، '.join(sorted(promoted))}) — ده "
+                f"مش مدعوم في APK للمشتركة، خليه دالة عادية أو "
+                f"متغيرش المعامل بعد الالتقاط", stmt[4])
         for pname in promoted:
             if pname not in promoted_sink:
                 promoted_sink.append(pname)
@@ -4395,6 +4595,7 @@ class Codegen:
                 f'"returnType", '
                 f'{java_string(mex["return_type"]) if mex.get("return_type") else "null"}, '
                 f'"abstract", {str(bool(mex.get("is_abstract"))).lower()}, '
+                f'"static", {str(bool(mex.get("is_static"))).lower()}, '
                 f'"async", {str(bool(mex.get("is_async"))).lower()}, '
                 f'"owner", {java_string(name)}, '
                 f'"annotations", '
@@ -4425,6 +4626,10 @@ class Codegen:
                         for m in info.get("enum_members", []))
             + '), '
             f'"constants", SahlRT.list({constants}), '
+            f'"staticFields", SahlRT.list('
+            + ", ".join(java_string(f[0])
+                        for f in info.get("static_fields", []))
+            + '), '
             f'"annotations", '
             f'{self._annotations_java(info.get("annotations", []), root)})')
 
@@ -4508,7 +4713,13 @@ class Codegen:
                 self.used_class_java.add(java_name)
                 info = {
                     "fields": [(m[1], m[2], m[4] if len(m) > 4 else None)
-                               for m in body if m[0] == "let"],
+                               for m in body if m[0] == "let"
+                               and not stmt_extras(m).get("is_static")],
+                    "static_fields": [
+                        (m[1], m[2], m[4] if len(m) > 4 else None,
+                         is_const_decl(m))
+                        for m in body if m[0] == "let"
+                        and stmt_extras(m).get("is_static")],
                     "methods": [m for m in body if m[0] == "fun"],
                     "java": java_name,
                     "kind": kind,
@@ -4523,10 +4734,16 @@ class Codegen:
                     "is_abstract": bool(extras.get("is_abstract")),
                     "enum_members": extras.get("enum_members", []),
                     "data_fields": extras.get("data_fields", []),
-                    "constants": [m for m in body if m[0] == "let"]
+                    "constants": [m for m in body if m[0] == "let"
+                                  and not stmt_extras(m).get("is_static")]
                     if kind == "interface" else [],
                     "const_fields": {m[1] for m in body
-                                     if m[0] == "let" and is_const_decl(m)},
+                                     if m[0] == "let" and is_const_decl(m)
+                                     and not stmt_extras(m).get(
+                                         "is_static")},
+                    "static_consts": {m[1] for m in body
+                                      if m[0] == "let" and is_const_decl(m)
+                                      and stmt_extras(m).get("is_static")},
                     "field_annotations": {
                         m[1]: stmt_extras(m).get("annotations", [])
                         for m in body if m[0] == "let"},
@@ -4552,6 +4769,39 @@ class Codegen:
             for part in stmt[1:]:
                 if isinstance(part, list):
                     self._register_classes(part)
+
+    def _static_field_decl(self, info, key):
+        """(info المالك، حقل مشترك) أو None — الابن يحجب الأب."""
+        for owner in [info] + self._ancestor_infos(info):
+            for field in owner.get("static_fields", []):
+                if field[0] == key:
+                    return owner, field
+        return None
+
+    def _static_method_decl(self, info, key):
+        for owner in [info] + self._ancestor_infos(info):
+            for method in owner["methods"]:
+                if method[1] == key and \
+                        stmt_extras(method).get("is_static"):
+                    return owner, method
+        return None
+
+    def _static_fields_java(self, info):
+        lines = []
+        previous_class = self.current_class
+        self.current_class = info
+        for fname, fvalue, ftype, is_const in info.get(
+                "static_fields", []):
+            val = self.expr(fvalue, "SahlUI.currentRoot()") \
+                if fvalue is not None else "null"
+            if ftype:
+                val = self.check_expr(val, ftype)
+            final = "final " if is_const else ""
+            lines.append(
+                f"        public static {final}Object "
+                f"{self._member_ident(fname)} = {val}; // مشترك {fname}")
+        self.current_class = previous_class
+        return lines
 
     def _ancestor_infos(self, info):
         out, cur = [], info
@@ -4590,7 +4840,16 @@ class Codegen:
                     chunks.append([f"        public abstract Object {self._member_ident(mname)}"
                                    f"({params_java}); // {mname}"])
                 continue
-            prefix = "default " if info["kind"] == "interface" else default_prefix
+            if mex.get("is_static"):
+                if mbody is None:
+                    raise SahlError(
+                        f"الدالة المشتركة «{mname}» لازم يبقى ليها جسم",
+                        method[4])
+                prefix = ("static " if info["kind"] == "interface"
+                          else "public static ")
+            else:
+                prefix = "default " if info["kind"] == "interface" \
+                    else default_prefix
             body_override = None
             if mname in ("انشئ", "بناء") and info.get("parent"):
                 body_override = [s for s in mbody if not (
@@ -4675,6 +4934,7 @@ class Codegen:
             "            throw new RuntimeException(\"عضو تعداد مش موجود: \" + memberName);",
             "        }",
         ]
+        lines += self._static_fields_java(info)
         extra_fields = []
         for chunk in self._methods_java(info, extra_fields):
             lines += chunk
@@ -4708,11 +4968,14 @@ class Codegen:
                         params = parent_init[2] if parent_init else []
                         defaults = stmt_extras(parent_init).get(
                             "param_defaults", {}) if parent_init else {}
+                    _pex = stmt_extras(parent_init) \
+                        if parent["kind"] != "data" \
+                        and parent_init is not None else {}
                     nodes = self._bind_call_nodes(
                         "الأب", params, defaults, call[2], kwargs, call[3],
-                        variadic=(stmt_extras(parent_init).get("variadic")
-                                  if parent["kind"] != "data"
-                                  and parent_init is not None else None))
+                        variadic=_pex.get("variadic"),
+                        kwargs_param=_pex.get("kwargs_param"),
+                        keyword_only=_pex.get("keyword_only", ()))
                     args = ", ".join(self.expr(a, "SahlUI.currentRoot()")
                                      for a in nodes)
                     return f"            super({args});"
@@ -4757,6 +5020,7 @@ class Codegen:
         if ifaces:
             implements = " implements " + ", ".join(ifaces)
         lines = [f"    {decl} {java}{extends}{implements} {{ // صنف {name}"]
+        lines += self._static_fields_java(info)
         for fname, _default, _ftype in info["fields"]:
             if fname not in ancestor_field_names:
                 final = "final " if fname in info.get(
@@ -4811,6 +5075,7 @@ class Codegen:
             implements = " implements " + ", ".join(ifaces)
         lines = [f"    static class {java}{extends}{implements} "
                  f"{{ // صنف_بيانات {name}"]
+        lines += self._static_fields_java(info)
         for fname, _default, _ftype in info["fields"]:
             if fname not in ancestor_field_names:
                 lines.append(f"        Object {self._member_ident(fname)}; // {fname}")
@@ -4970,6 +5235,8 @@ class Codegen:
             "list": "value instanceof java.util.List",
             "قاموس": "value instanceof java.util.Map",
             "dict": "value instanceof java.util.Map",
+            "طقم": "value instanceof java.util.Set",
+            "set": "value instanceof java.util.Set",
             "نتيجة": "SahlStd.isResultValue(value)",
             "result": "SahlStd.isResultValue(value)",
         }
@@ -5062,6 +5329,15 @@ class Codegen:
                 String arg = __sahlTypeArg(h, 0);
                 if (arg == null) return true;
                 for (Object item : (java.util.List<?>) value) {
+                    if (!__sahlIsType(item, arg)) return false;
+                }
+                return true;
+            }
+            case "طقم": case "set": {
+                if (!(value instanceof java.util.Set)) return false;
+                String arg = __sahlTypeArg(h, 0);
+                if (arg == null) return true;
+                for (Object item : (java.util.Set<?>) value) {
                     if (!__sahlIsType(item, arg)) return false;
                 }
                 return true;
@@ -5214,9 +5490,13 @@ __CASES__
         if (name.equals("طول") || name.equals("length")) {
             if (target instanceof java.util.List
                     || target instanceof java.util.Map
+                    || target instanceof java.util.Set
                     || target instanceof String) {
                 return SahlRT.len(target);
             }
+        }
+        if (target instanceof java.util.Set) {
+            return __sahlSetMemberValue(target, field, name);
         }
         if (target instanceof java.util.Map || target instanceof java.util.List
                 || target instanceof String) {
@@ -5466,7 +5746,33 @@ __CASES__
         return out;
     }
 
+    // طرق الطقم (موجة 30): المستقبل طقم فعلاً يروح SahlRT.setMethod،
+    // غير كده نداء عضو عادي (قاموس/نسخة بنفس اسم الطريقة)
+    private static Object __sahlSetMethodCall(Object receiver,
+                                              String field, String name,
+                                              Object... args) {
+        if (receiver instanceof java.util.Set) {
+            return SahlRT.setMethod(receiver, name, args);
+        }
+        return __sahlCallMethod(receiver, field, args);
+    }
+
+    private static Object __sahlSetMemberValue(Object receiver,
+                                               String field, String name) {
+        if (receiver instanceof java.util.Set) {
+            if (name.equals("طول") || name.equals("length")) {
+                return SahlRT.len(receiver);
+            }
+            return (SahlRT.SahlFn) (__setArgs) ->
+                    SahlRT.setMethod(receiver, name, __setArgs);
+        }
+        return __sahlGetMember(receiver, field, name);
+    }
+
     private static boolean __sahlContains(Object container, Object item) {
+        if (container instanceof java.util.Set) {
+            return SahlRT.setContains(container, item);
+        }
         if (container instanceof java.util.List) {
             for (Object x : (java.util.List<?>) container) {
                 if (SahlRT.eq(x, item)) return true;
@@ -5479,7 +5785,7 @@ __CASES__
         if (container instanceof String) {
             return ((String) container).contains(SahlRT.text(item));
         }
-        throw new RuntimeException("«في» بتشتغل على قائمة/مدى/قاموس/نص بس");
+        throw new RuntimeException("«في» بتشتغل على قائمة/مدى/قاموس/نص/طقم بس");
     }
 
     private static Object __sahlSafeGet(Object target, String field, String name) {
@@ -5535,9 +5841,11 @@ __CASES__
                     new String(Character.toChars(cp))));
         } else if (receiver instanceof java.util.Map) {
             out.addAll(((java.util.Map<Object, Object>) receiver).keySet());
+        } else if (receiver instanceof java.util.Set) {
+            out.addAll((java.util.Set<Object>) receiver);
         } else {
             throw new RuntimeException(
-                    "عملية المجموعة بتشتغل على قائمة أو مدى أو نص بس");
+                    "عملية المجموعة بتشتغل على قائمة أو مدى أو نص أو طقم بس");
         }
         return out;
     }
@@ -5558,6 +5866,7 @@ __CASES__
         if (receiver != null
                 && !(receiver instanceof java.util.Map)
                 && !(receiver instanceof java.util.List)
+                && !(receiver instanceof java.util.Set)
                 && !(receiver instanceof String)) {
             for (Class<?> cls = receiver.getClass(); cls != null;
                     cls = cls.getSuperclass()) {
@@ -5591,6 +5900,7 @@ __CASES__
         if (receiver != null
                 && !(receiver instanceof java.util.Map)
                 && !(receiver instanceof java.util.List)
+                && !(receiver instanceof java.util.Set)
                 && !(receiver instanceof String)) {
             for (Class<?> cls = receiver.getClass(); cls != null;
                     cls = cls.getSuperclass()) {
@@ -6473,6 +6783,7 @@ __SUBTYPE_CASES__
                 && !(value instanceof String)
                 && !(value instanceof Boolean)
                 && !(value instanceof java.util.List)
+                && !(value instanceof java.util.Set)
                 && !(value instanceof java.util.Map)) {
             for (Class<?> cls = value.getClass(); cls != null;
                     cls = cls.getSuperclass()) {
@@ -6521,8 +6832,11 @@ __SUBTYPE_CASES__
             // مايغيرش اللفات ولا يوقع ConcurrentModification
             return new java.util.ArrayList<>((java.util.List<?>) value);
         }
+        if (value instanceof java.util.Set) {
+            return new java.util.ArrayList<>((java.util.Set<?>) value);
+        }
         throw new RuntimeException(
-                "«كرر» محتاجة قائمة أو قاموس أو نص أو قناة أو تدفق، جالها «"
+                "«كرر» محتاجة قائمة أو قاموس أو نص أو طقم أو قناة أو تدفق، جالها «"
                 + SahlRT.typeOf(value) + "»");
     }
 

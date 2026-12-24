@@ -20,12 +20,13 @@ from .wave27_arch import check_wave27
 
 KNOWN_TYPES = {"رقم", "نص", "منطقي", "قائمة", "قاموس", "فاضي", "اي", "أي",
                "عنصر", "مدى", "دالة", "number", "string", "bool", "list",
-               "dict", "any", "range", "function",
+               "dict", "any", "range", "function", "طقم", "set",
                # تزامن منظم: مهمة<رقم>، قناة<نص>، تدفق<رقم>
                "مهمة", "قناة", "تدفق", "مستقبل",
                "task", "channel", "flow", "future", "نتيجة", "result"}
 _TYPE_ALIASES = {"number": "رقم", "string": "نص", "bool": "منطقي",
-                 "list": "قائمة", "dict": "قاموس", "any": "اي"}
+                 "list": "قائمة", "dict": "قاموس", "any": "اي",
+                 "set": "طقم", "range": "مدى"}
 THEME_NAMES = ("sage", "night", "sand", "ocean", "هادي", "ليلي", "رملي", "بحري",
                "mono-light", "mono-dark", "ابيض", "أبيض", "اسود", "أسود",
                "aurora-light", "aurora-dark", "نور", "نور_داكن",
@@ -608,10 +609,14 @@ def _check_v10(stmts, errors, decls):
                                 f"معامل النوع «{param}» في «{callee}» لازم "
                                 f"يرث «{bound}» بس جاله «{arg}»", line))
                 variadic = None
+                kwargs_param = None
+                keyword_only = []
                 if target[0] == "fun":
                     params = target[2]
                     defaults = set(textras.get("param_defaults", {}))
                     variadic = textras.get("variadic")
+                    kwargs_param = textras.get("kwargs_param")
+                    keyword_only = list(textras.get("keyword_only", []))
                 elif textras.get("kind") == "data":
                     fields = [m for m in target[2] if m[0] == "let"]
                     params = [m[1] for m in fields]
@@ -634,17 +639,26 @@ def _check_v10(stmts, errors, decls):
                         "param_defaults", {})) if init else set()
                     variadic = stmt_extras(init).get("variadic") \
                         if init else None
+                    kwargs_param = stmt_extras(init).get("kwargs_param") \
+                        if init else None
+                    keyword_only = list(stmt_extras(init).get(
+                        "keyword_only", [])) if init else []
                 args = node[2]
                 has_spread = any(a[0] == "spread" for a in args)
+                fixed = [p for p in params
+                         if p != variadic and p != kwargs_param
+                         and p not in keyword_only]
                 if not variadic and not has_spread and \
-                        len(args) > len(params):
+                        len(args) > len(fixed):
                     errors.append(SahlError(
-                        f"«{callee}» بياخد {len(params)} قيمة، "
-                        f"جاله {len(args)} موضعية", line))
-                fixed = params[:-1] if variadic else params
+                        f"«{callee}» بياخد {len(fixed)} قيمة موضعية، "
+                        f"جاله {len(args)}", line))
                 covered = set(fixed[:len(args)]) if not has_spread \
                     else set()  # الانتشار: التغطية تتحسم وقت التشغيل
                 for kname in kwargs:
+                    if kwargs_param and (kname == kwargs_param
+                                         or kname not in params):
+                        continue
                     if kname not in params:
                         errors.append(SahlError(
                             f"«{callee}» مفيهوش معامل اسمه «{kname}» — "
@@ -656,7 +670,7 @@ def _check_v10(stmts, errors, decls):
                             line))
                     covered.add(kname)
                 for pname in params:
-                    if pname == variadic or has_spread:
+                    if pname in (variadic, kwargs_param) or has_spread:
                         continue
                     if pname not in covered and pname not in defaults:
                         errors.append(SahlError(

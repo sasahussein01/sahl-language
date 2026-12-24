@@ -40,13 +40,44 @@ public final class SahlRT {
     }
 
     // ---------- dynamic values ----------
+    private static final ThreadLocal<java.util.Set<Object>> TEXT_SEEN =
+            ThreadLocal.withInitial(
+                    () -> java.util.Collections.newSetFromMap(
+                            new java.util.IdentityHashMap<>()));
+
     public static String text(Object v) {
+        if (v instanceof java.util.Collection || v instanceof Map) {
+            java.util.Set<Object> seen = TEXT_SEEN.get();
+            if (!seen.add(v)) return "...";
+            try {
+                return textInner(v);
+            } finally {
+                seen.remove(v);
+                if (seen.isEmpty()) TEXT_SEEN.remove();
+            }
+        }
+        return textInner(v);
+    }
+
+    private static String textInner(Object v) {
         if (v == null) return "فاضي";
         if (v instanceof Boolean) return (Boolean) v ? "صح" : "غلط";
         if (v instanceof Double) {
             double d = (Double) v;
             if (d == Math.floor(d) && !Double.isInfinite(d)) return String.valueOf((long) d);
             return String.valueOf(d);
+        }
+        if (v instanceof java.util.Set) {
+            java.util.Set<?> set = (java.util.Set<?>) v;
+            if (set.isEmpty()) return "طقم()";
+            StringBuilder sb = new StringBuilder("{");
+            boolean first = true;
+            for (Object item : set) {
+                if (!first) sb.append("، ");
+                first = false;
+                sb.append(text(item));
+            }
+            return sb.append("}").toString();
         }
         if (v instanceof List) {
             StringBuilder sb = new StringBuilder("[");
@@ -91,6 +122,8 @@ public final class SahlRT {
         if (v instanceof Number) return ((Number) v).doubleValue() != 0;
         if (v instanceof String) return !((String) v).isEmpty();
         if (v instanceof List) return !((List<?>) v).isEmpty();
+        if (v instanceof java.util.Set)
+            return !((java.util.Set<?>) v).isEmpty();
         return true;
     }
 
@@ -118,9 +151,15 @@ public final class SahlRT {
         if (a instanceof List && b instanceof List) {
             List<Object> r = new ArrayList<>((List<?>) a); r.addAll((List<?>) b); return r;
         }
+        if (a instanceof java.util.Set || b instanceof java.util.Set) {
+            return setOp("|", a, b);
+        }
         return norm(num(a) + num(b));
     }
     public static Object sub(Object a, Object b) {
+        if (a instanceof java.util.Set || b instanceof java.util.Set) {
+            return setOp("-", a, b);
+        }
         if (a instanceof Long && b instanceof Long) {
             long x = (Long) a, y = (Long) b, r = x - y;
             if (((x ^ y) & (x ^ r)) >= 0) return r;
@@ -249,18 +288,21 @@ public final class SahlRT {
                 + text(v) + "»");
     }
     public static Object bitAnd(Object a, Object b) {
+        if (a instanceof java.util.Set || b instanceof java.util.Set) return setOp("&", a, b);
         if (a instanceof Boolean && b instanceof Boolean) {
             return (Boolean) a && (Boolean) b;
         }
         return bitInt(a, "&") & bitInt(b, "&");
     }
     public static Object bitOr(Object a, Object b) {
+        if (a instanceof java.util.Set || b instanceof java.util.Set) return setOp("|", a, b);
         if (a instanceof Boolean && b instanceof Boolean) {
             return (Boolean) a || (Boolean) b;
         }
         return bitInt(a, "|") | bitInt(b, "|");
     }
     public static Object bitXor(Object a, Object b) {
+        if (a instanceof java.util.Set || b instanceof java.util.Set) return setOp("^", a, b);
         if (a instanceof Boolean && b instanceof Boolean) {
             return (Boolean) a != (Boolean) b;
         }
@@ -314,6 +356,19 @@ public final class SahlRT {
     }
 
     public static boolean eq(Object a, Object b) {
+        if (a instanceof java.util.Set || b instanceof java.util.Set) {
+            if (!(a instanceof java.util.Set)
+                    || !(b instanceof java.util.Set)) return false;
+            java.util.Set<?> sa = (java.util.Set<?>) a;
+            java.util.Set<?> sb = (java.util.Set<?>) b;
+            if (sa.size() != sb.size()) return false;
+            for (Object x : sa) {
+                boolean found = false;
+                for (Object y : sb) if (eq(x, y)) { found = true; break; }
+                if (!found) return false;
+            }
+            return true;
+        }
         if (a instanceof Long && b instanceof Long) {
             return ((Long) a).longValue() == ((Long) b).longValue();
         }
@@ -321,7 +376,44 @@ public final class SahlRT {
         if (a == null || b == null) return a == b;
         return a.equals(b);
     }
+    /** علامة قيمة مربوطة (...باقي/**خيارات) في نداء لامبدا معروف،
+     *  عشان تتميز عن قيمة خام في نداء ديناميكي. */
+    public static final class BoundValue {
+        public final Object value;
+        public BoundValue(Object value) { this.value = value; }
+    }
+    public static Object boundValue(Object value) {
+        return new BoundValue(value);
+    }
+    public static Object kwOnlyMissing(String owner, String param) {
+        throw new RuntimeException(
+                "«" + owner + "» ناقصه قيمة المعامل «" + param
+                + "» (دي مسماة بس: " + param + " = ...)");
+    }
+    public static Object cmpOp(Object a, Object b, String op) {
+        if (a instanceof java.util.Set || b instanceof java.util.Set) {
+            return setCmp(a, b, op);
+        }
+        int c = cmp(a, b);
+        switch (op) {
+            case "<": return c < 0;
+            case ">": return c > 0;
+            case "<=": return c <= 0;
+            default: return c >= 0;
+        }
+    }
     public static int cmp(Object a, Object b) {
+        if (a instanceof java.util.Set && b instanceof java.util.Set) {
+            // <= جزئي، >= شامل، < جزئي صارم: cmp بيرجع -1/0/1
+            // بحيث مقارنات المولد (<0, <=0...) تطلع صح
+            boolean sub = setSubset(a, b), sup = setSubset(b, a);
+            if (sub && sup) return 0;
+            if (sub) return -1;
+            if (sup) return 1;
+            // لا جزئي ولا شامل: <= و>= و< و> كلها غلط — cmp واحد
+            // مايقدرش يعبر، فالمولد بيستخدم setCmp للطقم
+            return 2;
+        }
         // نفس ترتيب مفتاح فرز المفسر: أرقام، بعدين نصوص، بعدين منطقي
         int ra = a instanceof Number ? 0 : a instanceof Boolean ? 2 : 1;
         int rb = b instanceof Number ? 0 : b instanceof Boolean ? 2 : 1;
@@ -446,9 +538,12 @@ public final class SahlRT {
         if (v instanceof Map) {
             return new Spread(new ArrayList<>(((Map<?, ?>) v).keySet()));
         }
+        if (v instanceof java.util.Set) {
+            return new Spread(new ArrayList<>((java.util.Set<?>) v));
+        }
         throw new RuntimeException(
                 "الانتشار (...قيمة) بيشتغل على قائمة أو مدى أو نص أو "
-                + "قاموس، مش على «" + typeOf(v) + "»");
+                + "قاموس أو طقم، مش على «" + typeOf(v) + "»");
     }
     public static List<Object> listSpread(Object... items) {
         List<Object> out = new ArrayList<>();
@@ -498,6 +593,8 @@ public final class SahlRT {
             items = new ArrayList<>();
             ((String) v).codePoints().forEach(
                     cp -> items.add(new String(Character.toChars(cp))));
+        } else if (v instanceof java.util.Set) {
+            items = new ArrayList<>((java.util.Set<?>) v);
         } else if (v instanceof Map) {
             throw new RuntimeException(
                     "تفكيك القائمة ماينفعش على قاموس — استخدم "
@@ -681,6 +778,8 @@ public final class SahlRT {
         } else throw new RuntimeException("مش قادر أعين العنصر ده");
     }
     public static Object len(Object v) {
+        if (v instanceof java.util.Set)
+            return (long) ((java.util.Set<?>) v).size();
         if (v instanceof List) return (long) ((List<?>) v).size();
         if (v instanceof Map) return (long) ((Map<?, ?>) v).size();
         if (v instanceof String) {
@@ -692,14 +791,198 @@ public final class SahlRT {
     }
     @SuppressWarnings("unchecked")
     public static Object append(Object list, Object val) {
+        if (list instanceof java.util.Set) {
+            setAdd(list, val);
+            return list;
+        }
+        if (!(list instanceof List)) {
+            throw new RuntimeException(
+                    "«ضيف» بتضيف لقائمة أو طقم بس، مش لـ " + text(list));
+        }
         ((List<Object>) list).add(val);
         return list;
+    }
+    // ---------- طقم (موجة 30): LinkedHashSet بمساواة سهل ----------
+    public static java.util.Set<Object> newSet() {
+        return new java.util.LinkedHashSet<>();
+    }
+    public static boolean setContains(Object set, Object val) {
+        for (Object x : (java.util.Set<?>) set) if (eq(x, val)) return true;
+        return false;
+    }
+    public static boolean setAdd(Object set, Object val) {
+        if (setContains(set, val)) return false;
+        @SuppressWarnings("unchecked")
+        java.util.Set<Object> s = (java.util.Set<Object>) set;
+        s.add(val);
+        return true;
+    }
+    public static boolean setDiscard(Object set, Object val) {
+        java.util.Iterator<?> it = ((java.util.Set<?>) set).iterator();
+        while (it.hasNext()) {
+            if (eq(it.next(), val)) { it.remove(); return true; }
+        }
+        return false;
+    }
+    public static boolean setSubset(Object a, Object b) {
+        for (Object x : (java.util.Set<?>) a)
+            if (!setContains(b, x)) return false;
+        return true;
+    }
+    public static Object setCmp(Object a, Object b, String op) {
+        if (!(a instanceof java.util.Set)
+                || !(b instanceof java.util.Set)) {
+            throw new RuntimeException(
+                    "عملية الطقم «" + op + "» محتاجة طقمين، جالها «"
+                    + typeOf(a) + "» و«" + typeOf(b)
+                    + "» — حول القائمة بـ طقم(قائمة) الأول");
+        }
+        boolean sub = setSubset(a, b), sup = setSubset(b, a);
+        switch (op) {
+            case "<=": return sub;
+            case ">=": return sup;
+            case "<": return sub && !sup;
+            case ">": return sup && !sub;
+            default: throw new RuntimeException("مقارنة طقم مش معروفة");
+        }
+    }
+    public static Object setOp(String op, Object a, Object b) {
+        if (!(a instanceof java.util.Set)
+                || !(b instanceof java.util.Set)) {
+            throw new RuntimeException(
+                    "عملية الطقم «" + op + "» محتاجة طقمين، جالها «"
+                    + typeOf(a) + "» و«" + typeOf(b)
+                    + "» — حول القائمة بـ طقم(قائمة) الأول");
+        }
+        java.util.Set<Object> out = newSet();
+        java.util.Set<?> sa = (java.util.Set<?>) a;
+        java.util.Set<?> sb = (java.util.Set<?>) b;
+        if (op.equals("|")) {
+            for (Object x : sa) setAdd(out, x);
+            for (Object x : sb) setAdd(out, x);
+        } else if (op.equals("&")) {
+            for (Object x : sa) if (setContains(b, x)) setAdd(out, x);
+        } else if (op.equals("-")) {
+            for (Object x : sa) if (!setContains(b, x)) setAdd(out, x);
+        } else if (op.equals("^")) {
+            for (Object x : sa) if (!setContains(b, x)) setAdd(out, x);
+            for (Object x : sb) if (!setContains(a, x)) setAdd(out, x);
+        } else {
+            throw new RuntimeException("«" + op + "» مابتشتغلش على طقم");
+        }
+        return out;
+    }
+    /** حرفي طقم {1} — القيم نفسها دايماً، مش تحويل (طقم(قائمة)). */
+    public static Object setLiteral(Object... args) {
+        java.util.Set<Object> out = newSet();
+        for (Object v : args) setAdd(out, v);
+        return out;
+    }
+
+    public static Object setOf(Object... args) {
+        java.util.Set<Object> out = newSet();
+        if (args.length == 0) return out;
+        if (args.length == 1) {
+            Object v = args[0];
+            if (v instanceof java.util.Set) {
+                for (Object x : (java.util.Set<?>) v) setAdd(out, x);
+                return out;
+            }
+            if (v instanceof List) {
+                for (Object x : (List<?>) v) setAdd(out, x);
+                return out;
+            }
+            if (v instanceof Map) {
+                for (Object x : ((Map<?, ?>) v).keySet()) setAdd(out, x);
+                return out;
+            }
+            if (v instanceof String) {
+                ((String) v).codePoints().forEach(cp ->
+                        setAdd(out, new String(Character.toChars(cp))));
+                return out;
+            }
+            throw new RuntimeException(
+                    "«طقم» بيحول قائمة أو طقم أو نص أو قاموس أو مدى، مش "
+                    + text(v));
+        }
+        for (Object x : args) setAdd(out, x);
+        return out;
+    }
+    public static Object listOf(Object... args) {
+        List<Object> out = new ArrayList<>();
+        if (args.length == 0) return out;
+        if (args.length == 1) {
+            Object v = args[0];
+            if (v instanceof java.util.Set) {
+                out.addAll((java.util.Set<?>) v);
+                return out;
+            }
+            if (v instanceof List) {
+                out.addAll((List<?>) v);
+                return out;
+            }
+            if (v instanceof Map) {
+                out.addAll(((Map<?, ?>) v).keySet());
+                return out;
+            }
+            if (v instanceof String) {
+                ((String) v).codePoints().forEach(cp ->
+                        out.add(new String(Character.toChars(cp))));
+                return out;
+            }
+            throw new RuntimeException(
+                    "«قائمة» بتحول طقم أو قائمة أو نص أو قاموس أو مدى، مش "
+                    + text(v));
+        }
+        for (Object x : args) out.add(x);
+        return out;
+    }
+    /** طرق الطقم بالاسم العربي/الإنجليزي (ضيف/احذف/اتحاد...). */
+    public static Object setMethod(Object set, String name, Object... args) {
+        switch (name) {
+            case "ضيف": case "اضف": case "أضف": case "add":
+                setAdd(set, args[0]); return set;
+            case "احذف": case "شيل": case "discard": case "remove":
+                return setDiscard(set, args[0]);
+            case "امسح": case "فرغ": case "clear":
+                ((java.util.Set<?>) set).clear(); return set;
+            case "اتحاد": case "union":
+                return setOp("|", set, asSet(args[0], name));
+            case "تقاطع": case "intersection":
+                return setOp("&", set, asSet(args[0], name));
+            case "فرق": case "difference":
+                return setOp("-", set, asSet(args[0], name));
+            case "فرق_متماثل": case "symmetric_difference":
+                return setOp("^", set, asSet(args[0], name));
+            case "جزئي_من": case "issubset":
+                return setSubset(set, asSet(args[0], name));
+            case "يحتوي_الكل": case "issuperset":
+                return setSubset(asSet(args[0], name), set);
+            case "الى_قائمة": case "قائمة": case "to_list":
+                return new ArrayList<>((java.util.Set<?>) set);
+            case "نسخة": case "copy": {
+                java.util.Set<Object> out = newSet();
+                for (Object x : (java.util.Set<?>) set) setAdd(out, x);
+                return out;
+            }
+            default:
+                throw new RuntimeException(
+                        "الطقم مفيهوش «" + name + "»");
+        }
+    }
+    private static Object asSet(Object v, String name) {
+        if (v instanceof java.util.Set) return v;
+        if (v instanceof List) return setOf(v);
+        throw new RuntimeException(
+                "«" + name + "» على طقم بتاخد طقم أو قائمة، جالها «"
+                + typeOf(v) + "»");
     }
     public static Object typeOf(Object v) {
         if (v == null) return "فاضي";
         if (v instanceof Number) return "رقم";
         if (v instanceof String) return "نص";
         if (v instanceof Boolean) return "منطقي";
+        if (v instanceof java.util.Set) return "طقم";
         if (v instanceof List) return "قائمة";
         if (v instanceof Map
                 && Boolean.TRUE.equals(((Map<?, ?>) v).get("__result")))
@@ -962,6 +1245,7 @@ public final class SahlRT {
         return r;
     }
     public static Object containsItem(Object list, Object val) {
+        if (list instanceof java.util.Set) return setContains(list, val);
         for (Object x : (List<?>) list) if (eq(x, val)) return true;
         return false;
     }
@@ -1042,6 +1326,8 @@ public final class SahlRT {
         boolean ok = want.equals(got)
                 || (want.equals("قائمة") && value instanceof List)
                 || (want.equals("قاموس") && value instanceof Map)
+                || (want.equals("طقم") && value instanceof java.util.Set)
+                || (want.equals("set") && value instanceof java.util.Set)
                 || want.equals("اي") || want.equals("أي");
         if (!ok) throw new RuntimeException(
                 "النوع غلط: كنت مستني «" + want + "» بس جالي «" + got + "»");

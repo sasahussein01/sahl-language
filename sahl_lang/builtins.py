@@ -37,7 +37,9 @@ def to_text(v, _seen=None):
         return "غلط"
     if isinstance(v, float) and v.is_integer():
         return str(int(v))
-    if isinstance(v, (list, dict)) or type(v).__name__ == "SahlInstance":
+    if isinstance(v, SahlSet) and not v.items:
+        return "طقم()"
+    if isinstance(v, (list, dict, SahlSet)) or type(v).__name__ == "SahlInstance":
         # قيم بتشير لنفسها (ق=[]؛ ضيف(ق، ق)) تتعرض بـ «...» بدل
         # تداخل لا نهائي يوقع المفسر برسالة مضللة
         if _seen is None:
@@ -45,6 +47,8 @@ def to_text(v, _seen=None):
         if id(v) in _seen:
             return "..."
         _seen = _seen | {id(v)}
+        if isinstance(v, SahlSet):
+            return "{" + "، ".join(to_text(x, _seen) for x in v.items) + "}"
         if isinstance(v, list):
             return "[" + "، ".join(to_text(x, _seen) for x in v) + "]"
         if isinstance(v, dict) and v.get("__result") is True:
@@ -84,7 +88,126 @@ def truthy(v):
         return v != 0
     if t is str or t is list:
         return len(v) != 0
+    if t is SahlSet:
+        return len(v.items) != 0
     return not (v == 0 or v == "" or v == [])
+
+
+def _set_eq(a, b, _seen=None):
+    """مساواة عناصر الطقم: صح != 1، 1 == 1.0، وقيم مركبة بعمق."""
+    if isinstance(a, float) and a != a:
+        return False
+    if a is b:
+        return True
+    if isinstance(a, bool) != isinstance(b, bool):
+        return False
+    if isinstance(a, (list, dict, SahlSet)) or \
+            isinstance(b, (list, dict, SahlSet)):
+        if _seen is None:
+            _seen = set()
+        pair = (id(a), id(b))
+        if pair in _seen:
+            return True
+        _seen = _seen | {pair}
+        if isinstance(a, list) and isinstance(b, list):
+            return len(a) == len(b) and all(
+                _set_eq(x, y, _seen) for x, y in zip(a, b))
+        if isinstance(a, SahlSet) and isinstance(b, SahlSet):
+            return len(a.items) == len(b.items) and all(
+                any(_set_eq(x, y, _seen) for y in b.items)
+                for x in a.items)
+        if isinstance(a, dict) and isinstance(b, dict):
+            if len(a) != len(b):
+                return False
+            rest = list(b.items())
+            for key, value in a.items():
+                for i, (bkey, bvalue) in enumerate(rest):
+                    if _set_eq(key, bkey, _seen) and \
+                            _set_eq(value, bvalue, _seen):
+                        del rest[i]
+                        break
+                else:
+                    return False
+            return True
+        return False
+    if type(a).__name__ == "SahlInstance" or \
+            type(b).__name__ == "SahlInstance":
+        return (type(a).__name__ == type(b).__name__ == "SahlInstance"
+                and a.cls is b.cls and a.cls.kind == "data"
+                and a.fields.keys() == b.fields.keys()
+                and all(_set_eq(a.fields[k], b.fields[k])
+                        for k in a.fields))
+    return a == b
+
+
+class SahlSet:
+    """طقم (موجة 30): قيم فريدة بترتيب أول ظهور، زي LinkedHashSet
+    في Java. التكرار بمساواة سهل (صح و1 مختلفين، 1 و1.0 واحد).
+    البحث خطي بمساواة عميقة — العناصر المركبة مسموحة."""
+
+    __slots__ = ("items",)
+
+    def __init__(self, values=()):
+        self.items = []
+        for value in values:
+            self.add(value)
+
+    def add(self, value):
+        """يرجع صح لو اتضاف فعلاً (مكانش موجود)."""
+        if any(_set_eq(value, item) for item in self.items):
+            return False
+        self.items.append(value)
+        return True
+
+    def discard(self, value):
+        for i, item in enumerate(self.items):
+            if _set_eq(value, item):
+                del self.items[i]
+                return True
+        return False
+
+    def __contains__(self, value):
+        return any(_set_eq(value, item) for item in self.items)
+
+    def __len__(self):
+        return len(self.items)
+
+    def __iter__(self):
+        return iter(list(self.items))
+
+    def copy(self):
+        out = SahlSet()
+        out.items = list(self.items)
+        return out
+
+    def union(self, other):
+        out = self.copy()
+        for value in other.items:
+            out.add(value)
+        return out
+
+    def intersection(self, other):
+        out = SahlSet()
+        for value in self.items:
+            if value in other:
+                out.add(value)
+        return out
+
+    def difference(self, other):
+        out = SahlSet()
+        for value in self.items:
+            if value not in other:
+                out.add(value)
+        return out
+
+    def symmetric_difference(self, other):
+        return self.difference(other).union(other.difference(self))
+
+    def issubset(self, other):
+        return all(value in other for value in self.items)
+
+    def __repr__(self):
+        return to_text(self)
 
 
 class SahlCancelled(Exception):
@@ -287,10 +410,53 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
                 f"مش على {to_text(a[0])}", line)
     def b_append(a, line):
         check_arity(a, 2, "ضيف", line)
+        if isinstance(a[0], SahlSet):
+            a[0].add(a[1]); return a[0]
         if not isinstance(a[0], list):
             raise SahlError(
-                f"«ضيف» بتضيف لقائمة بس، مش لـ {to_text(a[0])}", line)
+                f"«ضيف» بتضيف لقائمة أو طقم بس، مش لـ {to_text(a[0])}",
+                line)
         a[0].append(a[1]); return a[0]
+    def b_set(a, line):
+        # طقم() فاضي، طقم(قائمة/طقم/نص/قاموس) من عناصرها،
+        # طقم(1، 2، 3) من قيم مباشرة
+        if not a:
+            return SahlSet()
+        if len(a) == 1:
+            v = a[0]
+            if isinstance(v, SahlSet):
+                return v.copy()
+            if isinstance(v, list):
+                return SahlSet(v)
+            if isinstance(v, dict):
+                return SahlSet(list(v.keys()))
+            if isinstance(v, str):
+                return SahlSet(list(v))
+            if type(v).__name__ == "SahlRange":
+                return SahlSet(v.to_list(line))
+            raise SahlError(
+                f"«طقم» بيحول قائمة أو طقم أو نص أو قاموس أو مدى، "
+                f"مش {to_text(v)}", line)
+        return SahlSet(a)
+    def b_list(a, line):
+        if not a:
+            return []
+        if len(a) == 1:
+            v = a[0]
+            if isinstance(v, SahlSet):
+                return list(v.items)
+            if isinstance(v, list):
+                return list(v)
+            if isinstance(v, dict):
+                return list(v.keys())
+            if isinstance(v, str):
+                return list(v)
+            if type(v).__name__ == "SahlRange":
+                return v.to_list(line)
+            raise SahlError(
+                f"«قائمة» بتحول طقم أو قائمة أو نص أو قاموس أو مدى، "
+                f"مش {to_text(v)}", line)
+        return list(a)
     def b_str(a, line):
         check_arity(a, 1, "نص", line); return to_text(a[0])
     def b_num(a, line):
@@ -302,7 +468,8 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     def b_type(a, line):
         check_arity(a, 1, "نوع", line)
         return {int: "رقم", float: "رقم", str: "نص", bool: "منطقي",
-                list: "قائمة", dict: "قاموس", type(None): "فاضي"}.get(type(a[0]), "دالة")
+                list: "قائمة", dict: "قاموس", SahlSet: "طقم",
+                type(None): "فاضي"}.get(type(a[0]), "دالة")
     def b_input(a, line):
         return input(to_text(a[0]) if a else "")
     def b_range(a, line):
@@ -323,6 +490,8 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
         "نوع": b_type, "type": b_type,
         "ادخال": b_input, "input": b_input,
         "مدى": b_range, "range": b_range,
+        "طقم": b_set, "set": b_set,
+        "قائمة": b_list, "list": b_list,
     }
 
     # رسم بياني (wave7): نوع/قيم/تسميات/عنوان بتحقق حقيقي في المفسر

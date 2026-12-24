@@ -18,6 +18,7 @@ KEYWORDS = {
     "تعداد": "ENUM", "enum": "ENUM",
     "صنف_بيانات": "DATACLASS", "dataclass": "DATACLASS",
     "مجرد": "ABSTRACT", "abstract": "ABSTRACT",
+    "مشترك": "STATIC", "static": "STATIC",
     "اسم_نوع": "TYPEALIAS", "typealias": "TYPEALIAS",
     # غير متزامن + مطابقة أنماط
     # 1.0: مختوم وامتدادات

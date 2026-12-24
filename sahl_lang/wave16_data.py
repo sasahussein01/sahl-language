@@ -121,6 +121,9 @@ def _deep_copy(v):
         return {k: _deep_copy(x) for k, x in v.items()}
     if isinstance(v, list):
         return [_deep_copy(x) for x in v]
+    from .builtins import SahlSet
+    if isinstance(v, SahlSet):
+        return SahlSet([_deep_copy(x) for x in v.items])
     return v
 
 
@@ -139,6 +142,10 @@ def deep_equal(a, b, line=None):
     if isinstance(a, list):
         return len(a) == len(b) and all(
             deep_equal(x, y) for x, y in zip(a, b))
+    from .builtins import SahlSet
+    if isinstance(a, SahlSet):
+        return len(a.items) == len(b.items) and all(
+            any(deep_equal(x, y) for y in b.items) for x in a.items)
     return a == b
 
 
