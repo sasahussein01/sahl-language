@@ -22,6 +22,7 @@ from .wave18_android import WAVE18_ARITY
 from .wave20_libs import WAVE20_ARITY
 from .wave21_media import WAVE21_ARITY, WAVE21_CONTAINER
 from .wave22_security import WAVE22_ARITY
+from .wave23_ai_web import WAVE23_ARITY
 
 
 BUILTINS = {
@@ -854,6 +855,7 @@ ANDROID_ARITY.update(WAVE18_ARITY)
 ANDROID_ARITY.update(WAVE20_ARITY)
 ANDROID_ARITY.update(WAVE21_ARITY)
 ANDROID_ARITY.update(WAVE22_ARITY)
+ANDROID_ARITY.update(WAVE23_ARITY)
 
 
 # دوال محرك الألعاب 2D (wave6) بعدد قيم مضبوط — SahlGame
@@ -6681,6 +6683,12 @@ __SUBTYPE_CASES__
                       # ذكاء اصطناعي + مقبس ويب (wave5)
                       "محادثة_ذكاء", "ai_chat", "محادثة_ذكاء_متدفقة",
                       "ai_chat_stream", "مقبس_ويب", "websocket",
+                      # موجة 23: أدوات/تضمين/نماذج ذكاء + ويب أعمق
+                      "محادثة_ذكاء_بأدوات", "ai_chat_tools",
+                      "تضمين_ذكاء", "ai_embed", "نماذج_ذكاء",
+                      "ai_models", "نفذ_جافاسكربت", "eval_js",
+                      "نص_الصفحة", "page_text", "وضع_قراءة",
+                      "reader_mode", "اذونات_ويب", "web_permissions",
                       # مشغل_احترافي (Media3) بيبث من الشبكة غالباً
                       "مشغل_احترافي", "media3_player", "حمل_مشغل",
                       "load_player"}
@@ -6709,6 +6717,32 @@ __SUBTYPE_CASES__
                             and _e[1][1] in _bridge_perms:
                         _perm = _bridge_perms[_e[1][1]]
                         if _perm not in self.permissions:
+                            self.permissions.append(_perm)
+                    # موجة 23: اذونات_ويب بحرفي نوع + سماح صريح
+                    # بيعلن إذن النظام المقابل بس (مش الكل)
+                    if _e[0] == "call" and _e[1][0] == "var" \
+                            and _e[1][1] in ("اذونات_ويب",
+                                             "web_permissions") \
+                            and len(_e[2]) > 2 \
+                            and _e[2][1][0] == "str" \
+                            and _e[2][2][0] == "bool" and _e[2][2][1]:
+                        _kind = _e[2][1][1].strip().lower()
+                        _perm = {
+                            "كاميرا": "android.permission.CAMERA",
+                            "camera": "android.permission.CAMERA",
+                            "ميكروفون":
+                                "android.permission.RECORD_AUDIO",
+                            "microphone":
+                                "android.permission.RECORD_AUDIO",
+                            "mic": "android.permission.RECORD_AUDIO",
+                            "موقع":
+                                "android.permission.ACCESS_FINE_LOCATION",
+                            "location":
+                                "android.permission.ACCESS_FINE_LOCATION",
+                            "geolocation":
+                                "android.permission.ACCESS_FINE_LOCATION",
+                        }.get(_kind)
+                        if _perm and _perm not in self.permissions:
                             self.permissions.append(_perm)
         # موقع GPS (موجة 6): موقعي/تابع_موقعي بيعلنوا الدقيق
         # والتقريبي معاً (اختيار الدقة في أندرويد 12+) تلقائياً

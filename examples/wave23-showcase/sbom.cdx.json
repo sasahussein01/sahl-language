@@ -1,0 +1,55 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:c6125756-4e7a-4434-8133-157323ce024d",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-24T04:01:53Z",
+    "tools": [
+      {
+        "vendor": "Sahl",
+        "name": "sahlc",
+        "version": "1.3.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "name": "موجة الذكاء والويب 23",
+      "version": "1.0.0",
+      "bom-ref": "app:com.mostafa.wave23showcase"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "sahl-runtime",
+      "bom-ref": "sahl-runtime:1.3.0",
+      "version": "1.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "true"
+        },
+        {
+          "name": "sahl:scope",
+          "value": "runtime"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "app:com.mostafa.wave23showcase",
+      "dependsOn": [
+        "sahl-runtime:1.3.0"
+      ]
+    }
+  ]
+}

@@ -511,6 +511,11 @@ def main(argv=None):
     _agent_add_cli(sub)
     sub.add_parser("repl", help="REPL تفاعلي ببيئة ثابتة (:help / :exit)")
     sub.add_parser("lsp", help="خادم لغة LSP على stdio للمحررات")
+    p = sub.add_parser(
+        "mcp", help="خادم MCP حي على stdio (أدوات قراءة بس محصورة "
+                    "في جذر، موارد توثيق، مطالبات)")
+    p.add_argument("--root", default=None,
+                   help="مجلد الجذر المسموح (الافتراضي الحالي)")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "new":
@@ -594,6 +599,10 @@ def main(argv=None):
         elif args.cmd == "lsp":
             from .lsp import serve
             return serve()
+        elif args.cmd == "mcp":
+            from .mcp_server import McpServer
+            McpServer(root=args.root).serve()
+            return 0
         elif args.cmd == "check":
             cache = None
             plan = None

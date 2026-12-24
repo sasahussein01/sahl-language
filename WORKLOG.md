@@ -645,3 +645,52 @@ obfuscated release installed (pm install slow, ~4min), launched,
 screenshot assets/emulator-wave22-security.png; tap احفظ جلسة
 مؤقتة saved TTL value, relaunch count 0->1 (persisted encrypted),
 process alive, no FATAL EXCEPTION. Not A72.
+
+## 2026-12-24 05:48 Cairo — wave10 AI/MCP/Web started (wave23)
+Scope: AI tool-calling loop + embeddings/models + token estimate/
+trim/cosine + streaming tool-call delta merge fix; live MCP stdio
+server in toolchain (sahlc mcp: tools/resources/prompts, read-only
+project tools) + example upgrade; WebView JS-eval-with-result,
+page text/reader, print, share/copy link, progress/error/download
+callbacks, web permission policy (camera/mic/location default deny);
+proof app, full suite, docs/CHANGELOG, push non-force.
+Baseline 1593 tests (wave22). Existing: SSE streaming, WebSocket,
+WebView tabs/incognito/bridge/web-card, GeckoView, MCP example
+(Python tools-only), agent-tools manifest (discovery only).
+No fake AI/VPN claims: AI needs user provider+key; MCP tools
+read-only sandboxed; web perms deny by default.
+
+## 2026-12-24 06:24 Cairo — wave23 AI/MCP/Web done (wave10)
+AI: أداة_ذكاء + محادثة_ذكاء_بأدوات tool-calling loop (local Sahl
+fn execution, سجل_أدوات, tool errors returned to model, round
+limit explicit), تضمين_ذكاء /embeddings (نموذج_تضمين config),
+نماذج_ذكاء /models, تقدير_رموز (heuristic, stated), قص_محادثة,
+تشابه_متجهات; streaming tool-call deltas now merged by index
+(were stacked raw); messages preserve tool_calls/tool_call_id.
+Interpreter + SahlAI.java parity, mock-provider tests only.
+MCP: live stdio server `sahlc mcp --root` (sahl_lang/mcp_server.py)
+protocol negotiation 2025-06-18/2025-03-26/2024-11-05, 9
+read-only root-sandboxed tools (check/doctor/lint/fmt-check/tree/
+list/read/docs-search/language-info), docs resources, 3 prompts.
+No write/build/run from server. Manifest now points to it.
+Web: نفذ_جافاسكربت w/ JSON result callback, نص_الصفحة, وضع_قراءة
+(simple extraction overlay, stated), اطبع_صفحة, شارك/انسخ رابط,
+عند_تقدم/خطأ/تنزيل callbacks, اذونات_ويب camera/mic/location
+deny-by-default (onPermissionRequest + geolocation prompt;
+system perm declared only on literal allow). Interpreter symbolic
+honest (eval/text/print return false).
+Proof examples/wave23-showcase + dist/SahlWave23.apk 459,651B
+(audit: min26/target34, debuggable=false, INTERNET+NETWORK_STATE
+only). Tests: new tests/test_wave23_ai_web.py 16; full suite 58
+suites runner pass=1187 fail=2, both fixed+rerun green
+(test_location_i18n geolocation-policy needle updated,
+test_release_audit showcase SBOM generated) => 1609 by wave
+counting (1593+16). Docs docs/ai-mcp-web-wave23.md + ai-network/
+browser/agent-pipeline/coverage/CHANGELOG/AGENTS.
+Emulator: AVD sahl Android 28 TCG; installed, launched, AI page
+screenshot assets/emulator-wave23-ai-web.png (provider-not-ready
+honest, token estimate + cosine rendered), web tab opened
+(browser chrome rendered; example.com DNS unresolved in emulator
+— no external net), process alive, 0 FATAL EXCEPTION. Not A72.
+Limits: AI needs user provider+key (no fake local model), token
+estimate approximate, reader extraction simple, no VPN.

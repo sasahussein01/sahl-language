@@ -270,7 +270,12 @@ class HardeningTest(unittest.TestCase):
                        "setAllowFileAccessFromFileURLs(false)",
                        "setAllowUniversalAccessFromFileURLs(false)",
                        "MIXED_CONTENT_NEVER_ALLOW",
-                       "setGeolocationEnabled(false)",
+                       # موجة 23: موقع الويب رفض افتراضي، والسماح
+                       # الصريح بـاذونات_ويب بس بيفتحه
+                       "boolean allowLocation;",
+                       "setGeolocationEnabled(allowLocation)",
+                       "onGeolocationPermissionsShowPrompt",
+                       "callback.invoke(origin, allowLocation, false)",
                        "setSafeBrowsingEnabled(true)",
                        "setWebContentsDebuggingEnabled(false)"):
             self.assertIn(needle, src)

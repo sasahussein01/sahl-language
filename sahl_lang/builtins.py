@@ -1674,4 +1674,7 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     # ---- موجة 22 أمان: تشفير نص/JWT/كلمات سر/تخزين مؤقت وتدوير ----
     from .wave22_security import make_wave22_builtins
     builtins.update(make_wave22_builtins(SECURE_STORE))
+    # ---- موجة 23 ذكاء/ويب: أدوات ذكاء وتضمين ونماذج + ويب أعمق ----
+    from .wave23_ai_web import make_wave23_builtins
+    builtins.update(make_wave23_builtins(call_value))
     return builtins

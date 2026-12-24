@@ -1200,7 +1200,7 @@ def tools_manifest():
     return {
         "name": "sahl-agent-tools",
         "version": __version__,
-        "protocol": "mcp-like manifest (discovery only, not a live MCP server)",
+        "protocol": "mcp-like manifest (discovery); live MCP server: python3 sahlc.py mcp --root <project>",
         "features": sorted(FEATURES),
         "presets": {k: v for k, v in PRESETS.items() if k != "all"},
         "tools": [

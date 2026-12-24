@@ -140,7 +140,10 @@ workmanager, webkit, material, credentials) أو إحداثيات كاملة
 (`sahl_agent_plan/scaffold/verify/pipeline/tools`، `sahl_screenshot`،
 `sahl_check/build/test/doctor`) كل واحدة بأمرها ومخطط إدخال JSON
 (`inputSchema`)، زائد قائمة الميزات والـpresets. ده ملف اكتشاف
-للوكلاء، **مش خادم MCP حي** — التنفيذ الفعلي بأوامر `sahlc.py` فوق.
+للوكلاء، والمانيفست نفسه **مش خادم MCP حي** — التنفيذ الفعلي
+بأوامر `sahlc.py` فوق. الخادم الحي موجود من موجة 23:
+`python3 sahlc.py mcp --root مشروعك` (أدوات قراءة بس محصورة في
+جذر + موارد توثيق + مطالبات، `docs/ai-mcp-web-wave23.md`).
 
 ## حدود صريحة
 

@@ -107,6 +107,14 @@ public final class SahlWeb {
         int current = 0;
         String home;
         Object onPage; // SahlFn(url, title)
+        // موجة 23: دوال رد + سياسة أذونات ويب (رفض افتراضي)
+        Object onProgressFn; // SahlFn(percent, url)
+        Object onErrorFn;    // SahlFn(url, description)
+        Object onDownloadFn; // SahlFn(url, mime, size)
+        boolean allowCamera;
+        boolean allowMicrophone;
+        boolean allowLocation;
+        boolean readerModeOn;
         // ---- بطاقة ويب مدمجة (بطاقة_ويب): نفس المتصفح بوضع مدمج ----
         final boolean cardMode;
         int cardHeightDp = 320;
@@ -474,7 +482,7 @@ public final class SahlWeb {
             s.setAllowFileAccessFromFileURLs(false);
             s.setAllowUniversalAccessFromFileURLs(false);
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-            s.setGeolocationEnabled(false);
+            s.setGeolocationEnabled(allowLocation);
             if (android.os.Build.VERSION.SDK_INT >= 26)
                 s.setSafeBrowsingEnabled(true);
             WebView.setWebContentsDebuggingEnabled(false);
@@ -533,6 +541,12 @@ public final class SahlWeb {
                         SslErrorHandler handler, SslError error) {
                     // شهادة مش موثوقة: إلغاء دايماً، مفيش «كمل على أي حال»
                     handler.cancel();
+                    if (onErrorFn != null) {
+                        try { SahlRT.callFn(onErrorFn,
+                                view.getUrl() == null ? "" : view.getUrl(),
+                                "شهادة أمان مش موثوقة"); }
+                        catch (Exception ignored) {}
+                    }
                     if (cardMode && view == web()) {
                         showCardError(view.getUrl(), "اتصال مش آمن",
                                 "شهادة أمان الموقع مش موثوقة، فوقفنا "
@@ -544,6 +558,13 @@ public final class SahlWeb {
                 @Override public void onReceivedError(WebView view,
                         WebResourceRequest request, WebResourceError error) {
                     if (!request.isForMainFrame()) return;
+                    if (onErrorFn != null) {
+                        try { SahlRT.callFn(onErrorFn,
+                                request.getUrl().toString(),
+                                error.getDescription() == null ? ""
+                                    : error.getDescription().toString()); }
+                        catch (Exception ignored) {}
+                    }
                     if (cardMode) {
                         // بطاقة مدمجة: حالة خطأ/أوفلاين هادية بزر إعادة
                         boolean offline = !isOnline(getContext());
@@ -600,6 +621,13 @@ public final class SahlWeb {
                 @Override public void onProgressChanged(WebView view, int p) {
                     if (view == web()) {
                         loadingProgress = p;
+                        if (onProgressFn != null) {
+                            try { SahlRT.callFn(onProgressFn,
+                                    (long) p,
+                                    view.getUrl() == null ? ""
+                                        : view.getUrl()); }
+                            catch (Exception ignored) {}
+                        }
                         progress.setProgress(p);
                         progress.setVisibility(p >= 100
                                 || errorPanel.getVisibility() == View.VISIBLE
@@ -609,12 +637,46 @@ public final class SahlWeb {
                 @Override public void onReceivedTitle(WebView view, String title) {
                     if (view == web()) refreshChrome();
                 }
+                @Override public void onPermissionRequest(
+                        android.webkit.PermissionRequest request) {
+                    // سياسة اذونات_ويب: رفض افتراضي، والسماح
+                    // للموارد المعلنة بس (كاميرا/ميكروفون)
+                    java.util.List<String> granted =
+                            new java.util.ArrayList<>();
+                    for (String resource : request.getResources()) {
+                        if (resource.equals(android.webkit
+                                .PermissionRequest
+                                .RESOURCE_VIDEO_CAPTURE)
+                                && allowCamera)
+                            granted.add(resource);
+                        else if (resource.equals(android.webkit
+                                .PermissionRequest
+                                .RESOURCE_AUDIO_CAPTURE)
+                                && allowMicrophone)
+                            granted.add(resource);
+                    }
+                    if (granted.isEmpty()) request.deny();
+                    else request.grant(granted.toArray(
+                            new String[0]));
+                }
+                @Override public void onGeolocationPermissionsShowPrompt(
+                        String origin,
+                        android.webkit.GeolocationPermissions
+                                .Callback callback) {
+                    callback.invoke(origin, allowLocation, false);
+                }
             });
             w.setDownloadListener(new DownloadListener() {
                 @Override public void onDownloadStart(String url, String userAgent,
                         String contentDisposition, String mimeType,
                         long contentLength) {
                     Tab t = tabOf(w);
+                    if (onDownloadFn != null) {
+                        try { SahlRT.callFn(onDownloadFn, url,
+                                mimeType == null ? "" : mimeType,
+                                contentLength); }
+                        catch (Exception ignored) {}
+                    }
                     download(getContext(), url, contentDisposition, mimeType,
                             Browser.this, t == null || !t.incognito);
                 }
@@ -1831,5 +1893,257 @@ public final class SahlWeb {
             br.web().evaluateJavascript(SahlRT.text(js), null);
         }
         return true;
+    }
+
+    // ================= موجة 23: ويب أعمق =================
+    private static Object needBrowser(Object b, String name) {
+        Browser br = asBrowser(b);
+        if (br == null)
+            throw new RuntimeException(
+                    "الدالة «" + name + "» مستنية متصفح/بطاقة ويب "
+                    + "أول قيمة");
+        return br;
+    }
+
+    /** نفذ_جافاسكربت(متصفح، كود، دالة_نتيجة؟): تنفيذ في الصفحة
+     *  الحالية والنتيجة (JSON) بتوصل للدالة. بيرجع صح لو بدأ. */
+    public static Object evalJs(Object b, Object js, Object fn) {
+        Browser br = (Browser) needBrowser(b, "نفذ_جافاسكربت");
+        String code = SahlRT.text(js);
+        if (code.trim().isEmpty())
+            throw new RuntimeException(
+                    "«نفذ_جافاسكربت» محتاجة كود جافاسكربت نصي");
+        if (code.length() > 65536)
+            throw new RuntimeException(
+                    "كود «نفذ_جافاسكربت» حدّه 64KB");
+        if (br.web() == null) return false;
+        br.web().evaluateJavascript(code, value -> {
+            if (fn == null) return;
+            Object parsed = null;
+            if (value != null && !value.equals("null")) {
+                try { parsed = SahlStd.jsonParse(value); }
+                catch (RuntimeException e) { parsed = value; }
+            }
+            try { SahlRT.callFn(fn, parsed); }
+            catch (Exception ignored) {}
+        });
+        return true;
+    }
+
+    public static Object evalJs(Object b, Object js) {
+        return evalJs(b, js, null);
+    }
+
+    /** نص_الصفحة(متصفح، دالة(نص)): نص الصفحة المقروء (حد 20 ألف
+     *  حرف) من DOM الحقيقي، مش تخمين. */
+    public static Object pageText(Object b, Object fn) {
+        Browser br = (Browser) needBrowser(b, "نص_الصفحة");
+        if (br.web() == null) return false;
+        String js = "(function(){var t=(document.body?"
+                + "document.body.innerText:'')||'';"
+                + "return t.replace(/\\n{3,}/g,'\\n\\n')"
+                + ".slice(0,20000);})()";
+        br.web().evaluateJavascript(js, value -> {
+            if (fn == null) return;
+            Object parsed = "";
+            if (value != null && !value.equals("null")) {
+                try { parsed = SahlStd.jsonParse(value); }
+                catch (RuntimeException e) { parsed = value; }
+            }
+            try { SahlRT.callFn(fn, parsed == null ? "" : parsed); }
+            catch (Exception ignored) {}
+        });
+        return true;
+    }
+
+    public static Object pageText(Object b) {
+        return pageText(b, null);
+    }
+
+    /** وضع_قراءة(متصفح، شغال؟): عرض نظيف لفقرات الصفحة فوقها
+     *  (استخراج بسيط لأطول كتلة نص، مش محرك Readability كامل).
+     *  الإيقاف بيشيل العرض ويرجع الصفحة زي ما هي. */
+    public static Object readerMode(Object b, Object onValue) {
+        Browser br = (Browser) needBrowser(b, "وضع_قراءة");
+        boolean on = onValue == null || SahlRT.truthy(onValue);
+        br.readerModeOn = on;
+        if (br.web() == null) return on;
+        String js;
+        if (on) {
+            js = "(function(){var old=document.getElementById("
+                    + "'sahl-reader');if(old)old.remove();"
+                    + "var best=null,bestLen=0;"
+                    + "var nodes=document.querySelectorAll("
+                    + "'article,main,section,div');"
+                    + "for(var i=0;i<nodes.length;i++){"
+                    + "var t=nodes[i].innerText||'';"
+                    + "if(t.length>bestLen&&t.length<200000){"
+                    + "best=nodes[i];bestLen=t.length;}}"
+                    + "var text=best?best.innerText:"
+                    + "(document.body?document.body.innerText:'');"
+                    + "var box=document.createElement('div');"
+                    + "box.id='sahl-reader';"
+                    + "box.style.cssText='position:fixed;inset:0;"
+                    + "z-index:2147483647;overflow:auto;"
+                    + "background:#f7f4ec;color:#1d2521;"
+                    + "padding:24px 20px 64px;font-size:19px;"
+                    + "line-height:1.9;font-family:sans-serif';"
+                    + "var h=document.createElement('h1');"
+                    + "h.textContent=document.title||'';"
+                    + "h.style.cssText='font-size:26px;line-height:1.4';"
+                    + "box.appendChild(h);"
+                    + "text.split(/\\n+/).forEach(function(p){"
+                    + "p=p.trim();if(p.length<2)return;"
+                    + "var el=document.createElement('p');"
+                    + "el.textContent=p;box.appendChild(el);});"
+                    + "document.body.appendChild(box);"
+                    + "return text.length;})()";
+        } else {
+            js = "(function(){var old=document.getElementById("
+                    + "'sahl-reader');if(old)old.remove();"
+                    + "return !!old;})()";
+        }
+        br.web().evaluateJavascript(js, null);
+        return on;
+    }
+
+    public static Object readerMode(Object b) {
+        return readerMode(b, null);
+    }
+
+    /** اطبع_صفحة(متصفح): طباعة الصفحة بمدير طباعة أندرويد. */
+    public static Object printPage(Object b) {
+        Browser br = (Browser) needBrowser(b, "اطبع_صفحة");
+        if (br.web() == null) return false;
+        try {
+            android.print.PrintManager pm = (android.print.PrintManager)
+                    br.getContext().getSystemService(
+                            Context.PRINT_SERVICE);
+            if (pm == null) return false;
+            String title = br.web().getTitle();
+            String name = title == null || title.isEmpty()
+                    ? "صفحة ويب" : title;
+            pm.print(name, br.web().createPrintDocumentAdapter(name),
+                    null);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** شارك_رابط_متصفح(متصفح): مشاركة الرابط الحالي بنظام أندرويد. */
+    public static Object shareUrl(Object b) {
+        Browser br = (Browser) needBrowser(b, "شارك_رابط_متصفح");
+        String url = br.web() == null ? "" : br.web().getUrl();
+        if (url == null || url.isEmpty()) return false;
+        try {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            String title = br.web().getTitle();
+            send.putExtra(Intent.EXTRA_SUBJECT,
+                    title == null ? url : title);
+            send.putExtra(Intent.EXTRA_TEXT, url);
+            Intent chooser = Intent.createChooser(send, "مشاركة الرابط");
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            br.getContext().startActivity(chooser);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** انسخ_رابط_متصفح(متصفح): نسخ الرابط الحالي للحافظة. */
+    public static Object copyUrl(Object b) {
+        Browser br = (Browser) needBrowser(b, "انسخ_رابط_متصفح");
+        String url = br.web() == null ? "" : br.web().getUrl();
+        if (url == null) url = "";
+        try {
+            android.content.ClipboardManager cm =
+                    (android.content.ClipboardManager)
+                    br.getContext().getSystemService(
+                            Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(
+                    android.content.ClipData.newPlainText("رابط", url));
+        } catch (Exception ignored) {}
+        return url;
+    }
+
+    /** عند_تقدم_صفحة(متصفح، دالة(نسبة، رابط)). */
+    public static Object onProgress(Object b, Object fn) {
+        Browser br = (Browser) needBrowser(b, "عند_تقدم_صفحة");
+        br.onProgressFn = fn;
+        return fn;
+    }
+
+    /** عند_خطأ_صفحة(متصفح، دالة(رابط، وصف_الخطأ)). */
+    public static Object onError(Object b, Object fn) {
+        Browser br = (Browser) needBrowser(b, "عند_خطأ_صفحة");
+        br.onErrorFn = fn;
+        return fn;
+    }
+
+    /** عند_تنزيل(متصفح، دالة(رابط، نوع، حجم)) — إشعار بس، التنزيل
+     *  نفسه بمدير تنزيلات النظام زي ما هو. */
+    public static Object onDownload(Object b, Object fn) {
+        Browser br = (Browser) needBrowser(b, "عند_تنزيل");
+        br.onDownloadFn = fn;
+        return fn;
+    }
+
+    private static String webPermissionKind(Object kind) {
+        String k = SahlRT.text(kind).trim().toLowerCase(
+                java.util.Locale.ROOT);
+        switch (k) {
+            case "كاميرا": case "camera": return "camera";
+            case "ميكروفون": case "microphone": case "mic":
+                return "microphone";
+            case "موقع": case "location": case "geolocation":
+                return "location";
+            default:
+                throw new RuntimeException(
+                        "إذن ويب مش معروف «" + kind + "» — المتاح: "
+                        + "كاميرا، ميكروفون، موقع (الرفض هو الافتراضي)");
+        }
+    }
+
+    /** اذونات_ويب(متصفح، نوع، سماح؟): سياسة أذونات الصفحات.
+     *  الافتراضي رفض الكل؛ السماح هنا سياسة تطبيق بس — منح
+     *  كاميرا/ميكروفون/موقع فعلياً محتاج إذن نظام التطبيق كمان
+     *  (بيتعلن تلقائياً من الاستخدام الحرفي في الكود). */
+    public static Object webPermissions(Object b, Object kind,
+                                        Object allow) {
+        Browser br = (Browser) needBrowser(b, "اذونات_ويب");
+        String k = webPermissionKind(kind);
+        boolean value = k.equals("camera") ? br.allowCamera
+                : k.equals("microphone") ? br.allowMicrophone
+                : br.allowLocation;
+        if (allow != null) {
+            value = SahlRT.truthy(allow);
+            if (k.equals("camera")) br.allowCamera = value;
+            else if (k.equals("microphone")) br.allowMicrophone = value;
+            else {
+                br.allowLocation = value;
+                for (Tab t : br.tabs)
+                    t.web.getSettings().setGeolocationEnabled(value);
+            }
+        }
+        return value;
+    }
+
+    public static Object webPermissions(Object b, Object kind) {
+        return webPermissions(b, kind, null);
+    }
+
+    /** حالة_اذونات_ويب(متصفح): سياسة الأذونات الحالية. */
+    public static Object webPermissionsState(Object b) {
+        Browser br = (Browser) needBrowser(b, "حالة_اذونات_ويب");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("كاميرا", br.allowCamera);
+        out.put("camera", br.allowCamera);
+        out.put("ميكروفون", br.allowMicrophone);
+        out.put("microphone", br.allowMicrophone);
+        out.put("موقع", br.allowLocation);
+        out.put("location", br.allowLocation);
+        return out;
     }
 }

@@ -525,7 +525,9 @@ MODULE_DOCS = {
     "تشفير": "بصمات وتوقيع: بصمة، توقيع، الى_اساس64، رمز_عشوائي، معرف_فريد",
     "شبكة": "HTTP: طلب_ويب، اجلب_جيسون، ارسل_جيسون، حلل_رابط، ابن_رابط…",
     "ذكاء_اصطناعي": "عميل OpenAI-compatible: اعداد_ذكاء، محادثة_ذكاء، "
-                    "محادثة_ذكاء_متدفقة (المفتاح من تخزين آمن/بيئة بس)",
+                    "محادثة_ذكاء_متدفقة، أداة_ذكاء + محادثة_ذكاء_بأدوات، "
+                    "تضمين_ذكاء، نماذج_ذكاء، تقدير_رموز/قص_محادثة "
+                    "(المفتاح من تخزين آمن/بيئة بس)",
 }
 
 FUNCTION_DOCS = {
@@ -571,6 +573,34 @@ FUNCTION_DOCS = {
                           "— تدفق SSE جزء جزء",
     "ai_chat_stream": "ai_chat_stream(config, messages, on_chunk?) — SSE",
     "هل_ذكاء_جاهز": "هل_ذكاء_جاهز(اعداد?) — صح لو فيه نموذج ومفتاح محفوظ",
+    "أداة_ذكاء": "أداة_ذكاء(اسم_لاتيني، وصف، معاملات؟، دالة؟) — تعريف "
+                  "أداة يناديها النموذج وتنفذها سهل محلياً",
+    "ai_tool": "ai_tool(name, description, params?, fn?) — tool spec",
+    "محادثة_ذكاء_بأدوات": "محادثة_ذكاء_بأدوات(اعداد، رسائل، أدوات، "
+                           "جولات؟) — حلقة نداء أدوات + سجل_أدوات",
+    "ai_chat_tools": "ai_chat_tools(config, messages, tools, rounds?)",
+    "تضمين_ذكاء": "تضمين_ذكاء(اعداد، نص/قائمة) — متجهات /embeddings "
+                   "من المزود (نموذج_تضمين)",
+    "ai_embed": "ai_embed(config, text|list) — provider embeddings",
+    "نماذج_ذكاء": "نماذج_ذكاء(اعداد?) — نماذج المزود من /models",
+    "ai_models": "ai_models(config?) — provider model list",
+    "تقدير_رموز": "تقدير_رموز(نص/رسائل) — تقدير تقريبي مش عدّاد مزود",
+    "estimate_tokens": "estimate_tokens(text|messages) — rough estimate",
+    "قص_محادثة": "قص_محادثة(رسائل، حد_رموز) — نظام + أحدث ما يكفي",
+    "trim_messages": "trim_messages(messages, max_tokens)",
+    "تشابه_متجهات": "تشابه_متجهات(أ، ب) — جيب تمام -1..1",
+    "cosine_similarity": "cosine_similarity(a, b) — -1..1",
+    "نفذ_جافاسكربت": "نفذ_جافاسكربت(متصفح، كود، دالة_نتيجة؟) — تنفيذ "
+                      "في الصفحة ونتيجة JSON راجعة (APK)",
+    "eval_js": "eval_js(browser, js, on_result?) — WebView eval",
+    "نص_الصفحة": "نص_الصفحة(متصفح، دالة(نص)) — نص الصفحة المقروء",
+    "page_text": "page_text(browser, on_text) — extracted page text",
+    "وضع_قراءة": "وضع_قراءة(متصفح، شغال؟) — عرض قراءة نظيف للنص",
+    "reader_mode": "reader_mode(browser, on?) — clean reading view",
+    "اذونات_ويب": "اذونات_ويب(متصفح، كاميرا/ميكروفون/موقع، سماح؟) — "
+                   "الرفض هو الافتراضي",
+    "web_permissions": "web_permissions(browser, kind, allow?) — "
+                       "deny by default",
     "مقبس_ويب": "مقبس_ويب(رابط، خيارات/دالة_رسالة?) — عميل WebSocket "
                 "(ابعت_مقبس/استقبل_مقبس/اقفل_مقبس/حالة_مقبس)",
     "websocket": "websocket(url, options/on_message?) — WebSocket client",
@@ -735,6 +765,38 @@ def make_modules(call_value=None):
                     if len(a) <= 1
                     else _need(a, 0, 1, "هل_ذكاء_جاهز", line),
                     "هل_ذكاء_جاهز", "ai_ready"),
+            **_both(lambda a, line: _ai_network().make_ai_tool(
+                        a[0], a[1], a[2] if len(a) > 2 else None,
+                        a[3] if len(a) > 3 else None, line)
+                    if 2 <= len(a) <= 4
+                    else _need(a, 2, 4, "أداة_ذكاء", line),
+                    "أداة_ذكاء", "ai_tool"),
+            **_both(lambda a, line: _ai_network().ai_chat_tools(
+                        a[0], a[1], a[2],
+                        a[3] if len(a) > 3 else 5, line, call_value)
+                    if 3 <= len(a) <= 4
+                    else _need(a, 3, 4, "محادثة_ذكاء_بأدوات", line),
+                    "محادثة_ذكاء_بأدوات", "ai_chat_tools"),
+            **_both(lambda a, line: _ai_network().ai_embed(
+                        a[0], a[1], line) if len(a) == 2
+                    else _need(a, 2, 2, "تضمين_ذكاء", line),
+                    "تضمين_ذكاء", "ai_embed"),
+            **_both(lambda a, line: _ai_network().ai_models(
+                        a[0] if a else None, line) if len(a) <= 1
+                    else _need(a, 0, 1, "نماذج_ذكاء", line),
+                    "نماذج_ذكاء", "ai_models"),
+            **_both(lambda a, line: _ai_network().estimate_tokens(
+                        a[0], line) if len(a) == 1
+                    else _need(a, 1, 1, "تقدير_رموز", line),
+                    "تقدير_رموز", "estimate_tokens"),
+            **_both(lambda a, line: _ai_network().trim_messages(
+                        a[0], a[1], line) if len(a) == 2
+                    else _need(a, 2, 2, "قص_محادثة", line),
+                    "قص_محادثة", "trim_messages"),
+            **_both(lambda a, line: _ai_network().cosine_similarity(
+                        a[0], a[1], line) if len(a) == 2
+                    else _need(a, 2, 2, "تشابه_متجهات", line),
+                    "تشابه_متجهات", "cosine_similarity"),
         },
     }
     # wave7: تقويم عربي يمتد «وقت» + ملفات/بيانات/صور/مستندات/حقن/حالة
