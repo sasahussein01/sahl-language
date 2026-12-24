@@ -1,0 +1,15 @@
+{
+  "appName": "خوانقيتي",
+  "package": "com.mostafa.gorge",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#6F4E37",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

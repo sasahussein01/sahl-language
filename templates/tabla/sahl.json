@@ -1,0 +1,32 @@
+{
+  "name": "tabla",
+  "nameAr": "طبلتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.tabla",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ط",
+    "gradient": [
+      "#5A4A6B",
+      "#E8E2F0"
+    ]
+  },
+  "description": "قالب متابعة طبالي الإيقاع: طبالي طبلة معدنية لامعة وحوامل عرض قماشية وبطاقات جلد محفوظة محلياً."
+}

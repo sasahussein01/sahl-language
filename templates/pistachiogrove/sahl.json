@@ -1,0 +1,32 @@
+{
+  "name": "pistachiogrove",
+  "nameAr": "فستقي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.pistachiogrove",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ف",
+    "gradient": [
+      "#4F7A5E",
+      "#E1EFE6"
+    ]
+  },
+  "description": "قالب متابعة الفستق: أشجار فستق وعناقيد مكسرات وأكياس فرز محفوظة محلياً."
+}

@@ -1,0 +1,31 @@
+# نقطة دخول قالب نادي حسابي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/math_challenge.sahl"
+استورد "services/storage.sahl"
+استورد "services/mathclub.sahl"
+استورد "components/header.sahl"
+استورد "components/math_challenge_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "نادي حسابي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "نادي حسابي" ايقونة "calculate" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "نادي حسابي" ايقونة "calculate"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

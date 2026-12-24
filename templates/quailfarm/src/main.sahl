@@ -1,0 +1,31 @@
+# نقطة دخول قالب سماني — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/quail_cage.sahl"
+استورد "services/storage.sahl"
+استورد "services/quailfarm.sahl"
+استورد "components/header.sahl"
+استورد "components/quail_cage_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "سماني" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "سماني" ايقونة "egg_alt" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "سماني" ايقونة "egg_alt"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

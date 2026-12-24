@@ -1,0 +1,31 @@
+# نقطة دخول قالب كمثرتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/pear_tree.sahl"
+استورد "services/storage.sahl"
+استورد "services/pearorchard.sahl"
+استورد "components/header.sahl"
+استورد "components/pear_tree_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "كمثرتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "كمثرتي" ايقونة "landslide" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "كمثرتي" ايقونة "landslide"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

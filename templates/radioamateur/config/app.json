@@ -1,0 +1,15 @@
+{
+  "appName": "راديوي الهاوي",
+  "package": "com.mostafa.radioamateur",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#607D8B",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

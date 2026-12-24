@@ -1,0 +1,32 @@
+{
+  "name": "strawberryfield",
+  "nameAr": "فراولتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.strawberryfield",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ف",
+    "gradient": [
+      "#A63A4A",
+      "#F8E3E6"
+    ]
+  },
+  "description": "قالب حقل الفراولة: أحواض فراولة ومواسم حصاد وصناديق ثمر محفوظة محلياً."
+}

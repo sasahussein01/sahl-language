@@ -1,0 +1,32 @@
+{
+  "name": "alfalfafield",
+  "nameAr": "حجازيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.alfalfafield",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ح",
+    "gradient": [
+      "#487A3E",
+      "#E6F0DC"
+    ]
+  },
+  "description": "قالب حقل البرسيم الحجازي: أحواض برسيم حجازي ومواسم حش وبالات علف محفوظة محلياً."
+}

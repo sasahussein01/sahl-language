@@ -1,0 +1,32 @@
+{
+  "name": "toollibrary",
+  "nameAr": "مكتبة عدتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.toollibrary",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ع",
+    "gradient": [
+      "#54626E",
+      "#E3E8EB"
+    ]
+  },
+  "description": "قالب مكتبة العدة: أدوات مشتركة وإعارات محفوظة محلياً."
+}

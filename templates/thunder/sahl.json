@@ -1,0 +1,32 @@
+{
+  "name": "thunder",
+  "nameAr": "رعدتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.thunder",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ر",
+    "gradient": [
+      "#4A5568",
+      "#E2E8F0"
+    ]
+  },
+  "description": "قالب متابعة الرعد ودوي العواصف: أصوات رعد مدوية وسحب داكنة متراكمة وأمطار غزيرة محفوظة محلياً."
+}

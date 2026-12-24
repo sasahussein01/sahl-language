@@ -1,0 +1,15 @@
+{
+  "appName": "سهليتي",
+  "package": "com.mostafa.floodplain",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#606C38",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

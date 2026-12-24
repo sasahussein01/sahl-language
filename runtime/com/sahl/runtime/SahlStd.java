@@ -78,7 +78,7 @@ public final class SahlStd {
         String s = textArg(a, 0, "حلل_جيسون");
         JsonParser p = new JsonParser(s);
         try {
-            Object v = p.value();
+            Object v = p.value(0);
             p.ws();
             if (!p.atEnd()) throw new IllegalArgumentException(
                     "زيادة بعد نهاية الجيسون عند " + p.pos);
@@ -101,11 +101,15 @@ public final class SahlStd {
             if (atEnd()) throw new IllegalArgumentException("نهاية مفاجئة");
             return s.charAt(pos);
         }
-        Object value() {
+        Object value(int depth) {
+            // موجة CY: سقف عمق 512 زي المفسر — من غيره جيسون
+            // متداخل 5000 كان StackOverflow بيوقع التطبيق
+            if (depth > 512) throw new IllegalArgumentException(
+                    "التداخل عميق قوي (أكتر من 512 مستوى)");
             ws();
             char c = peek();
-            if (c == '{') return object();
-            if (c == '[') return array();
+            if (c == '{') return object(depth);
+            if (c == '[') return array(depth);
             if (c == '"') return string();
             if (c == 't') { literal("true"); return Boolean.TRUE; }
             if (c == 'f') { literal("false"); return Boolean.FALSE; }
@@ -117,7 +121,7 @@ public final class SahlStd {
                 throw new IllegalArgumentException("قيمة غلط عند " + pos);
             pos += word.length();
         }
-        Map<String, Object> object() {
+        Map<String, Object> object(int depth) {
             Map<String, Object> out = new LinkedHashMap<>();
             pos++; ws();
             if (!atEnd() && s.charAt(pos) == '}') { pos++; return out; }
@@ -130,7 +134,7 @@ public final class SahlStd {
                 if (peek() != ':')
                     throw new IllegalArgumentException("مستني «:» عند " + pos);
                 pos++;
-                out.put(key, value());
+                out.put(key, value(depth + 1));
                 ws();
                 char c = peek();
                 if (c == ',') { pos++; continue; }
@@ -138,12 +142,12 @@ public final class SahlStd {
                 throw new IllegalArgumentException("مستني «,» أو «}» عند " + pos);
             }
         }
-        List<Object> array() {
+        List<Object> array(int depth) {
             List<Object> out = new ArrayList<>();
             pos++; ws();
             if (!atEnd() && s.charAt(pos) == ']') { pos++; return out; }
             while (true) {
-                out.add(value());
+                out.add(value(depth + 1));
                 ws();
                 char c = peek();
                 if (c == ',') { pos++; continue; }
@@ -215,21 +219,40 @@ public final class SahlStd {
             }
         }
         Object number() {
+            // موجة CY: نحو جيسون صارم زي المفسر — القديم كان
+            // بيقبل 0123 و1. و.5 (المفسر بيرفضهم) وبيحول عدد
+            // 5000 رقم لـInfinity بصمت
             int start = pos;
             if (!atEnd() && s.charAt(pos) == '-') pos++;
-            while (!atEnd() && Character.isDigit(s.charAt(pos))) pos++;
+            int intStart = pos;
+            if (!atEnd() && s.charAt(pos) == '0') {
+                pos++;
+            } else {
+                while (!atEnd() && Character.isDigit(s.charAt(pos))) pos++;
+            }
+            if (pos == intStart) throw new IllegalArgumentException(
+                    "رقم غلط عند " + start);
             boolean real = false;
             if (!atEnd() && s.charAt(pos) == '.') {
                 real = true; pos++;
+                int fracStart = pos;
                 while (!atEnd() && Character.isDigit(s.charAt(pos))) pos++;
+                if (pos == fracStart) throw new IllegalArgumentException(
+                        "رقم غلط عند " + start);
             }
             if (!atEnd() && (s.charAt(pos) == 'e' || s.charAt(pos) == 'E')) {
                 real = true; pos++;
                 if (!atEnd() && (s.charAt(pos) == '+'
                         || s.charAt(pos) == '-')) pos++;
+                int expStart = pos;
                 while (!atEnd() && Character.isDigit(s.charAt(pos))) pos++;
+                if (pos == expStart) throw new IllegalArgumentException(
+                        "رقم غلط عند " + start);
             }
             String tok = s.substring(start, pos);
+            if (!real && tok.replace("-", "").length() > 308)
+                throw new IllegalArgumentException(
+                        "رقم صحيح في الجيسون كبير قوي (أكتر من 308 رقم)");
             try {
                 if (real) return Double.parseDouble(tok);
                 return Long.parseLong(tok);
@@ -237,7 +260,7 @@ public final class SahlStd {
                 try { return Double.parseDouble(tok); }
                 catch (NumberFormatException e2) {
                     throw new IllegalArgumentException(
-                            "رقم غلط «" + tok + "» عند " + start);
+                            "رقم غلط عند " + start);
                 }
             }
         }
@@ -254,6 +277,10 @@ public final class SahlStd {
 
     private static void writeJson(StringBuilder sb, Object v, boolean pretty,
                                   int depth) {
+        // موجة CY: عمق/مرجع ذاتي — StackOverflow قبل كده، والمفسر
+        // بيرفض بعربي عند 512
+        if (depth > 512) throw new RuntimeException(
+                "الدالة «الى_جيسون» التداخل عميق قوي (أكتر من 512 مستوى)");
         if (v == null) { sb.append("null"); return; }
         if (v instanceof Boolean) { sb.append(v); return; }
         if (v instanceof Number) {
@@ -388,8 +415,316 @@ public final class SahlStd {
 
     // ================= تعبيرات نمطية (regex) =================
 
+    // موجة BP (أمان): نفس حارس ReDoS في المفسر
+    // (stdlib_registry._catastrophic_pattern) — مجموعة مكررة
+    // جواها مكرر (a+)+ بتعمل تراجع أسي بيجمد الـAPK، ومفيش
+    // مهلة في java.util.regex فالنمط بيترفض قبل التشغيل.
+    private static int[] quantifierAt(String p, int i) {
+        // {أقصى تكرار (999 = بلا حد), طول} أو {0,0}
+        if (i >= p.length()) return new int[]{0, 0};
+        char c = p.charAt(i);
+        if (c == '*' || c == '+') {
+            int adv = i + 1 < p.length()
+                    && (p.charAt(i + 1) == '?' || p.charAt(i + 1) == '+')
+                    ? 2 : 1;
+            return new int[]{999, adv};
+        }
+        if (c == '?') {
+            int adv = i + 1 < p.length()
+                    && (p.charAt(i + 1) == '?' || p.charAt(i + 1) == '+')
+                    ? 2 : 1;
+            return new int[]{1, adv};
+        }
+        if (c == '{') {
+            int end = p.indexOf('}', i + 1);
+            if (end > i + 1 && end < i + 12) {
+                String body = p.substring(i + 1, end);
+                String[] parts = body.split(",", -1);
+                boolean ok = parts.length <= 2
+                        && parts[0].trim().matches("\\d+");
+                for (String part : parts) {
+                    String t = part.trim();
+                    if (!t.isEmpty() && !t.matches("\\d+")) ok = false;
+                }
+                if (ok) {
+                    int reps;
+                    if (parts.length == 1) reps = Integer.parseInt(parts[0].trim());
+                    else if (parts[1].trim().isEmpty()) reps = 999;
+                    else reps = Integer.parseInt(parts[1].trim());
+                    int adv = end - i + 1;
+                    if (end + 1 < p.length()
+                            && (p.charAt(end + 1) == '?'
+                            || p.charAt(end + 1) == '+')) adv++;
+                    return new int[]{reps, adv};
+                }
+            }
+        }
+        return new int[]{0, 0};
+    }
+
+    // موجة CY: بدائل متداخلة جوه مجموعة مكررة — (a|a)+ و(a|aa)+
+    // و([a]|a)+ كانت بتعدي حارس BP وبتجمد. نفس منطق المفسر
+    // (stdlib_registry._ambiguous_alternation) حرفياً.
+    private static java.util.List<String> branchAtoms(String branch) {
+        java.util.List<String> atoms = new ArrayList<>();
+        int i = 0, n = branch.length();
+        while (i < n) {
+            char c = branch.charAt(i);
+            if (c == '^' || c == '$') { i++; continue; }
+            if (c == '\\' && i + 1 < n) {
+                char e = branch.charAt(i + 1);
+                i += 2;
+                if ("bBAzZ".indexOf(e) >= 0) continue;
+                atoms.add("wdsWDS".indexOf(e) >= 0
+                        || Character.isDigit(e)
+                        ? "\\" + e : String.valueOf(e));
+            } else if (c == '[') {
+                int j = i + 1;
+                if (j < n && branch.charAt(j) == '^') j++;
+                if (j < n && branch.charAt(j) == ']') j++;
+                while (j < n && branch.charAt(j) != ']') {
+                    if (branch.charAt(j) == '\\') j++;
+                    j++;
+                }
+                String body = branch.substring(i + 1, Math.min(j, n));
+                atoms.add(body.length() == 1 ? body : "[" + body + "]");
+                i = j + 1;
+            } else if (c == '(') {
+                int depth = 1, j = i + 1;
+                while (j < n && depth > 0) {
+                    if (branch.charAt(j) == '\\') j++;
+                    else if (branch.charAt(j) == '(') depth++;
+                    else if (branch.charAt(j) == ')') depth--;
+                    j++;
+                }
+                atoms.add(branch.substring(i, j));
+                i = j;
+            } else if (c == '|') {
+                i++;
+            } else {
+                atoms.add(String.valueOf(c));
+                i++;
+            }
+            int[] q = quantifierAt(branch, i);
+            if (q[0] > 0 && !atoms.isEmpty()) {
+                atoms.set(atoms.size() - 1, atoms.get(atoms.size() - 1)
+                        + branch.substring(i, i + q[1]));
+                i += q[1];
+            }
+        }
+        return atoms;
+    }
+
+    private static boolean atomOverlap(String x, String y) {
+        if (x.equals(y) || x.equals(".") || y.equals(".")) return true;
+        String[][] pairs = {{x, y}, {y, x}};
+        for (String[] pr : pairs) {
+            String cls = pr[0], other = pr[1];
+            if (cls.equals("\\w") && (other.length() == 1
+                    && (Character.isLetterOrDigit(other.charAt(0))
+                        || other.equals("_"))
+                    || other.equals("\\d"))) return true;
+            if (cls.equals("\\d") && other.length() == 1
+                    && Character.isDigit(other.charAt(0))) return true;
+            if (cls.equals("\\s") && (other.equals(" ")
+                    || other.equals("\t") || other.equals("\n")))
+                return true;
+            if (cls.startsWith("[") && cls.endsWith("]")
+                    && other.length() == 1) {
+                String body = cls.substring(1, cls.length() - 1);
+                boolean neg = body.startsWith("^");
+                if (neg) body = body.substring(1);
+                boolean inside = false;
+                int k = 0;
+                while (k < body.length()) {
+                    if (k + 2 < body.length()
+                            && body.charAt(k + 1) == '-') {
+                        inside = inside || (body.charAt(k) <= other.charAt(0)
+                                && other.charAt(0) <= body.charAt(k + 2));
+                        k += 3;
+                    } else {
+                        inside = inside
+                                || body.charAt(k) == other.charAt(0);
+                        k++;
+                    }
+                }
+                return inside != neg;
+            }
+        }
+        return false;
+    }
+
+    private static boolean ambiguousAlternation(String text) {
+        java.util.List<String> texts = new ArrayList<>();
+        texts.add(text);
+        java.util.ArrayDeque<Integer> stack = new java.util.ArrayDeque<>();
+        int i = 0, n = text.length();
+        while (i < n) {
+            char c = text.charAt(i);
+            if (c == '\\') { i += 2; continue; }
+            if (c == '[') {
+                i++;
+                if (i < n && text.charAt(i) == '^') i++;
+                if (i < n && text.charAt(i) == ']') i++;
+                while (i < n && text.charAt(i) != ']') {
+                    if (text.charAt(i) == '\\') i++;
+                    i++;
+                }
+                i++;
+                continue;
+            }
+            if (c == '(') stack.push(i);
+            else if (c == ')' && !stack.isEmpty())
+                texts.add(text.substring(stack.pop() + 1, i));
+            i++;
+        }
+        for (String t : texts) {
+            java.util.List<String> branches = new ArrayList<>();
+            StringBuilder cur = new StringBuilder();
+            int depth = 0;
+            i = 0; n = t.length();
+            while (i < n) {
+                char c = t.charAt(i);
+                if (c == '\\' && i + 1 < n) {
+                    cur.append(t, i, i + 2); i += 2; continue;
+                }
+                if (c == '[') {
+                    int j = i + 1;
+                    if (j < n && t.charAt(j) == '^') j++;
+                    if (j < n && t.charAt(j) == ']') j++;
+                    while (j < n && t.charAt(j) != ']') {
+                        if (t.charAt(j) == '\\') j++;
+                        j++;
+                    }
+                    cur.append(t, i, Math.min(j + 1, n)); i = j + 1;
+                    continue;
+                }
+                if (c == '(') depth++;
+                else if (c == ')') depth--;
+                if (c == '|' && depth == 0) {
+                    branches.add(cur.toString());
+                    cur.setLength(0);
+                } else cur.append(c);
+                i++;
+            }
+            branches.add(cur.toString());
+            if (branches.size() < 2) continue;
+            String b0 = branches.get(0);
+            if (b0.startsWith("?")) {
+                if (b0.startsWith("?P<") && b0.contains(">"))
+                    branches.set(0, b0.substring(b0.indexOf('>') + 1));
+                else if (b0.length() > 1 && b0.substring(0,
+                        Math.min(6, b0.length())).contains(":"))
+                    branches.set(0, b0.substring(b0.indexOf(':') + 1));
+                else if (b0.length() > 1
+                        && (b0.charAt(1) == '=' || b0.charAt(1) == '!'))
+                    branches.set(0, b0.substring(2));
+            }
+            java.util.List<java.util.List<String>> atomized =
+                    new ArrayList<>();
+            for (String b : branches) atomized.add(branchAtoms(b));
+            for (int x = 0; x < atomized.size(); x++) {
+                for (int y = x + 1; y < atomized.size(); y++) {
+                    java.util.List<String> a = atomized.get(x);
+                    java.util.List<String> b = atomized.get(y);
+                    if (a.isEmpty() || b.isEmpty()) continue;
+                    java.util.List<String> sh = a.size() <= b.size()
+                            ? a : b;
+                    java.util.List<String> lo = a.size() <= b.size()
+                            ? b : a;
+                    if (a.size() == 1 && b.size() == 1
+                            && atomOverlap(a.get(0), b.get(0)))
+                        return true;
+                    if (sh.size() < lo.size()
+                            && (lo.subList(0, sh.size()).equals(sh)
+                                || (sh.size() == 1 && atomOverlap(
+                                    sh.get(0), lo.get(0)))))
+                        return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean catastrophicPattern(String p) {
+        java.util.ArrayDeque<int[]> stack = new java.util.ArrayDeque<>();
+        stack.push(new int[]{0, 0});
+        int i = 0, n = p.length();
+        while (i < n) {
+            char c = p.charAt(i);
+            if (c == '\\') { i += 2; continue; }
+            if (c == '[') {
+                i++;
+                if (i < n && p.charAt(i) == '^') i++;
+                if (i < n && p.charAt(i) == ']') i++;
+                while (i < n && p.charAt(i) != ']') {
+                    if (p.charAt(i) == '\\') i++;
+                    i++;
+                }
+                i++;
+                continue;
+            }
+            if (c == '(') {
+                stack.push(new int[]{0, i + 1});
+                i++;
+                if (p.startsWith("?", i)) {
+                    if (p.startsWith("?#", i)) {
+                        int end = p.indexOf(')', i);
+                        i = end < 0 ? n : end;
+                    } else if (p.startsWith("?P<", i)) {
+                        int end = p.indexOf('>', i);
+                        i = end < 0 ? n : end + 1;
+                    } else if (p.startsWith("?<", i)
+                            && i + 2 < n && (p.charAt(i + 2) == '='
+                                || p.charAt(i + 2) == '!')) {
+                        i += 3;
+                    } else if (p.startsWith("?<", i)) {
+                        int end = p.indexOf('>', i);
+                        i = end < 0 ? n : end + 1;
+                    } else {
+                        // موجة CY: (?: (?= (?i: — القديم كان بياكل
+                        // محتوى (?:a+)+ كأنه أعلام فبيعدي الحارس
+                        i += 1;
+                        while (i < n
+                                && "aiLmsux-".indexOf(p.charAt(i)) >= 0)
+                            i++;
+                        if (i < n && ":=!>".indexOf(p.charAt(i)) >= 0)
+                            i++;
+                    }
+                    stack.peek()[1] = i;
+                }
+                continue;
+            }
+            if (c == ')') {
+                int[] frame = stack.size() > 1 ? stack.pop()
+                        : new int[]{0, 0};
+                int[] q = quantifierAt(p, i + 1);
+                if (q[0] > 1 && (frame[0] > 0 || ambiguousAlternation(
+                        p.substring(frame[1], i)))) return true;
+                if (frame[0] > 0 || q[0] > 0) stack.peek()[0] = 1;
+                i += 1 + q[1];
+                continue;
+            }
+            int[] q = quantifierAt(p, i);
+            if (q[0] > 0) {
+                stack.peek()[0] = 1;
+                i += q[1];
+                continue;
+            }
+            i++;
+        }
+        return false;
+    }
+
     private static Pattern compileArg(Object[] a, int i, String name) {
         String pattern = textArg(a, i, name);
+        if (catastrophicPattern(pattern)) {
+            throw new RuntimeException("النمط «" + pattern + "» فيه "
+                    + "مجموعة مكررة جواها تكرار أو بدائل متداخلة "
+                    + "(زي (a+)+ أو (a|aa)+) — ده بيجمد البرنامج "
+                    + "على نصوص معينة (ReDoS) فمرفوض للأمان؛ "
+                    + "بسط النمط لمكرر واحد");
+        }
         try {
             return Pattern.compile(pattern);
         } catch (PatternSyntaxException e) {

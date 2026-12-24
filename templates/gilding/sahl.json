@@ -1,0 +1,32 @@
+{
+  "name": "gilding",
+  "nameAr": "تذهيبي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.gilding",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ت",
+    "gradient": [
+      "#8A6D1F",
+      "#F4ECD2"
+    ]
+  },
+  "description": "قالب التذهيب: إطارات مذهبة وورق دهب وطبقات محفوظة محلياً."
+}

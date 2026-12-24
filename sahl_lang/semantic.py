@@ -43,6 +43,21 @@ from .wave_aw_android import check_wave_aw
 from .wave_az_android import check_wave_az
 from .wave_bc_android import check_wave_bc
 from .wave_bf_android import check_wave_bf
+from .wave_bk_android import check_wave_bk
+from .wave_bn_android import check_wave_bn
+from .wave_bs_android import check_wave_bs
+from .wave_bx_android import check_wave_bx
+from .wave_cf_android import check_wave_cf
+from .wave_cp_android import check_wave_cp
+from .wave_ct_android import check_wave_ct
+from .wave_cz_android import check_wave_cz
+from .wave_df_android import check_wave_df
+from .wave_dj_android import check_wave_dj
+from .wave_do_android import check_wave_do
+from .wave_dt_android import check_wave_dt
+from .wave_dy_android import check_wave_dy
+from .wave_ed_android import check_wave_ed
+from .wave_ej_android import check_wave_ej
 from .wave_m import check_wave_m
 
 KNOWN_TYPES = {"رقم", "نص", "منطقي", "قائمة", "قاموس", "فاضي", "اي", "أي",
@@ -1598,6 +1613,21 @@ def analyze(stmts, project_mode=False, imported_stmts=None, strict=None):
     check_wave_az(stmts, errors)
     check_wave_bc(stmts, errors)
     check_wave_bf(stmts, errors)
+    check_wave_bk(stmts, errors)
+    check_wave_bn(stmts, errors)
+    check_wave_bs(stmts, errors)
+    check_wave_bx(stmts, errors)
+    check_wave_cf(stmts, errors)
+    check_wave_cp(stmts, errors)
+    check_wave_ct(stmts, errors)
+    check_wave_cz(stmts, errors)
+    check_wave_df(stmts, errors)
+    check_wave_dj(stmts, errors)
+    check_wave_do(stmts, errors)
+    check_wave_dt(stmts, errors)
+    check_wave_dy(stmts, errors)
+    check_wave_ed(stmts, errors)
+    check_wave_ej(stmts, errors)
     check_wave_m(stmts, errors)  # موجة M: أخطاء حرفية مؤكدة
     _check_pages(stmts, errors)
     _check_control_flow(stmts, errors)

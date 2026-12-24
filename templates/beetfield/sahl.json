@@ -1,0 +1,32 @@
+{
+  "name": "beetfield",
+  "nameAr": "بنجري",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.beetfield",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ب",
+    "gradient": [
+      "#8E3B5C",
+      "#F6E6EE"
+    ]
+  },
+  "description": "قالب متابعة البنجر: أحواض بنجر وجذور سكرية وأجولة محصول محفوظة محلياً."
+}

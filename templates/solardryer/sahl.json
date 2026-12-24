@@ -1,0 +1,32 @@
+{
+  "name": "solardryer",
+  "nameAr": "مجففي الشمسي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.solardryer",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#96621F",
+      "#F4E8D2"
+    ]
+  },
+  "description": "قالب المجفف الشمسي: صواني تجفيف وفاكهة محفوظة محلياً."
+}

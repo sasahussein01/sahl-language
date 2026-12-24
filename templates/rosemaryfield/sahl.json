@@ -1,0 +1,32 @@
+{
+  "name": "rosemaryfield",
+  "nameAr": "روزماريتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.rosemaryfield",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ر",
+    "gradient": [
+      "#4A6B7A",
+      "#E4EEF2"
+    ]
+  },
+  "description": "قالب متابعة الروزماري: خطوط روزماري وأغصان خشبية وحزم عطرية محفوظة محلياً."
+}

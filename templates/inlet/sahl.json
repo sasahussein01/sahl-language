@@ -1,0 +1,32 @@
+{
+  "name": "inlet",
+  "nameAr": "مدخليتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.inlet",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#6A7F59",
+      "#E8EEDD"
+    ]
+  },
+  "description": "قالب متابعة المداخل المائية: مداخل مائية متعرجة وقنوات ضيقة وضفاف طينية محفوظة محلياً."
+}

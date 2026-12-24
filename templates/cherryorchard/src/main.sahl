@@ -1,0 +1,31 @@
+# نقطة دخول قالب كرزتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/cherry_tree.sahl"
+استورد "services/storage.sahl"
+استورد "services/cherryorchard.sahl"
+استورد "components/header.sahl"
+استورد "components/cherry_tree_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "كرزتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "كرزتي" ايقونة "rain_barrel" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "كرزتي" ايقونة "rain_barrel"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

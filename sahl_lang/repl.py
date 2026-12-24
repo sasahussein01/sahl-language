@@ -124,6 +124,12 @@ class SahlRepl:
         self.out = out
         self.interp = Interpreter(out=out)
         self._initial = set(self.interp.globals.vars)
+        # أسماء مكتبات استوردها المستخدم صراحة: من موجة BP أسماء
+        # المكتبة القياسية كلها في المقدمة من البداية، ففرق
+        # globals عن _initial مابقاش يبين الاستيراد — بنتتبعه هنا
+        # عشان :vars/user_names يبينوا اللي استورده فعلاً بس،
+        # من غير ما نغرق القائمة بمئات أسماء المقدمة.
+        self._imported = set()
         self.buffer = ""
         self.done = False
         self.history = []           # أسطر/كتل اتنفذت في الجلسة
@@ -142,9 +148,31 @@ class SahlRepl:
         return text
 
     def user_names(self):
-        """أسماء عرفها المستخدم في الجلسة (مش المدمجات)."""
-        return sorted(n for n in self.interp.globals.vars
-                      if n not in self._initial)
+        """أسماء عرفها المستخدم في الجلسة (مش المدمجات).
+
+        بتشمل أسماء المكتبات اللي استوردها صراحة حتى لو كانت
+        موجودة أصلاً في مقدمة المكتبة القياسية (موجة BP)."""
+        names = {n for n in self.interp.globals.vars
+                 if n not in self._initial}
+        names |= self._imported & set(self.interp.globals.vars)
+        return sorted(names)
+
+    def _track_imports(self, source):
+        """يسجل أسماء «استورد مكتبة» في المصدر المنفذ بنجاح."""
+        from .lexer import tokenize
+        from .parser import Parser
+        from .stdlib_registry import canonical_module
+        try:
+            stmts = Parser(tokenize(source)).parse()
+        except Exception:
+            return
+        for stmt in stmts:
+            if stmt[0] == "import":
+                mod = canonical_module(stmt[1])
+                self._imported.update(
+                    self.interp.modules.get(mod, ()))
+                if mod == "رياضيات":
+                    self._imported.update(("باي", "أويلر"))
 
     def completions(self, prefix=""):
         """أسماء معروفة تبدأ بالبادئة (لـTab في الطرفية و:complete)."""
@@ -256,6 +284,7 @@ class SahlRepl:
         if not self.buffer and stripped in _CLEAR:
             self.interp = Interpreter(out=self.out)
             self._initial = set(self.interp.globals.vars)
+            self._imported = set()
             return "اتصفرت البيئة — بداية جديدة\n"
         if not self.buffer and not stripped:
             return ""
@@ -272,6 +301,7 @@ class SahlRepl:
             echo = self._try_echo(source, echo_type=echo_type)
             if echo is None:
                 self.interp.run(source)
+                self._track_imports(source)
         except SahlError as e:
             where = f" (سطر {e.line})" if e.line else ""
             return self._drain() + f"خطأ{where}: {e.msg}\n"
@@ -292,8 +322,10 @@ class SahlRepl:
         from .parser import Parser
         try:
             stmts = Parser(tokenize(source)).parse()
-        except SahlError:
-            return None  # خلي run() يرمي الخطأ بصيغته الكاملة
+        except (SahlError, RecursionError):
+            # خلي run() يرمي الخطأ بصيغته الكاملة (التداخل العميق
+            # بيتحول هناك لرسالة عربية بدل RecursionError خام)
+            return None
         if len(stmts) != 1 or stmts[0][0] != "expr":
             return None
         value = self.interp.eval(stmts[0][1], self.interp.globals)

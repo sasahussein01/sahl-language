@@ -1,0 +1,32 @@
+{
+  "name": "honeyshop",
+  "nameAr": "عسلي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.honeyshop",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ع",
+    "gradient": [
+      "#A67C00",
+      "#F7EED3"
+    ]
+  },
+  "description": "قالب محل العسل: برطمانات عسل وشمع طبيعي وخلطات محفوظة محلياً."
+}

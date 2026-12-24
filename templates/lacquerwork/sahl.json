@@ -1,0 +1,32 @@
+{
+  "name": "lacquerwork",
+  "nameAr": "لاكريّتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.lacquerwork",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ل",
+    "gradient": [
+      "#83303F",
+      "#F3DEE0"
+    ]
+  },
+  "description": "قالب اللاكر: قطع مطلية وطبقات لمعة محفوظة محلياً."
+}

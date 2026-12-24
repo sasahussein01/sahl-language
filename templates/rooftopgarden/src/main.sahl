@@ -1,0 +1,31 @@
+# نقطة دخول قالب سطحي الأخضر — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/rooftop_bed.sahl"
+استورد "services/storage.sahl"
+استورد "services/rooftopgarden.sahl"
+استورد "components/header.sahl"
+استورد "components/rooftop_bed_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "سطحي الأخضر" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "سطحي الأخضر" ايقونة "apartment" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "سطحي الأخضر" ايقونة "apartment"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

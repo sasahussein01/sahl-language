@@ -1,0 +1,31 @@
+# نقطة دخول قالب خفافي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/pumice_stone.sahl"
+استورد "services/storage.sahl"
+استورد "services/pumice.sahl"
+استورد "components/header.sahl"
+استورد "components/pumice_stone_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "خفافي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "خفافي" ايقونة "view_cozy" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "خفافي" ايقونة "view_cozy"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

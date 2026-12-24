@@ -1,0 +1,31 @@
+# نقطة دخول قالب ليتشيتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/lychee_tree.sahl"
+استورد "services/storage.sahl"
+استورد "services/lycheegrove.sahl"
+استورد "components/header.sahl"
+استورد "components/lychee_tree_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "ليتشيتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "ليتشيتي" ايقونة "mist" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "ليتشيتي" ايقونة "mist"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

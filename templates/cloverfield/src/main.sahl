@@ -1,0 +1,31 @@
+# نقطة دخول قالب برسيمي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/clover_bed.sahl"
+استورد "services/storage.sahl"
+استورد "services/cloverfield.sahl"
+استورد "components/header.sahl"
+استورد "components/clover_bed_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "برسيمي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "برسيمي" ايقونة "local_offer" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "برسيمي" ايقونة "local_offer"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

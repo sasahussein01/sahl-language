@@ -1,0 +1,31 @@
+# نقطة دخول قالب توتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/mulberry_tree.sahl"
+استورد "services/storage.sahl"
+استورد "services/mulberrygrove.sahl"
+استورد "components/header.sahl"
+استورد "components/mulberry_tree_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "توتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "توتي" ايقونة "brightness_7" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "توتي" ايقونة "brightness_7"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

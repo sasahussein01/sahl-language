@@ -1,0 +1,15 @@
+{
+  "appName": "بندقي",
+  "package": "com.mostafa.hazelnutgrove",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#7C5C3E",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

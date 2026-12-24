@@ -1,0 +1,32 @@
+{
+  "name": "mangrove",
+  "nameAr": "مانجروفيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.mangrove",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#2E6B4E",
+      "#DCEEE3"
+    ]
+  },
+  "description": "قالب متابعة غابات المانجروف: أشجار مانجروف ساحلية وشتلات مد وجزر وخطوط حماية شاطئ محفوظة محلياً."
+}

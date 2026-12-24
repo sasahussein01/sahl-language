@@ -1,0 +1,32 @@
+{
+  "name": "mirage",
+  "nameAr": "سرابتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.mirage",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "س",
+    "gradient": [
+      "#A06A35",
+      "#F4E8D8"
+    ]
+  },
+  "description": "قالب متابعة السراب الصحراوي: صور سراب صحراوية متموجة وحرارة أرض لاهبة وأفق بعيد محفوظة محلياً."
+}

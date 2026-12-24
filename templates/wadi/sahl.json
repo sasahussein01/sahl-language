@@ -1,0 +1,32 @@
+{
+  "name": "wadi",
+  "nameAr": "واديتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.wadi",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "و",
+    "gradient": [
+      "#9A5B3C",
+      "#F2E2D5"
+    ]
+  },
+  "description": "قالب متابعة الأودية: مجاري وادي جافة وسدود حجرية صغيرة وبرك مطر موسمية محفوظة محلياً."
+}

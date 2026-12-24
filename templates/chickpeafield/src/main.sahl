@@ -1,0 +1,31 @@
+# نقطة دخول قالب حمصي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/chickpea_row.sahl"
+استورد "services/storage.sahl"
+استورد "services/chickpeafield.sahl"
+استورد "components/header.sahl"
+استورد "components/chickpea_row_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "حمصي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "حمصي" ايقونة "ramen_dining" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "حمصي" ايقونة "ramen_dining"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

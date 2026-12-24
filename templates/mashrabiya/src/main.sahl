@@ -1,0 +1,31 @@
+# نقطة دخول قالب مشربيتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/mashrabiya_panel.sahl"
+استورد "services/storage.sahl"
+استورد "services/mashrabiya.sahl"
+استورد "components/header.sahl"
+استورد "components/mashrabiya_panel_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "مشربيتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "مشربيتي" ايقونة "grid_3x3" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "مشربيتي" ايقونة "grid_3x3"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

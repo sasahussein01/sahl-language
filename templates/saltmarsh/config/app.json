@@ -1,0 +1,15 @@
+{
+  "appName": "ملحيتي",
+  "package": "com.mostafa.saltmarsh",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#5F7A6A",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

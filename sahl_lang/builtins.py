@@ -5,6 +5,7 @@
 (المُنتج بيشتغل مع كل اجمع) بتحويلات حول/صفي الكسولة.
 """
 import datetime
+import math
 import queue
 import threading
 import time
@@ -16,6 +17,7 @@ from .errors import SahlError
 # احفظ_آمن وعميل الذكاء يشوفوا نفس القيم، واستيراد ai_network
 # نفسه كسول (موجة 19): urllib/ssl/socket مش تمن بدء كل تشغيلة.
 SECURE_STORE = {}
+MAX_SEQUENCE = 10_000_000  # سقف نمو قائمة/طقم/مولد (موجة DL)
 
 
 def _ai_network():
@@ -37,6 +39,13 @@ def to_text(v, _seen=None):
         return "غلط"
     if isinstance(v, float) and v.is_integer():
         return str(int(v))
+    if type(v) is int and v.bit_length() > 14000:
+        # شبكة أمان (موجة CW): عدد صحيح فوق حد تحويل Python
+        # النصي (4300 رقم) كان بيوقع ValueError إنجليزي خام من
+        # الطباعة نفسها. الحساب مسقوف قبل كده، وده لأي قيمة
+        # ضخمة جاية من مكتبة: عرض عربي بعدد الأرقام التقريبي.
+        digits = int(v.bit_length() * 0.30103) + 1
+        return f"<رقم صحيح ضخم: حوالي {digits} رقم>"
     if isinstance(v, SahlSet) and not v.items:
         return "طقم()"
     if isinstance(v, (list, dict, SahlSet)) or type(v).__name__ == "SahlInstance":
@@ -428,10 +437,20 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     def b_append(a, line):
         check_arity(a, 2, "ضيف", line)
         if isinstance(a[0], SahlSet):
+            # سقف النمو التدريجي (موجة DL): التجميع/التكرار مسقوفين
+            # بـ10 مليون، بس ضيف في حلقة كانت بتعديه بلا حد
+            if len(a[0]) >= MAX_SEQUENCE and a[1] not in a[0]:
+                raise SahlError(
+                    "الطقم الناتج كبير قوي (أكتر من 10 مليون عنصر)",
+                    line)
             a[0].add(a[1]); return a[0]
         if not isinstance(a[0], list):
             raise SahlError(
                 f"«ضيف» بتضيف لقائمة أو طقم بس، مش لـ {to_text(a[0])}",
+                line)
+        if len(a[0]) >= MAX_SEQUENCE:
+            raise SahlError(
+                "القائمة الناتجة كبيرة قوي (أكتر من 10 مليون عنصر)",
                 line)
         a[0].append(a[1]); return a[0]
     def _drain_gen(v, line):
@@ -440,6 +459,10 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
             done, item = v._resume("next", None, line)
             if done:
                 return out
+            if len(out) >= MAX_SEQUENCE:
+                raise SahlError(
+                    "القائمة الناتجة كبيرة قوي (أكتر من 10 مليون عنصر)",
+                    line)
             out.append(item)
     def b_set(a, line):
         # طقم() فاضي، طقم(قائمة/طقم/نص/قاموس) من عناصرها،
@@ -501,6 +524,10 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
         if isinstance(v, bool):
             return 1 if v else 0
         if isinstance(v, (int, float)):
+            if type(v) is int and v.bit_length() > 1024:
+                # float(عدد ضخم) كان OverflowError إنجليزي؛
+                # نفس نتيجة رقم("1e999") في المسارين: لانهاية
+                return math.inf if v > 0 else -math.inf
             f = float(v)
             return int(f) if f.is_integer() else f
         if isinstance(v, str):
@@ -533,9 +560,31 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
         if any(not isinstance(x, (int, float)) or isinstance(x, bool)
                for x in a):
             raise SahlError("«مدى» بتاخد أرقام بس", line)
+        if any(isinstance(x, float) and not math.isfinite(x)
+               for x in a):
+            # int(inf/nan) كان OverflowError/ValueError خام
+            raise SahlError("«مدى» بتاخد أرقام منتهية بس", line)
         if len(a) == 3 and int(a[2]) == 0:
             raise SahlError("خطوة «مدى» ماينفعش تكون صفر", line)
-        return list(range(*[int(x) for x in a]))
+        vals = [int(x) for x in a]
+        start = vals[0] if len(vals) > 1 else 0
+        stop = vals[1] if len(vals) > 1 else vals[0]
+        step = vals[2] if len(vals) > 2 else 1
+        # العدد حسابياً قبل len(range): مدى(1e100) كان بيوقع
+        # OverflowError إنجليزي («Python int too large») قبل ما
+        # سقف موجة CC يتشاف أصلاً (موجة CS). الحساب بأعداد
+        # Python الصحيحة دقيق مهما كبرت الحدود، والخطوة الضخمة
+        # مع مدى صغير لسه مسموحة (مدى(0,10,1e100) = [0]).
+        if step > 0:
+            count = max(0, (stop - start + step - 1) // step)
+        else:
+            count = max(0, (start - stop - step - 1) // (-step))
+        if count > 10_000_000:
+            # نفس سقف التكرار/التجميع ضد نفاد الذاكرة (موجة CC):
+            # مدى(0, 100000000) كان بيخصص قائمة ضخمة في المسارين
+            raise SahlError(
+                "«مدى» كبير قوي (أكتر من 10 مليون قيمة)", line)
+        return list(range(start, stop, step))
     builtins = {
         "طول": b_len, "len": b_len,
         "ضيف": b_append, "append": b_append,
@@ -1987,4 +2036,49 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     # ---- موجة BF أندرويد وتصميم: 24 مكوناً جديداً ----
     from .wave_bf_android import make_wave_bf_builtins
     builtins.update(make_wave_bf_builtins(out, call_value))
+    # ---- موجة BK أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_bk_android import make_wave_bk_builtins
+    builtins.update(make_wave_bk_builtins(out, call_value))
+    # ---- موجة BN أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_bn_android import make_wave_bn_builtins
+    builtins.update(make_wave_bn_builtins(out, call_value))
+    # ---- موجة BS أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_bs_android import make_wave_bs_builtins
+    builtins.update(make_wave_bs_builtins(out, call_value))
+    # ---- موجة BX أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_bx_android import make_wave_bx_builtins
+    builtins.update(make_wave_bx_builtins(out, call_value))
+    # ---- موجة CF أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_cf_android import make_wave_cf_builtins
+    builtins.update(make_wave_cf_builtins(out, call_value))
+    # ---- موجة CP أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_cp_android import make_wave_cp_builtins
+    builtins.update(make_wave_cp_builtins(out, call_value))
+    # ---- موجة CT أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_ct_android import make_wave_ct_builtins
+    builtins.update(make_wave_ct_builtins(out, call_value))
+    # ---- موجة CZ أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_cz_android import make_wave_cz_builtins
+    builtins.update(make_wave_cz_builtins(out, call_value))
+    # ---- موجة DF أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_df_android import make_wave_df_builtins
+    builtins.update(make_wave_df_builtins(out, call_value))
+    # ---- موجة DJ أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_dj_android import make_wave_dj_builtins
+    builtins.update(make_wave_dj_builtins(out, call_value))
+    # ---- موجة DO أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_do_android import make_wave_do_builtins
+    builtins.update(make_wave_do_builtins(out, call_value))
+    # ---- موجة DT أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_dt_android import make_wave_dt_builtins
+    builtins.update(make_wave_dt_builtins(out, call_value))
+    # ---- موجة DY أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_dy_android import make_wave_dy_builtins
+    builtins.update(make_wave_dy_builtins(out, call_value))
+    # ---- موجة ED أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_ed_android import make_wave_ed_builtins
+    builtins.update(make_wave_ed_builtins(out, call_value))
+    # ---- موجة EJ أندرويد وتصميم: 24 مكوناً جديداً ----
+    from .wave_ej_android import make_wave_ej_builtins
+    builtins.update(make_wave_ej_builtins(out, call_value))
     return builtins

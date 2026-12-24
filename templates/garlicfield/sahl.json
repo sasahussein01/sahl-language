@@ -1,0 +1,32 @@
+{
+  "name": "garlicfield",
+  "nameAr": "ثومتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.garlicfield",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ث",
+    "gradient": [
+      "#6E6A4A",
+      "#EFEEDF"
+    ]
+  },
+  "description": "قالب حقل الثوم: أحواض ثوم ومواسم حصاد وصناديق ثمر محفوظة محلياً."
+}

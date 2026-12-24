@@ -1,0 +1,32 @@
+{
+  "name": "radishfield",
+  "nameAr": "فجلي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.radishfield",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ف",
+    "gradient": [
+      "#9C4A3C",
+      "#F7E8E2"
+    ]
+  },
+  "description": "قالب متابعة الفجل: خطوط فجل وحزم فجل ومواسم قلع محفوظة محلياً."
+}

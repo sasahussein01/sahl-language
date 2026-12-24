@@ -1,0 +1,32 @@
+{
+  "name": "lagoon",
+  "nameAr": "لاجونيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.lagoon",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ل",
+    "gradient": [
+      "#3A7CA5",
+      "#DCEBF3"
+    ]
+  },
+  "description": "قالب متابعة البحيرات الشاطئية: بحيرات شاطئية هادية وفتحات بحر ضيقة وضفاف رملية طويلة محفوظة محلياً."
+}

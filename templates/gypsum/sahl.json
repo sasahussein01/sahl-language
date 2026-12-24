@@ -1,0 +1,32 @@
+{
+  "name": "gypsum",
+  "nameAr": "جبسي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.gypsum",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ج",
+    "gradient": [
+      "#74745A",
+      "#E9E9DC"
+    ]
+  },
+  "description": "قالب متابعة بلورات الجبس: بلورات جبس بيضاء ليفية ورفوف عرض جافة وبطاقات تعريف محفوظة محلياً."
+}

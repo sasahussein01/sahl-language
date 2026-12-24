@@ -1,0 +1,31 @@
+# نقطة دخول قالب طحينتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/tahini_jar.sahl"
+استورد "services/storage.sahl"
+استورد "services/sesamepress.sahl"
+استورد "components/header.sahl"
+استورد "components/tahini_jar_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "طحينتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "طحينتي" ايقونة "oil_barrel" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "طحينتي" ايقونة "oil_barrel"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

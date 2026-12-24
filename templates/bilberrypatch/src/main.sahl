@@ -1,0 +1,31 @@
+# نقطة دخول قالب بيلبيريتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/bilberry_bush.sahl"
+استورد "services/storage.sahl"
+استورد "services/bilberrypatch.sahl"
+استورد "components/header.sahl"
+استورد "components/bilberry_bush_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "بيلبيريتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "بيلبيريتي" ايقونة "weather_snowy" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "بيلبيريتي" ايقونة "weather_snowy"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

@@ -1,0 +1,15 @@
+{
+  "appName": "صفيري",
+  "package": "com.mostafa.sapphire",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#2E4A7A",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

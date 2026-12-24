@@ -116,3 +116,81 @@ python3 tools/docs_audit.py --quick  # روابط/مسارات/أوامر/قوا
 ودليل لغة بيقول «لسه مفيش وراثة ولا Native» وهم موجودين،
 وأمثلة كود توضيحية في دليل اللغة مكانتش بتشتغل كما هي —
 بقت أمثلة كاملة شغالة أو متعلمة كتوضيح مسارات.
+
+
+## كتالوج القوالب الكامل (4.0.0)
+
+كل القوالب المسجلة في المولد وعلى القرص، كل قالب شجرة
+كاملة ودفتر محلي بحسابات وتخطيط، مش خدمة حجز أو دفع أو
+تنفيذ فعلي. الاستخدام: `python3 sahlc.py new <name> --template <slug>`.
+
+`app` `expenses` `todo` `calculator` `browser` `chat` `media` `store` `notes` `weather` `game`
+`study` `fitness` `bank` `maps` `music` `education` `restaurant` `travel` `tasks` `health` `recipes`
+`inventory` `journal` `clinic` `library` `car` `focus` `garden` `pets` `photography` `home`
+`astronomy` `kids` `volunteering` `events` `sports` `cinema` `delivery` `jobs` `pharmacy` `housing`
+`farming` `freelance` `charity` `bakery` `workshop` `museum` `wedding` `laundry` `tailoring`
+`florist` `beekeeping` `camping` `printing` `optics` `stationery` `veterinary` `plumbing`
+`carpentry` `electrician` `painting` `moving` `cooling` `appliances` `solar` `barber` `fishing`
+`perfumery` `jewelry` `ceramics` `calligraphy` `locksmith` `archery` `blacksmith` `embroidery`
+`weaving` `glassblowing` `bookbinding` `leatherwork` `soapmaking` `candles` `mosaic` `basketry`
+`papermaking` `dyeing` `clockrepair` `shoemaking` `woodturning` `stainedglass` `copperwork`
+`silversmith` `upholstery` `quilting` `macrame` `resinart` `cheesemaking` `olivepress` `roastery`
+`lutherie` `henna` `pigeonry` `aquarium` `kitemaking` `khayamiya` `palmcraft` `tannery`
+`spiceblending` `kunafa` `bikerepair` `gasdelivery` `falconry` `lanterns` `papyrus` `alabaster`
+`pearlinlay` `sailmaking` `boatbuilding` `naymaking` `fezmaking` `sugarcane` `fulcart` `pickles`
+`prayerbeads` `kahk` `incense` `reedmats` `manuscripts` `promptlab` `ragsearch` `visiontag`
+`speechscribe` `agentflow` `modelbench` `datasetcurator` `finetuneplan` `embeddingsmap`
+`tokenbudget` `guardrails` `evalsuite` `ttsstudio` `imageplan` `codeassistant` `summarizer`
+`chessclub` `sudokuclub` `crossword` `boardgames` `cardgames` `puzzleroom` `triviaquiz` `rubikcube`
+`geocache` `birdwatch` `coincollect` `stampcollect` `modeltrains` `orienteering` `scavengerhunt`
+`magictricks` `coffeeshop` `juicebar` `butcher` `grocer` `bookshop` `toyshop` `mobileacc`
+`photocopy` `swimmingpool` `drivingschool` `elderlycare` `pestcontrol` `elevatorcare` `felucca`
+`dateshop` `tilelaying` `carwash` `tireshop` `glassshop` `sweetshop` `icecream` `nutshop` `herbshop`
+`giftshop` `beautysalon` `nursery` `martialarts` `footballacademy` `catering` `homecleaning`
+`waterfilter` `marble` `padel` `bowling` `climbing` `gokart` `arcade` `yogastudio` `theatertroupe`
+`podcast` `photostudio` `signshop` `frameshop` `aluminum` `welding` `ironing` `phonerepair`
+`skating` `lighthousecare` `greenhouse` `hydroponics` `windfarm` `desalination` `ferry` `tramway`
+`planetarium` `saltworks` `grainmill` `cottongin` `backgammon` `ballooning` `divingcenter`
+`rowingclub` `makerspace` `railwaystation` `postoffice` `recycling` `composting` `seedbank`
+`fishfarm` `poultry` `coldstore` `shipyard` `brickkiln` `roadworks` `parkcare` `zoocare`
+`horsestable` `boxinggym` `laboratory` `nilometer` `sluicegate` `canalcare` `fountain`
+`caravanserai` `bathhouse` `limekiln` `charcoal` `ropewalk` `saddlery` `granary` `threshingfloor`
+`quarry` `observatory` `sundial` `puppetry` `waterwheel` `shaduf` `qanater` `cistern` `mashrabiya`
+`astrolabe` `clepsydra` `brasswork` `tinwork` `inkmaking` `kohlmaking` `rosewater` `hibiscus`
+`flaxfield` `sesamepress` `baladibread` `kilim` `feltmaking` `bamboocraft` `marquetry` `gilding`
+`faience` `terracotta` `stucco` `mudbrick` `thatchroof` `bonsai` `herbarium` `butterflyhouse`
+`wormfarm` `seaweedfarm` `oysterfarm` `windmill` `silkworm` `lacquerwork` `papermache`
+`blockprinting` `reedboat` `rainbarrel` `solardryer` `blooddonation` `foodbank` `toollibrary`
+`repaircafe` `mobilelibrary` `communitykitchen` `beachcleanup` `cyclingclub` `olivegrove`
+`figorchard` `mushroomfarm` `quailfarm` `golflessons` `tabletennis` `volleyballclub`
+`basketballclub` `pianolessons` `radioamateur` `rocketclub` `hikingclub` `surfingclub` `skatepark`
+`savingscircle` `neighborhoodhelp` `pomegranateorchard` `citrusgrove` `mangoorchard` `teahouse`
+`soupkitchen` `saladbar` `smoothiebar` `jamkitchen` `honeyshop` `rooftopgarden` `communitygarden`
+`codingclub` `mathclub` `languagecafe` `debateclub` `filmclub` `guavaorchard` `datepalmgrove`
+`bananagrove` `grapevineyard` `strawberryfield` `watermelonpatch` `cucumberpatch` `tomatogarden`
+`potatofield` `onionfield` `garlicfield` `pepperpatch` `eggplantpatch` `okrapatch` `cornfield`
+`wheatfield` `lentilfield` `chickpeafield` `favabeanfield` `ricepaddy` `barleyfield` `sorghumfield`
+`milletfield` `peanutfield` `sunflowerfield` `cloverfield` `alfalfafield` `lupinfield`
+`fenugreekfield` `carawayfield` `anisefield` `cuminfield` `molokhiafield` `spinachfield`
+`lettucefield` `cabbagefield` `cauliflowerfield` `radishfield` `beetfield` `turnipfield`
+`corianderfield` `parsleyfield` `dillfield` `mintfield` `basilfield` `thymefield` `rosemaryfield`
+`sagefield` `appleorchard` `pearorchard` `peachorchard` `apricotorchard` `plumorchard`
+`cherryorchard` `almondgrove` `walnutgrove` `pistachiogrove` `hazelnutgrove` `mulberrygrove`
+`loquatorchard` `quinceorchard` `persimmongrove` `kiwiorchard` `avocadoorchard` `papayaorchard`
+`pineapplefield` `coconutgrove` `passionfruitvine` `dragonfruitpatch` `lycheegrove` `rambutangrove`
+`mangosteengrove` `duriangrove` `jackfruitorchard` `breadfruitorchard` `tamarindgrove`
+`carambolagrove` `sapodillagrove` `custardappleorchard` `soursopgrove` `blueberrypatch`
+`raspberrypatch` `blackberrypatch` `cranberrybog` `gooseberrypatch` `currantpatch` `elderberrygrove`
+`boysenberrypatch` `huckleberrypatch` `cloudberrybog` `salmonberrypatch` `marionberrypatch`
+`loganberrypatch` `lingonberrypatch` `bilberrypatch` `dewberrypatch` `mangrove` `oasis` `wadi`
+`seagrass` `kelpfarm` `coralreef` `reedbed` `saltmarsh` `peatbog` `marshland` `lagoon` `estuary`
+`fjord` `glacier` `canyon` `waterfall` `tundra` `savanna` `steppe` `prairie` `badlands` `mesa`
+`dune` `delta` `floodplain` `cenote` `geyser` `volcano` `atoll` `plateau` `gorge` `headland`
+`peninsula` `isthmus` `strait` `cove` `inlet` `archipelago` `shoal` `sandbar` `tombolo` `bluff`
+`escarpment` `ravine` `caldera` `sinkhole` `cavern` `meander` `aurora` `rainbow` `comet` `meteor`
+`eclipse` `solstice` `equinox` `monsoon` `cyclone` `tornado` `lightning` `thunder` `hailstorm`
+`snowfield` `mirage` `zephyr` `quartz` `amethyst` `topaz` `garnet` `opal` `jasper` `agate` `onyx`
+`turquoise` `lapis` `malachite` `hematite` `fluorite` `calcite` `obsidian` `basalt` `granite`
+`sandstone` `limestone` `slate` `pumice` `gypsum` `dolomite` `magnetite` `pyrite` `azurite`
+`citrine` `peridot` `sapphire` `ruby` `emerald` `diamond` `oud` `qanun` `rebab` `mizmar` `tabla`
+`darbuka` `riq` `bendir` `arghul` `kawala` `buzuq` `saz` `tanbur` `daf` `simsimiyya` `sagat`

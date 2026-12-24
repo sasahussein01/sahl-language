@@ -1,0 +1,31 @@
+# نقطة دخول قالب جوزبيريتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/gooseberry_bush.sahl"
+استورد "services/storage.sahl"
+استورد "services/gooseberrypatch.sahl"
+استورد "components/header.sahl"
+استورد "components/gooseberry_bush_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "جوزبيريتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "جوزبيريتي" ايقونة "wb_cloudy" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "جوزبيريتي" ايقونة "wb_cloudy"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

@@ -1,0 +1,31 @@
+# نقطة دخول قالب جصّي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/stucco_ornament.sahl"
+استورد "services/storage.sahl"
+استورد "services/stucco.sahl"
+استورد "components/header.sahl"
+استورد "components/stucco_ornament_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "جصّي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "جصّي" ايقونة "format_paint" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "جصّي" ايقونة "format_paint"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

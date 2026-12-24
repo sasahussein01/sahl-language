@@ -1,0 +1,32 @@
+{
+  "name": "fluorite",
+  "nameAr": "فلوريتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.fluorite",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ف",
+    "gradient": [
+      "#687A72",
+      "#E4EBE6"
+    ]
+  },
+  "description": "قالب متابعة بلورات الفلوريت: بلورات فلوريت مكعبة شاحبة وقواعد عرض مربعة وبطاقات أوجه محفوظة محلياً."
+}

@@ -1,0 +1,32 @@
+{
+  "name": "delta",
+  "nameAr": "دلتاتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.delta",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "د",
+    "gradient": [
+      "#4A6741",
+      "#DEEBDB"
+    ]
+  },
+  "description": "قالب متابعة دلتا الأنهار المتفرعة: قنوات دلتا نهرية متفرعة وجزر رسوبية خصبة وخطوط مصبات صغيرة محفوظة محلياً."
+}

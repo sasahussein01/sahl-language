@@ -1,0 +1,31 @@
+# نقطة دخول قالب حريريّتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/silkworm_cocoon.sahl"
+استورد "services/storage.sahl"
+استورد "services/silkworm.sahl"
+استورد "components/header.sahl"
+استورد "components/silkworm_cocoon_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "حريريّتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "حريريّتي" ايقونة "bug_report" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "حريريّتي" ايقونة "bug_report"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

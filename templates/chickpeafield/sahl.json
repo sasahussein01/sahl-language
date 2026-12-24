@@ -1,0 +1,32 @@
+{
+  "name": "chickpeafield",
+  "nameAr": "حمصي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.chickpeafield",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ح",
+    "gradient": [
+      "#97702A",
+      "#F5ECD8"
+    ]
+  },
+  "description": "قالب حقل الحمص الربيعي: خطوط حمص ومواسم حصاد وأجولة حب محفوظة محلياً."
+}

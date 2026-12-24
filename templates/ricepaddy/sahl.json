@@ -1,0 +1,32 @@
+{
+  "name": "ricepaddy",
+  "nameAr": "رزتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.ricepaddy",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ر",
+    "gradient": [
+      "#2E7A5E",
+      "#DFF0E6"
+    ]
+  },
+  "description": "قالب مشاتل رز الدلتا: مشاتل رز ومواسم شتل وحزم سنابل محفوظة محلياً."
+}

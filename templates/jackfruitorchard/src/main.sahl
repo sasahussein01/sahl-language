@@ -1,0 +1,31 @@
+# نقطة دخول قالب جاكيتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/jackfruit_tree.sahl"
+استورد "services/storage.sahl"
+استورد "services/jackfruitorchard.sahl"
+استورد "components/header.sahl"
+استورد "components/jackfruit_tree_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "جاكيتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "جاكيتي" ايقونة "terrain_rounded" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "جاكيتي" ايقونة "terrain_rounded"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

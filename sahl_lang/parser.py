@@ -1,7 +1,9 @@
 """المحلل النحوي: رموز -> شجرة AST (tuples)."""
 from .errors import SahlError
 from .keywords import KEYWORDS
-from .lexer import ESCAPED_DOLLAR, decode_string_sentinels, tokenize
+from .lexer import (ESCAPED_DOLLAR, _SMART_QUOTES,
+                    decode_string_sentinels, is_ident_part,
+                    normalize_ident, tokenize)
 
 def _shift_lines(node, line):
     """يظبط أرقام سطور تعبير تضمين على سطر النص نفسه."""
@@ -740,11 +742,22 @@ class Parser:
         if t.type == "SCOPE" and self.peek(1).type == "{":
             self.advance()
             return ("scope", self.block(), t.line)
-        if t.type == "CANCEL" and self.peek(1).type != "=":
+        if t.type == "CANCEL" and self.peek(1).type not in (
+                "=", "+=", "-=", "*=", "/=", "**=", "%=", "//=",
+                "&=", "|=", "^=", "<<=", ">>=", "++", "--",
+                "+", "-", "*", "/", "%", "**", "==", "!=", "<",
+                ">", "<=", ">=", "AND", "OR", ".", "[", "?.",
+                "?:", "?", "IN", "NOTIN"):
+            # موجة EG: «الغاء 5» كانت بتلغي النطاق وتتجاهل الرقم
+            # (الهدف بيتاخد اسم/قوس بس) — القيمة الحرفية في نفس
+            # السطر هدف، فيطلع خطأ «بياخد مهمة» بدل إلغاء صامت.
+            # وعامل بعدها (الغاء-1) يعني متغير اسمه الغاء.
             self.advance()
             target = None
             nxt = self.peek()
-            if nxt.line == t.line and nxt.type in ("IDENT", "("):
+            if nxt.line == t.line and nxt.type in (
+                    "IDENT", "(", "NUMBER", "STRING", "TRUE",
+                    "FALSE", "NULL", "[", "{"):
                 target = self.expression()
             return ("cancel", target, t.line)
         if t.type in ("LET", "CONST"):
@@ -1636,6 +1649,9 @@ class Parser:
                             quote = None
                     elif ch in "\"'":
                         quote = ch
+                    elif ch in _SMART_QUOTES:
+                        # موجة EE: } جوه نص ذكي التنصيص مش قفل تضمين
+                        quote = _SMART_QUOTES[ch]
                     elif ch == "{":
                         depth += 1
                     elif ch == "}":
@@ -1660,11 +1676,12 @@ class Parser:
             if c == "$" and i + 1 < n and (text[i + 1].isalpha()
                                            or text[i + 1] == "_"):
                 j = i + 1
-                while j < n and (text[j].isalnum() or text[j] == "_"):
+                while j < n and is_ident_part(text[j]):
                     j += 1
                 if buf:
                     parts.append("".join(buf)); buf = []
-                parts.append(("var", text[i + 1:j], line))
+                parts.append(("var", normalize_ident(text[i + 1:j]),
+                              line))
                 i = j; continue
             buf.append(c); i += 1
         if buf:

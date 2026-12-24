@@ -1,0 +1,32 @@
+{
+  "name": "pomegranateorchard",
+  "nameAr": "رمانيّتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.pomegranateorchard",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ر",
+    "gradient": [
+      "#9E2B25",
+      "#F7E3E0"
+    ]
+  },
+  "description": "قالب بستان الرمان: شجر رمان ومواسم قطف وصناديق ثمر محفوظة محلياً."
+}

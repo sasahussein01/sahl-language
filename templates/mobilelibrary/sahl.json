@@ -1,0 +1,32 @@
+{
+  "name": "mobilelibrary",
+  "nameAr": "مكتبتي المتنقلة",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.mobilelibrary",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#4A5D7E",
+      "#E0E6F0"
+    ]
+  },
+  "description": "قالب المكتبة المتنقلة: جولات كتب ومحطات محفوظة محلياً."
+}

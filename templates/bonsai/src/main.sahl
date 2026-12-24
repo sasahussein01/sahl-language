@@ -1,0 +1,31 @@
+# نقطة دخول قالب بونسايّي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/bonsai_tree.sahl"
+استورد "services/storage.sahl"
+استورد "services/bonsai.sahl"
+استورد "components/header.sahl"
+استورد "components/bonsai_tree_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "بونسايّي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "بونسايّي" ايقونة "forest" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "بونسايّي" ايقونة "forest"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

@@ -1,0 +1,31 @@
+# نقطة دخول قالب كركديهي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/hibiscus_bag.sahl"
+استورد "services/storage.sahl"
+استورد "services/hibiscus.sahl"
+استورد "components/header.sahl"
+استورد "components/hibiscus_bag_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "كركديهي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "كركديهي" ايقونة "filter_vintage" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "كركديهي" ايقونة "filter_vintage"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

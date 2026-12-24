@@ -1,0 +1,32 @@
+{
+  "name": "communitykitchen",
+  "nameAr": "مطبخي المجتمعي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.communitykitchen",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#7C4A3D",
+      "#F0E2D6"
+    ]
+  },
+  "description": "قالب المطبخ المجتمعي: وجبات جماعية ومتطوعين محفوظة محلياً."
+}

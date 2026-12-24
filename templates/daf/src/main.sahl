@@ -1,0 +1,31 @@
+# نقطة دخول قالب دفي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/daf_frame.sahl"
+استورد "services/storage.sahl"
+استورد "services/daf.sahl"
+استورد "components/header.sahl"
+استورد "components/daf_frame_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "دفي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "دفي" ايقونة "spatial_audio" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "دفي" ايقونة "spatial_audio"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

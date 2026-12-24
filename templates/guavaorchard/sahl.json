@@ -1,0 +1,32 @@
+{
+  "name": "guavaorchard",
+  "nameAr": "جوافتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.guavaorchard",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ج",
+    "gradient": [
+      "#2E6B3E",
+      "#E2F0E4"
+    ]
+  },
+  "description": "قالب بستان الجوافة: شجر جوافة ومواسم حصاد وصناديق ثمر محفوظة محلياً."
+}

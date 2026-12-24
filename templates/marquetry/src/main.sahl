@@ -1,0 +1,31 @@
+# نقطة دخول قالب تطعيمي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/marquetry_panel.sahl"
+استورد "services/storage.sahl"
+استورد "services/marquetry.sahl"
+استورد "components/header.sahl"
+استورد "components/marquetry_panel_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "تطعيمي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "تطعيمي" ايقونة "category" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "تطعيمي" ايقونة "category"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

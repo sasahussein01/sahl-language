@@ -456,9 +456,11 @@ def fix_tree(path):
         "AGENTS.md": "# دليل الوكلاء\n\nالمشروع كله سهل بس، شجرة كاملة "
                      "مش ملف واحد. قبل التسليم: "
                      "`python3 sahlc.py agent pipeline . -o app.apk --json`\n",
-        "src/main.sahl": f'تطبيق "{name}" {{\n    صفحة "الرئيسية" {{\n'
+        # اسم مجلد فيه تنصيص/سطر جديد مايكسرش الكود المولد
+        "src/main.sahl": f"تطبيق {json.dumps(name, ensure_ascii=False)} {{\n"
+                         '    صفحة "الرئيسية" {\n'
                          '        بطاقة {\n'
-                         f'            عنوان "{name}"\n'
+                         f"            عنوان {json.dumps(name, ensure_ascii=False)}\n"
                          '            وصف "ابدأ من هنا"\n'
                          "        }\n    }\n}\n",
     }
@@ -817,12 +819,19 @@ def generate_app_icon(project_dir, cfg, res_dir):
     size = 512
     img = None
     if isinstance(icon_cfg, str) and project_dir:
-        path = os.path.join(project_dir, icon_cfg)
-        if os.path.isfile(path):
-            img = Image.open(path).convert("RGBA").resize((size, size))
+        # أيقونة بره المشروع (../) ماتتقراش (موجة BL)
+        _root = os.path.realpath(project_dir)
+        path = os.path.realpath(os.path.join(_root, icon_cfg))
+        if path.startswith(_root + os.sep) and os.path.isfile(path):
+            try:
+                img = Image.open(path).convert("RGBA").resize((size, size))
+            except Exception:
+                img = None  # صورة تالفة: أيقونة مولدة بدل كراش
     if img is None:
         spec = icon_cfg if isinstance(icon_cfg, dict) else {}
-        grad = spec.get("gradient") or ["#0F766E", "#F59E0B"]
+        grad = spec.get("gradient")
+        if not isinstance(grad, (list, tuple)) or not grad:
+            grad = ["#0F766E", "#F59E0B"]
         a = _hex_rgb(grad[0])
         b = _hex_rgb(grad[1] if len(grad) > 1 else grad[0], (245, 158, 11))
         img = Image.new("RGBA", (size, size))
@@ -876,14 +885,31 @@ def _project_assets(project_dir, cfg):
     if not project_dir:
         return []
     base = os.path.join(project_dir, cfg.assets if cfg else "assets")
+    # حصر الأصول جوه المشروع (موجة BL): assets="../../.." أو مسار
+    # مطلق في sahl.json طرف تالت كان بيحزم ملفات بره المشروع
+    # (أسرار المستخدم) جوه الـAPK، وروابط رمزية جوه assets كانت
+    # بتسرب محتوى بره بنفس الطريقة
+    root_real = os.path.realpath(project_dir)
+    base_real = os.path.realpath(base)
+    if base_real != root_real and not base_real.startswith(
+            root_real + os.sep):
+        raise SahlError(
+            "sahl.json: «assets» لازم يكون مجلد جوه المشروع — "
+            f"المسار الحالي بيخرج بره: {cfg.assets if cfg else 'assets'}")
     out = []
-    if os.path.isdir(base):
-        for root, _dirs, files in os.walk(base):
+    if os.path.isdir(base_real):
+        for root, dirs, files in os.walk(base_real):
+            dirs[:] = [d for d in dirs
+                       if os.path.realpath(os.path.join(root, d))
+                       .startswith(base_real + os.sep)]
             for fn in sorted(files):
                 if fn.lower().endswith((".md", ".svg")):
                     continue
                 full = os.path.join(root, fn)
-                rel = os.path.relpath(full, base)
+                if not os.path.realpath(full).startswith(
+                        base_real + os.sep):
+                    continue  # رابط رمزي لبره: يتخطى، مايتسربش
+                rel = os.path.relpath(full, base_real)
                 out.append((full, "assets/" + rel.replace(os.sep, "/")))
     return out
 
@@ -1259,7 +1285,9 @@ public final class SahlGecko {
 def _extract_aar(aar_path, dest):
     """يفك AAR: classes.jar + libs/*.jar + res + assets + jni + manifest.
     حماية zip-slip. يرجع قاموس بالمسارات الموجودة فعلاً."""
-    if os.path.isdir(dest):
+    if os.path.islink(dest):
+        os.unlink(dest)  # rmtree على رابط رمزي بيوقع OSError
+    elif os.path.isdir(dest):
         shutil.rmtree(dest)
     os.makedirs(dest)
     dest_abs = os.path.abspath(dest)
@@ -1274,6 +1302,10 @@ def _extract_aar(aar_path, dest):
     except SahlError:
         shutil.rmtree(dest, ignore_errors=True)  # مفيش فك جزئي يفضل
         raise
+    except (zipfile.BadZipFile, OSError, RuntimeError) as e:
+        # AAR تالف/تعارض ملف-مجلد (a و a/b) كان كراش إنجليزي
+        shutil.rmtree(dest, ignore_errors=True)
+        raise SahlError(f"AAR مش سليم أو مش قابل للفك: {aar_path} ({e})")
 
 
 def _extract_aar_inner(aar_path, dest, dest_abs, max_entries, max_total):

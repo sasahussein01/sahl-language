@@ -1,0 +1,32 @@
+{
+  "name": "ravine",
+  "nameAr": "وهدتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.ravine",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "و",
+    "gradient": [
+      "#9C694B",
+      "#F3E6D8"
+    ]
+  },
+  "description": "قالب متابعة الوهاد الضيقة: وهاد ضيقة عميقة وجدران متقاربة وقاع حصوي محفوظة محلياً."
+}

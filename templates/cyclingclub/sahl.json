@@ -1,0 +1,32 @@
+{
+  "name": "cyclingclub",
+  "nameAr": "نادي عجلتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.cyclingclub",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ع",
+    "gradient": [
+      "#3F6B4F",
+      "#DEEBE1"
+    ]
+  },
+  "description": "قالب نادي العجل: جولات عجل ومسافات محفوظة محلياً."
+}

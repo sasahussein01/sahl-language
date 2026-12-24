@@ -1,0 +1,32 @@
+{
+  "name": "meteor",
+  "nameAr": "شهابتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.meteor",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ش",
+    "gradient": [
+      "#4F6272",
+      "#E2EAF0"
+    ]
+  },
+  "description": "قالب متابعة الشهب اللامعة: شهب لامعة عابرة وخطوط ضوئية سريعة وليالي رصد محفوظة محلياً."
+}

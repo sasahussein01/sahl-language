@@ -1,0 +1,31 @@
+# نقطة دخول قالب حجازيتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/alfalfa_bed.sahl"
+استورد "services/storage.sahl"
+استورد "services/alfalfafield.sahl"
+استورد "components/header.sahl"
+استورد "components/alfalfa_bed_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "حجازيتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "حجازيتي" ايقونة "percent" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "حجازيتي" ايقونة "percent"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

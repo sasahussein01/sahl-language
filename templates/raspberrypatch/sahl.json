@@ -1,0 +1,32 @@
+{
+  "name": "raspberrypatch",
+  "nameAr": "رازبيريتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.raspberrypatch",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ر",
+    "gradient": [
+      "#8A4453",
+      "#F2DFE2"
+    ]
+  },
+  "description": "قالب متابعة التوت الأحمر: شجيرات رازبيري حمراء وقطفات ثمار وصناديق فرز محفوظة محلياً."
+}

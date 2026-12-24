@@ -1,0 +1,31 @@
+# نقطة دخول قالب مكتبة عدتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/tool_item.sahl"
+استورد "services/storage.sahl"
+استورد "services/toollibrary.sahl"
+استورد "components/header.sahl"
+استورد "components/tool_item_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "مكتبة عدتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "مكتبة عدتي" ايقونة "build" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "مكتبة عدتي" ايقونة "build"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

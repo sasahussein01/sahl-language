@@ -1,0 +1,32 @@
+{
+  "name": "diamond",
+  "nameAr": "ماسي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.diamond",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#4E6B7A",
+      "#DFEAF0"
+    ]
+  },
+  "description": "قالب متابعة أحجار الماس: أحجار ماس شفافة براقة وعلب عرض مخملية وبطاقات قطع محفوظة محلياً."
+}

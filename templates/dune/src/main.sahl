@@ -1,0 +1,31 @@
+# نقطة دخول قالب كثبانيتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/dune_crest.sahl"
+استورد "services/storage.sahl"
+استورد "services/dune.sahl"
+استورد "components/header.sahl"
+استورد "components/dune_crest_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "كثبانيتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "كثبانيتي" ايقونة "storm" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "كثبانيتي" ايقونة "storm"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

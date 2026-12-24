@@ -1,0 +1,32 @@
+{
+  "name": "archipelago",
+  "nameAr": "أرخبيليتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.archipelago",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "أ",
+    "gradient": [
+      "#7F6A4F",
+      "#EFE6D8"
+    ]
+  },
+  "description": "قالب متابعة الأرخبيلات: أرخبيلات جزر متقاربة وممرات بين الجزر وشواطئ متعددة محفوظة محلياً."
+}

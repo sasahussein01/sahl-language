@@ -1,0 +1,15 @@
+{
+  "appName": "ثومتي",
+  "package": "com.mostafa.garlicfield",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#6E6A4A",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

@@ -1,0 +1,15 @@
+{
+  "appName": "جيريتي",
+  "package": "com.mostafa.limestone",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#8B8B6B",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

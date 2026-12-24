@@ -1,0 +1,31 @@
+# نقطة دخول قالب نحّاسي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/brass_tray.sahl"
+استورد "services/storage.sahl"
+استورد "services/brasswork.sahl"
+استورد "components/header.sahl"
+استورد "components/brass_tray_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "نحّاسي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "نحّاسي" ايقونة "hexagon" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "نحّاسي" ايقونة "hexagon"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

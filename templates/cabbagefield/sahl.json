@@ -1,0 +1,32 @@
+{
+  "name": "cabbagefield",
+  "nameAr": "كرنبي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.cabbagefield",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ك",
+    "gradient": [
+      "#4A7C59",
+      "#E6F1E9"
+    ]
+  },
+  "description": "قالب متابعة الكرنب: خطوط كرنب ورؤوس كرنب ومواسم لف محفوظة محلياً."
+}

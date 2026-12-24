@@ -1,0 +1,32 @@
+{
+  "name": "blockprinting",
+  "nameAr": "طبعتي الخشبية",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.blockprinting",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ط",
+    "gradient": [
+      "#4E5E6B",
+      "#E1E8EC"
+    ]
+  },
+  "description": "قالب الطباعة الخشبية: قوالب خشب وأحبار محفوظة محلياً."
+}

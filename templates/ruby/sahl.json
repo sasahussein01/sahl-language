@@ -1,0 +1,32 @@
+{
+  "name": "ruby",
+  "nameAr": "ياقوتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.ruby",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ي",
+    "gradient": [
+      "#8A2E3E",
+      "#F2DDE1"
+    ]
+  },
+  "description": "قالب متابعة أحجار الياقوت: أحجار ياقوت حمراء عميقة وعلب عرض مخملية وبطاقات درجة محفوظة محلياً."
+}

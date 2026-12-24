@@ -1,0 +1,32 @@
+{
+  "name": "arghul",
+  "nameAr": "أرغولي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.arghul",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "أ",
+    "gradient": [
+      "#46586E",
+      "#E0E8F2"
+    ]
+  },
+  "description": "قالب متابعة الأراغيل البلدية: أراغيل أرغول قصب مزدوجة وعلب عرض قماشية وبطاقات أنبوب محفوظة محلياً."
+}

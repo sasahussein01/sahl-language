@@ -1,0 +1,32 @@
+{
+  "name": "equinox",
+  "nameAr": "اعتداليتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.equinox",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ع",
+    "gradient": [
+      "#4E7A4A",
+      "#E4EFE0"
+    ]
+  },
+  "description": "قالب متابعة الاعتدالين الربيعي والخريفي: اعتدالات ربيعية متوازنة ونهار وليلة متساويان محفوظة محلياً."
+}

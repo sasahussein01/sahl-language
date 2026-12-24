@@ -1,0 +1,15 @@
+{
+  "appName": "مشرومي",
+  "package": "com.mostafa.mushroomfarm",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#7D6647",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

@@ -1,0 +1,32 @@
+{
+  "name": "peanutfield",
+  "nameAr": "سودانيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.peanutfield",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "س",
+    "gradient": [
+      "#A3622F",
+      "#F5E8D8"
+    ]
+  },
+  "description": "قالب حقل الفول السوداني: خطوط فول سوداني ومواسم تقليع وأجولة قرون محفوظة محلياً."
+}

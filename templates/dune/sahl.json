@@ -1,0 +1,32 @@
+{
+  "name": "dune",
+  "nameAr": "كثبانيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.dune",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ك",
+    "gradient": [
+      "#A98467",
+      "#F1E7DC"
+    ]
+  },
+  "description": "قالب متابعة الكثبان الرملية المتحركة: كثبان رملية متحركة عالية وقمم رمل حادة وخطوط رياح صحراوية محفوظة محلياً."
+}

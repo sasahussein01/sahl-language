@@ -49,11 +49,17 @@ def iter_sahl_files(target):
 # ---------------- تقسيم سطر: كود / نصوص / تعليق ----------------
 
 def _split_line(line, in_string=None):
-    """-> (code, comment, strings, end_in_string).
+    """-> (code, comment, strings, end_in_string, mark).
 
     strings: قائمة النصوص الحرفية بعلامات تنصيصها. in_string: علامة
     التنصيص لو السطر اللي فات فتح نص متعدد الأسطر ولسه مقفلش.
+    mark: بادئة علامات النصوص في code — بتتطول لحد ما تبقى مش
+    موجودة في السطر أصلاً (موجة CL): العلامة الثابتة كانت بتتصادم
+    مع متغير مستخدم اسمه __SAHLSTR0__ فالمنسق يستبدله بالنص نفسه.
     """
+    mark = "__SAHLSTR"
+    while mark in line:
+        mark += "Z"
     strings, code, i, n = [], [], 0, len(line)
     quote = in_string
     if quote and quote.startswith("/*"):
@@ -68,10 +74,10 @@ def _split_line(line, in_string=None):
             else:
                 i += 1
         if depth:
-            return None, None, [line], f"/*{depth}"
+            return None, None, [line], f"/*{depth}", mark
         # قفل في السطر ده: الباقي كود عادي والجزء المقفول محمي
         strings.append(line[:i])
-        code.append(f"__SAHLSTR{len(strings) - 1}__")
+        code.append(f"{mark}{len(strings) - 1}__")
         quote = None
     if quote:
         start = 0
@@ -81,17 +87,17 @@ def _split_line(line, in_string=None):
                 continue
             if line[i:i + len(quote)] == quote:
                 strings.append(line[start:i + len(quote)])
-                code.append(f"__SAHLSTR{len(strings) - 1}__")
+                code.append(f"{mark}{len(strings) - 1}__")
                 i += len(quote)
                 quote = None
                 break
             i += 1
         if quote:  # السطر كله جوه نص
-            return None, None, [line], quote
+            return None, None, [line], quote, mark
     while i < n:
         c = line[i]
         if c == "#":
-            return "".join(code), line[i:], strings, None
+            return "".join(code), line[i:], strings, None, mark
         if line[i:i + 2] == "/*":
             # تعليق كتلة (موجة M): محمي كقطعة حرفية عشان أقواسه
             # ماتبوظش المسافة البادئة ومحتواه مايتلمسش
@@ -104,9 +110,9 @@ def _split_line(line, in_string=None):
                 else:
                     j += 1
             strings.append(line[i:j])
-            code.append(f"__SAHLSTR{len(strings) - 1}__")
+            code.append(f"{mark}{len(strings) - 1}__")
             if depth:
-                return "".join(code), None, strings, f"/*{depth}"
+                return "".join(code), None, strings, f"/*{depth}", mark
             i = j
             continue
         if c in "\"'":
@@ -129,10 +135,10 @@ def _split_line(line, in_string=None):
                 end = line.find(c * 3, i + 3)
                 if end < 0:
                     strings.append(prefix + line[i:])
-                    code.append(f"__SAHLSTR{len(strings) - 1}__")
-                    return "".join(code), None, strings, c * 3
+                    code.append(f"{mark}{len(strings) - 1}__")
+                    return "".join(code), None, strings, c * 3, mark
                 strings.append(prefix + line[i:end + 3])
-                code.append(f"__SAHLSTR{len(strings) - 1}__")
+                code.append(f"{mark}{len(strings) - 1}__")
                 i = end + 3
                 continue
             j = i + 1
@@ -145,21 +151,24 @@ def _split_line(line, in_string=None):
                 j += 1
             if j >= n:  # نص مفتوح بيكمل في السطر اللي بعده
                 strings.append(prefix + line[i:])
-                code.append(f"__SAHLSTR{len(strings) - 1}__")
-                return "".join(code), None, strings, c
+                code.append(f"{mark}{len(strings) - 1}__")
+                return "".join(code), None, strings, c, mark
             strings.append(prefix + line[i:j + 1])
-            code.append(f"__SAHLSTR{len(strings) - 1}__")
+            code.append(f"{mark}{len(strings) - 1}__")
             i = j + 1
             continue
         code.append(c)
         i += 1
-    return "".join(code), None, strings, None
+    return "".join(code), None, strings, None, mark
 
 
-def _restore(code, strings):
-    for idx, text in enumerate(strings):
-        code = code.replace(f"__SAHLSTR{idx}__", text)
-    return code
+def _restore(code, strings, mark="__SAHLSTR"):
+    # استبدال في مرور واحد: نص مسترجع فيه شكل علامة تانية
+    # ("__SAHLSTR1__" جوه نص) مبيتستبدلش هو كمان (موجة CL)
+    return re.sub(re.escape(mark) + r"(\d+)__",
+                  lambda m: strings[int(m.group(1))]
+                  if int(m.group(1)) < len(strings) else m.group(0),
+                  code)
 
 
 # ---------------- المنسق ----------------
@@ -172,17 +181,19 @@ _PROTECTED_OPS = (("...", "\x00E"), ("..<", "\x00X"), ("..", "\x00R"),
                   ("|>", "\x00P"), ("??", "\x00N"), ("؟؟", "\x00M"))
 
 
-def _space_code(code):
+def _space_code(code, mark="__SAHLSTR"):
     code = re.sub(r"[ \t]+", " ", code).strip()
     if not code:
         return code
     # عوامل متعددة الحروف محمية من قواعد النقطة/النقطتين (موجة 17):
     # انتشار ...ق، مدى 1..5 و1..<5، نداء آمن س?.طول، إلفيس س ?: بديل
-    for op, mark in _PROTECTED_OPS:
-        code = code.replace(op, mark)
+    for op, op_mark in _PROTECTED_OPS:
+        code = code.replace(op, op_mark)
     # مسافة بين كلمة ونص ملزوقين: زر"نص" -> زر "نص" (والعكس)
-    code = re.sub(r"(?<=[\w])(?=__SAHLSTR\d+__)", " ", code)
-    code = re.sub(r"(__SAHLSTR\d+__)(?=[^\W\d])", r"\1 ", code)
+    code = re.sub(r"(?<=[\w])(?=" + re.escape(mark) + r"\d+__)",
+                  " ", code)
+    code = re.sub("(" + re.escape(mark) + r"\d+__)(?=[^\W\d])",
+                  r"\1 ", code)
     # عوامل مقارنة/تعيين/قسمة صحيحة/قوة: دايماً مسافات حولها
     code = re.sub(r"\s*(==|!=|<=|>=|<<=|>>=|//=|\*\*=|\*\*|\+=|-=|\*=|/=|%=|&=|\|=|\^=|<<|>>|//|=)\s*",
                   r" \1 ", code)
@@ -237,10 +248,11 @@ def format_source(source, indent="    "):
         if in_string:
             # سطر جوه نص متعدد الأسطر: كما هو حرفياً
             out.append(raw)
-            _c, _cm, _s, in_string = _split_line(raw, in_string)
+            _c, _cm, _s, in_string, _mark = _split_line(raw, in_string)
             blanks = 0
             continue
-        code, comment, strings, in_string = _split_line(raw.expandtabs(4))
+        code, comment, strings, in_string, mark = _split_line(
+            raw.expandtabs(4))
         stripped = (code or "").strip()
         if not stripped and not comment:
             blanks += 1
@@ -251,7 +263,7 @@ def format_source(source, indent="    "):
         dedent = 1 if stripped[:1] in ("}", "]", ")") else 0
         level = max(0, depth + (1 if bracket > 0 and not dedent else 0)
                     - dedent)
-        text = _restore(_space_code(code or ""), strings)
+        text = _restore(_space_code(code or "", mark), strings, mark)
         if comment:
             comment = comment.rstrip()
             text = f"{text}  {comment}" if text else comment
@@ -313,7 +325,8 @@ def lint_source(source, filename=None):
                 add("S006", lineno, "warning", "أكتر من سطرين فاضيين ورا بعض")
             continue
         blanks = 0
-        code, comment, strings, in_string = _split_line(raw, in_string)
+        code, comment, strings, in_string, _mark = _split_line(
+            raw, in_string)
         if code is None:  # جوه نص متعدد الأسطر
             continue
         if comment and re.search(r"\b(TODO|FIXME|XXX)\b", comment):
@@ -564,7 +577,7 @@ def fix_source(source):
     for raw in source.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
         if in_string:
             out.append(raw)
-            _c, _cm, _s, in_string = _split_line(raw, in_string)
+            _c, _cm, _s, in_string, _mark = _split_line(raw, in_string)
             blanks = 0
             continue
         line = raw
@@ -584,7 +597,7 @@ def fix_source(source):
             fixed.add("S002")
             line = line.rstrip()
         out.append(line)
-        _c, _cm, _s, in_string = _split_line(line)
+        _c, _cm, _s, in_string, _mark = _split_line(line)
     while out and out[-1] == "":
         out.pop()
     text = "\n".join(out) + "\n" if out else ""

@@ -1,0 +1,31 @@
+# نقطة دخول قالب كشمشيتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/currant_bush.sahl"
+استورد "services/storage.sahl"
+استورد "services/currantpatch.sahl"
+استورد "components/header.sahl"
+استورد "components/currant_bush_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "كشمشيتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "كشمشيتي" ايقونة "wb_shade" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "كشمشيتي" ايقونة "wb_shade"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

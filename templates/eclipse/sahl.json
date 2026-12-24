@@ -1,0 +1,32 @@
+{
+  "name": "eclipse",
+  "nameAr": "كسوفيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.eclipse",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ك",
+    "gradient": [
+      "#6B4F36",
+      "#EFE4D6"
+    ]
+  },
+  "description": "قالب متابعة الكسوف والخسوف: كسوفات شمسية جزئية وخسوفات قمرية هادية ومواعيد سماوية محفوظة محلياً."
+}

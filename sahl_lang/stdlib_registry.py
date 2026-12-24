@@ -44,6 +44,17 @@ MODULE_ALIASES = {"math": "رياضيات", "strings": "نصوص",
 STDLIB_MODULES = ("رياضيات", "نصوص", "قوائم", "وقت", "تصميم", "محادثة",
                   "جيسون", "تعبيرات", "تشفير", "شبكة", "ذكاء_اصطناعي",
                   *WAVE7_MODULES, *WAVE8_MODULES)
+# موجة BP: وحدات «المقدمة» — أسماؤها كلها متاحة من غير
+# «استورد» في المترجم (جداول BUILTINS/STD_ARITY/موجات
+# codegen بتربطها بـSahlRT/SahlStd/SahlAI على طول) فالمفسر
+# بيحملها من البداية بنفس الشكل، وإلا البرنامج يشتغل APK
+# ويقع في المفسر (فجوة تفاضلية من BD/BL: 216 اسم من 315
+# كانوا ناقصين). تشديد المترجم بدل كده كان هيكسر مئات
+# البرامج القائمة اللي بتستخدم الأسماء من غير استيراد.
+# «استورد» بيضل صالح وموثق كأسلوب واضح، بس مش شرط تشغيل.
+# اختبار BP بيحرس إن كل اسم وحدة موجود في جداول المترجم
+# وفي globals المفسر عشان مايحصلش انحراف لما تتضاف أسماء.
+PRELUDE_MODULES = STDLIB_MODULES
 
 
 def canonical_module(name):
@@ -91,11 +102,29 @@ def _list_sum(args, name, line):
 
 
 def _sort_key(value):
+    # نفس مفتاح المفسر بالضبط: NaN آخر الأرقام زي
+    # Double.compare في Java (موجة CC)
     if isinstance(value, bool):
-        return (2, int(value))
+        return (2, 0, int(value))
     if isinstance(value, (int, float)):
-        return (0, value)
-    return (1, to_text(value))
+        if isinstance(value, float) and math.isnan(value):
+            return (0, 1, 0)
+        return (0, 0, value)
+    return (1, 0, to_text(value))
+
+
+_MAX_TEXT = 10_000_000  # نفس سقف المفسر/Java (موجة CH)
+
+
+def _replace_text(args, line):
+    _need(args, 3, 3, "استبدل", line)
+    s, old, new = (to_text(args[0]), to_text(args[1]),
+                   to_text(args[2]))
+    hits = s.count(old) if old else len(s) + 1
+    if len(s) + hits * (len(new) - len(old)) > _MAX_TEXT:
+        raise SahlError(
+            "النص الناتج كبير قوي (أكتر من 10 مليون حرف)", line)
+    return s.replace(old, new)
 
 
 def _split_text(args, line):
@@ -145,38 +174,89 @@ def _both(fn, *names):
 
 # ---------------- جيسون (JSON) ----------------
 
+# موجة CY (أمان/تفاضلي): حدود الجيسون واحدة في المفسر وJava —
+# عمق 512، وعدد صحيح 308 رقم بالكتير (أكبر من كده Java بيحوله
+# inf بصمت وبايثون بيوقع ValueError إنجليزي من حد التحويل النصي)،
+# وNaN/Infinity مش جيسون صالح (Java كان بيرفضهم وبايثون بيقبلهم).
+_JSON_MAX_DEPTH = 512
+_JSON_MAX_INT_DIGITS = 308
+
+
+def _json_loads(text):
+    depth = 0
+    in_str = esc = False
+    for c in text:
+        if in_str:
+            if esc:
+                esc = False
+            elif c == "\\":
+                esc = True
+            elif c == '"':
+                in_str = False
+        elif c == '"':
+            in_str = True
+        elif c in "[{":
+            depth += 1
+            if depth > _JSON_MAX_DEPTH:
+                raise ValueError("التداخل عميق قوي (أكتر من 512 مستوى)")
+        elif c in "]}":
+            depth -= 1
+
+    def parse_int(tok):
+        if len(tok.lstrip("-")) > _JSON_MAX_INT_DIGITS:
+            raise ValueError(
+                "رقم صحيح في الجيسون كبير قوي (أكتر من 308 رقم)")
+        return int(tok)
+
+    def parse_constant(tok):
+        raise ValueError(f"قيمة «{tok}» مش جيسون صالح")
+
+    return _json.loads(text, parse_int=parse_int,
+                       parse_constant=parse_constant)
+
+
 def _json_parse(a, line):
     _need(a, 1, 1, "حلل_جيسون", line)
     text = _text(a, 0, "حلل_جيسون", line)
     try:
-        return _json.loads(text)
+        return _json_loads(text)
+    except _json.JSONDecodeError as e:
+        # من غير تسريب رسالة بايثون الإنجليزية
+        raise SahlError(f"نص جيسون غلط عند حرف {e.pos}", line)
     except ValueError as e:
         raise SahlError(f"نص جيسون غلط: {e}", line)
+    except RecursionError:
+        raise SahlError("نص جيسون غلط: التداخل عميق قوي", line)
 
 
-def _jsonable(value, line, name):
+def _jsonable(value, line, name, _depth=0):
+    if _depth > _JSON_MAX_DEPTH:
+        raise SahlError(
+            f"الدالة «{name}» التداخل عميق قوي (أكتر من 512 مستوى)",
+            line)
     if value is None or isinstance(value, (bool, int, float, str)):
         return value
     if isinstance(value, list):
-        return [_jsonable(v, line, name) for v in value]
+        return [_jsonable(v, line, name, _depth + 1) for v in value]
     from .builtins import SahlSet
     if isinstance(value, SahlSet):
         # طقم -> مصفوفة جيسون بترتيب أول ظهور (زي Java)
-        return [_jsonable(v, line, name) for v in value.items]
+        return [_jsonable(v, line, name, _depth + 1)
+                for v in value.items]
     if is_result(value):
         # نتيجة بتتسلسل نضيفة: {"ناجح": صح، "القيمة": ...}
         key = "القيمة" if value["ناجح"] else "الخطأ"
         return {"ناجح": value["ناجح"],
-                key: _jsonable(value[key], line, name)}
+                key: _jsonable(value[key], line, name, _depth + 1)}
     if isinstance(value, dict):
-        return {to_text(k): _jsonable(v, line, name)
+        return {to_text(k): _jsonable(v, line, name, _depth + 1)
                 for k, v in value.items()
                 if not (isinstance(k, str) and k.startswith("__"))}
     if type(value).__name__ == "SahlEnumValue":
         return value.member
     if type(value).__name__ == "SahlInstance":
         # تسلسل تلقائي: حقول النسخة (صنف_بيانات أو صنف عادي) متداخلة
-        return {k: _jsonable(v, line, name)
+        return {k: _jsonable(v, line, name, _depth + 1)
                 for k, v in value.fields.items()}
     raise SahlError(f"الدالة «{name}» مش قادرة تحول القيمة دي لجيسون "
                     f"({type(value).__name__})", line)
@@ -185,10 +265,15 @@ def _jsonable(value, line, name):
 def _json_stringify(a, line):
     _need(a, 1, 2, "الى_جيسون", line)
     pretty = bool(a[1]) if len(a) > 1 else False
-    return _json.dumps(_jsonable(a[0], line, "الى_جيسون"),
-                       ensure_ascii=False,
-                       indent=2 if pretty else None,
-                       separators=None if pretty else (", ", ": "))
+    try:
+        return _json.dumps(_jsonable(a[0], line, "الى_جيسون"),
+                           ensure_ascii=False, allow_nan=False,
+                           indent=2 if pretty else None,
+                           separators=None if pretty else (", ", ": "))
+    except ValueError:
+        # NaN/Infinity: Java بيرفضهم بنفس الرسالة — مش جيسون صالح
+        raise SahlError(
+            "الدالة «الى_جيسون» مش قادرة تحول الرقم ده لجيسون", line)
 
 
 def _json_is(a, line):
@@ -196,9 +281,9 @@ def _json_is(a, line):
     if not isinstance(a[0], str):
         return False
     try:
-        _json.loads(a[0])
+        _json_loads(a[0])
         return True
-    except ValueError:
+    except (ValueError, RecursionError):
         return False
 
 
@@ -222,8 +307,294 @@ def _json_get(a, line):
 
 # ---------------- تعبيرات نمطية (regex) ----------------
 
+def _quantifier_at(pattern, i):
+    """(أقصى تكرار, طول) لو فيه مكرر عند i وإلا (0, 0).
+    أقصى تكرار 999 يعني بلا حد (* و+ و{m,})."""
+    if i >= len(pattern):
+        return 0, 0
+    c = pattern[i]
+    if c in "*+":
+        adv = 1
+        if i + 1 < len(pattern) and pattern[i + 1] in "?+":
+            adv = 2  # كسول/متملك
+        return 999, adv
+    if c == "?":
+        adv = 2 if i + 1 < len(pattern) and pattern[i + 1] in "?+" else 1
+        return 1, adv
+    if c == "{":
+        end = pattern.find("}", i + 1, i + 12)
+        if end > i + 1:
+            body = pattern[i + 1:end]
+            parts = body.split(",")
+            if len(parts) <= 2 and all(
+                    p.strip().isdigit() or p.strip() == ""
+                    for p in parts) and parts[0].strip().isdigit():
+                if len(parts) == 1:
+                    reps = int(parts[0])
+                elif parts[1].strip() == "":
+                    reps = 999
+                else:
+                    reps = int(parts[1])
+                adv = end - i + 1
+                if end + 1 < len(pattern) and pattern[end + 1] in "?+":
+                    adv += 1
+                return reps, adv
+    return 0, 0
+
+
+# موجة CY: بدائل متداخلة جوه مجموعة مكررة — (a|a)+ و(a|aa)+
+# و([a]|a)+ كانت بتعدي حارس BP وبتجمد على 30 حرف (اتقاس >3ث).
+# فرعين غامضين = واحد بادئة التاني، أو فرع حرف واحد بيتداخل مع
+# أول حرف في التاني. (a|b)+ و(ab|ac)+ بيعدوا. نفس المنطق Java.
+def _branch_atoms(branch):
+    atoms, i, n = [], 0, len(branch)
+    while i < n:
+        c = branch[i]
+        if c in "^$":
+            i += 1
+            continue
+        if c == "\\" and i + 1 < n:
+            e = branch[i + 1]
+            i += 2
+            if e in "bBAzZ":
+                continue  # صفر عرض
+            atoms.append("\\" + e if e in "wdsWDS" or e.isdigit()
+                         else e)
+        elif c == "[":
+            j = i + 1
+            if j < n and branch[j] == "^":
+                j += 1
+            if j < n and branch[j] == "]":
+                j += 1
+            while j < n and branch[j] != "]":
+                if branch[j] == "\\":
+                    j += 1
+                j += 1
+            body = branch[i + 1:j]
+            atoms.append(body if len(body) == 1 else "[" + body + "]")
+            i = j + 1
+        elif c == "(":
+            depth, j = 1, i + 1
+            while j < n and depth:
+                if branch[j] == "\\":
+                    j += 1
+                elif branch[j] == "(":
+                    depth += 1
+                elif branch[j] == ")":
+                    depth -= 1
+                j += 1
+            atoms.append(branch[i:j])
+            i = j
+        elif c == "|":
+            i += 1  # ما يوصلش هنا (تقسيم قبلها) — أمان بس
+        else:
+            atoms.append(c)
+            i += 1
+        reps, adv = _quantifier_at(branch, i)
+        if reps and atoms:
+            atoms[-1] += branch[i:i + adv]
+            i += adv
+    return atoms
+
+
+def _atom_overlap(x, y):
+    if x == y:
+        return True
+    if x == "." or y == ".":
+        return True
+    for cls, other in ((x, y), (y, x)):
+        if cls == "\\w" and (len(other) == 1
+                              and (other.isalnum() or other == "_")
+                              or other in ("\\d",)):
+            return True
+        if cls == "\\d" and len(other) == 1 and other.isdigit():
+            return True
+        if cls == "\\s" and other in (" ", "\\t", "\\n"):
+            return True
+        if cls.startswith("[") and cls.endswith("]") \
+                and len(other) == 1:
+            body = cls[1:-1]
+            neg = body.startswith("^")
+            if neg:
+                body = body[1:]
+            inside, k = False, 0
+            while k < len(body):
+                if k + 2 < len(body) and body[k + 1] == "-":
+                    inside = inside or body[k] <= other <= body[k + 2]
+                    k += 3
+                else:
+                    inside = inside or body[k] == other
+                    k += 1
+            return inside != neg
+    return False
+
+
+def _ambiguous_alternation(text):
+    """أي مجموعة بدائل (في أي عمق) جوه نص مجموعة مكررة فيها
+    فرعين غامضين؟"""
+    # جمع نصوص المجموعات المتداخلة + النص نفسه
+    texts, stack, i, n = [text], [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c == "[":
+            i += 1
+            if i < n and text[i] == "^":
+                i += 1
+            if i < n and text[i] == "]":
+                i += 1
+            while i < n and text[i] != "]":
+                if text[i] == "\\":
+                    i += 1
+                i += 1
+            i += 1
+            continue
+        if c == "(":
+            stack.append(i)
+        elif c == ")" and stack:
+            texts.append(text[stack.pop() + 1:i])
+        i += 1
+    for t in texts:
+        # تقسيم على | في المستوى الأعلى بس
+        branches, depth, cur, i, n = [], 0, [], 0, len(t)
+        while i < n:
+            c = t[i]
+            if c == "\\" and i + 1 < n:
+                cur.append(t[i:i + 2]); i += 2; continue
+            if c == "[":
+                j = i + 1
+                if j < n and t[j] == "^":
+                    j += 1
+                if j < n and t[j] == "]":
+                    j += 1
+                while j < n and t[j] != "]":
+                    if t[j] == "\\":
+                        j += 1
+                    j += 1
+                cur.append(t[i:j + 1]); i = j + 1; continue
+            if c == "(":
+                depth += 1
+            elif c == ")":
+                depth -= 1
+            if c == "|" and depth == 0:
+                branches.append("".join(cur)); cur = []
+            else:
+                cur.append(c)
+            i += 1
+        branches.append("".join(cur))
+        if len(branches) < 2:
+            continue
+        # شيل بادئات المجموعات (?: (?i: (?P<اسم> من أول فرع
+        b0 = branches[0]
+        if b0.startswith("?"):
+            if b0.startswith("?P<") and ">" in b0:
+                branches[0] = b0[b0.index(">") + 1:]
+            elif ":" in b0[:6]:
+                branches[0] = b0[b0.index(":") + 1:]
+            elif b0[1:2] in ("=", "!"):
+                branches[0] = b0[2:]
+        atomized = [_branch_atoms(b) for b in branches]
+        for x in range(len(atomized)):
+            for y in range(x + 1, len(atomized)):
+                a, b = atomized[x], atomized[y]
+                if not a or not b:
+                    continue
+                short, long = (a, b) if len(a) <= len(b) else (b, a)
+                if len(a) == len(b) == 1 and _atom_overlap(a[0], b[0]):
+                    return True
+                if len(short) < len(long) and \
+                        (long[:len(short)] == short
+                         or (len(short) == 1
+                             and _atom_overlap(short[0], long[0]))):
+                    return True
+    return False
+
+
+def _catastrophic_pattern(pattern):
+    """موجة BP (أمان): مجموعة مكررة جواها مكرر — (a+)+ وأخواتها
+    — بتعمل تراجع أسي (ReDoS) بيجمد المفسر والـAPK على نص
+    قصير (اتقاس: 40 حرف علق أكتر من 60 ثانية). مفيش مهلة
+    آمنة في re بايثون ولا java.util.regex، فالنمط بيترفض
+    قبل التشغيل برسالة عربية. نفس الخوارزمية في SahlStd.java.
+    موجة CY: البدائل المتداخلة (a|a)+/(a|aa)+ بقت مرفوضة كمان.
+    .*.* متجاورة لسه ممكنة (متعدد حدود مش أسي) — حد موثق."""
+    stack = [[False, 0]]  # لكل مجموعة: [جواها مكرر؟, بداية المحتوى]
+    i, n = 0, len(pattern)
+    while i < n:
+        c = pattern[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c == "[":
+            i += 1
+            if i < n and pattern[i] == "^":
+                i += 1
+            if i < n and pattern[i] == "]":
+                i += 1
+            while i < n and pattern[i] != "]":
+                if pattern[i] == "\\":
+                    i += 1
+                i += 1
+            i += 1
+            continue
+        if c == "(":
+            stack.append([False, i + 1])
+            i += 1
+            if pattern.startswith("?", i):
+                # بادئات مجموعات (?: (?= (?P<اسم> (?#تعليق) (?i) —
+                # الـ? هنا مش مكرر
+                if pattern.startswith("?#", i):
+                    end = pattern.find(")", i)
+                    i = n if end < 0 else end  # القوس بيقفل تحت
+                elif pattern.startswith("?P<", i):
+                    end = pattern.find(">", i)
+                    i = n if end < 0 else end + 1
+                elif pattern.startswith("?<", i) and \
+                        i + 2 < n and pattern[i + 2] in "=!":
+                    i += 3
+                elif pattern.startswith("?<", i):
+                    end = pattern.find(">", i)
+                    i = n if end < 0 else end + 1
+                else:
+                    # موجة CY: (?: (?= (?! (?i: — القديم كان بياكل
+                    # محتوى (?:a+)+ كله كأنه أعلام فبيعدي الحارس
+                    i += 1
+                    while i < n and pattern[i] in "aiLmsux-":
+                        i += 1
+                    if i < n and pattern[i] in ":=!>" :
+                        i += 1
+                stack[-1][1] = i
+            continue
+        if c == ")":
+            frame = stack.pop() if len(stack) > 1 else [False, 0]
+            inner = frame[0]
+            reps, adv = _quantifier_at(pattern, i + 1)
+            if reps > 1 and (inner or _ambiguous_alternation(
+                    pattern[frame[1]:i])):
+                return True
+            if inner or reps:
+                stack[-1][0] = True
+            i += 1 + adv
+            continue
+        reps, adv = _quantifier_at(pattern, i)
+        if reps:
+            stack[-1][0] = True
+            i += adv
+            continue
+        i += 1
+    return False
+
+
 def _compile(a, i, name, line):
     pattern = _text(a, i, name, line)
+    if _catastrophic_pattern(pattern):
+        raise SahlError(
+            f"النمط «{pattern}» فيه مجموعة مكررة جواها تكرار أو "
+            f"بدائل متداخلة (زي (a+)+ أو (a|aa)+) — ده بيجمد "
+            f"البرنامج على نصوص معينة (ReDoS) فمرفوض للأمان؛ "
+            f"بسط النمط لمكرر واحد", line)
     try:
         return re.compile(pattern)
     except re.error as e:
@@ -311,8 +682,10 @@ def _hmac(a, line):
 
 def _hash_equals(a, line):
     _need(a, 2, 2, "قارن_بصمة", line)
-    return hmac.compare_digest(_text(a, 0, "قارن_بصمة", line),
-                               _text(a, 1, "قارن_بصمة", line))
+    # compare_digest على str غير ASCII بيرمي TypeError إنجليزي
+    return hmac.compare_digest(
+        _text(a, 0, "قارن_بصمة", line).encode("utf-8"),
+        _text(a, 1, "قارن_بصمة", line).encode("utf-8"))
 
 
 def _b64_encode(a, line):
@@ -332,7 +705,11 @@ def _b64_decode(a, line):
 
 def _random_token(a, line):
     _need(a, 0, 1, "رمز_عشوائي", line)
-    n = int(_num(a, 0, "رمز_عشوائي", line)) if a else 16
+    raw = _num(a, 0, "رمز_عشوائي", line) if a else 16
+    if isinstance(raw, float) and not math.isfinite(raw):
+        raise SahlError("الدالة «رمز_عشوائي» الطول لازم يكون من 1 لـ 512",
+                        line)
+    n = int(raw)
     if not 1 <= n <= 512:
         raise SahlError("الدالة «رمز_عشوائي» الطول لازم يكون من 1 لـ 512",
                         line)
@@ -479,8 +856,14 @@ def _http_request(a, line):
     data = None
     if body is not None:
         if isinstance(body, (dict, list)):
-            data = _json.dumps(_jsonable(body, line, "طلب_ويب"),
-                               ensure_ascii=False).encode("utf-8")
+            try:
+                data = _json.dumps(_jsonable(body, line, "طلب_ويب"),
+                                   ensure_ascii=False,
+                                   allow_nan=False).encode("utf-8")
+            except ValueError:
+                raise SahlError(
+                    "الدالة «طلب_ويب» مش قادرة تحول الرقم ده لجيسون",
+                    line)
             headers.setdefault("Content-Type", "application/json")
         else:
             data = to_text(body).encode("utf-8")
@@ -642,8 +1025,81 @@ FUNCTION_DOCS.update(WAVE8_FUNCTION_DOCS)
 
 def make_modules(call_value=None):
     """قاموس {اسم المكتبة: {اسم الدالة: callable(args, line)}}."""
-    def num1(f):
-        return lambda a, line: f(float(a[0]))
+    # موجة BP: الدوال الأساسية القديمة (مطلق/ارضية/اكبر/استبدل…)
+    # كانت lambdas من غير تحقق — عدد قيم غلط أو نوع غلط كان
+    # بيطلع خطأ بايثون إنجليزي ملفوف، وتقريب كان تقريب مصرفي
+    # (2.5 -> 2) عكس Math.round في APK (2.5 -> 3). دلوقتي
+    # تحقق عربي ودلالات Java نفسها.
+    def _core_num(v, name, line):
+        if isinstance(v, bool):
+            return 1.0 if v else 0.0
+        if isinstance(v, (int, float)):
+            return float(v)
+        if isinstance(v, str):
+            try:
+                return float(v.strip())
+            except ValueError:
+                pass
+        raise SahlError(f"الدالة «{name}» مستنية رقم، جالها "
+                        f"{type(v).__name__}", line)
+
+    def _finite_num(v, name, line):
+        value = _core_num(v, name, line)
+        if not math.isfinite(value):
+            raise SahlError(f"«{name}» بتاخد رقم منتهي، "
+                            f"مش لانهاية/مش رقم", line)
+        return value
+
+    def num1(name, f):
+        def run(a, line):
+            _need(a, 1, 1, name, line)
+            v = _core_num(a[0], name, line)
+            if not math.isfinite(v):
+                raise SahlError(
+                    f"«{name}» بتاخد رقم منتهي، مش لانهاية/مش رقم",
+                    line)
+            return f(v)
+        return run
+
+    def _round(a, line):
+        # Math.round في Java: floor(x + 0.5) — مش تقريب مصرفي
+        _need(a, 1, 1, "تقريب", line)
+        v = _core_num(a[0], "تقريب", line)
+        if not math.isfinite(v):
+            raise SahlError("«تقريب» بتاخد رقم منتهي، مش لانهاية/مش رقم",
+                            line)
+        return math.floor(v + 0.5)
+
+    def _extremum(name, f):
+        def run(a, line):
+            if not a:
+                raise SahlError(
+                    f"الدالة «{name}» بتاخد قيمة واحدة على الأقل: "
+                    f"{name}(1، 2)", line)
+            return f(_core_num(v, name, line) for v in a)
+        return run
+
+    def _random(a, line):
+        _need(a, 0, 2, "عشوائي", line)
+        if len(a) == 2:
+            lo_v = _core_num(a[0], "عشوائي", line)
+            hi_v = _core_num(a[1], "عشوائي", line)
+            if not (math.isfinite(lo_v) and math.isfinite(hi_v)):
+                raise SahlError("«عشوائي» الحدود لازم تكون أرقام منتهية",
+                                line)
+            if abs(lo_v) > 9e15 or abs(hi_v) > 9e15:
+                # عشوائي(0, 1e100) كان بيطلع عدداً صحيحاً بمئة رقم
+                # في المفسر وعدداً سالباً ضخماً في Java (لف hi-lo+1
+                # على long) — حد واحد صريح في المسارين (موجة CS)
+                raise SahlError(
+                    "«عشوائي» الحدود كبيرة قوي (أكبر من 9e15)", line)
+            lo, hi = int(lo_v), int(hi_v)
+            if hi < lo:
+                raise SahlError(
+                    "«عشوائي» الحد الأعلى أصغر من الأدنى — "
+                    "عشوائي(1، 6) مش عشوائي(6، 1)", line)
+            return random.randint(lo, hi)
+        return random.random()
 
     def _sqrt(a, line):
         if not a or not isinstance(a[0], (int, float)) or \
@@ -656,11 +1112,77 @@ def make_modules(call_value=None):
         return math.sqrt(float(a[0]))
 
     def _power(a, line):
-        result = float(a[0]) ** float(a[1])
-        if isinstance(result, complex):
+        _need(a, 2, 2, "قوة", line)
+        base = _core_num(a[0], "قوة", line)
+        exp = _core_num(a[1], "قوة", line)
+        if base == 0 and exp < 0:
+            raise SahlError("«قوة» صفر بأس سالب مالوش ناتج "
+                            "(قسمة على صفر)", line)
+        if base < 0 and exp != math.floor(exp):
             raise SahlError(
                 "«قوة» لعدد سالب بأس كسري مالهاش ناتج حقيقي", line)
+        try:
+            result = base ** exp
+        except OverflowError:
+            raise SahlError("«قوة» الناتج كبير قوي (أكبر من أكبر رقم)",
+                            line)
+        if isinstance(result, complex) or not math.isfinite(result):
+            raise SahlError("«قوة» الناتج كبير قوي (أكبر من أكبر رقم)"
+                            if not isinstance(result, complex) else
+                            "«قوة» لعدد سالب بأس كسري مالهاش ناتج حقيقي",
+                            line)
         return result
+
+    def _text_fn(name, lo, hi, f):
+        def run(a, line):
+            _need(a, lo, hi, name, line)
+            return f(a)
+        return run
+
+    def _arity_fn(name, lo, hi, f):
+        def run(a, line):
+            _need(a, lo, hi, name, line)
+            return f(a, line)
+        return run
+
+    def _case_text(v, upper, line):
+        # توسع ß->SS/İ->i̇ بيعدي سقف 10 مليون (موجة DL)
+        s = to_text(v)
+        if len(s) > 10_000_000:
+            raise SahlError(
+                "النص الناتج كبير قوي (أكتر من 10 مليون حرف)", line)
+        out = s.upper() if upper else s.lower()
+        if len(out) > 10_000_000:
+            raise SahlError(
+                "النص الناتج كبير قوي (أكتر من 10 مليون حرف)", line)
+        return out
+
+    def _join(a, line):
+        _need(a, 1, 2, "وصل", line)
+        if not isinstance(a[0], (list, tuple)):
+            from .builtins import SahlSet
+            if not isinstance(a[0], SahlSet):
+                raise SahlError("الدالة «وصل» بتاخد قائمة أول قيمة: "
+                                "وصل([\"أ\"، \"ب\"]، \"-\")", line)
+            items = a[0].items
+        else:
+            items = a[0]
+        sep = to_text(a[1]) if len(a) > 1 else ""
+        parts = [to_text(x) for x in items]
+        total = sum(len(p) for p in parts) + \
+            len(sep) * max(0, len(parts) - 1)
+        if total > _MAX_TEXT:  # سقف وصل (موجة CH)
+            raise SahlError(
+                "النص الناتج كبير قوي (أكتر من 10 مليون حرف)",
+                line)
+        return sep.join(parts)
+
+    def _first_last(name, idx):
+        def run(a, line):
+            _need(a, 1, 1, name, line)
+            items = _list_items(a, name, line)
+            return items[idx] if items else None
+        return run
 
     # موجة 40: مثلثات ولوغاريتمات (كانت فجوة جذرية — stdlib كانت
     # بتحسب لوغاريتم2 بالتنصيف وجيب بتقريب). نفس الدلالات ورسائل
@@ -716,12 +1238,14 @@ def make_modules(call_value=None):
     _exp = _math("اسي", math.exp)
     modules = {
         "رياضيات": {
-            "جذر": _sqrt, "مطلق": num1(abs),
-            "ارضية": num1(math.floor), "سقف": num1(math.ceil),
-            "تقريب": lambda a, line: round(float(a[0])),
+            "جذر": _sqrt, "مطلق": num1("مطلق", abs),
+            "ارضية": num1("ارضية", math.floor),
+            "سقف": num1("سقف", math.ceil),
+            "تقريب": _round,
             "قوة": _power,
-            "اكبر": lambda a, line: max(a), "اصغر": lambda a, line: min(a),
-            "عشوائي": lambda a, line: random.randint(int(a[0]), int(a[1])) if len(a) > 1 else random.random(),
+            "اكبر": _extremum("اكبر", max),
+            "اصغر": _extremum("اصغر", min),
+            "عشوائي": _random,
             # مثلثات بالراديان (حول_لراديان/حول_لدرجات للتحويل)
             "جيب": _math("جيب", math.sin),
             "جيب_تمام": _math("جيب_تمام", math.cos),
@@ -756,14 +1280,24 @@ def make_modules(call_value=None):
         },
         "نصوص": {
             "قسم": _split_text,
-            "وصل": lambda a, line: to_text(a[1] if len(a) > 1 else "").join(to_text(x) for x in a[0]),
-            "كبير": lambda a, line: to_text(a[0]).upper(),
-            "صغير": lambda a, line: to_text(a[0]).lower(),
-            "قص": lambda a, line: to_text(a[0]).strip(),
-            "يحتوي": lambda a, line: to_text(a[1]) in to_text(a[0]),
-            "استبدل": lambda a, line: to_text(a[0]).replace(to_text(a[1]), to_text(a[2])),
-            "يبدأ_ب": lambda a, line: to_text(a[0]).startswith(to_text(a[1])),
-            "ينتهي_ب": lambda a, line: to_text(a[0]).endswith(to_text(a[1])),
+            "وصل": _join,
+            "كبير": _arity_fn("كبير", 1, 1,
+                              lambda a, line: _case_text(a[0], True,
+                                                         line)),
+            "صغير": _arity_fn("صغير", 1, 1,
+                              lambda a, line: _case_text(a[0], False,
+                                                         line)),
+            "قص": _text_fn("قص", 1, 1,
+                           lambda a: to_text(a[0]).strip()),
+            "يحتوي": _text_fn("يحتوي", 2, 2,
+                              lambda a: to_text(a[1]) in to_text(a[0])),
+            "استبدل": _replace_text,
+            "يبدأ_ب": _text_fn(
+                "يبدأ_ب", 2, 2,
+                lambda a: to_text(a[0]).startswith(to_text(a[1]))),
+            "ينتهي_ب": _text_fn(
+                "ينتهي_ب", 2, 2,
+                lambda a: to_text(a[0]).endswith(to_text(a[1]))),
         },
         "قوائم": {
             # نفس دلالات طرق المجموعات: فرز مختلط الأنواع بمفتاح
@@ -773,37 +1307,55 @@ def make_modules(call_value=None):
             "اعكس": lambda a, line: list(
                 reversed(_list_items(a, "اعكس", line))),
             "مجموع": lambda a, line: _list_sum(a, "مجموع", line),
-            "متوسط": lambda a, line: (
-                _list_sum(a, "متوسط", line) / len(a[0]) if a[0] else 0),
-            "اول": lambda a, line: a[0][0] if a[0] else None,
-            "اخر": lambda a, line: a[0][-1] if a[0] else None,
-            "شيل": lambda a, line: [
-                x for x in _list_items(a, "شيل", line)
-                if not _sahl_equal(x, a[1])],
-            "فيه": lambda a, line: any(
-                _sahl_equal(x, a[1]) for x in _list_items(a, "فيه", line)),
+            "متوسط": _arity_fn(
+                "متوسط", 1, 1,
+                lambda a, line: _list_sum(a, "متوسط", line) / len(a[0])
+                if a[0] else 0),
+            "اول": _first_last("اول", 0),
+            "اخر": _first_last("اخر", -1),
+            "شيل": _arity_fn(
+                "شيل", 2, 2,
+                lambda a, line: [x for x in _list_items(a, "شيل", line)
+                                 if not _sahl_equal(x, a[1])]),
+            "فيه": _arity_fn(
+                "فيه", 2, 2,
+                lambda a, line: any(
+                    _sahl_equal(x, a[1])
+                    for x in _list_items(a, "فيه", line))),
         },
 
         "تصميم": {
-            "مسافة_تصميم": lambda a, line: [4, 8, 12, 16, 24, 32][max(1, min(6, int(a[0]))) - 1],
-            "حجم_خط": lambda a, line: {"صغير": 12, "caption": 12, "عنوان": 18,
-                "title": 18, "كبير": 23, "display": 23}.get(to_text(a[0]), 15),
-            "لون_هادي": lambda a, line: {
+            "مسافة_تصميم": _arity_fn(
+                "مسافة_تصميم", 1, 1,
+                lambda a, line: [4, 8, 12, 16, 24, 32][
+                    max(1, min(6, int(_finite_num(
+                        a[0], "مسافة_تصميم", line)))) - 1]),
+            "حجم_خط": _text_fn(
+                "حجم_خط", 1, 1,
+                lambda a: {"صغير": 12, "caption": 12, "عنوان": 18,
+                           "title": 18, "كبير": 23,
+                           "display": 23}.get(to_text(a[0]), 15)),
+            "لون_هادي": _text_fn("لون_هادي", 1, 2, lambda a: {
                 ("خلفية", False): "#FBFBF9", ("خلفية", True): "#101010",
                 ("سطح", False): "#FFFFFF", ("سطح", True): "#1A1A19",
                 ("نص", False): "#1B1B19", ("نص", True): "#F2F2EF",
                 ("خافت", False): "#6F6F6A", ("خافت", True): "#A6A6A0",
             }.get((to_text(a[0]), bool(a[1]) if len(a) > 1 else False),
-                  "#8FC7B0" if len(a) > 1 and a[1] else "#256B57"),
+                  "#8FC7B0" if len(a) > 1 and a[1] else "#256B57")),
         },
         "محادثة": {
-            "عنوان_محادثة": lambda a, line: _chat_title(a[0]),
-            "كلمات_مفتاحية": lambda a, line: list(dict.fromkeys(
-                w for w in "".join(c if c.isalnum() or c.isspace() else " "
-                                   for c in to_text(a[0])).split()
-                if len(w) > 2 and w not in
-                {"في", "من", "إلى", "على", "أن", "ما", "هو", "هي", "أنا",
-                 "انت", "عايز", "عاوز", "لو", "مع", "ده", "دي"}))[:6],
+            "عنوان_محادثة": _text_fn("عنوان_محادثة", 1, 1,
+                                     lambda a: _chat_title(a[0])),
+            "كلمات_مفتاحية": _text_fn(
+                "كلمات_مفتاحية", 1, 1,
+                lambda a: list(dict.fromkeys(
+                    w for w in "".join(
+                        c if c.isalnum() or c.isspace() else " "
+                        for c in to_text(a[0])).split()
+                    if len(w) > 2 and w not in
+                    {"في", "من", "إلى", "على", "أن", "ما", "هو", "هي",
+                     "أنا", "انت", "عايز", "عاوز", "لو", "مع", "ده",
+                     "دي"}))[:6]),
         },
         "وقت": {
             "الان": lambda a, line: int(datetime.datetime.now().timestamp() * 1000),

@@ -1,0 +1,32 @@
+{
+  "name": "quartz",
+  "nameAr": "كوارتزي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.quartz",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ك",
+    "gradient": [
+      "#5F7370",
+      "#E1EAE7"
+    ]
+  },
+  "description": "قالب متابعة بلورات الكوارتز: بلورات كوارتز شفافة مدببة ورفوف عرض هادية وبطاقات تعريف محفوظة محلياً."
+}

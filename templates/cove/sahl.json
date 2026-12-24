@@ -1,0 +1,32 @@
+{
+  "name": "cove",
+  "nameAr": "خليجيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.cove",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "خ",
+    "gradient": [
+      "#527C76",
+      "#E2EFE9"
+    ]
+  },
+  "description": "قالب متابعة الخلجان الصغيرة: خلجان صغيرة هادية وشواطئ منحنية ومياه ضحلة محفوظة محلياً."
+}

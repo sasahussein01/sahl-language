@@ -1,0 +1,15 @@
+{
+  "appName": "لينجونبيريتي",
+  "package": "com.mostafa.lingonberrypatch",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#8C4A3E",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

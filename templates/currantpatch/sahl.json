@@ -1,0 +1,32 @@
+{
+  "name": "currantpatch",
+  "nameAr": "كشمشيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.currantpatch",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ك",
+    "gradient": [
+      "#6E4A3A",
+      "#EDE2DA"
+    ]
+  },
+  "description": "قالب متابعة الكشمش: شجيرات كشمش عنقودية وقطفات ثمار وصناديق فرز محفوظة محلياً."
+}

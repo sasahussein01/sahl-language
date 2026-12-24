@@ -1,0 +1,32 @@
+{
+  "name": "sagat",
+  "nameAr": "صاجاتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.sagat",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ص",
+    "gradient": [
+      "#6E5A3F",
+      "#F0EAD8"
+    ]
+  },
+  "description": "قالب متابعة صاجات الرقص: أزواج صاجات نحاسية لامعة وعلب عرض مخملية وبطاقات إيقاع محفوظة محلياً."
+}

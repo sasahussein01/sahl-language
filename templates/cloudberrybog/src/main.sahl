@@ -1,0 +1,31 @@
+# نقطة دخول قالب كلاودبيريتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/cloudberry_bog.sahl"
+استورد "services/storage.sahl"
+استورد "services/cloudberrybog.sahl"
+استورد "components/header.sahl"
+استورد "components/cloudberry_bog_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "كلاودبيريتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "كلاودبيريتي" ايقونة "cloud_sync" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "كلاودبيريتي" ايقونة "cloud_sync"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

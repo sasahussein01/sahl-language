@@ -1,0 +1,31 @@
+# نقطة دخول قالب تنظيفي للشاطئ — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/beach_round.sahl"
+استورد "services/storage.sahl"
+استورد "services/beachcleanup.sahl"
+استورد "components/header.sahl"
+استورد "components/beach_round_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "تنظيفي للشاطئ" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "تنظيفي للشاطئ" ايقونة "beach_access" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "تنظيفي للشاطئ" ايقونة "beach_access"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

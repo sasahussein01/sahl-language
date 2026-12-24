@@ -1,0 +1,31 @@
+# نقطة دخول قالب غارنتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/garnet_bead.sahl"
+استورد "services/storage.sahl"
+استورد "services/garnet.sahl"
+استورد "components/header.sahl"
+استورد "components/garnet_bead_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "غارنتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "غارنتي" ايقونة "view_in_ar" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "غارنتي" ايقونة "view_in_ar"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

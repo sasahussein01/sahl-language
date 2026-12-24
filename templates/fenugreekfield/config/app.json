@@ -1,0 +1,15 @@
+{
+  "appName": "حلبتي",
+  "package": "com.mostafa.fenugreekfield",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#94801E",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

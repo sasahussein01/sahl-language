@@ -1,0 +1,31 @@
+# نقطة دخول قالب سيجراسيتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/seagrass_meadow.sahl"
+استورد "services/storage.sahl"
+استورد "services/seagrass.sahl"
+استورد "components/header.sahl"
+استورد "components/seagrass_meadow_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "سيجراسيتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "سيجراسيتي" ايقونة "kayaking" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "سيجراسيتي" ايقونة "kayaking"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

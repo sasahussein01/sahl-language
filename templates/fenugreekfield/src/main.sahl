@@ -1,0 +1,31 @@
+# نقطة دخول قالب حلبتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/fenugreek_bed.sahl"
+استورد "services/storage.sahl"
+استورد "services/fenugreekfield.sahl"
+استورد "components/header.sahl"
+استورد "components/fenugreek_bed_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "حلبتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "حلبتي" ايقونة "bar_chart" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "حلبتي" ايقونة "bar_chart"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

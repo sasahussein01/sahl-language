@@ -1,0 +1,32 @@
+{
+  "name": "baladibread",
+  "nameAr": "عيشي البلدي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.baladibread",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ع",
+    "gradient": [
+      "#A05A2C",
+      "#F6EBE0"
+    ]
+  },
+  "description": "قالب العيش البلدي: خميرة بيتية وردة فرن وأرغفة ساخنة محفوظة محلياً."
+}

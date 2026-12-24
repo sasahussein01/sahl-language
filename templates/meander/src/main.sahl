@@ -1,0 +1,31 @@
+# نقطة دخول قالب تعرجيتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/meander_bend.sahl"
+استورد "services/storage.sahl"
+استورد "services/meander.sahl"
+استورد "components/header.sahl"
+استورد "components/meander_bend_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "تعرجيتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "تعرجيتي" ايقونة "split_route" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "تعرجيتي" ايقونة "split_route"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

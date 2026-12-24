@@ -1,0 +1,31 @@
+# نقطة دخول قالب محاري — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/oyster_cage.sahl"
+استورد "services/storage.sahl"
+استورد "services/oysterfarm.sahl"
+استورد "components/header.sahl"
+استورد "components/oyster_cage_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "محاري" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "محاري" ايقونة "set_meal" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "محاري" ايقونة "set_meal"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

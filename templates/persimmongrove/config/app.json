@@ -1,0 +1,15 @@
+{
+  "appName": "كاكتي",
+  "package": "com.mostafa.persimmongrove",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#A85B2E",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

@@ -1,0 +1,31 @@
+# نقطة دخول قالب سرابتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/mirage_shimmer.sahl"
+استورد "services/storage.sahl"
+استورد "services/mirage.sahl"
+استورد "components/header.sahl"
+استورد "components/mirage_shimmer_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "سرابتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "سرابتي" ايقونة "thermostat_auto" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "سرابتي" ايقونة "thermostat_auto"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

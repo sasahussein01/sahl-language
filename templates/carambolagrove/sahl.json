@@ -1,0 +1,32 @@
+{
+  "name": "carambolagrove",
+  "nameAr": "كارامبولتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.carambolagrove",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ك",
+    "gradient": [
+      "#8F6B1E",
+      "#F3EAD2"
+    ]
+  },
+  "description": "قالب متابعة الكارامبولا: أشجار كارامبولا نجمية وقطفات ثمار وصناديق فرز محفوظة محلياً."
+}

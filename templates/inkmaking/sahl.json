@@ -1,0 +1,32 @@
+{
+  "name": "inkmaking",
+  "nameAr": "حبري",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.inkmaking",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ح",
+    "gradient": [
+      "#343A4A",
+      "#E7E9ED"
+    ]
+  },
+  "description": "قالب الحبر: صمغ عربي وسناج ودوايات خطاطين محفوظة محلياً."
+}

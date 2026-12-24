@@ -1,0 +1,15 @@
+{
+  "appName": "مانجتي",
+  "package": "com.mostafa.mangoorchard",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#B7791F",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

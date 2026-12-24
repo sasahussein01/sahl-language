@@ -1,0 +1,32 @@
+{
+  "name": "qanater",
+  "nameAr": "قناطري",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.qanater",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ق",
+    "gradient": [
+      "#33566E",
+      "#E3EBF1"
+    ]
+  },
+  "description": "قالب القناطر: فتحات عيون وجسور مشاة ومواسم تصريف محفوظة محلياً."
+}

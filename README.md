@@ -7,10 +7,10 @@
 **لغة برمجة عربية مصرية بتبني تطبيقات أندرويد حقيقية (APK)**
 واجهة Material 3 هادية تلقائياً · أيقونات Material رسمية · حركة وLottie · صلاحيات وAPIs الهاتف بعمق
 
-[![Tests](https://img.shields.io/badge/tests-1832%20passing-2F6B45)](#)
+[![Tests](https://img.shields.io/badge/test%20files-233-2F6B45)](#)
 [![Flagship](https://img.shields.io/badge/Yawmy%20Pro%20APK-1.2MB-2F6B45)](#)
 [![Studio](https://img.shields.io/badge/Sahl%20Dev%20Studio-225KB-2F6B45)](#)
-[![Version](https://img.shields.io/badge/version-3.0.0-2F6B45)](#)
+[![Version](https://img.shields.io/badge/version-4.0.0-2F6B45)](#)
 
 </div>
 
@@ -20,6 +20,45 @@
 > وكل صلاحيات وAPIs الهاتف متاحة من كود سهل، وطريق JNI/Native موجود في الخطة للأجزاء
 > اللي محتاجة سرعة قصوى. الفرق إنك بتكتب بالمصري وبتصميم جاهز هادي.
 
+
+## جديد في 4.0 — مهمة 3 ساعات ثانية: موجات BE إلى EL (2026-12-24)
+
+شغل متواصل 20:42–23:42 القاهرة بعد 3.0.0: مكتبة قياسية
+وأندرويد وتصميم (DF/DJ/DO/DT/DY/ED/EJ وموجات قبلها)
+وقوالب وأمثلة وأدوات ومراجعات عدائية (DL/DW/EA/EE/EG
+وغيرها).
+
+- **الحجم الصادق:** **26,582 ملفاً نصياً و1,005,499 سطراً**
+  (غير فارغة 909,941؛ `tools/stats_counter.py`، من غير
+  toolchain/build/dist والثنائيات والكود المولد، ومن غير
+  أي حشو).
+- **مكتبة قياسية:** **1,353 وحدة** `.sahl` و**66,480 تعريف
+  دالة** (34,741 عربية و31,739 مرادفاً إنجليزياً)، كل دالة بحراسة
+  حدود وحد تعليمي صريح.
+- **قوالب:** **544 قالباً** كامل الشجرة مسجلاً في المولد
+  وعلى القرص معاً (544/544، من غير فرق)، كتالوجها
+  الكامل في `AGENTS.md`.
+- **أمثلة وأدوات واختبارات:** 6,827 ملف `.sahl` في
+  `examples/`، و300 أداة Python في `tools/`، و233 ملف
+  اختبار، و115 APK إثبات في `dist/` من محتوى فعلي.
+  أحدث إثبات: `dist/SahlWaveEJ.apk` ‏2,102,746 بايت،
+  sha256 `ee85084aa9dc567a4edc3043bd60fb5412a4bd40d2b4879010971f92f7723ea6`، تدقيق صارم نظيف (min26/target34، debuggable=false، توقيع v2/v3، صلاحية VIBRATE واحدة؛ تنبيه versionCode فاضي لبناء التطوير).
+- **التحقق عند الدمج:** `test_compiler.py` 13/13، `test_tools_v10.py` 13/13، `test_wave_ek_templates.py` 10/10، `test_wave_ej_android.py` 10/10، `test_wave_el_stdlib.py` 2334/2334، `test_wave_eg_review.py` 11/11، `test_wave_ee_review.py` 11/11 — كلها ناجحة عند الدمج (مش تشغيل كامل لكل ملفات الاختبار).
+  و`tools/docs_audit.py` نظيف (327 ملفاً، 21 كتلة كود تعليمية اشتغلت؛ كان 936 مشكلة قوالب غير موثقة ومسارات قديمة واتصلحت بكتالوج القوالب الكامل وتصحيح المسارات)..
+- **حدود صريحة:** التشغيل على Galaxy A72 **غير مختبر**
+  ولسه تجربة صاحبه؛ المفسر بطيء للتعلم والتجربة والأداء
+  الحقيقي في Java المترجمة؛ مفيش نفق VPN (حلقة محلية
+  بس)، ولا بوابة دفع حقيقية، ولا gRPC، ولا سجل مركزي
+  مستضاف، ولا تحميل نماذج GLB/FBX. القوالب دفاتر محلية
+  بتخطيط وحسابات على بيانات مدخلة، مش حجز أو دفع أو
+  تنفيذ خدمة فعلي. دوال المكتبة القياسية حسابات تعليمية
+  على أعداد مدخلة بحراسة حدود، مش قرار مهني أو رسمي.
+- **تطابق مؤجل معلن:** موجة DW أصلحت ترتيب التقييم في
+  المفسر، لكن Java المولدة لسه بتقيم هدف التعيين المركب
+  مرتين ومركب آمن على فاضي لسه خطأ في المسارين؛ وموجة
+  EG أصلحت هروب الحفيد وإلغاء الابن في المفسر، لكن نقل
+  نفس السلوك لمهام Java المولدة في APK لسه مؤجل
+  (`docs/wave-dw-review.md` و`docs/wave-eg-review.md`).
 
 ## جديد في 3.0 — مهمة 3 ساعات: موجات A إلى BD (2026-12-24)
 
@@ -569,8 +608,11 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
 
 ## English summary
 
-**Sahl 2.0.0** (1820 tests, 69 suites at release; wave-35 post-release
-review: 1832 tests, 70 suites, 2026-12-24) is an Egyptian-Arabic programming language that builds
+**Sahl 4.0.0** (second 3-hour mission, waves BE-EL, 2026-12-24
+20:42-23:42 Cairo; 26,582 text files / 1,005,499 lines by
+tools/stats_counter.py excl. toolchain/build/dist/binaries;
+1,353 stdlib modules / 66,480 function definitions;
+544 registered+on-disk templates; 233 test files) is an Egyptian-Arabic programming language that builds
 real Android APKs. Write apps with Arabic keywords, get a calm
 Material 3 UI with official Material Symbols icons, motion, RTL and
 ar/en localization by default, plus deep Android APIs (full WebView

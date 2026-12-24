@@ -1,0 +1,31 @@
+# نقطة دخول قالب ماوردي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/rosewater_bottle.sahl"
+استورد "services/storage.sahl"
+استورد "services/rosewater.sahl"
+استورد "components/header.sahl"
+استورد "components/rosewater_bottle_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "ماوردي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "ماوردي" ايقونة "local_florist" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "ماوردي" ايقونة "local_florist"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

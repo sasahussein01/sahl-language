@@ -1,0 +1,32 @@
+{
+  "name": "rainbow",
+  "nameAr": "قوس قزحيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.rainbow",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ق",
+    "gradient": [
+      "#7A6A2F",
+      "#F0EAD2"
+    ]
+  },
+  "description": "قالب متابعة أقواس قزح: أقواس قزح مطرية زاهية وقطرات مطر لامعة وسماء صافية محفوظة محلياً."
+}

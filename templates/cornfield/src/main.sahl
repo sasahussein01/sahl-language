@@ -1,0 +1,31 @@
+# نقطة دخول قالب ذرتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/corn_row.sahl"
+استورد "services/storage.sahl"
+استورد "services/cornfield.sahl"
+استورد "components/header.sahl"
+استورد "components/corn_row_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "ذرتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "ذرتي" ايقونة "dinner_dining" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "ذرتي" ايقونة "dinner_dining"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "kohlmaking",
+  "nameAr": "كحلي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.kohlmaking",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ك",
+    "gradient": [
+      "#4B3F35",
+      "#EDE8E2"
+    ]
+  },
+  "description": "قالب الكحل: حجر إثمد ومكاحل نحاس وخلطات عيون محفوظة محلياً."
+}

@@ -1,0 +1,32 @@
+{
+  "name": "basalt",
+  "nameAr": "بازلتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.basalt",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ب",
+    "gradient": [
+      "#4A4F45",
+      "#E2E5DC"
+    ]
+  },
+  "description": "قالب متابعة أعمدة البازلت: أعمدة بازلت سداسية داكنة وقواعد عرض حجرية وبطاقات مقطع محفوظة محلياً."
+}

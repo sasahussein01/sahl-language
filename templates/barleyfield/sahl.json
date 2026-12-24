@@ -1,0 +1,32 @@
+{
+  "name": "barleyfield",
+  "nameAr": "شعيري",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.barleyfield",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ش",
+    "gradient": [
+      "#B07F2E",
+      "#F6ECD4"
+    ]
+  },
+  "description": "قالب حقل الشعير الساحلي: أحواض شعير ومواسم حصاد وأجولة حب محفوظة محلياً."
+}

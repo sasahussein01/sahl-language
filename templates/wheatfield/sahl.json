@@ -1,0 +1,32 @@
+{
+  "name": "wheatfield",
+  "nameAr": "قمحتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.wheatfield",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ق",
+    "gradient": [
+      "#A67A2E",
+      "#F6ECD8"
+    ]
+  },
+  "description": "قالب حقل القمح: أحواض قمح ومواسم حصاد وصناديق ثمر محفوظة محلياً."
+}

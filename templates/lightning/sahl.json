@@ -1,0 +1,32 @@
+{
+  "name": "lightning",
+  "nameAr": "برقتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.lightning",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ب",
+    "gradient": [
+      "#7A6420",
+      "#F1EAD0"
+    ]
+  },
+  "description": "قالب متابعة البرق والعواصف الرعدية: ومضات برق لامعة وسحب رعدية عالية وأمطار مفاجئة محفوظة محلياً."
+}

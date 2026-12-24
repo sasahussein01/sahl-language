@@ -1,0 +1,31 @@
+# نقطة دخول قالب هايكنجي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/hiking_trip.sahl"
+استورد "services/storage.sahl"
+استورد "services/hikingclub.sahl"
+استورد "components/header.sahl"
+استورد "components/hiking_trip_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "هايكنجي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "هايكنجي" ايقونة "hiking" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "هايكنجي" ايقونة "hiking"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

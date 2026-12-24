@@ -1,0 +1,31 @@
+# نقطة دخول قالب نارجيلي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/coconut_palm.sahl"
+استورد "services/storage.sahl"
+استورد "services/coconutgrove.sahl"
+استورد "components/header.sahl"
+استورد "components/coconut_palm_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "نارجيلي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "نارجيلي" ايقونة "purifier_gen" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "نارجيلي" ايقونة "purifier_gen"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "favabeanfield",
+  "nameAr": "فولتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.favabeanfield",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ف",
+    "gradient": [
+      "#44703A",
+      "#E3EFE2"
+    ]
+  },
+  "description": "قالب حقل الفول البلدي: أحواض فول ومواسم حصاد وأجولة حب محفوظة محلياً."
+}

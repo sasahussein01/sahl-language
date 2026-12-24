@@ -1,0 +1,31 @@
+# نقطة دخول قالب سابوديلتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/sapodilla_tree.sahl"
+استورد "services/storage.sahl"
+استورد "services/sapodillagrove.sahl"
+استورد "components/header.sahl"
+استورد "components/sapodilla_tree_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "سابوديلتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "سابوديلتي" ايقونة "landslide_rounded" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "سابوديلتي" ايقونة "landslide_rounded"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

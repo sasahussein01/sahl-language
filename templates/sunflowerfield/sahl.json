@@ -1,0 +1,32 @@
+{
+  "name": "sunflowerfield",
+  "nameAr": "عبادتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.sunflowerfield",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ع",
+    "gradient": [
+      "#B96F14",
+      "#F8ECD2"
+    ]
+  },
+  "description": "قالب حقل عباد الشمس: خطوط عباد ومواسم حصاد وأجولة بذور محفوظة محلياً."
+}

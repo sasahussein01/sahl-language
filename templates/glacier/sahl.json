@@ -1,0 +1,32 @@
+{
+  "name": "glacier",
+  "nameAr": "جليديتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.glacier",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ج",
+    "gradient": [
+      "#5B8DB8",
+      "#E0EDF6"
+    ]
+  },
+  "description": "قالب متابعة الأنهار الجليدية: ألسنة نهر جليدي بيضاء وشقوق جليد زرقاء وبحيرات ذوبان صغيرة محفوظة محلياً."
+}

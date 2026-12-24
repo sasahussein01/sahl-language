@@ -1,0 +1,31 @@
+# نقطة دخول قالب جيراني — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/neighbor_task.sahl"
+استورد "services/storage.sahl"
+استورد "services/neighborhoodhelp.sahl"
+استورد "components/header.sahl"
+استورد "components/neighbor_task_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "جيراني" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "جيراني" ايقونة "handshake" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "جيراني" ايقونة "handshake"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

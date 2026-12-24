@@ -1,0 +1,32 @@
+{
+  "name": "pyrite",
+  "nameAr": "بيريتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.pyrite",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ب",
+    "gradient": [
+      "#8A7434",
+      "#F0E8CF"
+    ]
+  },
+  "description": "قالب متابعة مكعبات البيريت: مكعبات بيريت ذهبية لامعة وقواعد عرض داكنة وبطاقات بلورة محفوظة محلياً."
+}

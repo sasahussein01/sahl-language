@@ -1,0 +1,32 @@
+{
+  "name": "seaweedfarm",
+  "nameAr": "طحالبي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.seaweedfarm",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ط",
+    "gradient": [
+      "#1E6B5E",
+      "#DDF0EA"
+    ]
+  },
+  "description": "قالب الطحالب: حبال طحالب بحرية ومواسم حصاد محفوظة محلياً."
+}

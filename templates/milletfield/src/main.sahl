@@ -1,0 +1,31 @@
+# نقطة دخول قالب دخني — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/millet_row.sahl"
+استورد "services/storage.sahl"
+استورد "services/milletfield.sahl"
+استورد "components/header.sahl"
+استورد "components/millet_row_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "دخني" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "دخني" ايقونة "receipt_long" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "دخني" ايقونة "receipt_long"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

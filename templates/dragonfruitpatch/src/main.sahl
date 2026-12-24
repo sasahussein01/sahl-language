@@ -1,0 +1,31 @@
+# نقطة دخول قالب دراجوني — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/dragon_patch.sahl"
+استورد "services/storage.sahl"
+استورد "services/dragonfruitpatch.sahl"
+استورد "components/header.sahl"
+استورد "components/dragon_patch_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "دراجوني" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "دراجوني" ايقونة "hail" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "دراجوني" ايقونة "hail"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

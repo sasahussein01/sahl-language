@@ -1,0 +1,32 @@
+{
+  "name": "papermache",
+  "nameAr": "عجينتي الورقية",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.papermache",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ع",
+    "gradient": [
+      "#8A5A33",
+      "#F1E4D3"
+    ]
+  },
+  "description": "قالب عجينة الورق: مجسمات ورقية وغراء محفوظة محلياً."
+}

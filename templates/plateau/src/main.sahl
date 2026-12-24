@@ -1,0 +1,31 @@
+# نقطة دخول قالب هضبتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/plateau_flat.sahl"
+استورد "services/storage.sahl"
+استورد "services/plateau.sahl"
+استورد "components/header.sahl"
+استورد "components/plateau_flat_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "هضبتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "هضبتي" ايقونة "mountain_flag" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "هضبتي" ايقونة "mountain_flag"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

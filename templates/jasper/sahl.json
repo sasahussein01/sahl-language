@@ -1,0 +1,32 @@
+{
+  "name": "jasper",
+  "nameAr": "يشبي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.jasper",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ي",
+    "gradient": [
+      "#8C5A44",
+      "#F0E2D8"
+    ]
+  },
+  "description": "قالب متابعة قطع اليشب: قطع يشب مرقطة دافئة ورفوف حجر هادية وبطاقات نقش محفوظة محلياً."
+}

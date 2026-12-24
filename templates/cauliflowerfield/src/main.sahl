@@ -1,0 +1,31 @@
+# نقطة دخول قالب قرنبيطي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/cauliflower_bed.sahl"
+استورد "services/storage.sahl"
+استورد "services/cauliflowerfield.sahl"
+استورد "components/header.sahl"
+استورد "components/cauliflower_bed_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "قرنبيطي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "قرنبيطي" ايقونة "fastfood" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "قرنبيطي" ايقونة "fastfood"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

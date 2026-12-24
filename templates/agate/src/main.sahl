@@ -1,0 +1,31 @@
+# نقطة دخول قالب عقيقي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/agate_slice.sahl"
+استورد "services/storage.sahl"
+استورد "services/agate.sahl"
+استورد "components/header.sahl"
+استورد "components/agate_slice_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "عقيقي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "عقيقي" ايقونة "join_full" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "عقيقي" ايقونة "join_full"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

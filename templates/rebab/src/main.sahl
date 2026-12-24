@@ -1,0 +1,31 @@
+# نقطة دخول قالب ربابي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/rebab_bow.sahl"
+استورد "services/storage.sahl"
+استورد "services/rebab.sahl"
+استورد "components/header.sahl"
+استورد "components/rebab_bow_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "ربابي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "ربابي" ايقونة "graphic_eq" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "ربابي" ايقونة "graphic_eq"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

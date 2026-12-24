@@ -1,0 +1,32 @@
+{
+  "name": "tanbur",
+  "nameAr": "طنبوري",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.tanbur",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ط",
+    "gradient": [
+      "#71563B",
+      "#F2E8DA"
+    ]
+  },
+  "description": "قالب متابعة آلات الطنبور: طنابير طنبور طويلة رفيعة وحوامل عرض مخملية وبطاقات وتر محفوظة محلياً."
+}

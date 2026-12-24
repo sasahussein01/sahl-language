@@ -1,0 +1,31 @@
+# نقطة دخول قالب سهليتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/floodplain_flat.sahl"
+استورد "services/storage.sahl"
+استورد "services/floodplain.sahl"
+استورد "components/header.sahl"
+استورد "components/floodplain_flat_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "سهليتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "سهليتي" ايقونة "water_ec" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "سهليتي" ايقونة "water_ec"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

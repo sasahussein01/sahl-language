@@ -1,0 +1,31 @@
+# نقطة دخول قالب سمسميتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/simsimiyya_frame.sahl"
+استورد "services/storage.sahl"
+استورد "services/simsimiyya.sahl"
+استورد "components/header.sahl"
+استورد "components/simsimiyya_frame_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "سمسميتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "سمسميتي" ايقونة "vibration" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "سمسميتي" ايقونة "vibration"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

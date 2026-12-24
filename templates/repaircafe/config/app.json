@@ -1,0 +1,15 @@
+{
+  "appName": "مقهى إصلاحي",
+  "package": "com.mostafa.repaircafe",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#73552F",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

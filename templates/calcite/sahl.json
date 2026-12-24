@@ -1,0 +1,32 @@
+{
+  "name": "calcite",
+  "nameAr": "كالسيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.calcite",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ك",
+    "gradient": [
+      "#8A7D5C",
+      "#EFE9DA"
+    ]
+  },
+  "description": "قالب متابعة بلورات الكالسيت: بلورات كالسيت معينية بيضاء ورفوف عرض فاتحة وبطاقات زوايا محفوظة محلياً."
+}

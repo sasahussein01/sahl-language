@@ -1,0 +1,31 @@
+# نقطة دخول قالب لوزي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/almond_tree.sahl"
+استورد "services/storage.sahl"
+استورد "services/almondgrove.sahl"
+استورد "components/header.sahl"
+استورد "components/almond_tree_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "لوزي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "لوزي" ايقونة "garden_cart" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "لوزي" ايقونة "garden_cart"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

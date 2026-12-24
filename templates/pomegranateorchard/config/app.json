@@ -1,0 +1,15 @@
+{
+  "appName": "رمانيّتي",
+  "package": "com.mostafa.pomegranateorchard",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#9E2B25",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

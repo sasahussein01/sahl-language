@@ -1,0 +1,32 @@
+{
+  "name": "limestone",
+  "nameAr": "جيريتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.limestone",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ج",
+    "gradient": [
+      "#8B8B6B",
+      "#ECECDE"
+    ]
+  },
+  "description": "قالب متابعة كتل الحجر الجيري: كتل جيرية بيضاء ناعمة وقواعد عرض فاتحة وبطاقات محجر محفوظة محلياً."
+}

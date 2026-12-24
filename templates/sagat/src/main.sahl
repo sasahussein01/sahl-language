@@ -1,0 +1,31 @@
+# نقطة دخول قالب صاجاتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/sagat_pair.sahl"
+استورد "services/storage.sahl"
+استورد "services/sagat.sahl"
+استورد "components/header.sahl"
+استورد "components/sagat_pair_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "صاجاتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "صاجاتي" ايقونة "nightlife" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "صاجاتي" ايقونة "nightlife"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

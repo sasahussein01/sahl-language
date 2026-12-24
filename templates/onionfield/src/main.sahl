@@ -1,0 +1,31 @@
+# نقطة دخول قالب بصلتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/onion_bed.sahl"
+استورد "services/storage.sahl"
+استورد "services/onionfield.sahl"
+استورد "components/header.sahl"
+استورد "components/onion_bed_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "بصلتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "بصلتي" ايقونة "night_shelter" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "بصلتي" ايقونة "night_shelter"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "gorge",
+  "nameAr": "خوانقيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.gorge",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "خ",
+    "gradient": [
+      "#6F4E37",
+      "#EDE3D9"
+    ]
+  },
+  "description": "قالب متابعة الخوانق الضيقة الشاهقة: جدران خانق ضيقة شاهقة ومجارٍ مائية سفلية وخطوط ظل صخري محفوظة محلياً."
+}

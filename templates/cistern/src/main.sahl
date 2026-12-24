@@ -1,0 +1,31 @@
+# نقطة دخول قالب صهريجي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/cistern_round.sahl"
+استورد "services/storage.sahl"
+استورد "services/cistern.sahl"
+استورد "components/header.sahl"
+استورد "components/cistern_round_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "صهريجي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "صهريجي" ايقونة "storage" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "صهريجي" ايقونة "storage"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

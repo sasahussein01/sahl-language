@@ -1,0 +1,31 @@
+# نقطة دخول قالب طماطمي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/tomato_seedling.sahl"
+استورد "services/storage.sahl"
+استورد "services/tomatogarden.sahl"
+استورد "components/header.sahl"
+استورد "components/tomato_seedling_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "طماطمي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "طماطمي" ايقونة "chalet" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "طماطمي" ايقونة "chalet"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

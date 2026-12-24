@@ -1,0 +1,32 @@
+{
+  "name": "foodbank",
+  "nameAr": "بنك طعامي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.foodbank",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ب",
+    "gradient": [
+      "#5F7031",
+      "#E8ECD8"
+    ]
+  },
+  "description": "قالب بنك الطعام: سلال غذائية ومتطوعين محفوظة محلياً."
+}

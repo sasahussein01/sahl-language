@@ -1,0 +1,32 @@
+{
+  "name": "cenote",
+  "nameAr": "سينوتيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.cenote",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "س",
+    "gradient": [
+      "#355070",
+      "#DCE4EF"
+    ]
+  },
+  "description": "قالب متابعة حفر السينوت الجوفية: حفر سينوت جوفية عميقة وبرك ماء جوفي صافية وخطوط كهوف مغمورة محفوظة محلياً."
+}

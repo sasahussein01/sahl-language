@@ -1,0 +1,32 @@
+{
+  "name": "anisefield",
+  "nameAr": "ينسوني",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.anisefield",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ي",
+    "gradient": [
+      "#55755E",
+      "#E4EEE6"
+    ]
+  },
+  "description": "قالب حقل الينسون العطري: خطوط ينسون ومواسم حصاد وأجولة بذور محفوظة محلياً."
+}

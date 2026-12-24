@@ -1,0 +1,32 @@
+{
+  "name": "sandstone",
+  "nameAr": "رمليتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.sandstone",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ر",
+    "gradient": [
+      "#9A7B4F",
+      "#F2EAD9"
+    ]
+  },
+  "description": "قالب متابعة كتل الحجر الرملي: كتل رملية ذهبية مسامية ورفوف عرض ترابية وبطاقات طبقة محفوظة محلياً."
+}

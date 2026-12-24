@@ -1,0 +1,32 @@
+{
+  "name": "smoothiebar",
+  "nameAr": "سموذيّي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.smoothiebar",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "س",
+    "gradient": [
+      "#7F5539",
+      "#F3E8DF"
+    ]
+  },
+  "description": "قالب ركن السموذي: خلطات فواكه وأكواب عصير سميك محفوظة محلياً."
+}

@@ -1,0 +1,32 @@
+{
+  "name": "communitygarden",
+  "nameAr": "حديقة حينا",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.communitygarden",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ح",
+    "gradient": [
+      "#527A3A",
+      "#EAF1E0"
+    ]
+  },
+  "description": "قالب حديقة الحي: قطع زرع مشتركة ومهام متطوعين محفوظة محلياً."
+}

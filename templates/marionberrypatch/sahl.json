@@ -1,0 +1,32 @@
+{
+  "name": "marionberrypatch",
+  "nameAr": "ماريونبيريتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.marionberrypatch",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#54425E",
+      "#E4DEE9"
+    ]
+  },
+  "description": "قالب متابعة الماريونبيري: شجيرات ماريونبيري داكنة وقطفات ثمار وصناديق فرز محفوظة محلياً."
+}

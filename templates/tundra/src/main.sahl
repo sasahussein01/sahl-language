@@ -1,0 +1,31 @@
+# نقطة دخول قالب تندرتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/tundra_patch.sahl"
+استورد "services/storage.sahl"
+استورد "services/tundra.sahl"
+استورد "components/header.sahl"
+استورد "components/tundra_patch_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "تندرتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "تندرتي" ايقونة "severe_cold" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "تندرتي" ايقونة "severe_cold"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

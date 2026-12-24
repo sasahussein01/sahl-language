@@ -1,0 +1,32 @@
+{
+  "name": "herbarium",
+  "nameAr": "معشبتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.herbarium",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#4F6B4A",
+      "#E4EBE0"
+    ]
+  },
+  "description": "قالب المعشبة: عينات نبات مجففة وبطاقات تعريف محفوظة محلياً."
+}

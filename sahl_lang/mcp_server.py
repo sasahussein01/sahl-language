@@ -22,7 +22,12 @@ SERVER_NAME = "sahl-mcp"
 SUPPORTED_PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")
 MAX_READ_BYTES = 256 * 1024
 MAX_LIST_ENTRIES = 500
+MAX_REQUEST_CHARS = 1024 * 1024
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _dict(value):
+    return value if isinstance(value, dict) else {}
 
 
 def _version():
@@ -40,7 +45,11 @@ class McpServer:
 
     # ---------------------------------------------------------- أمان
     def _safe_path(self, rel):
-        rel = str(rel or ".")
+        if rel is None:
+            rel = "."
+        if not isinstance(rel, str) or "\x00" in rel:
+            raise ValueError("المسار لازم يكون نص نسبي جوه الجذر")
+        rel = rel or "."
         path = os.path.realpath(os.path.join(self.root, rel))
         if path != self.root and not path.startswith(
                 self.root + os.sep):
@@ -220,9 +229,9 @@ class McpServer:
 
     def read_resource(self, uri):
         prefix = "sahl://docs/"
-        if not str(uri).startswith(prefix):
+        if not isinstance(uri, str) or not uri.startswith(prefix):
             raise ValueError("مورد مش معروف: " + str(uri))
-        name = str(uri)[len(prefix):]
+        name = uri[len(prefix):]
         if "/" in name or "\\" in name or not name.endswith(".md"):
             raise ValueError("اسم مورد توثيق غلط: " + name)
         path = os.path.join(REPO_ROOT, "docs", name)
@@ -254,7 +263,7 @@ class McpServer:
         ]
 
     def get_prompt(self, name, args):
-        args = args or {}
+        args = _dict(args)
         if name == "sahl_new_project":
             text = ("ابنِ تطبيق سهل كامل (مشروع متعدد المجلدات، مش "
                     "ملف واحد) للفكرة دي: "
@@ -288,8 +297,14 @@ class McpServer:
                     "error": {"code": -32600,
                               "message": "طلب مش كائن JSON"}}
         method = request.get("method", "")
+        if not isinstance(method, str):
+            return {"jsonrpc": "2.0", "id": None,
+                    "error": {"code": -32600,
+                              "message": "method لازم يكون نص"}}
         req_id = request.get("id")
-        params = request.get("params") or {}
+        if isinstance(req_id, (dict, list)):
+            req_id = None
+        params = _dict(request.get("params"))
 
         def result(value):
             return {"jsonrpc": "2.0", "id": req_id, "result": value}
@@ -322,7 +337,7 @@ class McpServer:
             return result({"tools": self.public_tools()})
         if method == "tools/call":
             name = params.get("name", "")
-            args = params.get("arguments") or {}
+            args = _dict(params.get("arguments"))
             tool = next((t for t in self.tools() if t[0] == name),
                         None)
             if tool is None:
@@ -363,7 +378,19 @@ class McpServer:
         print(f"[sahl-mcp] {SERVER_NAME} {_version()} جاهز، "
               f"الجذر: {self.root} (قراءة بس)",
               file=sys.stderr, flush=True)
-        for line in stdin:
+        while True:
+            line = stdin.readline(MAX_REQUEST_CHARS + 2)
+            if not line:
+                break
+            if len(line) > MAX_REQUEST_CHARS + 1:
+                while line and not line.endswith("\n"):
+                    line = stdin.readline(MAX_REQUEST_CHARS + 2)
+                response = {"jsonrpc": "2.0", "id": None,
+                            "error": {"code": -32600,
+                                      "message": "طلب MCP أكبر من الحد 1MB"}}
+                print(json.dumps(response, ensure_ascii=False),
+                      file=stdout, flush=True)
+                continue
             line = line.strip()
             if not line:
                 continue
@@ -374,7 +401,12 @@ class McpServer:
                             "error": {"code": -32700,
                                       "message": f"JSON غلط: {exc}"}}
             else:
-                response = self.handle(request)
+                try:
+                    response = self.handle(request)
+                except Exception as exc:  # طلب واحد مايقتلش الخادم
+                    response = {"jsonrpc": "2.0", "id": None,
+                                "error": {"code": -32603,
+                                          "message": f"خطأ داخلي: {exc}"}}
             if response is not None:
                 print(json.dumps(response, ensure_ascii=False),
                       file=stdout, flush=True)

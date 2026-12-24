@@ -1,0 +1,32 @@
+{
+  "name": "emerald",
+  "nameAr": "زمردي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.emerald",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ز",
+    "gradient": [
+      "#1E6B4E",
+      "#D9EEE3"
+    ]
+  },
+  "description": "قالب متابعة أحجار الزمرد: أحجار زمرد خضراء زاهية وعلب عرض مبطنة وبطاقات شوائب محفوظة محلياً."
+}

@@ -1,0 +1,32 @@
+{
+  "name": "fjord",
+  "nameAr": "فيورديتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.fjord",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ف",
+    "gradient": [
+      "#3C5A72",
+      "#DCE6EE"
+    ]
+  },
+  "description": "قالب متابعة الفيوردات: فيوردات جليدية عميقة ومنحدرات فيورد حادة وشلالات جانبية صغيرة محفوظة محلياً."
+}

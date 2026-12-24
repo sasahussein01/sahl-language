@@ -1,0 +1,31 @@
+# نقطة دخول قالب شلالتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/waterfall_pool.sahl"
+استورد "services/storage.sahl"
+استورد "services/waterfall.sahl"
+استورد "components/header.sahl"
+استورد "components/waterfall_pool_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "شلالتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "شلالتي" ايقونة "rainy_heavy" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "شلالتي" ايقونة "rainy_heavy"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

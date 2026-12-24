@@ -1,0 +1,32 @@
+{
+  "name": "mashrabiya",
+  "nameAr": "مشربيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.mashrabiya",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#7C4A2D",
+      "#F3E9DF"
+    ]
+  },
+  "description": "قالب المشربية: خراطة خشب وزخارف شبكية ونوافذ تراثية محفوظة محلياً."
+}

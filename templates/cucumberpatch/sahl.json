@@ -1,0 +1,32 @@
+{
+  "name": "cucumberpatch",
+  "nameAr": "خيارتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.cucumberpatch",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "خ",
+    "gradient": [
+      "#3E7A3A",
+      "#E4F2E0"
+    ]
+  },
+  "description": "قالب صوبة الخيار: خطوط خيار ومواسم حصاد وصناديق ثمر محفوظة محلياً."
+}

@@ -1,0 +1,15 @@
+{
+  "appName": "طبعتي الخشبية",
+  "package": "com.mostafa.blockprinting",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#4E5E6B",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

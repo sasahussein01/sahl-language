@@ -1,0 +1,31 @@
+# نقطة دخول قالب شايي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/tea_blend.sahl"
+استورد "services/storage.sahl"
+استورد "services/teahouse.sahl"
+استورد "components/header.sahl"
+استورد "components/tea_blend_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "شايي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "شايي" ايقونة "coffee_maker" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "شايي" ايقونة "coffee_maker"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

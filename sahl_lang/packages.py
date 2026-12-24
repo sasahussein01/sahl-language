@@ -16,7 +16,9 @@ import json
 import os
 import re
 import shutil
+import tempfile
 import zipfile
+import zlib
 
 from . import __version__
 from .errors import SahlError
@@ -68,7 +70,7 @@ def _collect_library(path, name=None, version=None, entry=None):
         if os.path.isfile(config_path):
             try:
                 config = json.load(open(config_path, encoding="utf-8"))
-            except json.JSONDecodeError as e:
+            except (json.JSONDecodeError, UnicodeDecodeError, OSError) as e:
                 raise SahlError(f"sahl.json مش JSON سليم: {e}")
             if isinstance(config, dict):
                 meta = {key: config[key] for key in
@@ -163,8 +165,9 @@ def read_package(package_path):
         raise SahlError(f"الحزمة مش موجودة: {package_path}")
     try:
         zf = zipfile.ZipFile(package_path)
-    except zipfile.BadZipFile:
-        raise SahlError(f"دي مش حزمة سهل سليمة (zip بايظ): {package_path}")
+    except (zipfile.BadZipFile, OSError) as e:
+        raise SahlError(
+            f"دي مش حزمة سهل سليمة (zip بايظ): {package_path} ({e})")
     with zf:
         names = zf.namelist()
         if len(names) > MAX_PACKAGE_FILES + 1:
@@ -189,7 +192,9 @@ def read_package(package_path):
                 f"الحزمة مفيهاش {MANIFEST_NAME} — اعملها بـ sahlc publish")
         try:
             manifest = json.loads(zf.read(MANIFEST_NAME).decode("utf-8"))
-        except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        except (json.JSONDecodeError, UnicodeDecodeError, OSError,
+                RuntimeError, NotImplementedError, zipfile.BadZipFile,
+                zlib.error) as e:
             raise SahlError(f"manifest الحزمة بايظ: {e}")
         if not isinstance(manifest, dict):
             raise SahlError("manifest الحزمة لازم يكون قاموس JSON")
@@ -198,11 +203,21 @@ def read_package(package_path):
             raise SahlError("manifest الحزمة: «files» لازم تكون قائمة")
         listed = {}
         for entry in manifest.get("files") or []:
-            if isinstance(entry, dict) and entry.get("path"):
-                if entry["path"] in listed:
-                    raise SahlError(
-                        f"ملف مكرر في manifest الحزمة: {entry['path']}")
-                listed[entry["path"]] = entry
+            if not isinstance(entry, dict) or \
+                    not isinstance(entry.get("path"), str) or \
+                    not isinstance(entry.get("sha256"), str) or \
+                    ("size" in entry and (isinstance(entry["size"], bool)
+                     or not isinstance(entry["size"], int)
+                     or entry["size"] < 0)):
+                raise SahlError(
+                    "manifest الحزمة: كل ملف محتاج path/sha256 نصيين "
+                    "وsize رقم صحيح غير سالب لو موجود")
+            if entry["path"] in listed:
+                raise SahlError(
+                    f"ملف مكرر في manifest الحزمة: {entry['path']}")
+            listed[entry["path"]] = entry
+        if not isinstance(manifest.get("entry"), str):
+            raise SahlError("manifest الحزمة: «entry» لازم يكون نص")
         if manifest.get("entry") not in listed:
             raise SahlError("ملف دخول الحزمة مش في قائمة ملفاتها")
         # ملف ومجلد بنفس البادئة («a» و«a/b») كان بيوقع الفك
@@ -219,16 +234,21 @@ def read_package(package_path):
                 raise SahlError(f"ملف مسجل في manifest ومش في الحزمة: {arc}")
             # مسار خطر بأي صيغة: مطلق/ويندوز/هروب (موجة D —
             # backslash كان بيعدي ويفك بره على ويندوز)
-            parts = arc.replace("\\", "/").split("/")
-            if arc.startswith(("/", "\\")) or ".." in parts or \
+            parts = arc.split("/")
+            if "\\" in arc or arc.startswith("/") or \
+                    any(part in ("", ".", "..") for part in parts) or \
                     re.match(r"^[A-Za-z]:", arc) or "\x00" in arc:
-                raise SahlError(f"مسار خطر في الحزمة: {arc}")
+                raise SahlError(f"مسار خطر أو غير مطبع في الحزمة: {arc}")
         for arc in names:
             if arc == MANIFEST_NAME:
                 continue
             if arc not in listed:
                 raise SahlError(f"ملف في الحزمة مش مسجل في manifest: {arc}")
-            data = zf.read(arc)
+            try:
+                data = zf.read(arc)
+            except (OSError, RuntimeError, NotImplementedError,
+                    zipfile.BadZipFile, zlib.error) as e:
+                raise SahlError(f"ملف تالف في الحزمة {arc}: {e}")
             declared = listed[arc].get("size")
             if declared is not None and declared != len(data):
                 raise SahlError(
@@ -249,39 +269,48 @@ def add_package(package_path, project="."):
     project = os.path.abspath(project)
     if not os.path.isdir(project):
         raise SahlError(f"مجلد المشروع مش موجود: {project}")
-    libs_dir = os.path.join(project, "libs")
-    if os.path.islink(libs_dir):
-        # موجة BD: libs نفسها رابط رمزي لبره المشروع كان بيخلي
-        # الفك يكتب بره المشروع رغم حماية مجلد الحزمة نفسه
-        os.unlink(libs_dir)
-    dest = os.path.join(libs_dir, manifest["name"])
-    if os.path.islink(dest):
-        # رابط رمزي مكان مجلد الحزمة: شيل الرابط نفسه بس،
-        # ماتكتبش من خلاله بره المشروع (موجة D)
-        os.unlink(dest)
-    elif os.path.isdir(dest):
-        shutil.rmtree(dest)
-    os.makedirs(dest)
-    with zipfile.ZipFile(package_path) as zf:
-        for entry in manifest["files"]:
-            arc = entry["path"]
-            target = os.path.normpath(os.path.join(dest, arc))
-            if not target.startswith(os.path.abspath(dest) + os.sep):
-                raise SahlError(f"مسار خطر في الحزمة: {arc}")
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-            with open(target, "wb") as f:
-                f.write(zf.read(arc))
-        with open(os.path.join(dest, MANIFEST_NAME), "wb") as f:
-            f.write(zf.read(MANIFEST_NAME))
-    import_line = f'استورد "libs/{manifest["name"]}"'
+    # تحقق من sahl.json قبل لمس libs: config تالف كان بيخلي
+    # الحزمة تتفك وبعدين العملية تفشل بنص حالة
     config_path = os.path.join(project, "sahl.json")
+    config = None
     if os.path.isfile(config_path):
         try:
-            config = json.load(open(config_path, encoding="utf-8"))
-        except json.JSONDecodeError as e:
+            with open(config_path, encoding="utf-8") as f:
+                config = json.load(f)
+        except (json.JSONDecodeError, UnicodeDecodeError, OSError) as e:
             raise SahlError(f"sahl.json مش JSON سليم: {e}")
         if not isinstance(config, dict):
             raise SahlError("sahl.json لازم يكون قاموس JSON")
+    libs_dir = os.path.join(project, "libs")
+    if os.path.islink(libs_dir):
+        os.unlink(libs_dir)
+    os.makedirs(libs_dir, exist_ok=True)
+    dest = os.path.join(libs_dir, manifest["name"])
+    # فك مرحلي: النسخة القديمة تفضل سليمة لو الفك وقع في النص
+    staging = tempfile.mkdtemp(prefix=".sahlpkg-", dir=libs_dir)
+    try:
+        with zipfile.ZipFile(package_path) as zf:
+            for entry in manifest["files"]:
+                arc = entry["path"]
+                target = os.path.normpath(os.path.join(staging, arc))
+                if not target.startswith(
+                        os.path.abspath(staging) + os.sep):
+                    raise SahlError(f"مسار خطر في الحزمة: {arc}")
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with open(target, "wb") as f:
+                    f.write(zf.read(arc))
+            with open(os.path.join(staging, MANIFEST_NAME), "wb") as f:
+                f.write(zf.read(MANIFEST_NAME))
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    if os.path.islink(dest) or os.path.isfile(dest):
+        os.unlink(dest)
+    elif os.path.isdir(dest):
+        shutil.rmtree(dest)
+    os.rename(staging, dest)
+    import_line = f'استورد "libs/{manifest["name"]}"'
+    if config is not None:
         packages = config.get("packages")
         if not isinstance(packages, dict):
             packages = {}

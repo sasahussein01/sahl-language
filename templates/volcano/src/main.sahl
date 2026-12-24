@@ -1,0 +1,31 @@
+# نقطة دخول قالب بركانيتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/volcano_crater.sahl"
+استورد "services/storage.sahl"
+استورد "services/volcano.sahl"
+استورد "components/header.sahl"
+استورد "components/volcano_crater_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "بركانيتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "بركانيتي" ايقونة "fireplace" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "بركانيتي" ايقونة "fireplace"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

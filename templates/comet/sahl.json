@@ -1,0 +1,32 @@
+{
+  "name": "comet",
+  "nameAr": "مذنبتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.comet",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#3E5F7A",
+      "#DFEAF2"
+    ]
+  },
+  "description": "قالب متابعة المذنبات اللامعة: مذنبات لامعة ذات ذيل ومدارات بعيدة وسماء مظلمة محفوظة محلياً."
+}

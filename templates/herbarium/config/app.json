@@ -1,0 +1,15 @@
+{
+  "appName": "معشبتي",
+  "package": "com.mostafa.herbarium",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#4F6B4A",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

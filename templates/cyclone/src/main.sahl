@@ -1,0 +1,31 @@
+# نقطة دخول قالب إعصارتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/cyclone_vortex.sahl"
+استورد "services/storage.sahl"
+استورد "services/cyclone.sahl"
+استورد "components/header.sahl"
+استورد "components/cyclone_vortex_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "إعصارتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "إعصارتي" ايقونة "airwave" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "إعصارتي" ايقونة "airwave"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "neighborhoodhelp",
+  "nameAr": "جيراني",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.neighborhoodhelp",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ج",
+    "gradient": [
+      "#A44A2A",
+      "#F5E7DF"
+    ]
+  },
+  "description": "قالب مساعدة الجيران: طلبات مساعدة جيران وزيارات ودية ومهام حي محفوظة محلياً."
+}

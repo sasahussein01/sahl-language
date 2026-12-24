@@ -1,0 +1,31 @@
+# نقطة دخول قالب طائرتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/volleyball_training.sahl"
+استورد "services/storage.sahl"
+استورد "services/volleyballclub.sahl"
+استورد "components/header.sahl"
+استورد "components/volleyball_training_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "طائرتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "طائرتي" ايقونة "sports_volleyball" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "طائرتي" ايقونة "sports_volleyball"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

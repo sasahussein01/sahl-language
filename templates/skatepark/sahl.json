@@ -1,0 +1,32 @@
+{
+  "name": "skatepark",
+  "nameAr": "سكيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.skatepark",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "س",
+    "gradient": [
+      "#6D6875",
+      "#ECE9EE"
+    ]
+  },
+  "description": "قالب حديقة التزلج: جلسات سكيت ومنحدرات تدريب وخوذ سلامة محفوظة محلياً."
+}

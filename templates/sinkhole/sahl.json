@@ -1,0 +1,32 @@
+{
+  "name": "sinkhole",
+  "nameAr": "بالوعتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.sinkhole",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ب",
+    "gradient": [
+      "#5E5346",
+      "#EAE4DA"
+    ]
+  },
+  "description": "قالب متابعة البالوعات الجوفية: بالوعات جوفية عميقة وفتحات دائرية وجدران منهارة محفوظة محلياً."
+}

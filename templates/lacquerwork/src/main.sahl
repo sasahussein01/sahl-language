@@ -1,0 +1,31 @@
+# نقطة دخول قالب لاكريّتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/lacquer_piece.sahl"
+استورد "services/storage.sahl"
+استورد "services/lacquerwork.sahl"
+استورد "components/header.sahl"
+استورد "components/lacquer_piece_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "لاكريّتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "لاكريّتي" ايقونة "color_lens" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "لاكريّتي" ايقونة "color_lens"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

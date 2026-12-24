@@ -1,0 +1,32 @@
+{
+  "name": "surfingclub",
+  "nameAr": "ركمجتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.surfingclub",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ر",
+    "gradient": [
+      "#177E89",
+      "#DEF0F2"
+    ]
+  },
+  "description": "قالب نادي ركوب الأمواج: جلسات ركمجة وألواح موج وشواطئ هادية محفوظة محلياً."
+}

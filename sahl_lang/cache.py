@@ -191,6 +191,28 @@ class BuildCache:
             with open(self.path, encoding="utf-8") as f:
                 data = json.load(f)
             if isinstance(data, dict) and isinstance(data.get("steps"), dict):
+                # تنقية أنواع (موجة BL): كاش طرف تالت بأنواع غلط
+                # (خطوة نص، recorded_at نص، outputs نص) كان بيوقع
+                # status/prune/plan بـAttributeError/TypeError
+                steps = {}
+                for name, record in data["steps"].items():
+                    if not isinstance(record, dict):
+                        continue
+                    record = dict(record)
+                    if not isinstance(record.get("recorded_at"),
+                                      (int, float)) or isinstance(
+                            record.get("recorded_at"), bool):
+                        record["recorded_at"] = 0
+                    if not isinstance(record.get("outputs"), list):
+                        record["outputs"] = []
+                    record["outputs"] = [o for o in record["outputs"]
+                                         if isinstance(o, str)]
+                    if not isinstance(record.get("sources"), dict):
+                        record["sources"] = {}
+                    if not isinstance(record.get("output_entries"), dict):
+                        record["output_entries"] = {}
+                    steps[name] = record
+                data["steps"] = steps
                 return data
         except (OSError, ValueError):
             pass  # كاش تالف/مش موجود = بداية نظيفة، مش خطأ

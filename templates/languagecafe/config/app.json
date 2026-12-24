@@ -1,0 +1,15 @@
+{
+  "appName": "مقهى لغتي",
+  "package": "com.mostafa.languagecafe",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#4A6FA5",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

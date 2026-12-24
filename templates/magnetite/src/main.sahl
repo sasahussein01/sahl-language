@@ -1,0 +1,31 @@
+# نقطة دخول قالب ماجنيتيتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/magnetite_grain.sahl"
+استورد "services/storage.sahl"
+استورد "services/magnetite.sahl"
+استورد "components/header.sahl"
+استورد "components/magnetite_grain_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "ماجنيتيتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "ماجنيتيتي" ايقونة "view_compact" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "ماجنيتيتي" ايقونة "view_compact"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

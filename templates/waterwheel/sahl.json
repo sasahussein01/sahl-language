@@ -1,0 +1,32 @@
+{
+  "name": "waterwheel",
+  "nameAr": "ساقيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.waterwheel",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "س",
+    "gradient": [
+      "#27665A",
+      "#E1EFEA"
+    ]
+  },
+  "description": "قالب الساقية: دورات عجلة وقلل مية ومواسم ري محفوظة محلياً."
+}

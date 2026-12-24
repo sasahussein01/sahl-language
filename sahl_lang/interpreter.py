@@ -16,8 +16,8 @@ from .builtins import (SahlCancelled, SahlChannel, SahlEmitter, SahlFlow,
 from .errors import SahlError, did_you_mean
 from .lexer import tokenize
 from .parser import Parser
-from .stdlib_registry import (STDLIB_MODULES, canonical_module,
-                              make_modules)
+from .stdlib_registry import (PRELUDE_MODULES, STDLIB_MODULES,
+                              canonical_module, make_modules)
 from .stdlib_wave8 import (is_result, make_result, validate_value,
                            validation_errors, validation_rules)
 
@@ -27,6 +27,7 @@ _MISSING = object()  # علامة «مش موجود» لبحث القاموس م
 # أنواع عقد تمنع إعادة استخدام نطاق الحلقة بين اللفات: تعريف جديد في
 # النطاق (let) أو التقاط النطاق في إغلاق/مهمة (lambda/fun/class/launch)
 _MAX_SEQUENCE = 10_000_000  # سقف طول نص/قائمة من تجميع/تكرار (حماية ذاكرة)
+_MAX_INT_BITS = 8192  # سقف العدد الصحيح الدقيق (موجة CW): التربيع المتكرر كان بينمو بلا حد
 _NO_REUSE_KINDS = frozenset(
     ("let", "let_multi", "fun", "class", "lambda", "scope",
      "scope_expr", "launch", "await"))
@@ -50,13 +51,18 @@ class Env:
     عشان إنشاء نطاق لكل نداء/لفة حلقة يبقى رخيص — أغلب النطاقات
     مفيهاش أنواع ولا ثوابت ولا تعليقات أصلاً."""
 
-    __slots__ = ("vars", "parent", "types", "annots", "consts")
+    __slots__ = ("vars", "parent", "types", "annots", "consts",
+                 "shadowable")
 
     def __init__(self, parent=None):
         self.vars, self.parent = {}, parent
         self.types = None   # اسم -> تلميح نوع معلن (لفحص التعيين بعدين)
         self.annots = None  # اسم -> تعليقات @ المعلنة عليه
         self.consts = None  # أسماء ثابت في النطاق ده (ممنوع إعادة تعيينها)
+        # أسماء مقدمة المكتبة (BP) في النطاق العام بس: تعريف
+        # المستخدم الأول (متغير/ثابت) بيظللها، وبعدها بتبقى
+        # اسم مستخدم عادي محمي من إعادة تعريف ثابت.
+        self.shadowable = None
 
     def set_type(self, name, hint):
         if hint:
@@ -111,7 +117,12 @@ class Env:
     def declare(self, name, value, is_const, line):
         """تعريف متغير/ثابت من كود المستخدم في النطاق الحالي."""
         consts = self.consts
-        if name in self.vars and \
+        if self.shadowable is not None and name in self.shadowable \
+                and not (consts is not None and name in consts):
+            # أول تعريف مستخدم بيظلل اسم مقدمة المكتبة (BP) —
+            # ثابت جذر/باي كان شغال قبل المقدمة والمترجم بيقبله
+            self.shadowable.discard(name)
+        elif name in self.vars and \
                 ((consts is not None and name in consts) or is_const):
             raise SahlError(
                 f"«{name}» معرف قبل كده في نفس النطاق"
@@ -403,11 +414,17 @@ class SahlScope:
 class SahlTask:
     """مهمة: مقبض لشغل شغال في خيط — انتظر/الغ/منتهية/ملغاة."""
 
-    def __init__(self, interp, thunk, name="مهمة", scope=None):
+    def __init__(self, interp, thunk, name="مهمة", scope=None,
+                 parent_scopes=()):
         self.interp = interp
         self.thunk = thunk
         self.name = name
         self.scope = scope
+        # موجة EG: النطاقات المحيطة بمكان الإطلاق بتتنقل لخيط
+        # المهمة، فـ اطلق/مهمة جوه ولد بيتسجلوا في نفس النطاق
+        # (حفيد) والنطاق يستناهم بدل ما يهربوا منه بصمت
+        self.parent_scopes = list(parent_scopes)
+        self.children = set()  # مهام اتطلقت من جوه المهمة دي
         self.future = Future()
         self.cancel_event = threading.Event()
         self.thread = None
@@ -426,15 +443,20 @@ class SahlTask:
         self.cancel_event.set()
         with self._lock:
             scopes = list(self.active_scopes)
+            children = list(self.children)
         for scope in scopes:
             scope.cancel_children()
+        # موجة EG: إلغاء الأب يوصل لأولاده المباشرين (مهمة/اطلق
+        # من جواه) بدل ما يكملوا بعد ما الأب اتلغى
+        for child in children:
+            child.cancel()
         return True
 
     def start(self):
         def run_task():
             local = self.interp._local
             local.current_task = self
-            local.scope_stack = []
+            local.scope_stack = list(self.parent_scopes)
             local.call_stack = []
             local.emitter_stack = []
             local.finally_depth = 0
@@ -575,6 +597,8 @@ class SahlGenerator:
         self._creator_task = getattr(local, "current_task", None)
         self._creator_emitters = list(
             getattr(local, "emitter_stack", []) or [])
+        self._creator_scopes = list(
+            getattr(local, "scope_stack", []) or [])
 
     @property
     def finished(self):
@@ -596,7 +620,7 @@ class SahlGenerator:
     def _run(self):
         local = self.interp._local
         local.current_task = self._creator_task
-        local.scope_stack = []
+        local.scope_stack = list(self._creator_scopes)
         local.call_stack = []
         local.emitter_stack = list(self._creator_emitters)
         local.finally_depth = 0
@@ -1094,6 +1118,10 @@ class Interpreter:
             fn, rest = args[0], list(args[1:])
             if isinstance(fn, (SahlTask, SahlFuture)):
                 return fn
+            if not self._is_callable(fn):
+                raise SahlError(
+                    "«مهمة» بتاخد دالة تشغلها: مهمة(دالة() { ... })، "
+                    f"مش «{self.value_type_name(fn)}»", line)
             return self._launch_callable(
                 lambda: self._call_value(fn, rest, line), "مهمة", line)
         def b_flow(args, line):
@@ -1128,8 +1156,14 @@ class Interpreter:
         def b_sleep(args, line):
             check_arity(args, 1, "نام", line)
             ms = args[0]
-            if not isinstance(ms, (int, float)) or isinstance(ms, bool) or ms < 0:
-                raise SahlError("«نام» بتاخد ملي ثانية (رقم صفر أو أكتر)", line)
+            if not isinstance(ms, (int, float)) or isinstance(ms, bool) \
+                    or not math.isfinite(ms) or ms < 0 \
+                    or ms > 86_400_000:
+                # موجة EG: نام(1e999)=inf كان بيعلّق للأبد،
+                # ونام(nan) كان بيرجع فوراً بصمت
+                raise SahlError(
+                    "«نام» بتاخد ملي ثانية (رقم صفر أو أكتر، "
+                    "لحد يوم واحد 86400000)", line)
             deadline = time.monotonic() + ms / 1000.0
             while time.monotonic() < deadline:
                 self._check_cancelled(line)
@@ -1246,6 +1280,31 @@ class Interpreter:
         self._install_ui_builtins()
         self._install_wave27()
         self._install_wave8()
+        self._install_stdlib_prelude()
+
+    def _install_stdlib_prelude(self):
+        """موجة BP: أسماء المكتبة القياسية متاحة من غير «استورد»
+        زي المترجم بالضبط (codegen.BUILTINS بيربطها على طول،
+        ومئات البرامج القائمة بتستخدمها كده فتشديد المترجم
+        كاسر). قبل كده `جذر(9)`/`باي`/`رتب(...)` كانت بتشتغل
+        في APK وتقع «مش معرف» في المفسر. تعبئة الناقص بس:
+        أي ربط موجود قبل كده (مدمجة بنفس الاسم زي بصمة/الان)
+        بيفضل زي ما هو، وتعريف المستخدم بعد كده بيظلل عادي،
+        و«استورد» بيضل شغال وبيعيد الربط زي قبل كده. أسماء
+        المقدمة قابلة للتظليل بـ«ثابت» من المستخدم (ثابت باي
+        كان شغال قبل المقدمة والمترجم بيقبله) — Env.shadowable."""
+        shadowable = set()
+        for mod in PRELUDE_MODULES:
+            for fname, fn in self.modules.get(mod, {}).items():
+                if fname not in self.globals.vars:
+                    self.globals.set(fname, ("builtin", fn))
+                    shadowable.add(fname)
+        for const_name, const_value in (("باي", math.pi),
+                                        ("أويلر", math.e)):
+            if const_name not in self.globals.vars:
+                self.globals.set(const_name, const_value)
+                shadowable.add(const_name)
+        self.globals.shadowable = shadowable
 
     # ---------- واجهة تفاعلية 1.0 (تكافؤ مع SahlUI على أندرويد) ----------
     # الحالة/المنطقة/القائمة قواميس حاملة بعلامات __state/__region/
@@ -3487,11 +3546,13 @@ class Interpreter:
             f"«{name}» بتشتغل على قائمة أو مدى أو نص أو طقم أو مولد، مش على "
             f"«{self.value_type_name(receiver)}»", line)
 
-    def _sum_items(self, items, line):
+    def _sum_items(self, items, line, name="مجموع"):
+        # المنطقي بيتحسب 1/0 زي المدمج وJava (موجة DD): الطريقة
+        # كانت بترفضه والمدمج بيقبله، ومتوسط كانت بتقول «مجموع»
         total = 0
         for item in items:
-            if not isinstance(item, (int, float)) or isinstance(item, bool):
-                raise SahlError("«مجموع» بيجمع أرقام بس", line)
+            if not isinstance(item, (int, float)):
+                raise SahlError(f"«{name}» بيجمع أرقام بس", line)
             total += item
         return total
 
@@ -3537,10 +3598,20 @@ class Interpreter:
                   "endsWith", "replace"):
             if not isinstance(receiver, str):
                 raise SahlError(f"«{name}» بتشتغل على نص بس", line)
-            if op == "upper":
-                return receiver.upper()
-            if op == "lower":
-                return receiver.lower()
+            if op in ("upper", "lower"):
+                # ß->SS وİ->i̇ بيوسعوا النص (موجة DL): السقف على
+                # الناتج زي التجميع، والمدخل فوق السقف مرفوض قبلها
+                if len(receiver) > _MAX_SEQUENCE:
+                    raise SahlError(
+                        "النص الناتج كبير قوي (أكتر من 10 مليون حرف)",
+                        line)
+                out = (receiver.upper() if op == "upper"
+                       else receiver.lower())
+                if len(out) > _MAX_SEQUENCE:
+                    raise SahlError(
+                        "النص الناتج كبير قوي (أكتر من 10 مليون حرف)",
+                        line)
+                return out
             if op == "trim":
                 return receiver.strip()
             if op == "split":
@@ -3560,7 +3631,16 @@ class Interpreter:
                 return receiver.endswith(to_text(args[0]))
             if len(args) < 2:
                 raise SahlError("«استبدل» بتاخد القديم والجديد", line)
-            return receiver.replace(to_text(args[0]), to_text(args[1]))
+            old, new = to_text(args[0]), to_text(args[1])
+            # سقف 10 مليون قبل التخصيص (موجة CH): استبدل كان
+            # بيوسع النص بلا حد وبيعدي سقف التجميع/التكرار
+            hits = receiver.count(old) if old else len(receiver) + 1
+            if len(receiver) + hits * (len(new) - len(old)) \
+                    > _MAX_SEQUENCE:
+                raise SahlError(
+                    "النص الناتج كبير قوي (أكتر من 10 مليون حرف)",
+                    line)
+            return receiver.replace(old, new)
         if op == "contains":
             if not args:
                 raise SahlError(f"«{name}» بتاخد قيمة تدور عليها", line)
@@ -3722,7 +3802,7 @@ class Interpreter:
         if op == "avg":
             if not items:
                 return 0
-            return self._sum_items(items, line) / len(items)
+            return self._sum_items(items, line, "متوسط") / len(items)
         if op in ("first", "last"):
             if not items:
                 raise SahlError(
@@ -3731,16 +3811,28 @@ class Interpreter:
             return items[0] if op == "first" else items[-1]
         if op == "join":
             sep = to_text(args[0]) if args else ""
-            return sep.join(self.fmt(item) for item in items)
+            parts = [self.fmt(item) for item in items]
+            total = sum(len(p) for p in parts) + \
+                len(sep) * max(0, len(parts) - 1)
+            if total > _MAX_SEQUENCE:  # سقف وصل (موجة CH)
+                raise SahlError(
+                    "النص الناتج كبير قوي (أكتر من 10 مليون حرف)",
+                    line)
+            return sep.join(parts)
         raise SahlError(f"عملية مجموعة مش معروفة: {name}", line)
 
     @staticmethod
     def _sort_key(value):
         if isinstance(value, bool):
-            return (2, int(value))
+            return (2, 0, int(value))
         if isinstance(value, (int, float)):
-            return (0, value)
-        return (1, to_text(value))
+            # NaN آخر الأرقام زي Double.compare في Java: مفتاح
+            # بايثون الخام كان بيخلي [2, nan, 1] من غير فرز فعلي
+            # لأن مقارنات NaN كلها غلط (موجة CC)
+            if isinstance(value, float) and math.isnan(value):
+                return (0, 1, 0)
+            return (0, 0, value)
+        return (1, 0, to_text(value))
 
     def _is_callable(self, value):
         return isinstance(value, (SahlFunction, BoundMethod, SahlClass)) or \
@@ -3761,6 +3853,12 @@ class Interpreter:
                 f"مش «{self.value_type_name(key)}» — المنطقي "
                 "والقائمة والقاموس والطقم ماينفعوش مفاتيح",
                 line)
+        if isinstance(key, float) and math.isnan(key):
+            # NaN != نفسه: في بايثون بيتلقى بنفس المرجع بس وفي
+            # Java HashMap بيساوي نفسه — مرفوض في الاتنين (CC)
+            raise SahlError(
+                "مفتاح القاموس ماينفعش يكون nan لأنه مش بيساوي "
+                "نفسه", line)
         return key
 
     def _contains(self, container, item, line):
@@ -3817,20 +3915,49 @@ class Interpreter:
                 return fn
         return None
 
+    def _detached(self, fn, line):
+        """بعد/خلفية: خطأ الدالة بيطبع عربي زي SahlRT في APK،
+        مش traceback بايثون خام على stderr (موجة EG)."""
+        try:
+            self._call_value(fn, [], line)
+        except SahlThrow as thrown:
+            print(f"خطأ: {self.fmt(thrown.value)}", file=self.out)
+        except SahlCancelled:
+            pass
+        except Exception as exc:  # noqa: BLE001 — بيتعرض للمستخدم
+            print(f"خطأ: {exc}", file=self.out)
+
     def _after(self, args, line):
         import threading
-        fn = args[1]
-        timer = threading.Timer(float(args[0]),
-                                lambda: self._call_function(fn, [], line))
+        if len(args) != 2:
+            raise SahlError(
+                "«بعد» بتاخد ثواني ودالة: بعد(2، دالة() { ... })", line)
+        seconds, fn = args
+        if not isinstance(seconds, (int, float)) \
+                or isinstance(seconds, bool) \
+                or not math.isfinite(seconds) \
+                or seconds < 0 or seconds > 86_400:
+            raise SahlError(
+                "«بعد» بتاخد ثواني (رقم صفر أو أكتر، لحد يوم "
+                "واحد 86400) ودالة", line)
+        if not self._is_callable(fn):
+            raise SahlError(
+                "«بعد» بتاخد دالة تنفذها بعدين: "
+                "بعد(2، دالة() { ... })", line)
+        timer = threading.Timer(
+            float(seconds), lambda: self._detached(fn, line))
         timer.daemon = True
         timer.start()
         return None
 
     def _background(self, args, line):
         import threading
+        if len(args) != 1 or not self._is_callable(args[0]):
+            raise SahlError(
+                "«خلفية» بتاخد دالة: خلفية(دالة() { ... })", line)
         fn = args[0]
         thread = threading.Thread(
-            target=lambda: self._call_function(fn, [], line), daemon=True)
+            target=lambda: self._detached(fn, line), daemon=True)
         thread.start()
         return None
 
@@ -3856,9 +3983,16 @@ class Interpreter:
         self._check_cancelled(line)
         stack = getattr(self._local, "scope_stack", [])
         scope = stack[-1] if stack else None
-        task = SahlTask(self, thunk, name or "مهمة", scope)
+        task = SahlTask(self, thunk, name or "مهمة", scope,
+                        parent_scopes=stack)
         if scope is not None:
             scope.register(task)
+        parent = self._current_task()
+        if parent is not None and parent is not task:
+            with parent._lock:
+                parent.children.add(task)
+            if parent.cancelled:
+                task.cancel()
         return task.start()
 
     def _cancel_value(self, value, line):
@@ -4478,7 +4612,9 @@ class Interpreter:
                 # مسار سريع: مشية واحدة على النطاقات تجيب المالك والثبات
                 # وتلميح النوع. ثابت يترفض قبل تقييم اليمين (مفيش آثار
                 # جانبية على الفاضي) زي الأصلي بالضبط، والقيمة الحالية
-                # للتعيين المركب بتتقرا بعد اليمين (آثاره الجانبية تتحسب).
+                # للتعيين المركب بتتقرا قبل اليمين (موجة DW: زي Java
+                # المولدة SahlRT.add(cur, rhs) — يمين بيغير المتغير
+                # نفسه مايغيرش أساس المركب).
                 name = target[1]
                 owner, hint = env, None
                 while owner is not None:
@@ -4492,13 +4628,22 @@ class Interpreter:
                         raise SahlError(
                             f"«{name}» ثابت ماينفعش يتغير — عرفه بـ «متغير» "
                             f"لو عايز تغير قيمته", line)
-                    val = self.eval(value, env)
+                    cur = None
                     if op != "=":
                         cur = owner.vars.get(name, _MISSING)
                         if cur is _MISSING:
                             cur = env.get(name, line)
+                    val = self.eval(value, env)
+                    if op != "=":
                         if (type(cur) is int or type(cur) is float) and \
-                                (type(val) is int or type(val) is float):
+                                (type(val) is int or type(val) is float) \
+                                and not (op in ("+=", "-=", "*=",
+                                                "//=", "%=") and (
+                                    (type(cur) is int
+                                     and cur.bit_length() > 1024)
+                                    or (type(val) is int
+                                        and val.bit_length() > 1024))):
+                            # الضخم يروح _binop وسقف بتاته (CW)
                             if op == "+=":
                                 val = cur + val
                             elif op == "-=":
@@ -4543,13 +4688,34 @@ class Interpreter:
                     owner.vars[name] = val
                     return
                 # مش معرف: الطريق العادي تحت بيرمي نفس الخطأ بعد اليمين
-            val = self.eval(value, env)
-            if op != "=":
-                cur = self.eval(target, env)
-                val = self._binop(op[:-1], cur, val, line)
             if target[0] in ("index", "safe_index"):
-                self._assign_target(target, val, env, line)
+                # موجة DW: الهدف (كائن + مفتاح) بيتقيم مرة واحدة
+                # بس وبترتيب Java المولدة SahlRT.set(obj, key, val):
+                # كائن، مفتاح، قيمة حالية للمركب، وبعدين اليمين.
+                # قبل كده اليمين الأول والهدف مرتين في المركب
+                # (قراءة وكتابة) فدالة مفتاح بآثار جانبية كانت
+                # بتتنادى مرتين وممكن تقرا عنصر وتكتب غيره.
+                obj = self.eval(target[1], env)
+                key = self.eval(target[2], env)
+                if target[0] == "safe_index" and obj is None:
+                    # تعيين آمن على فاضي: اليمين بيتقيم (زي Java)
+                    # ومفيش كتابة؛ المركب على فاضي خطأ زي Java.
+                    val = self.eval(value, env)
+                    if op != "=":
+                        self._binop(op[:-1], None, val, line)
+                    return
+                cur = (self._get_member(obj, key, line)
+                       if op != "=" else None)
+                val = self.eval(value, env)
+                if op != "=":
+                    val = self._binop(op[:-1], cur, val, line)
+                self._assign_target(target, val, env, line,
+                                    obj_key=(obj, key))
             elif target[0] == "var":
+                val = self.eval(value, env)
+                if op != "=":
+                    cur = self.eval(target, env)
+                    val = self._binop(op[:-1], cur, val, line)
                 hint = env.lookup_type(target[1])
                 if hint:
                     self.check_value_type(val, hint, line, f"«{target[1]}»")
@@ -5328,6 +5494,10 @@ class Interpreter:
                         return o.copy()
                     check_arity(a, 1, n, line)
                     if op == "add":
+                        if len(o) >= _MAX_SEQUENCE and a[0] not in o:
+                            raise SahlError(
+                                "الطقم الناتج كبير قوي "
+                                "(أكتر من 10 مليون عنصر)", line)
                         o.add(a[0])
                         return o
                     if op == "discard":
@@ -5368,6 +5538,10 @@ class Interpreter:
                     return self._call_function(ext, [], line, obj)
                 return BoundMethod(obj, ext)
         if isinstance(obj, SahlRange) and isinstance(key, (int, float)):
+            # فهرس كسري صحيح (1.0) مقبول زي Java والشرائح،
+            # وكسري حقيقي (1.5) مرفوض مش بيتلجم بصمت (موجة CC)
+            if isinstance(key, float) and not key.is_integer():
+                raise SahlError(f"مفيش عنصر {self.fmt(key)} هنا", line)
             items = obj.to_list(line)
             try:
                 return items[int(key)]
@@ -5375,6 +5549,9 @@ class Interpreter:
                 raise SahlError(f"مفيش عنصر {self.fmt(key)} في المدى ده", line)
         if isinstance(obj, dict):
             self._check_dict_key(key, line)
+        if isinstance(obj, (list, str)) and isinstance(key, float) \
+                and key.is_integer():
+            key = int(key)
         try:
             return obj[key]
         except (KeyError, IndexError, TypeError):
@@ -5493,6 +5670,14 @@ class Interpreter:
             return
         if isinstance(obj, dict):
             self._check_dict_key(key, line)
+            # سقف نمو القاموس التدريجي (موجة DL) زي القائمة
+            if len(obj) >= _MAX_SEQUENCE and key not in obj:
+                raise SahlError(
+                    "القاموس الناتج كبير قوي (أكتر من 10 مليون عنصر)",
+                    line)
+        if isinstance(obj, list) and isinstance(key, float) \
+                and key.is_integer():
+            key = int(key)
         try:
             obj[key] = value
         except Exception:
@@ -5565,6 +5750,13 @@ class Interpreter:
             # و** وأي حاجة تانية بتروح لـ _binop زي ما هي
             if (type(lv) is int or type(lv) is float) and \
                     (type(rv) is int or type(rv) is float):
+                if op in ("+", "-", "*", "//", "%") and (
+                        (type(lv) is int and lv.bit_length() > 1024)
+                        or (type(rv) is int
+                            and rv.bit_length() > 1024)):
+                    # المسار السريع كان بيعدي سقف بتات _binop
+                    # (موجة CW): الضخم يروح للفحص الكامل
+                    return self._binop(op, lv, rv, line)
                 if op == "+":
                     return lv + rv
                 if op == "-":
@@ -5804,7 +5996,12 @@ class Interpreter:
                 value = self.eval(operand, env)
                 if self._is_callable(value) or isinstance(value, SahlEmitter):
                     return self._call_value(value, [], line)
-                return value
+                # موجة EG: اطلق 5 / اطلق متغير_مش_دالة كان بيعدي
+                # بصمت من غير ما يعمل حاجة
+                raise SahlError(
+                    "«اطلق» بتاخد دالة أو نداء دالة: "
+                    "اطلق دالة() { ... } أو اطلق شغل()، مش «"
+                    + self.value_type_name(value) + "»", line)
             return self._launch_callable(thunk, name, line)
         if kind == "cancel_expr":
             if node[1] is None:
@@ -5867,6 +6064,11 @@ class Interpreter:
             done, value = gen._resume("next", None, line)
             if done:
                 return out
+            # مولد لا نهائي كان بيملأ الذاكرة بلا حد (موجة DL)
+            if len(out) >= _MAX_SEQUENCE:
+                raise SahlError(
+                    "القائمة الناتجة كبيرة قوي (أكتر من 10 مليون عنصر)",
+                    line)
             out.append(value)
 
     def _derived_generator(self, source, name, transform, line=None):
@@ -6480,6 +6682,9 @@ class Interpreter:
         if y > 4096:
             raise SahlError(
                 f"«{op}» مقدار الإزاحة كبير قوي (أكتر من 4096)", line)
+        if op == "<<" and x.bit_length() + y > _MAX_INT_BITS:
+            raise SahlError(
+                "«<<» الناتج كبير قوي (أكتر من 8192 بت)", line)
         return x << y if op == "<<" else x >> y
 
     def _binop(self, op, a, b, line):
@@ -6510,6 +6715,16 @@ class Interpreter:
             if op == ">":
                 return len(a) > len(b) and b.issubset(a)
             raise SahlError(f"«{op}» مابتشتغلش على طقم", line)
+        if op in ("+", "-", "*") and type(a) is int and type(b) is int:
+            # سقف بتات قبل التخصيص (موجة CW): تربيع عدد 512 رقم
+            # أربع مرات كان بيعدي حد تحويل Python النصي وبيوقع
+            # ValueError إنجليزي خام من الطباعة، والنمو بلا حد
+            # استنزاف ذاكرة/وقت. التقدير بالبتات قبل الحساب نفسه.
+            est = (a.bit_length() + b.bit_length() if op == "*"
+                   else max(a.bit_length(), b.bit_length()) + 1)
+            if est > _MAX_INT_BITS:
+                raise SahlError(
+                    f"«{op}» الناتج كبير قوي (أكتر من 8192 بت)", line)
         try:
             if op == "+":
                 if isinstance(a, str) or isinstance(b, str):
@@ -6548,8 +6763,11 @@ class Interpreter:
                 if a < 0 and isinstance(b, float) and not b.is_integer():
                     raise SahlError(
                         "«**» لعدد سالب بأس كسري مالهاش ناتج حقيقي", line)
-                if abs(a) > 1 and b > 0 and \
-                        b * math.log2(abs(a)) > 1024:
+                # تقدير بالبتات: b الضخم الصحيح × float كان
+                # OverflowError وبيتسرب في رسالة الخطأ (موجة CW)
+                _base_bits = (a.bit_length() - 1 if type(a) is int
+                              else math.log2(abs(a)))
+                if abs(a) > 1 and b > 0 and b * _base_bits > 1024:
                     raise SahlError(
                         "«**» الناتج كبير قوي (أكبر من أكبر رقم)", line)
                 r = a ** b

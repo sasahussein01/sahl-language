@@ -1,0 +1,32 @@
+{
+  "name": "salmonberrypatch",
+  "nameAr": "سالمونبيريتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.salmonberrypatch",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "س",
+    "gradient": [
+      "#9C5A3A",
+      "#F4E3D8"
+    ]
+  },
+  "description": "قالب متابعة السالمونبيري: شجيرات سالمونبيري ساحلية وقطفات ثمار وصناديق فرز محفوظة محلياً."
+}

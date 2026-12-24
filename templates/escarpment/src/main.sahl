@@ -1,0 +1,31 @@
+# نقطة دخول قالب جرفيتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/escarpment_scarp.sahl"
+استورد "services/storage.sahl"
+استورد "services/escarpment.sahl"
+استورد "components/header.sahl"
+استورد "components/escarpment_scarp_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "جرفيتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "جرفيتي" ايقونة "north" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "جرفيتي" ايقونة "north"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

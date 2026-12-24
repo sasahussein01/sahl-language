@@ -1,0 +1,32 @@
+{
+  "name": "peachorchard",
+  "nameAr": "خوختي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.peachorchard",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "خ",
+    "gradient": [
+      "#B0653A",
+      "#F7E7DC"
+    ]
+  },
+  "description": "قالب متابعة الخوخ: أشجار خوخ وقطفات ناضجة وصناديق تبريد محفوظة محلياً."
+}

@@ -1,0 +1,32 @@
+{
+  "name": "buzuq",
+  "nameAr": "بزقي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.buzuq",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ب",
+    "gradient": [
+      "#6E3F52",
+      "#F0DEE6"
+    ]
+  },
+  "description": "قالب متابعة آلات البزق: بزقات بزق طويلة العنق وحوامل عرض مبطنة وبطاقات ريشة محفوظة محلياً."
+}

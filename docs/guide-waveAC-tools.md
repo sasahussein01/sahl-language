@@ -56,7 +56,7 @@ python3 tools/template_theme_token_sync_audit.py --check
 
 ألوان `src/themes/theme.sahl` السبعة ونصف قطر البطاقة
 ومسافة الصفحة لازم تطابق `design/tokens.json`، ولون
-الأساسي مذكور في `design/colors.md`.
+الأساسي مذكور في «design/colors.md» جوه القالب.
 
 ## توثيق شجرة القالب
 
@@ -64,6 +64,6 @@ python3 tools/template_theme_token_sync_audit.py --check
 python3 tools/template_docs_tree_audit.py --check
 ```
 
-كل مسار `src/...` مذكور في `docs/README.md` و
-`docs/architecture.md` جوه القالب لازم يكون موجوداً على
+كل مسار `src/...` مذكور في «docs/README.md» و
+«docs/architecture.md» جوه القالب لازم يكون موجوداً على
 القرص، والهيكل الأساسي موثق في القوالب الحديثة.

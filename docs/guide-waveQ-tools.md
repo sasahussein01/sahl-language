@@ -26,8 +26,8 @@ python3 tools/template_test_coverage_audit.py --min-coverage 0.9 --check
 ```
 
 بيعد دوال خدمة المجال (`src/services/*.sahl` عدا
-`storage.sahl`) وكام واحدة مذكورة في `tests/test_main.sahl`،
-وعدد تأكيدات `تأكد(...)`، ووجود `tests/smoke.sahl`. من غير
+`storage.sahl`) وكام واحدة مذكورة في «tests/test_main.sahl» جوه القالب،
+وعدد تأكيدات `تأكد(...)`، ووجود «tests/smoke.sahl» جوه القالب. من غير
 `--min-coverage` التغطية تقرير وبوابة الكسر هي غياب
 الاختبارات أو التأكيدات؛ بالحد بتبقى التغطية نفسها بوابة.
 النتيجة الحالية: 66 كاملاً، 358 من 384 دالة متمرنة

@@ -1,0 +1,32 @@
+{
+  "name": "peatbog",
+  "nameAr": "خثيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.peatbog",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "خ",
+    "gradient": [
+      "#5C4A38",
+      "#E9E0D4"
+    ]
+  },
+  "description": "قالب متابعة مستنقعات الخث: طبقات خث رطبة وبرك خث داكنة ونباتات مستنقع قصيرة محفوظة محلياً."
+}

@@ -48,6 +48,10 @@ public final class SahlRT {
     public static String text(Object v) {
         if (v instanceof java.util.Collection || v instanceof Map) {
             java.util.Set<Object> seen = TEXT_SEEN.get();
+            // سقف عمق (موجة CW): قائمة متداخلة 10000 كانت
+            // StackOverflow بيوقع التطبيق، والمفسر بيرفض بعربي
+            if (seen.size() >= 512) throw new RuntimeException(
+                    "التداخل عميق قوي — قلل العمق");
             if (!seen.add(v)) return "...";
             try {
                 return textInner(v);
@@ -172,6 +176,28 @@ public final class SahlRT {
         return d;
     }
 
+    // حساب صارم زي المفسر (موجة CL): num() بيحول نص رقمي "5" لرقم،
+    // فكان "5" - 1 = 4 في APK وخطأ عربي في المفسر. العمليات
+    // الحسابية بتقبل رقم/منطقي بس؛ التحويل الصريح مكانه رقم().
+    private static double arithNum(String op, Object a, Object b) {
+        if ((a instanceof Number || a instanceof Boolean)
+                && (b instanceof Number || b instanceof Boolean)) {
+            return num(a);
+        }
+        if ("%".equals(op)
+                && (a instanceof String || b instanceof String)) {
+            throw new RuntimeException(
+                    "«%» باقي قسمة للأرقام بس، مش للنصوص");
+        }
+        throw new RuntimeException("مش قادر أعمل «" + op + "» بين "
+                + typeOf(a) + " «" + text(a) + "» و " + typeOf(b)
+                + " «" + text(b) + "»");
+    }
+    private static double arithNumB(String op, Object a, Object b) {
+        arithNum(op, a, b);
+        return num(b);
+    }
+
     public static Object add(Object a, Object b) {
         // مسار صحيح سريع أولاً (موجة 19): حساب long دقيق من غير
         // تحويل double وتقريب — أدق من القديم فوق 9e15 وأقرب
@@ -184,17 +210,45 @@ public final class SahlRT {
         // مسار سريع للنصوص: من غير تحويل text() على الطرفين كل مرة.
         // (تجميع حلقة طويل بيتحول لـ StringBuilder في المولّد نفسه.)
         if (a instanceof String && b instanceof String) {
+            // سقف 10 مليون زي المفسر (موجة CH): الجمع كان
+            // بيعدي سقف التكرار وبيخصص بلا حد
+            if ((long) ((String) a).length()
+                    + ((String) b).length() > 10000000L) {
+                throw new RuntimeException(
+                        "النص الناتج كبير قوي (أكتر من 10 مليون حرف)");
+            }
             return (String) a + (String) b;
         }
-        if (a instanceof String) return (String) a + text(b);
-        if (b instanceof String) return text(a) + (String) b;
+        if (a instanceof String) {
+            String t = text(b);
+            if ((long) ((String) a).length() + t.length()
+                    > 10000000L) {
+                throw new RuntimeException(
+                        "النص الناتج كبير قوي (أكتر من 10 مليون حرف)");
+            }
+            return (String) a + t;
+        }
+        if (b instanceof String) {
+            String t = text(a);
+            if ((long) t.length() + ((String) b).length()
+                    > 10000000L) {
+                throw new RuntimeException(
+                        "النص الناتج كبير قوي (أكتر من 10 مليون حرف)");
+            }
+            return t + (String) b;
+        }
         if (a instanceof List && b instanceof List) {
+            if ((long) ((List<?>) a).size()
+                    + ((List<?>) b).size() > 10000000L) {
+                throw new RuntimeException(
+                        "القائمة الناتجة كبيرة قوي (أكتر من 10 مليون عنصر)");
+            }
             List<Object> r = new ArrayList<>((List<?>) a); r.addAll((List<?>) b); return r;
         }
         if (a instanceof java.util.Set || b instanceof java.util.Set) {
             return setOp("|", a, b);
         }
-        return norm(num(a) + num(b));
+        return norm(arithNum("+", a, b) + arithNumB("+", a, b));
     }
     public static Object sub(Object a, Object b) {
         if (a instanceof java.util.Set || b instanceof java.util.Set) {
@@ -204,7 +258,7 @@ public final class SahlRT {
             long x = (Long) a, y = (Long) b, r = x - y;
             if (((x ^ y) & (x ^ r)) >= 0) return r;
         }
-        return norm(num(a) - num(b));
+        return norm(arithNum("-", a, b) - arithNumB("-", a, b));
     }
     public static Object mul(Object a, Object b) {
         if (a instanceof Long && b instanceof Long) {
@@ -232,7 +286,7 @@ public final class SahlRT {
                 && (a instanceof Number || a instanceof Boolean)) {
             return repeat(b, a);
         }
-        return norm(num(a) * num(b));
+        return norm(arithNum("*", a, b) * arithNumB("*", a, b));
     }
 
     private static Object repeat(Object seq, Object count) {
@@ -240,14 +294,20 @@ public final class SahlRT {
         // الكسري مرفوض، وسقف 10 مليون عنصر/حرف ضد نفاد الذاكرة.
         // العناصر نفس المراجع زي المفسر ([[0]] * 3 مشاركة).
         double d = num(count);
-        if (d != Math.floor(d)) {
+        // inf/nan مرفوضين زي المفسر (موجة CH): (long) inf كان
+        // Long.MAX_VALUE وحلقة النص/القائمة الفاضية بتعلق للأبد
+        if (!Double.isFinite(d) || d != Math.floor(d)) {
             throw new RuntimeException("مش قادر أعمل «*» بين "
                     + typeOf(seq) + " و رقم «" + text(count) + "»");
         }
         long n = (long) d;
+        if (n <= 0) return seq instanceof String ? "" : new ArrayList<>();
         if (seq instanceof String) {
+            if (((String) seq).isEmpty()) return "";
             String str = (String) seq;
-            if (n > 0 && (long) str.length() * n > 10000000L) {
+            // قسمة مش ضرب: طول 2 × Long.MAX كان بيلف سالب
+            // وبيعدي السقف لحلقة تخصيص بلا حد (موجة CL)
+            if (n > 10000000L / str.length()) {
                 throw new RuntimeException(
                         "الناتج كبير قوي (أكتر من 10 مليون عنصر/حرف)");
             }
@@ -256,7 +316,8 @@ public final class SahlRT {
             return sb.toString();
         }
         List<?> list = (List<?>) seq;
-        if (n > 0 && (long) list.size() * n > 10000000L) {
+        if (list.isEmpty()) return new ArrayList<>();
+        if (n > 10000000L / list.size()) {
             throw new RuntimeException(
                     "الناتج كبير قوي (أكتر من 10 مليون عنصر/حرف)");
         }
@@ -275,8 +336,10 @@ public final class SahlRT {
             if (x % y == 0) return x / y;
             return (double) x / (double) y;
         }
-        if (num(b) == 0) throw new RuntimeException("قسمة على صفر!");
-        return norm(num(a) / num(b));
+        if (arithNumB("/", a, b) == 0) {
+            throw new RuntimeException("قسمة على صفر!");
+        }
+        return norm(arithNum("/", a, b) / arithNumB("/", a, b));
     }
     public static Object idiv(Object a, Object b) {
         if (a instanceof Long && b instanceof Long
@@ -288,8 +351,22 @@ public final class SahlRT {
             if (y == 0) throw new RuntimeException("قسمة على صفر!");
             return Math.floorDiv((Long) a, y);
         }
-        if (num(b) == 0) throw new RuntimeException("قسمة على صفر!");
-        return (long) Math.floor(num(a) / num(b));
+        if (arithNumB("//", a, b) == 0) {
+            throw new RuntimeException("قسمة على صفر!");
+        }
+        double q = Math.floor(
+                arithNum("//", a, b) / arithNumB("//", a, b));
+        // inf//2 = nan و5//inf = 0 زي المفسر (موجة CH): تحويل
+        // (long) كان بيلجم inf لـ Long.MAX_VALUE بصمت، والخارج
+        // الضخم المنتهي خطأ صريح زي حد الإزاحة (موجة 19)
+        if (Double.isNaN(q) || Double.isInfinite(q)) {
+            return Double.NaN;
+        }
+        if (q >= 9.3e18 || q <= -9.3e18) {
+            throw new RuntimeException(
+                    "«//» الناتج أكبر من أكبر رقم صحيح في التطبيق");
+        }
+        return (long) q;
     }
     public static Object mod(Object a, Object b) {
         // باقي أرضي (floor-mod) زي المفسر و// بالضبط: إشارة الناتج
@@ -303,7 +380,7 @@ public final class SahlRT {
             if (y == 0) throw new RuntimeException("قسمة على صفر!");
             return Math.floorMod((Long) a, y);
         }
-        double x = num(a), y = num(b);
+        double x = arithNum("%", a, b), y = arithNumB("%", a, b);
         if (y == 0) throw new RuntimeException("قسمة على صفر!");
         return norm(x - Math.floor(x / y) * y);
     }
@@ -312,7 +389,11 @@ public final class SahlRT {
             long x = (Long) a;
             if (x != Long.MIN_VALUE) return -x;
         }
-        return norm(-num(a));
+        if (a instanceof Number || a instanceof Boolean) {
+            return norm(-num(a));
+        }
+        throw new RuntimeException(
+                "مش قادر أعكس إشارة «" + text(a) + "»");
     }
 
     // عمليات بتات وإزاحة (موجة 14): أعداد صحيحة، منطقي = 1/0،
@@ -384,36 +465,105 @@ public final class SahlRT {
                     "«++/--» بتشتغل على رقم، مش على «" + typeOf(v) + "»");
         }
         if (v instanceof Long && delta instanceof Long) {
-            return (Long) v + (Long) delta;
+            // فيض ++ كان بيلف سالب بصمت (موجة CW)؛ زي + بالظبط
+            try { return Math.addExact((Long) v, (Long) delta); }
+            catch (ArithmeticException overflow) { /* double تحت */ }
         }
         return norm(num(v) + num(delta));
     }
     public static Object incBack(Object updated, Object delta) {
         if (updated instanceof Long && delta instanceof Long) {
-            return (Long) updated - (Long) delta;
+            try {
+                return Math.subtractExact(
+                        (Long) updated, (Long) delta);
+            } catch (ArithmeticException overflow) { /* double تحت */ }
         }
         return norm(num(updated) - num(delta));
     }
 
     public static boolean eq(Object a, Object b) {
-        if (a instanceof java.util.Set || b instanceof java.util.Set) {
-            if (!(a instanceof java.util.Set)
-                    || !(b instanceof java.util.Set)) return false;
-            java.util.Set<?> sa = (java.util.Set<?>) a;
-            java.util.Set<?> sb = (java.util.Set<?>) b;
-            if (sa.size() != sb.size()) return false;
-            for (Object x : sa) {
-                boolean found = false;
-                for (Object y : sb) if (eq(x, y)) { found = true; break; }
-                if (!found) return false;
+        return eqDeep(a, b, new java.util.IdentityHashMap<>(), 0);
+    }
+
+    // مساواة عميقة زي المفسر (موجة BW): [1]==[1.0] صح و[صح]!=[1]
+    // وNaN مش بيساوي نفسه، وقيم ذاتية المرجع ما تعملش StackOverflow.
+    private static boolean eqDeep(
+            Object a, Object b,
+            java.util.IdentityHashMap<Object, java.util.Set<Object>> seen,
+            int depth) {
+        // سقف عمق ضد StackOverflow (موجة CW) زي المفسر
+        if (depth > 512) throw new RuntimeException(
+                "التداخل عميق قوي — قلل العمق");
+        if (a instanceof Double && Double.isNaN((Double) a)) return false;
+        if (b instanceof Double && Double.isNaN((Double) b)) return false;
+        if (a == b) return true;
+        if ((a instanceof Boolean) != (b instanceof Boolean)) return false;
+        if (a instanceof Number && b instanceof Number) {
+            return num(a) == num(b);
+        }
+        if (a == null || b == null) return false;
+        boolean container = a instanceof List || a instanceof Map
+                || a instanceof java.util.Set;
+        if (container || b instanceof List || b instanceof Map
+                || b instanceof java.util.Set) {
+            if (a.getClass() != b.getClass()
+                    && !(a instanceof List && b instanceof List)
+                    && !(a instanceof Map && b instanceof Map)
+                    && !(a instanceof java.util.Set
+                         && b instanceof java.util.Set)) {
+                return false;
             }
-            return true;
+            java.util.Set<Object> partners = seen.computeIfAbsent(
+                    a, k -> java.util.Collections.newSetFromMap(
+                            new java.util.IdentityHashMap<>()));
+            if (!partners.add(b)) return true;
+            try {
+                if (a instanceof List) {
+                    List<?> la = (List<?>) a, lb = (List<?>) b;
+                    if (la.size() != lb.size()) return false;
+                    for (int i = 0; i < la.size(); i++) {
+                        if (!eqDeep(la.get(i), lb.get(i), seen, depth + 1)) {
+                            return false;
+                        }
+                    }
+                    return true;
+                }
+                if (a instanceof java.util.Set) {
+                    java.util.Set<?> sa = (java.util.Set<?>) a;
+                    java.util.Set<?> sb = (java.util.Set<?>) b;
+                    if (sa.size() != sb.size()) return false;
+                    for (Object x : sa) {
+                        boolean found = false;
+                        for (Object y : sb) {
+                            if (eqDeep(x, y, seen, depth + 1)) { found = true; break; }
+                        }
+                        if (!found) return false;
+                    }
+                    return true;
+                }
+                Map<?, ?> ma = (Map<?, ?>) a, mb = (Map<?, ?>) b;
+                if (ma.size() != mb.size()) return false;
+                java.util.List<Map.Entry<?, ?>> rest =
+                        new ArrayList<>(mb.entrySet());
+                for (Map.Entry<?, ?> e : ma.entrySet()) {
+                    boolean found = false;
+                    for (int i = 0; i < rest.size(); i++) {
+                        Map.Entry<?, ?> other = rest.get(i);
+                        if (eqDeep(e.getKey(), other.getKey(), seen, depth + 1)
+                                && eqDeep(e.getValue(),
+                                          other.getValue(), seen, depth + 1)) {
+                            rest.remove(i);
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found) return false;
+                }
+                return true;
+            } finally {
+                partners.remove(b);
+            }
         }
-        if (a instanceof Long && b instanceof Long) {
-            return ((Long) a).longValue() == ((Long) b).longValue();
-        }
-        if (a instanceof Number && b instanceof Number) return num(a) == num(b);
-        if (a == null || b == null) return a == b;
         return a.equals(b);
     }
     /** علامة قيمة مربوطة (...باقي/**خيارات) في نداء لامبدا معروف،
@@ -434,13 +584,69 @@ public final class SahlRT {
         if (a instanceof java.util.Set || b instanceof java.util.Set) {
             return setCmp(a, b, op);
         }
-        int c = cmp(a, b);
+        if ((a instanceof Double && Double.isNaN((Double) a))
+                || (b instanceof Double && Double.isNaN((Double) b))) {
+            return false;  // NaN: كل المقارنات غلط زي المفسر
+        }
+        int c = strictCmp(a, b, op, 0);
+        if (c == 2) return false;  // NaN جوه قائمة
         switch (op) {
             case "<": return c < 0;
             case ">": return c > 0;
             case "<=": return c <= 0;
             default: return c >= 0;
         }
+    }
+    // مقارنة «<» الصارمة زي المفسر، منفصلة عن cmp بتاعة الفرز:
+    // رقم/منطقي عددياً، نص/نص، قائمة/قائمة معجمياً، وغير كده خطأ
+    // عربي — cmp القديمة كانت بترتب الأنواع المختلطة بصمت في APK.
+    private static int strictCmp(Object a, Object b, String op,
+                                 int depth) {
+        if (depth > 512) throw new RuntimeException(
+                "التداخل عميق قوي — قلل العمق");
+        boolean aNum = a instanceof Number || a instanceof Boolean;
+        boolean bNum = b instanceof Number || b instanceof Boolean;
+        if (aNum && bNum) {
+            if (a instanceof Long && b instanceof Long) {
+                return Long.compare((Long) a, (Long) b);
+            }
+            return Double.compare(num(a), num(b));
+        }
+        if (a instanceof String && b instanceof String) {
+            return cmpText((String) a, (String) b);
+        }
+        if (a instanceof List && b instanceof List) {
+            List<?> la = (List<?>) a, lb = (List<?>) b;
+            int shared = Math.min(la.size(), lb.size());
+            for (int i = 0; i < shared; i++) {
+                if (!eq(la.get(i), lb.get(i))) {
+                    Object x = la.get(i), y = lb.get(i);
+                    if ((x instanceof Double && Double.isNaN((Double) x))
+                            || (y instanceof Double
+                                && Double.isNaN((Double) y))) {
+                        return 2;
+                    }
+                    return strictCmp(x, y, op, depth + 1);
+                }
+            }
+            return Integer.compare(la.size(), lb.size());
+        }
+        throw new RuntimeException(
+                "مش قادر أعمل «" + op + "» بين " + typeOf(a)
+                + " «" + text(a) + "» و " + typeOf(b)
+                + " «" + text(b) + "»");
+    }
+    // مقارنة نصوص بنقاط الترميز زي المفسر (موجة DD):
+    // String.compareTo بيقارن وحدات UTF-16 فحرف بره BMP
+    // (\uD800\uDC00) كان أصغر من \uE000 في APK وأكبر في المفسر.
+    static int cmpText(String a, String b) {
+        int[] pa = a.codePoints().toArray();
+        int[] pb = b.codePoints().toArray();
+        int shared = Math.min(pa.length, pb.length);
+        for (int i = 0; i < shared; i++) {
+            if (pa[i] != pb[i]) return Integer.compare(pa[i], pb[i]);
+        }
+        return Integer.compare(pa.length, pb.length);
     }
     public static int cmp(Object a, Object b) {
         if (a instanceof java.util.Set && b instanceof java.util.Set) {
@@ -465,7 +671,7 @@ public final class SahlRT {
             return Double.compare(num(a), num(b));
         }
         if (ra == 2) return Boolean.compare((Boolean) a, (Boolean) b);
-        return text(a).compareTo(text(b));
+        return cmpText(text(a), text(b));
     }
 
     /** شريحة ق[بداية:نهاية:خطوة] لقائمة/نص: نهاية مش شاملة، سالب من
@@ -514,7 +720,9 @@ public final class SahlRT {
                     + text(value) + "»");
         }
         double d = ((Number) value).doubleValue();
-        if (d != Math.floor(d)) {
+        // inf كان بيتلجم لآخر الشريحة بصمت والمفسر بيرفضه
+        // (موجة CW): floor(inf) == inf فكان بيعدي الفحص
+        if (!Double.isFinite(d) || d != Math.floor(d)) {
             throw new RuntimeException(
                     "حدود الشريحة لازم تكون أرقام صحيحة، جالها «"
                     + text(value) + "»");
@@ -630,6 +838,20 @@ public final class SahlRT {
                     + "مش «" + typeOf(key) + "» — المنطقي والقائمة "
                     + "والقاموس والطقم ماينفعوش مفاتيح");
         }
+        if (key instanceof Double) {
+            double d = (Double) key;
+            if (Double.isNaN(d)) {
+                // زي المفسر: NaN مش بيساوي نفسه (موجة CC)
+                throw new RuntimeException(
+                        "مفتاح القاموس ماينفعش يكون nan لأنه مش "
+                        + "بيساوي نفسه");
+            }
+            // تطبيع 1.0 -> 1: المفسر بيعتبرهم نفس المفتاح،
+            // وHashMap هنا كان بيفرق Long عن Double (موجة CC)
+            if (d == Math.floor(d) && Math.abs(d) < 9.3e18) {
+                return (long) d;
+            }
+        }
         return key;
     }
     public static Map<Object, Object> mapSpread(Object... kv) {
@@ -729,6 +951,12 @@ public final class SahlRT {
     }
     // فهرس صحيح بس: 1.5 مش بيتلجم لـ1 بصمت (زي المفسر بالظبط)
     private static int indexOf(Object key, int size) {
+        // رقم/منطقي بس: النص الرقمي «1» كان بيتحول بـnum()
+        // ويتقبل هنا ويترفض في المفسر (موجة CC)
+        if (!(key instanceof Number) && !(key instanceof Boolean)) {
+            throw new RuntimeException(
+                    "مفيش عنصر " + text(key) + " هنا");
+        }
         double d = num(key);
         if (d != Math.floor(d)) {
             throw new RuntimeException("مفيش عنصر " + text(key) + " هنا");
@@ -747,7 +975,7 @@ public final class SahlRT {
             return l.get(indexOf(key, l.size()));
         }
         if (obj instanceof Map) {
-            checkDictKey(key);
+            key = checkDictKey(key);
             Map<Object, Object> m = (Map<Object, Object>) obj;
             // مفتاح مش موجود خطأ عربي زي المفسر، مش فاضي بصمت
             // (القيمة الفاضية المخزنة فعلاً بتترجع عادي)
@@ -843,7 +1071,13 @@ public final class SahlRT {
                         "مش قادر أعين العنصر " + text(key));
             }
         } else if (obj instanceof Map) {
-            ((Map<Object, Object>) obj).put(checkDictKey(key), val);
+            Map<Object, Object> m = (Map<Object, Object>) obj;
+            Object k = checkDictKey(key);
+            if (m.size() >= 10000000 && !m.containsKey(k)) {
+                throw new RuntimeException(
+                        "القاموس الناتج كبير قوي (أكتر من 10 مليون عنصر)");
+            }
+            m.put(k, val);
         } else if (obj != null && key instanceof String
                 && memberField(obj, (String) key) != null) {
             try {
@@ -889,6 +1123,11 @@ public final class SahlRT {
             throw new RuntimeException(
                     "«ضيف» بتضيف لقائمة أو طقم بس، مش لـ " + text(list));
         }
+        // سقف النمو التدريجي 10 مليون زي المفسر (موجة DL)
+        if (((List<?>) list).size() >= 10000000) {
+            throw new RuntimeException(
+                    "القائمة الناتجة كبيرة قوي (أكتر من 10 مليون عنصر)");
+        }
         ((List<Object>) list).add(val);
         return list;
     }
@@ -902,6 +1141,10 @@ public final class SahlRT {
     }
     public static boolean setAdd(Object set, Object val) {
         if (setContains(set, val)) return false;
+        if (((java.util.Set<?>) set).size() >= 10000000) {
+            throw new RuntimeException(
+                    "الطقم الناتج كبير قوي (أكتر من 10 مليون عنصر)");
+        }
         @SuppressWarnings("unchecked")
         java.util.Set<Object> s = (java.util.Set<Object>) set;
         s.add(val);
@@ -1101,10 +1344,52 @@ public final class SahlRT {
         return "عنصر واجهة";
     }
     public static List<Object> range(Object... a) {
-        long from = a.length > 1 ? (long) num(a[0]) : 0;
-        long to = (long) num(a[a.length > 1 ? 1 : 0]);
+        // نفس دلالات المفسر بالضبط (موجة CC): 1..3 قيم أرقام
+        // منتهية بس (المنطقي/النص مرفوض)، خطوة اختيارية ممكن
+        // تكون سالبة، وسقف 10 مليون قيمة ضد نفاد الذاكرة.
+        // قبل كده الخطوة كانت بتتتجاهل (مدى(5,0,-1) = [])
+        // والضخم كان بيخصص لحد OOM.
+        if (a.length < 1 || a.length > 3) {
+            throw new RuntimeException(
+                    "الدالة «مدى» بتاخد من 1 لـ 3 قيم، جالها "
+                    + a.length);
+        }
+        long[] v = new long[a.length];
+        for (int i = 0; i < a.length; i++) {
+            if (!(a[i] instanceof Number)) {
+                throw new RuntimeException("«مدى» بتاخد أرقام بس");
+            }
+            double d = ((Number) a[i]).doubleValue();
+            if (!Double.isFinite(d)) {
+                throw new RuntimeException(
+                        "«مدى» بتاخد أرقام منتهية بس");
+            }
+            v[i] = (long) d;
+        }
+        long from = a.length > 1 ? v[0] : 0;
+        long to = a.length > 1 ? v[1] : v[0];
+        long step = a.length > 2 ? v[2] : 1;
+        if (step == 0) {
+            throw new RuntimeException(
+                    "خطوة «مدى» ماينفعش تكون صفر");
+        }
+        // رفض قبل التخصيص (موجة CS): مدى(1e100) كان بيبني 10
+        // مليون عنصر قبل ما السقف يتشاف. التقدير بـdouble كافي
+        // للرفض المبكر، وفحص الحلقة تحت لسه الحارس الدقيق
+        double span = step > 0 ? (double) to - (double) from
+                               : (double) from - (double) to;
+        if (span > 0 && span / Math.abs((double) step) > 10000000.0) {
+            throw new RuntimeException(
+                    "«مدى» كبير قوي (أكتر من 10 مليون قيمة)");
+        }
         List<Object> l = new ArrayList<>();
-        for (long i = from; i < to; i++) l.add(i);
+        for (long i = from; step > 0 ? i < to : i > to; i += step) {
+            l.add(i);
+            if (l.size() > 10000000) {
+                throw new RuntimeException(
+                        "«مدى» كبير قوي (أكتر من 10 مليون قيمة)");
+            }
+        }
         return l;
     }
     public static Object print(Object... args) {
@@ -1383,32 +1668,107 @@ public final class SahlRT {
         return norm(result);
     }
     public static Object abs(Object v) { return norm(Math.abs(num(v))); }
-    public static Object floor(Object v) { return norm(Math.floor(num(v))); }
-    public static Object ceil(Object v) { return norm(Math.ceil(num(v))); }
-    public static Object round(Object v) { return Math.round(num(v)); }
+    // ارضية/سقف/تقريب لغير المنتهي: المفسر بيرفض بعربي (موجة BP)
+    // وJava كانت بترجع inf/nan أو تلجم تقريب(inf) لـ Long.MAX
+    // وتقريب(nan) لصفر بصمت (موجة CS)
+    private static double finiteNum(Object v, String name) {
+        double d = num(v);
+        if (!Double.isFinite(d)) {
+            throw new RuntimeException(
+                    "«" + name + "» بتاخد رقم منتهي، مش لانهاية/مش رقم");
+        }
+        return d;
+    }
+    public static Object floor(Object v) {
+        return norm(Math.floor(finiteNum(v, "ارضية")));
+    }
+    public static Object ceil(Object v) {
+        return norm(Math.ceil(finiteNum(v, "سقف")));
+    }
+    public static Object round(Object v) {
+        return Math.round(finiteNum(v, "تقريب"));
+    }
     public static Object max(Object... a) {
+        if (a.length == 0) throw new RuntimeException(
+                "الدالة «اكبر» بتاخد قيمة واحدة على الأقل: اكبر(1، 2)");
         double m = num(a[0]); for (Object x : a) m = Math.max(m, num(x)); return norm(m);
     }
     public static Object min(Object... a) {
+        if (a.length == 0) throw new RuntimeException(
+                "الدالة «اصغر» بتاخد قيمة واحدة على الأقل: اصغر(1، 2)");
         double m = num(a[0]); for (Object x : a) m = Math.min(m, num(x)); return norm(m);
     }
     public static Object random(Object... a) {
+        // نفس تحقق المفسر (موجة CS): قبل كده عشوائي(10,5) كان
+        // بيرجع قيمة <= 10 بصمت، وعشوائي(0,1e100) بيلف hi-lo+1
+        // على long فيطلع سالب ضخم، والقيمة التالتة بتتتجاهل
+        if (a.length > 2) throw new RuntimeException(
+                "الدالة «عشوائي» بتاخد من 0 لـ 2 قيمة، جالها "
+                + a.length);
         if (a.length > 1) {
-            long lo = (long) num(a[0]), hi = (long) num(a[1]);
+            double loV = num(a[0]), hiV = num(a[1]);
+            if (!Double.isFinite(loV) || !Double.isFinite(hiV)) {
+                throw new RuntimeException(
+                        "«عشوائي» الحدود لازم تكون أرقام منتهية");
+            }
+            if (Math.abs(loV) > 9e15 || Math.abs(hiV) > 9e15) {
+                throw new RuntimeException(
+                        "«عشوائي» الحدود كبيرة قوي (أكبر من 9e15)");
+            }
+            long lo = (long) loV, hi = (long) hiV;
+            if (hi < lo) throw new RuntimeException(
+                    "«عشوائي» الحد الأعلى أصغر من الأدنى — "
+                    + "عشوائي(1، 6) مش عشوائي(6، 1)");
             return lo + (long) (Math.random() * (hi - lo + 1));
         }
         return Math.random();
     }
 
     // ---------- standard library: strings ----------
+    // مسافات يونيكود زي المفسر (موجة DD): trim/\\s في Java
+    // ASCII بس، فـNBSP ومسافة em وNEL كانوا بيفضلوا في APK
+    // وبيتشالوا/بيقسموا في المفسر. نفس مجموعة بايثون بالظبط.
+    private static boolean isSahlSpace(int cp) {
+        return (cp >= 0x09 && cp <= 0x0D) || (cp >= 0x1C && cp <= 0x1F)
+                || cp == 0x20 || cp == 0x85 || cp == 0xA0
+                || cp == 0x1680 || (cp >= 0x2000 && cp <= 0x200A)
+                || cp == 0x2028 || cp == 0x2029 || cp == 0x202F
+                || cp == 0x205F || cp == 0x3000;
+    }
+    private static String trimUnicode(String s) {
+        int start = 0, end = s.length();
+        while (start < end) {
+            int cp = s.codePointAt(start);
+            if (!isSahlSpace(cp)) break;
+            start += Character.charCount(cp);
+        }
+        while (end > start) {
+            int cp = s.codePointBefore(end);
+            if (!isSahlSpace(cp)) break;
+            end -= Character.charCount(cp);
+        }
+        return s.substring(start, end);
+    }
     public static Object split(Object s, Object... sep) {
         List<Object> r = new ArrayList<>();
         if (sep.length == 0) {
-            // من غير فاصل: تقسيم على أي مسافات، والفاضي قائمة فاضية
-            // (زي المفسر؛ Java لوحدها كانت بترجع [""] للفاضي)
-            String trimmed = text(s).trim();
-            if (trimmed.isEmpty()) return r;
-            for (String p : trimmed.split("\\s+")) r.add(p);
+            // من غير فاصل: تقسيم على أي مسافات يونيكود زي
+            // المفسر، والفاضي قائمة فاضية
+            String str = text(s);
+            int i = 0;
+            while (i < str.length()) {
+                while (i < str.length()
+                        && isSahlSpace(str.codePointAt(i))) {
+                    i += Character.charCount(str.codePointAt(i));
+                }
+                if (i >= str.length()) break;
+                int start = i;
+                while (i < str.length()
+                        && !isSahlSpace(str.codePointAt(i))) {
+                    i += Character.charCount(str.codePointAt(i));
+                }
+                r.add(str.substring(start, i));
+            }
             return r;
         }
         String separator = text(sep[0]);
@@ -1426,48 +1786,183 @@ public final class SahlRT {
     }
     public static Object join(Object list, Object... sep) {
         StringBuilder sb = new StringBuilder();
+        if (!(list instanceof List)) {
+            throw new RuntimeException("الدالة «وصل» بتاخد قائمة "
+                    + "أول قيمة: وصل([\"أ\"، \"ب\"]، \"-\")");
+        }
         List<?> l = (List<?>) list;
+        String s = sep.length > 0 ? text(sep[0]) : "";
         for (int i = 0; i < l.size(); i++) {
-            if (i > 0 && sep.length > 0) sb.append(text(sep[0]));
-            sb.append(text(l.get(i)));
+            String part = text(l.get(i));
+            // سقف وصل 10 مليون زي المفسر (موجة CH)
+            if ((long) sb.length() + (i > 0 ? s.length() : 0)
+                    + part.length() > 10000000L) {
+                throw new RuntimeException(
+                        "النص الناتج كبير قوي (أكتر من 10 مليون حرف)");
+            }
+            if (i > 0) sb.append(s);
+            sb.append(part);
         }
         return sb.toString();
     }
-    public static Object upper(Object s) { return text(s).toUpperCase(); }
-    public static Object lower(Object s) { return text(s).toLowerCase(); }
-    public static Object trim(Object s) { return text(s).trim(); }
+    public static Object upper(Object s) {
+        // ROOT مش لغة الجهاز: i في تركي كانت İ (موجة DD)
+        return caseText(text(s), true);
+    }
+    public static Object lower(Object s) {
+        return caseText(text(s), false);
+    }
+    private static String caseText(String s, boolean upper) {
+        // توسع ß->SS/İ->i̇ بيعدي سقف 10 مليون زي المفسر (موجة DL)،
+        // وString.toUpperCase على نص كله ß تربيعي في Java
+        // (6 مليون حرف ماخلصتش في دقيقة) فالتحويل هنا لكل نقطة
+        // ترميز: العادي بـCharacter والموسّع بس بتحويل نصي مفرد،
+        // والسقف بيتحقق أثناء التجميع قبل ما الناتج يكبر.
+        if (s.length() > 10000000) {
+            throw new RuntimeException(
+                    "النص الناتج كبير قوي (أكتر من 10 مليون حرف)");
+        }
+        StringBuilder out = new StringBuilder(s.length());
+        for (int i = 0; i < s.length();) {
+            int cp = s.codePointAt(i);
+            int w = Character.charCount(cp);
+            if (!upper && cp == 0x03A3) {
+                out.append(finalSigma(s, i) ? '\u03C2' : '\u03C3');
+            } else if (expandsCase(cp, upper)) {
+                String one = new String(Character.toChars(cp));
+                out.append(upper
+                        ? one.toUpperCase(java.util.Locale.ROOT)
+                        : one.toLowerCase(java.util.Locale.ROOT));
+            } else {
+                out.appendCodePoint(upper
+                        ? Character.toUpperCase(cp)
+                        : Character.toLowerCase(cp));
+            }
+            if (out.length() > 10000000) {
+                throw new RuntimeException(
+                        "النص الناتج كبير قوي (أكتر من 10 مليون حرف)");
+            }
+            i += w;
+        }
+        return out.toString();
+    }
+    private static boolean expandsCase(int cp, boolean upper) {
+        if (!upper) return cp == 0x0130;
+        return cp == 0x00DF || cp == 0x0149 || cp == 0x01F0
+                || cp == 0x0390 || cp == 0x03B0 || cp == 0x0587
+                || (cp >= 0x1E96 && cp <= 0x1E9A)
+                || (cp >= 0x1F80 && cp <= 0x1FAF)
+                || cp == 0x1FBC || cp == 0x1FCC || cp == 0x1FFC
+                || (cp >= 0xFB00 && cp <= 0xFB06)
+                || (cp >= 0xFB13 && cp <= 0xFB17);
+    }
+    private static boolean finalSigma(String s, int at) {
+        // ς في آخر الكلمة اليونانية زي بايثون/Java الكلي
+        boolean before = false;
+        for (int j = at; j > 0;) {
+            int cp = s.codePointBefore(j);
+            j -= Character.charCount(cp);
+            if (caseIgnorable(cp)) continue;
+            before = Character.isLetter(cp);
+            break;
+        }
+        if (!before) return false;
+        for (int j = at + 1; j < s.length();) {
+            int cp = s.codePointAt(j);
+            j += Character.charCount(cp);
+            if (caseIgnorable(cp)) continue;
+            return !Character.isLetter(cp);
+        }
+        return true;
+    }
+    private static boolean caseIgnorable(int cp) {
+        int t = Character.getType(cp);
+        return t == Character.NON_SPACING_MARK
+                || t == Character.ENCLOSING_MARK
+                || t == Character.FORMAT
+                || t == Character.MODIFIER_LETTER
+                || t == Character.MODIFIER_SYMBOL
+                || cp == 0x0027 || cp == 0x2019;
+    }
+    public static Object trim(Object s) { return trimUnicode(text(s)); }
     public static Object containsText(Object s, Object part) { return text(s).contains(text(part)); }
     public static Object replace(Object s, Object from, Object to) {
-        return text(s).replace(text(from), text(to));
+        String str = text(s), old = text(from), neu = text(to);
+        // سقف استبدل 10 مليون قبل التخصيص زي المفسر (موجة CH)
+        long hits = 0;
+        if (old.isEmpty()) {
+            hits = (long) str.length() + 1;
+        } else {
+            int at = 0;
+            while ((at = str.indexOf(old, at)) >= 0) {
+                hits++;
+                at += old.length();
+            }
+        }
+        if (str.length() + hits * (neu.length() - old.length())
+                > 10000000L) {
+            throw new RuntimeException(
+                    "النص الناتج كبير قوي (أكتر من 10 مليون حرف)");
+        }
+        return str.replace(old, neu);
     }
     public static Object startsWith(Object s, Object p) { return text(s).startsWith(text(p)); }
     public static Object endsWith(Object s, Object p) { return text(s).endsWith(text(p)); }
 
     // ---------- standard library: lists ----------
-    @SuppressWarnings("unchecked")
+    // عناصر قائمة أو حروف نص بنقاط الترميز زي المفسر
+    // (موجة DD): رتب("جأب")/اول("أب") كانوا ClassCastException
+    // إنجليزي خام في APK، وقيمة غير قائمة/نص خطأ عربي.
+    private static List<Object> listItems(String name, Object v) {
+        if (v instanceof List) return new ArrayList<>((List<?>) v);
+        if (v instanceof String) {
+            List<Object> r = new ArrayList<>();
+            ((String) v).codePoints().forEach(cp ->
+                    r.add(new String(Character.toChars(cp))));
+            return r;
+        }
+        throw new RuntimeException("الدالة «" + name
+                + "» بتاخد قائمة، جالها «" + typeOf(v) + "»");
+    }
     public static Object sort(Object list) {
-        List<Object> r = new ArrayList<>((List<Object>) list);
+        List<Object> r = listItems("رتب", list);
         r.sort((a, b) -> cmp(a, b));
         return r;
     }
-    @SuppressWarnings("unchecked")
     public static Object reverse(Object list) {
-        List<Object> r = new ArrayList<>((List<Object>) list);
+        List<Object> r = listItems("اعكس", list);
         java.util.Collections.reverse(r);
         return r;
     }
+    // مجموع/متوسط صارم زي المفسر (موجة DD): num() كان بيحول
+    // "5" لرقم بصمت في APK والمفسر بيرفض؛ المنطقي بيتحسب
+    // 1/0 زي باقي الحساب والمفسر المدمج.
+    private static double sumStrict(String name, List<Object> items) {
+        double s = 0;
+        for (Object x : items) {
+            if (!(x instanceof Number) && !(x instanceof Boolean)) {
+                throw new RuntimeException(
+                        "«" + name + "» بيجمع أرقام بس");
+            }
+            s += num(x);
+        }
+        return s;
+    }
     public static Object sum(Object list) {
-        double s = 0; for (Object x : (List<?>) list) s += num(x); return norm(s);
+        return norm(sumStrict("مجموع", listItems("مجموع", list)));
     }
     public static Object avg(Object list) {
-        List<?> l = (List<?>) list;
-        return l.isEmpty() ? 0L : norm(num(sum(list)) / l.size());
+        List<Object> l = listItems("متوسط", list);
+        return l.isEmpty() ? 0L
+                : norm(sumStrict("متوسط", l) / l.size());
     }
     public static Object first(Object list) {
-        List<?> l = (List<?>) list; return l.isEmpty() ? null : l.get(0);
+        List<Object> l = listItems("اول", list);
+        return l.isEmpty() ? null : l.get(0);
     }
     public static Object last(Object list) {
-        List<?> l = (List<?>) list; return l.isEmpty() ? null : l.get(l.size() - 1);
+        List<Object> l = listItems("اخر", list);
+        return l.isEmpty() ? null : l.get(l.size() - 1);
     }
     public static Object removeValue(Object list, Object val) {
         List<Object> r = new ArrayList<>();
@@ -1809,6 +2304,12 @@ public final class SahlRT {
             while (true) {
                 Step step = resume("next", null);
                 if (step.done) return out;
+                // مولد لا نهائي كان بيملأ الذاكرة بلا حد (موجة DL)
+                if (out.size() >= 10000000) {
+                    throw new RuntimeException(
+                            "القائمة الناتجة كبيرة قوي "
+                            + "(أكتر من 10 مليون عنصر)");
+                }
                 out.add(step.value);
             }
         }
@@ -2163,6 +2664,21 @@ public final class SahlRT {
     }
     /** بعد(ثواني، دالة): run later on the UI thread without freezing the app. */
     public static Object after(Object seconds, final Object fn) {
+        // موجة EG: نفس تحقق المفسر — سالب/لانهائي/مش دالة كانوا
+        // بيعدوا بصمت أو يفيضوا في التحويل لـ long
+        if (!(seconds instanceof Number)
+                || !Double.isFinite(((Number) seconds).doubleValue())
+                || ((Number) seconds).doubleValue() < 0
+                || ((Number) seconds).doubleValue() > 86400) {
+            throw new RuntimeException(
+                    "«بعد» بتاخد ثواني (رقم صفر أو أكتر، لحد يوم "
+                    + "واحد 86400) ودالة");
+        }
+        if (!(fn instanceof SahlFn)) {
+            throw new RuntimeException(
+                    "«بعد» بتاخد دالة تنفذها بعدين: "
+                    + "بعد(2، دالة() { ... })");
+        }
         long ms = (long) (num(seconds) * 1000);
         new android.os.Handler(android.os.Looper.getMainLooper())
                 .postDelayed(() -> {
@@ -2173,6 +2689,10 @@ public final class SahlRT {
     }
     /** خلفية(دالة): run on a background thread. */
     public static Object background(final Object fn) {
+        if (!(fn instanceof SahlFn)) {
+            throw new RuntimeException(
+                    "«خلفية» بتاخد دالة: خلفية(دالة() { ... })");
+        }
         new Thread(() -> {
             try { callFn(fn); }
             catch (Throwable e) { print("خطأ: " + e.getMessage()); }

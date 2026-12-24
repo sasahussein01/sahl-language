@@ -1,0 +1,31 @@
+# نقطة دخول قالب ميقاتي المائي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/clepsydra_cycle.sahl"
+استورد "services/storage.sahl"
+استورد "services/clepsydra.sahl"
+استورد "components/header.sahl"
+استورد "components/clepsydra_cycle_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "ميقاتي المائي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "ميقاتي المائي" ايقونة "hourglass_bottom" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "ميقاتي المائي" ايقونة "hourglass_bottom"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

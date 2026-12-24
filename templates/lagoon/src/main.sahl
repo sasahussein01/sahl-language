@@ -1,0 +1,31 @@
+# نقطة دخول قالب لاجونيتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/lagoon_basin.sahl"
+استورد "services/storage.sahl"
+استورد "services/lagoon.sahl"
+استورد "components/header.sahl"
+استورد "components/lagoon_basin_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "لاجونيتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "لاجونيتي" ايقونة "humidity_high" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "لاجونيتي" ايقونة "humidity_high"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

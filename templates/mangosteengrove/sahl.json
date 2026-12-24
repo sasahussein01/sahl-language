@@ -1,0 +1,32 @@
+{
+  "name": "mangosteengrove",
+  "nameAr": "مانجوستيني",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.mangosteengrove",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#4E5E6E",
+      "#DFE6EC"
+    ]
+  },
+  "description": "قالب متابعة المانجوستين: أشجار مانجوستين ظليلة وقطفات ثمار وصناديق فرز محفوظة محلياً."
+}

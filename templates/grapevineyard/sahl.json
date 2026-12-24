@@ -1,0 +1,32 @@
+{
+  "name": "grapevineyard",
+  "nameAr": "عنبتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.grapevineyard",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ع",
+    "gradient": [
+      "#5B4A7A",
+      "#E9E4F2"
+    ]
+  },
+  "description": "قالب كرم العنب: كروم عنب ومواسم حصاد وصناديق ثمر محفوظة محلياً."
+}

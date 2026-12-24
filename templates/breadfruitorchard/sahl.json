@@ -1,0 +1,32 @@
+{
+  "name": "breadfruitorchard",
+  "nameAr": "خبزتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.breadfruitorchard",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "خ",
+    "gradient": [
+      "#6B7A3A",
+      "#E9EDD8"
+    ]
+  },
+  "description": "قالب متابعة فاكهة الخبز: أشجار خبز استوائية وقطفات ثمار وصناديق فرز محفوظة محلياً."
+}

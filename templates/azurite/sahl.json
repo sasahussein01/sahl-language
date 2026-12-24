@@ -1,0 +1,32 @@
+{
+  "name": "azurite",
+  "nameAr": "أزوريتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.azurite",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "أ",
+    "gradient": [
+      "#2E5A7A",
+      "#D9E8F2"
+    ]
+  },
+  "description": "قالب متابعة عناقيد الأزوريت: عناقيد أزوريت زرقاء عميقة ورفوف عرض محمية وبطاقات لون محفوظة محلياً."
+}

@@ -1,0 +1,32 @@
+{
+  "name": "caldera",
+  "nameAr": "فوهتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.caldera",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ف",
+    "gradient": [
+      "#7F5840",
+      "#EFE0D2"
+    ]
+  },
+  "description": "قالب متابعة الفوهات البركانية: فوهات بركانية واسعة وحواف دائرية وقاع منخفض محفوظة محلياً."
+}

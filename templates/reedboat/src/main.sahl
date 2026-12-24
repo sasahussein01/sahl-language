@@ -1,0 +1,31 @@
+# نقطة دخول قالب قاربي القصبي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/reed_boat.sahl"
+استورد "services/storage.sahl"
+استورد "services/reedboat.sahl"
+استورد "components/header.sahl"
+استورد "components/reed_boat_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "قاربي القصبي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "قاربي القصبي" ايقونة "kayak" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "قاربي القصبي" ايقونة "kayak"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

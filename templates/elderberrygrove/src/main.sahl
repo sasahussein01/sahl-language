@@ -1,0 +1,31 @@
+# نقطة دخول قالب بيلسانيتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/elderberry_shrub.sahl"
+استورد "services/storage.sahl"
+استورد "services/elderberrygrove.sahl"
+استورد "components/header.sahl"
+استورد "components/elderberry_shrub_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "بيلسانيتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "بيلسانيتي" ايقونة "cloud_circle" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "بيلسانيتي" ايقونة "cloud_circle"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "amethyst",
+  "nameAr": "جمشتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.amethyst",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ج",
+    "gradient": [
+      "#6B5B73",
+      "#E8E2EC"
+    ]
+  },
+  "description": "قالب متابعة عناقيد الجمشت: عناقيد جمشت بنفسجية هادية وقواعد عرض ثابتة وبطاقات لون محفوظة محلياً."
+}

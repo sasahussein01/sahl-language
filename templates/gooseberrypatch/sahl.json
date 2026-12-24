@@ -1,0 +1,32 @@
+{
+  "name": "gooseberrypatch",
+  "nameAr": "جوزبيريتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.gooseberrypatch",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ج",
+    "gradient": [
+      "#5E7A44",
+      "#E6EDDC"
+    ]
+  },
+  "description": "قالب متابعة الجوزبيري: شجيرات جوزبيري شوكية وقطفات ثمار وصناديق فرز محفوظة محلياً."
+}

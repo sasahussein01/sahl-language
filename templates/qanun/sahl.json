@@ -1,0 +1,32 @@
+{
+  "name": "qanun",
+  "nameAr": "قانوني",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.qanun",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ق",
+    "gradient": [
+      "#4A5D6B",
+      "#E2EAF0"
+    ]
+  },
+  "description": "قالب متابعة آلات القانون: قوانين قانون مزخرفة رنانة وحوامل عرض مخملية وبطاقات مفاتيح محفوظة محلياً."
+}

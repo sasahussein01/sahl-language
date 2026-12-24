@@ -51,6 +51,21 @@ from .wave_aw_android import WAVE_AW_ARITY, WAVE_AW_CONTAINER
 from .wave_az_android import WAVE_AZ_ARITY, WAVE_AZ_CONTAINER
 from .wave_bc_android import WAVE_BC_ARITY, WAVE_BC_CONTAINER
 from .wave_bf_android import WAVE_BF_ARITY, WAVE_BF_CONTAINER
+from .wave_bk_android import WAVE_BK_ARITY, WAVE_BK_CONTAINER
+from .wave_bn_android import WAVE_BN_ARITY, WAVE_BN_CONTAINER
+from .wave_bs_android import WAVE_BS_ARITY, WAVE_BS_CONTAINER
+from .wave_bx_android import WAVE_BX_ARITY, WAVE_BX_CONTAINER
+from .wave_cf_android import WAVE_CF_ARITY, WAVE_CF_CONTAINER
+from .wave_cp_android import WAVE_CP_ARITY, WAVE_CP_CONTAINER
+from .wave_ct_android import WAVE_CT_ARITY, WAVE_CT_CONTAINER
+from .wave_cz_android import WAVE_CZ_ARITY, WAVE_CZ_CONTAINER
+from .wave_df_android import WAVE_DF_ARITY, WAVE_DF_CONTAINER
+from .wave_dj_android import WAVE_DJ_ARITY, WAVE_DJ_CONTAINER
+from .wave_do_android import WAVE_DO_ARITY, WAVE_DO_CONTAINER
+from .wave_dt_android import WAVE_DT_ARITY, WAVE_DT_CONTAINER
+from .wave_dy_android import WAVE_DY_ARITY, WAVE_DY_CONTAINER
+from .wave_ed_android import WAVE_ED_ARITY, WAVE_ED_CONTAINER
+from .wave_ej_android import WAVE_EJ_ARITY, WAVE_EJ_CONTAINER
 
 
 BUILTINS = {
@@ -951,6 +966,21 @@ ANDROID_ARITY.update(WAVE_AW_ARITY)
 ANDROID_ARITY.update(WAVE_AZ_ARITY)
 ANDROID_ARITY.update(WAVE_BC_ARITY)
 ANDROID_ARITY.update(WAVE_BF_ARITY)
+ANDROID_ARITY.update(WAVE_BK_ARITY)
+ANDROID_ARITY.update(WAVE_BN_ARITY)
+ANDROID_ARITY.update(WAVE_BS_ARITY)
+ANDROID_ARITY.update(WAVE_BX_ARITY)
+ANDROID_ARITY.update(WAVE_CF_ARITY)
+ANDROID_ARITY.update(WAVE_CP_ARITY)
+ANDROID_ARITY.update(WAVE_CT_ARITY)
+ANDROID_ARITY.update(WAVE_CZ_ARITY)
+ANDROID_ARITY.update(WAVE_DF_ARITY)
+ANDROID_ARITY.update(WAVE_DJ_ARITY)
+ANDROID_ARITY.update(WAVE_DO_ARITY)
+ANDROID_ARITY.update(WAVE_DT_ARITY)
+ANDROID_ARITY.update(WAVE_DY_ARITY)
+ANDROID_ARITY.update(WAVE_ED_ARITY)
+ANDROID_ARITY.update(WAVE_EJ_ARITY)
 
 
 # دوال محرك الألعاب 2D (wave6) بعدد قيم مضبوط — SahlGame
@@ -2231,13 +2261,15 @@ class Codegen:
         if kind == "var":
             if node[1] in ("نفسه", "this"):
                 return "__sahlSelf" if self.extension_receiver else "this"
-            if node[1] == "باي":
-                return "Math.PI"
-            if node[1] == "أويلر" and not self.is_local(node[1]) \
-                    and node[1] not in self.fields:
-                # ثابت رياضيات (موجة 40) — متغير محلي بنفس الاسم
-                # بيظلله، عشان مفيش برنامج قديم يتكسر
-                return "Math.E"
+            if node[1] in ("باي", "أويلر") \
+                    and not self.is_local(node[1]) \
+                    and node[1] not in self.fields \
+                    and node[1] not in self.functions:
+                # ثابتا رياضيات (موجة 40 + BP) — متغير/حقل/دالة
+                # بنفس الاسم بيظلل الثابت زي المفسر، عشان مفيش
+                # برنامج قديم يتكسر (باي كانت دايماً Math.PI حتى
+                # لو المستخدم عرفها بنفسه — فجوة تفاضلية)
+                return "Math.PI" if node[1] == "باي" else "Math.E"
             # دالة/صنف كقيمة (متغير د = ضعف): الاسم المجرد مش قيمة
             # Java صالحة، فبنلفه في SahlFn بيمرر المعاملات (مع
             # الافتراضيات) — زي المفسر اللي بيرجع الدالة نفسها.
@@ -3110,6 +3142,111 @@ class Codegen:
                     java_fn = WAVE_BF_CONTAINER[name]
                     return (f"{java_fn}({container}"
                             f"{', ' + arg_str if arg_str else ''})")
+                # موجة BK أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_BK_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_BK_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة BN أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_BN_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_BN_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة BS أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_BS_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_BS_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة BX أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_BX_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_BX_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة CF أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_CF_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_CF_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة CP أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_CP_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_CP_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة CT أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_CT_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_CT_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة CZ أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_CZ_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_CZ_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة DF أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_DF_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_DF_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة DJ أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_DJ_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_DJ_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة DO أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_DO_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_DO_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة DT أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_DT_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_DT_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة DY أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_DY_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_DY_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة ED أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_ED_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_ED_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة EJ أندرويد وتصميم: رسوم ومنتقيات ولوحات (حاوية)
+                if name in WAVE_EJ_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE_EJ_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
                 # موجة 13 تصميم: أزرار/بطاقات متدرجة وزجاجية (حاوية)
                 if name in ("زر_متدرج", "gradient_button"):
                     return f"SahlDesign.gradientButton({container}, {arg_str})"
@@ -3342,6 +3479,29 @@ class Codegen:
                                                    container, kwargs, line)
                 if name in BUILTINS and BUILTINS[name] \
                         and name not in self.fn_vars:
+                    # عدد قيم المدمجات الأساسية ثابت: من غير فحص
+                    # طول()/طول(1,2) كانت بتولد Java يقع عند javac
+                    # بالإنجليزي بدل خطأ عربي (موجة BL)
+                    _core_arity = {
+                        "طول": (1, 1), "len": (1, 1), "نص": (1, 1),
+                        "str": (1, 1), "رقم": (1, 1), "num": (1, 1),
+                        "نوع": (1, 1), "type": (1, 1), "ضيف": (2, 2),
+                        "append": (2, 2), "جذر": (1, 1), "قوة": (2, 2),
+                        "مطلق": (1, 1), "ارضية": (1, 1), "سقف": (1, 1),
+                        "تقريب": (1, 1), "قسم": (1, 2), "وصل": (1, 2),
+                        "كبير": (1, 1), "صغير": (1, 1), "قص": (1, 1),
+                        "يحتوي": (2, 2), "استبدل": (3, 3),
+                        "يبدأ_ب": (2, 2), "ينتهي_ب": (2, 2),
+                        "رتب": (1, 1), "اعكس": (1, 1), "مجموع": (1, 1),
+                        "متوسط": (1, 1), "اول": (1, 1), "اخر": (1, 1),
+                        "شيل": (2, 2), "فيه": (2, 2)}
+                    if name in _core_arity and not kwargs:
+                        lo, hi = _core_arity[name]
+                        if not lo <= len(args) <= hi:
+                            want = str(lo) if lo == hi else f"{lo}..{hi}"
+                            raise SahlError(
+                                f"الدالة «{name}» بتاخد {want} قيمة، "
+                                f"جالها {len(args)}", line)
                     if kwargs:
                         conc_params = {"قناة": ["سعة"], "channel": ["capacity"],
                                        "تدفق": ["منتج"], "flow": ["producer"],
@@ -3420,6 +3580,36 @@ class Codegen:
                              | set(WAVE_BC_CONTAINER)
                              | set(WAVE_BF_ARITY)
                              | set(WAVE_BF_CONTAINER)
+                             | set(WAVE_BK_ARITY)
+                             | set(WAVE_BK_CONTAINER)
+                             | set(WAVE_BN_ARITY)
+                             | set(WAVE_BN_CONTAINER)
+                             | set(WAVE_BS_ARITY)
+                             | set(WAVE_BS_CONTAINER)
+                             | set(WAVE_BX_ARITY)
+                             | set(WAVE_BX_CONTAINER)
+                             | set(WAVE_CF_ARITY)
+                             | set(WAVE_CF_CONTAINER)
+                             | set(WAVE_CP_ARITY)
+                             | set(WAVE_CP_CONTAINER)
+                             | set(WAVE_CT_ARITY)
+                             | set(WAVE_CT_CONTAINER)
+                             | set(WAVE_CZ_ARITY)
+                             | set(WAVE_CZ_CONTAINER)
+                             | set(WAVE_DF_ARITY)
+                             | set(WAVE_DF_CONTAINER)
+                             | set(WAVE_DJ_ARITY)
+                             | set(WAVE_DJ_CONTAINER)
+                             | set(WAVE_DO_ARITY)
+                             | set(WAVE_DO_CONTAINER)
+                             | set(WAVE_DT_ARITY)
+                             | set(WAVE_DT_CONTAINER)
+                             | set(WAVE_DY_ARITY)
+                             | set(WAVE_DY_CONTAINER)
+                             | set(WAVE_ED_ARITY)
+                             | set(WAVE_ED_CONTAINER)
+                             | set(WAVE_EJ_ARITY)
+                             | set(WAVE_EJ_CONTAINER)
                              | self.fn_vars)
                     try:
                         from .stdlib_registry import make_modules
@@ -6922,41 +7112,23 @@ __CASES__
             if (!(receiver instanceof String)) {
                 throw new RuntimeException("عملية النص بتشتغل على نص بس");
             }
-            String s = (String) receiver;
+            // تفويض لـSahlRT (موجة DD): النسخ المضمنة كانت من
+            // غير سقف استبدل 10 مليون وtrim/split ASCII بس
+            // وكبير/صغير بلغة الجهاز — دلوقتي مكان واحد.
             switch (op) {
-                case "upper": return s.toUpperCase();
-                case "lower": return s.toLowerCase();
-                case "trim": return s.trim();
-                case "split": {
-                    java.util.List<Object> parts = new java.util.ArrayList<>();
-                    if (args.length == 0) {
-                        // قسم() من غير فاصل: أي مسافات، والفاضي قائمة فاضية
-                        String trimmed = s.trim();
-                        if (!trimmed.isEmpty()) {
-                            for (String p : trimmed.split("\\\\s+")) {
-                                parts.add(p);
-                            }
-                        }
-                        return parts;
-                    }
-                    String sep = SahlRT.text(args[0]);
-                    if (sep.isEmpty()) {
-                        throw new RuntimeException(
-                            "«قسم» الفاصل ماينفعش يكون نص فاضي — "
-                            + "قسم() من غير فاصل بتقسم على المسافات");
-                    }
-                    // حد -1: عنصر فاضي أخير بعد فاصل أخير زي المفسر
-                    for (String p : s.split(
-                            java.util.regex.Pattern.quote(sep), -1)) {
-                        parts.add(p);
-                    }
-                    return parts;
-                }
-                case "startsWith": return s.startsWith(SahlRT.text(fn));
-                case "endsWith": return s.endsWith(SahlRT.text(fn));
+                case "upper": return SahlRT.upper(receiver);
+                case "lower": return SahlRT.lower(receiver);
+                case "trim": return SahlRT.trim(receiver);
+                case "split":
+                    return args.length == 0 ? SahlRT.split(receiver)
+                            : SahlRT.split(receiver, args[0]);
+                case "startsWith":
+                    return SahlRT.startsWith(receiver, fn);
+                case "endsWith":
+                    return SahlRT.endsWith(receiver, fn);
                 default:
-                    return s.replace(SahlRT.text(fn),
-                            SahlRT.text(args.length > 1 ? args[1] : ""));
+                    return SahlRT.replace(receiver, fn,
+                            args.length > 1 ? args[1] : "");
             }
         }
         if (op.equals("contains")) return __sahlContains(receiver, fn);
@@ -7079,20 +7251,8 @@ __CASES__
                 }
                 return out;
             }
-            case "sum": {
-                double total = 0;
-                for (Object item : items) total += SahlRT.num(item);
-                return total == Math.floor(total)
-                        ? (Object) (long) total : (Object) total;
-            }
-            case "avg": {
-                if (items.isEmpty()) return 0L;
-                double total = 0;
-                for (Object item : items) total += SahlRT.num(item);
-                double avg = total / items.size();
-                return avg == Math.floor(avg)
-                        ? (Object) (long) avg : (Object) avg;
-            }
+            case "sum": return SahlRT.sum(items);
+            case "avg": return SahlRT.avg(items);
             case "first": {
                 if (items.isEmpty()) {
                     throw new RuntimeException("المجموعة فاضية، مفيهاش أول عنصر");
@@ -7105,15 +7265,11 @@ __CASES__
                 }
                 return items.get(items.size() - 1);
             }
-            case "join": {
-                String sep = fn == null ? "" : SahlRT.text(fn);
-                StringBuilder sb = new StringBuilder();
-                for (int i = 0; i < items.size(); i++) {
-                    if (i > 0) sb.append(sep);
-                    sb.append(SahlRT.text(items.get(i)));
-                }
-                return sb.toString();
-            }
+            case "join":
+                // SahlRT.join بسقف 10 مليون (موجة DD): المضمن
+                // كان بيوسع بلا حد زي استبدل قبل CH
+                return fn == null ? SahlRT.join(items)
+                        : SahlRT.join(items, fn);
             default:
                 throw new RuntimeException("عملية مجموعة مش معروفة: " + op);
         }
@@ -8748,6 +8904,21 @@ import com.sahl.runtime.SahlWaveAW;
 import com.sahl.runtime.SahlWaveAZ;
 import com.sahl.runtime.SahlWaveBC;
 import com.sahl.runtime.SahlWaveBF;
+import com.sahl.runtime.SahlWaveBK;
+import com.sahl.runtime.SahlWaveBN;
+import com.sahl.runtime.SahlWaveBS;
+import com.sahl.runtime.SahlWaveBX;
+import com.sahl.runtime.SahlWaveCF;
+import com.sahl.runtime.SahlWaveCP;
+import com.sahl.runtime.SahlWaveCT;
+import com.sahl.runtime.SahlWaveCZ;
+import com.sahl.runtime.SahlWaveDF;
+import com.sahl.runtime.SahlWaveDJ;
+import com.sahl.runtime.SahlWaveDO;
+import com.sahl.runtime.SahlWaveDT;
+import com.sahl.runtime.SahlWaveDY;
+import com.sahl.runtime.SahlWaveED;
+import com.sahl.runtime.SahlWaveEJ;
 
 /** Generated by Sahl compiler (سهل) — do not edit by hand. */
 public class MainActivity extends Activity {{

@@ -1,0 +1,15 @@
+{
+  "appName": "قرنبيطي",
+  "package": "com.mostafa.cauliflowerfield",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#7A8B4F",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

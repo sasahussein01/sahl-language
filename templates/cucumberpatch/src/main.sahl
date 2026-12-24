@@ -1,0 +1,31 @@
+# نقطة دخول قالب خيارتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/cucumber_row.sahl"
+استورد "services/storage.sahl"
+استورد "services/cucumberpatch.sahl"
+استورد "components/header.sahl"
+استورد "components/cucumber_row_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "خيارتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "خيارتي" ايقونة "bungalow" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "خيارتي" ايقونة "bungalow"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

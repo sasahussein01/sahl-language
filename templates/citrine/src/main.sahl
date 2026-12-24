@@ -1,0 +1,31 @@
+# نقطة دخول قالب ستريني — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/citrine_point.sahl"
+استورد "services/storage.sahl"
+استورد "services/citrine.sahl"
+استورد "components/header.sahl"
+استورد "components/citrine_point_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "ستريني" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "ستريني" ايقونة "join_right" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "ستريني" ايقونة "join_right"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

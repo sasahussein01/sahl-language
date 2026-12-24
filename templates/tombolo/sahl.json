@@ -1,0 +1,32 @@
+{
+  "name": "tombolo",
+  "nameAr": "وصليتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.tombolo",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "و",
+    "gradient": [
+      "#3D7EA6",
+      "#DDEBF5"
+    ]
+  },
+  "description": "قالب متابعة الوصلات الرملية: وصلات رملية جزيرية وشريط رملي ضيق وجزيرة مربوطة محفوظة محلياً."
+}

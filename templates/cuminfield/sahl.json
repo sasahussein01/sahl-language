@@ -1,0 +1,32 @@
+{
+  "name": "cuminfield",
+  "nameAr": "كموني",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.cuminfield",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ك",
+    "gradient": [
+      "#86632A",
+      "#F2E9D6"
+    ]
+  },
+  "description": "قالب حقل الكمون البلدي: خطوط كمون ومواسم حصاد وأجولة بذور محفوظة محلياً."
+}

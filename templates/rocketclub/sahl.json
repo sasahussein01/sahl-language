@@ -1,0 +1,32 @@
+{
+  "name": "rocketclub",
+  "nameAr": "صاروخي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.rocketclub",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ص",
+    "gradient": [
+      "#8E3B46",
+      "#F3E3E6"
+    ]
+  },
+  "description": "قالب نادي الصواريخ النموذجية: صواريخ نموذجية وإطلاقات آمنة وورش تجميع محفوظة محلياً."
+}

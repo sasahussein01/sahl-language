@@ -1,0 +1,31 @@
+# نقطة دخول قالب مغارتي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/cavern_chamber.sahl"
+استورد "services/storage.sahl"
+استورد "services/cavern.sahl"
+استورد "components/header.sahl"
+استورد "components/cavern_chamber_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "مغارتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "مغارتي" ايقونة "location_searching" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "مغارتي" ايقونة "location_searching"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

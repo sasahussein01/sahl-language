@@ -1,0 +1,32 @@
+{
+  "name": "hibiscus",
+  "nameAr": "كركديهي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.hibiscus",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ك",
+    "gradient": [
+      "#93354D",
+      "#F3E4E9"
+    ]
+  },
+  "description": "قالب الكركديه: تجفيف سبلات وفرز أسواني ومشروبات صيف محفوظة محلياً."
+}

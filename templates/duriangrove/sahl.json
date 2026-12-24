@@ -1,0 +1,32 @@
+{
+  "name": "duriangrove",
+  "nameAr": "دورياني",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.duriangrove",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "د",
+    "gradient": [
+      "#7D6234",
+      "#F0E7D6"
+    ]
+  },
+  "description": "قالب متابعة الدوريان: أشجار دوريان شوكية وقطفات ثمار وصناديق فرز محفوظة محلياً."
+}

@@ -1,0 +1,32 @@
+{
+  "name": "mizmar",
+  "nameAr": "مزماري",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.mizmar",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#3F5A4C",
+      "#DFECE4"
+    ]
+  },
+  "description": "قالب متابعة المزامير البلدية: مزامير مزمار قصب صاخبة وعلب عرض جلدية وبطاقات ريشة محفوظة محلياً."
+}

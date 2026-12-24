@@ -1,0 +1,32 @@
+{
+  "name": "kelpfarm",
+  "nameAr": "كيلبتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.kelpfarm",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ك",
+    "gradient": [
+      "#4A7A3A",
+      "#E4EED8"
+    ]
+  },
+  "description": "قالب متابعة الكيلب: حبال كيلب بحرية طويلة وعوامات خطوط ومواسم حصاد بحري محفوظة محلياً."
+}

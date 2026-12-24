@@ -1,0 +1,31 @@
+# نقطة دخول قالب أونيكسي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/onyx_stone.sahl"
+استورد "services/storage.sahl"
+استورد "services/onyx.sahl"
+استورد "components/header.sahl"
+استورد "components/onyx_stone_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "أونيكسي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "أونيكسي" ايقونة "shapes" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "أونيكسي" ايقونة "shapes"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

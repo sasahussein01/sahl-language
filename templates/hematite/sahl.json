@@ -1,0 +1,32 @@
+{
+  "name": "hematite",
+  "nameAr": "هيماتيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.hematite",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ه",
+    "gradient": [
+      "#5A5E63",
+      "#E3E5E7"
+    ]
+  },
+  "description": "قالب متابعة قطع الهيماتيت: قطع هيماتيت رمادية معدنية وصواني عرض ثقيلة وبطاقات وزن محفوظة محلياً."
+}

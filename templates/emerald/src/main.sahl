@@ -1,0 +1,31 @@
+# نقطة دخول قالب زمردي — كتلة تطبيق واحدة هنا بس
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/emerald_gem.sahl"
+استورد "services/storage.sahl"
+استورد "services/emerald.sahl"
+استورد "components/header.sahl"
+استورد "components/emerald_gem_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "زمردي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "زمردي" ايقونة "query_stats" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "تقدمي" ايقونة "star" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "زمردي" ايقونة "query_stats"
+        عنصر_تنقل "تقدمي" ايقونة "star"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

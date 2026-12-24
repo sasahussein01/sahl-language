@@ -1,0 +1,15 @@
+{
+  "appName": "كسوفيتي",
+  "package": "com.mostafa.eclipse",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#6B4F36",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

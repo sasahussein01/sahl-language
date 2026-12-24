@@ -1,0 +1,32 @@
+{
+  "name": "cherryorchard",
+  "nameAr": "كرزتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.cherryorchard",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ك",
+    "gradient": [
+      "#9E3B47",
+      "#F6E1E3"
+    ]
+  },
+  "description": "قالب متابعة الكرز: أشجار كرز وعناقيد ثمار وسلال قطف محفوظة محلياً."
+}
