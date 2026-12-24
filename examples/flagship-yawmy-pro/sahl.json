@@ -1,0 +1,43 @@
+{
+  "name": "يومي برو",
+  "package": "com.mostafa.yawmypro",
+  "entry": "src/main.sahl",
+  "version": "1.0.0",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "theme": "calm-light",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "integrations": [],
+  "assets": "assets",
+  "icon": "assets/icons/app-icon.png",
+  "رابط_عميق": {
+    "مخطط": "sahl29",
+    "مضيف": "task",
+    "مسار": "/"
+  },
+  "default_locale": "ar",
+  "locales": {
+    "ar": {
+      "تحية": "أهلاً {اسم}",
+      "عنوان_اليوم": "يومك في نظرة واحدة"
+    },
+    "en": {
+      "تحية": "Hello {اسم}",
+      "عنوان_اليوم": "Your day at a glance"
+    }
+  },
+  "adaptive": {
+    "tv": true,
+    "tablet": true,
+    "foldable": true,
+    "resizeable": true
+  }
+}

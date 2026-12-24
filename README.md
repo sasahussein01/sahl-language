@@ -380,6 +380,10 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
    صلحت 9 أخطاء حقيقية (إسقاط ثلاثي، إزاحة Java، JWT، عملة
    سالبة، BCP47، كوكيز، رابط عميق، تحقق، symlink) مع 14
    برنامجاً جديداً في `examples/programs5/` — `docs/review-wave28.md`.
+   والتطبيق الرئيسي «يومي برو» (`examples/flagship-yawmy-pro/`،
+   موجة 29) بيجمع كل ده في تطبيق إنتاجي واحد بسهل بس: مهام
+   ومصروفات ومذاكرة وعادات وخزنة محروسة ورابط عميق —
+   `docs/flagship-wave29.md`.
 
 ## الملفات
 

@@ -853,3 +853,29 @@ Scope: adversarial review waves14-27 (core/ui/data/tools/android/perf/libs/media
 - Docs docs/review-wave28.md + coverage/README/CHANGELOG; docs_audit clean (60 files).
 - Limits: sahl.json locales still lang/region only (Android resources); no phone/emulator verification.
 - Push non-force via tools/push_branch.py.
+
+## 2026-12-24 09:14 Cairo — wave16 flagship app complete (wave29)
+- «يومي برو» examples/flagship-yawmy-pro: one large flagship app in
+  Sahl only (12 .sahl files, 7 pages, 5 bottom-nav: home/tasks/
+  expenses/study/settings + deep-link detail + guarded vault),
+  calm sage design, Plex Arabic, real images/icons/lottie assets.
+  Uses computed/batch reactive, ViewModel, DI service, nav guard,
+  deep-link pattern sahl29://task/:معرف, table DB, form validation,
+  local currency/business-days, a11y announce/contrast/touch,
+  ar/en i18n, adaptive layout, liquid glass, secure save, scheduled
+  notification, share/copy. Pure logic in services/logic.sahl with
+  project tests 1/1; doctor/check/run/fmt clean.
+- dist/SahlFlagship.apk 1,226,321B (real assets, no padding),
+  apk-audit min26/target34 debuggable=false, 2 perms
+  (VIBRATE+POST_NOTIFICATIONS), SBOM generated.
+- Emulator AVD sahl Android28 TCG: installed, launched, bottom-nav
+  taps switched pages, 3 real screenshots
+  assets/emulator-flagship-{home,tasks,expenses}.png, 0 FATAL for
+  com.mostafa.yawmypro; study/settings/vault/deep-link pages are
+  interpreter/build proof only. A72 NOT verified.
+- Tests: +9 tests/test_wave29_flagship.py -> 64 suites all exit 0
+  => 1679 by wave counting (1670+9). Docs docs/flagship-wave29.md
+  + coverage/README/AGENTS/CHANGELOG/emulator-proof; docs_audit
+  clean. Limits: demo local data, no accounts/cloud sync, added
+  tasks saved/counted in table DB but not yet shown in list.
+- Push non-force via tools/push_branch.py.
