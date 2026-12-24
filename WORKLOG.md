@@ -460,3 +460,51 @@ Play policy; geocoder needs device backend; pin widget is
 launcher/user decision; app visibility restricted API30+;
 emulator proof, NOT A72 proof. Docs docs/android-wave18.md +
 AGENTS row + CHANGELOG.
+
+## 2026-12-24 03:21 Cairo — wave6 perf/fuzz started (wave19)
+Scope: compiler performance + correctness fuzz/differential.
+Benchmark interpreter/Java, optimize hot paths, fuzz programs,
+fix bugs, full suite, docs/CHANGELOG, GitHub push non-force.
+Baseline 1535 tests (wave18). Baseline bench under load ~3.5:
+interp fib25 2498.8ms, loop1M 2649.9ms, sort20k 125.3ms,
+string20k 61.5ms; Java 5.95/86.05/15.48/1.96ms (results.json
+overwritten by this run; A/B interleaved used for claims).
+Differential probe (89 bodies) found: Java loop-capture shared
+field (333 vs 123), throw non-string loses type, list-repeat
+missing in Java, semantic arity ignores shadowing/duplicate
+names, min-long literal invalid Java. Fixing all.
+
+## 2026-12-24 03:52 Cairo — wave19 perf/fuzz done (wave6)
+Measured A/B interleaved (median rounds, same load):
+transpile 300 fns 407.2->184.9ms (2.20x, stmt_exprs dict was
+rebuilt per call); generated Java fib25 5.89->0.92ms (6.4x),
+loop1M 78.1->26.3ms (3.0x), sort20k 1.07x, string20k 1.33x
+(SahlRT Long fast paths; first attempt with addExact + repeat
+inside mul regressed loop to 119ms by blocking JIT inlining,
+measured and fixed); interpreter ~1.10x (annotation/task-cancel
+gates, if-branch scope reuse, single-param bind); startup lazy
+imports (import sahl ~145->~95ms cumulative; wall hello
+186.4->180.6ms under load, spawn-dominated). Final full bench:
+interp 2155.7/2447.4/118.1/59.5ms, Java 0.93/26.18/13.69/
+1.23ms, transpile300 194.2ms, load 1.9-3.4.
+Fuzz/differential: 89 fixed bodies + 300 generated interp vs
+generated Java; 4000 mutation programs through interpreter AND
+transpiler + 2000 random unicode: 0 Python crashes, SahlError
+only. Bugs fixed: Java loop-variable capture shared field
+(333 vs 123) -> per-iteration capture cells (lambda path;
+named nested fun still field-based, documented); throw
+non-string kept type via SahlThrow; list repeat + string-repeat
+cap in Java; semantic arity + codegen scope-aware for shadowed/
+duplicate nested function and class names; min-long literal
+invalid Java; shift overflow explicit Arabic error.
+Limits: big ints exact in interpreter vs long/double in Java
+(9007199254740993+1, 1<<63, maxlong+1 differ; 1<<64 errors in
+Java) — documented representation limit. Java numbers desktop
+JVM proxy, no A72/emulator claim this wave.
+Full suite: 54 suites all exit 0; 1543 checks counted from
+suite summaries (1535 baseline + 7 new = 1542 expected; +1
+unexplained, possibly a previously skipped check now running).
+New tests/test_wave19_perf_fuzz.py (7 groups, differential 227
+programs, mutation fuzz 1500, unicode 1000, perf guards).
+Docs docs/perf-fuzz-wave19.md + benchmarks.md + CHANGELOG +
+AGENTS row + README perf line.

@@ -29,6 +29,16 @@ public final class SahlRT {
     public static Activity activity;
     private SahlRT() {}
 
+    /** ارمي قيمة: القيمة بتتحفظ بنوعها زي المفسر (موجة 19) —
+     *  ارمي 42 ثم خطأ + 1 = 43، مش نص. الرسالة نص القيمة. */
+    public static final class SahlThrow extends RuntimeException {
+        public final Object value;
+        public SahlThrow(Object value) {
+            super(text(value));
+            this.value = value;
+        }
+    }
+
     // ---------- dynamic values ----------
     public static String text(Object v) {
         if (v == null) return "فاضي";
@@ -77,6 +87,7 @@ public final class SahlRT {
     public static boolean truthy(Object v) {
         if (v == null) return false;
         if (v instanceof Boolean) return (Boolean) v;
+        if (v instanceof Long) return (Long) v != 0L;
         if (v instanceof Number) return ((Number) v).doubleValue() != 0;
         if (v instanceof String) return !((String) v).isEmpty();
         if (v instanceof List) return !((List<?>) v).isEmpty();
@@ -89,6 +100,14 @@ public final class SahlRT {
     }
 
     public static Object add(Object a, Object b) {
+        // مسار صحيح سريع أولاً (موجة 19): حساب long دقيق من غير
+        // تحويل double وتقريب — أدق من القديم فوق 9e15 وأقرب
+        // للمفسر. الفيض بيرجع لسلوك double القديم.
+        if (a instanceof Long && b instanceof Long) {
+            long x = (Long) a, y = (Long) b, r = x + y;
+            if (((x ^ r) & (y ^ r)) >= 0) return r;
+            return norm(num(a) + num(b));
+        }
         // مسار سريع للنصوص: من غير تحويل text() على الطرفين كل مرة.
         // (تجميع حلقة طويل بيتحول لـ StringBuilder في المولّد نفسه.)
         if (a instanceof String && b instanceof String) {
@@ -101,31 +120,121 @@ public final class SahlRT {
         }
         return norm(num(a) + num(b));
     }
-    public static Object sub(Object a, Object b) { return norm(num(a) - num(b)); }
+    public static Object sub(Object a, Object b) {
+        if (a instanceof Long && b instanceof Long) {
+            long x = (Long) a, y = (Long) b, r = x - y;
+            if (((x ^ y) & (x ^ r)) >= 0) return r;
+        }
+        return norm(num(a) - num(b));
+    }
     public static Object mul(Object a, Object b) {
-        if (a instanceof String && b instanceof Number) {
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < (int) num(b); i++) sb.append(a);
-            return sb.toString();
+        if (a instanceof Long && b instanceof Long) {
+            long x = (Long) a, y = (Long) b;
+            // جوه مدى int الناتج مضمون في long؛ بره كده double أسرع
+            // ودقيق لحد 9e15، والدقيق الكامل بس فوق كده (موجة 19:
+            // multiplyExact/floorMod في حلقة سخنة كانوا أبطأ).
+            if (x >= Integer.MIN_VALUE && x <= Integer.MAX_VALUE
+                    && y >= Integer.MIN_VALUE && y <= Integer.MAX_VALUE) {
+                return x * y;
+            }
+            if (x >= 9000000000000000L || x <= -9000000000000000L
+                    || y >= 9000000000000000L || y <= -9000000000000000L) {
+                try { return Math.multiplyExact(x, y); }
+                catch (ArithmeticException overflow) { /* double تحت */ }
+            }
+            return norm(num(a) * num(b));
+        }
+        // تكرار نص/قائمة (موجة 19: القائمة كانت ناقصة في Java)
+        if ((a instanceof String || a instanceof List)
+                && (b instanceof Number || b instanceof Boolean)) {
+            return repeat(a, b);
+        }
+        if ((b instanceof String || b instanceof List)
+                && (a instanceof Number || a instanceof Boolean)) {
+            return repeat(b, a);
         }
         return norm(num(a) * num(b));
     }
+
+    private static Object repeat(Object seq, Object count) {
+        // نفس دلالات المفسر: العدد صحيح (منطقي 1/0)، السالب = فاضي،
+        // الكسري مرفوض، وسقف 10 مليون عنصر/حرف ضد نفاد الذاكرة.
+        // العناصر نفس المراجع زي المفسر ([[0]] * 3 مشاركة).
+        double d = num(count);
+        if (d != Math.floor(d)) {
+            throw new RuntimeException("مش قادر أعمل «*» بين "
+                    + typeOf(seq) + " و رقم «" + text(count) + "»");
+        }
+        long n = (long) d;
+        if (seq instanceof String) {
+            String str = (String) seq;
+            if (n > 0 && (long) str.length() * n > 10000000L) {
+                throw new RuntimeException(
+                        "الناتج كبير قوي (أكتر من 10 مليون عنصر/حرف)");
+            }
+            StringBuilder sb = new StringBuilder();
+            for (long i = 0; i < n; i++) sb.append(str);
+            return sb.toString();
+        }
+        List<?> list = (List<?>) seq;
+        if (n > 0 && (long) list.size() * n > 10000000L) {
+            throw new RuntimeException(
+                    "الناتج كبير قوي (أكتر من 10 مليون عنصر/حرف)");
+        }
+        List<Object> r = new ArrayList<>();
+        for (long i = 0; i < n; i++) r.addAll(list);
+        return r;
+    }
     public static Object div(Object a, Object b) {
+        if (a instanceof Long && b instanceof Long
+                && ((Long) a >= 9000000000000000L
+                    || (Long) a <= -9000000000000000L
+                    || (Long) b >= 9000000000000000L
+                    || (Long) b <= -9000000000000000L)) {
+            long x = (Long) a, y = (Long) b;
+            if (y == 0) throw new RuntimeException("قسمة على صفر!");
+            if (x % y == 0) return x / y;
+            return (double) x / (double) y;
+        }
         if (num(b) == 0) throw new RuntimeException("قسمة على صفر!");
         return norm(num(a) / num(b));
     }
     public static Object idiv(Object a, Object b) {
+        if (a instanceof Long && b instanceof Long
+                && ((Long) a >= 9000000000000000L
+                    || (Long) a <= -9000000000000000L
+                    || (Long) b >= 9000000000000000L
+                    || (Long) b <= -9000000000000000L)) {
+            long y = (Long) b;
+            if (y == 0) throw new RuntimeException("قسمة على صفر!");
+            return Math.floorDiv((Long) a, y);
+        }
         if (num(b) == 0) throw new RuntimeException("قسمة على صفر!");
         return (long) Math.floor(num(a) / num(b));
     }
     public static Object mod(Object a, Object b) {
         // باقي أرضي (floor-mod) زي المفسر و// بالضبط: إشارة الناتج
         // من إشارة المقسوم عليه، مش باقي Java الخام (-7 % 3 = 2)
+        if (a instanceof Long && b instanceof Long
+                && ((Long) a >= 9000000000000000L
+                    || (Long) a <= -9000000000000000L
+                    || (Long) b >= 9000000000000000L
+                    || (Long) b <= -9000000000000000L)) {
+            long y = (Long) b;
+            if (y == 0) throw new RuntimeException("قسمة على صفر!");
+            return Math.floorMod((Long) a, y);
+        }
         double x = num(a), y = num(b);
         if (y == 0) throw new RuntimeException("قسمة على صفر!");
         return norm(x - Math.floor(x / y) * y);
     }
-    public static Object neg(Object a) { return norm(-num(a)); }
+    public static Object neg(Object a) {
+        if (a instanceof Long) {
+            long x = (Long) a;
+            if (x != Long.MIN_VALUE) return -x;
+        }
+        return norm(-num(a));
+    }
 
     // عمليات بتات وإزاحة (موجة 14): أعداد صحيحة، منطقي = 1/0،
     // وكسري غير صحيح مرفوض — نفس دلالات المفسر بالظبط.
@@ -164,7 +273,15 @@ public final class SahlRT {
                 "«<<» مقدار الإزاحة ماينفعش يكون سالب");
         if (y > 4096) throw new RuntimeException(
                 "«<<» مقدار الإزاحة كبير قوي (أكتر من 4096)");
-        return bitInt(a, "<<") << y;
+        long x = bitInt(a, "<<");
+        // Java بتلف الإزاحة على 64 بت بصمت (1 << 64 = 1) والمفسر
+        // بيطلع الرقم الضخم الحقيقي: الفيض هنا خطأ صريح بدل نتيجة
+        // غلط ساكتة (حد تمثيل موثق، موجة 19).
+        if (x != 0 && (y >= 64 || (x << y) >> y != x)) {
+            throw new RuntimeException(
+                    "«<<» الناتج أكبر من أكبر رقم صحيح في التطبيق");
+        }
+        return x << y;
     }
     public static Object shiftRight(Object a, Object b) {
         long y = bitInt(b, ">>");
@@ -180,13 +297,22 @@ public final class SahlRT {
             throw new RuntimeException(
                     "«++/--» بتشتغل على رقم، مش على «" + typeOf(v) + "»");
         }
+        if (v instanceof Long && delta instanceof Long) {
+            return (Long) v + (Long) delta;
+        }
         return norm(num(v) + num(delta));
     }
     public static Object incBack(Object updated, Object delta) {
+        if (updated instanceof Long && delta instanceof Long) {
+            return (Long) updated - (Long) delta;
+        }
         return norm(num(updated) - num(delta));
     }
 
     public static boolean eq(Object a, Object b) {
+        if (a instanceof Long && b instanceof Long) {
+            return ((Long) a).longValue() == ((Long) b).longValue();
+        }
         if (a instanceof Number && b instanceof Number) return num(a) == num(b);
         if (a == null || b == null) return a == b;
         return a.equals(b);
@@ -196,7 +322,12 @@ public final class SahlRT {
         int ra = a instanceof Number ? 0 : a instanceof Boolean ? 2 : 1;
         int rb = b instanceof Number ? 0 : b instanceof Boolean ? 2 : 1;
         if (ra != rb) return Integer.compare(ra, rb);
-        if (ra == 0) return Double.compare(num(a), num(b));
+        if (ra == 0) {
+            if (a instanceof Long && b instanceof Long) {
+                return Long.compare((Long) a, (Long) b);
+            }
+            return Double.compare(num(a), num(b));
+        }
         if (ra == 2) return Boolean.compare((Boolean) a, (Boolean) b);
         return text(a).compareTo(text(b));
     }

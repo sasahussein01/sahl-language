@@ -15,14 +15,16 @@ import math
 import random
 import re
 import secrets
-import urllib.error
 import urllib.parse
-import urllib.request
 import uuid
 
-from .ai_network import (ai_chat, ai_chat_stream, ai_ready,
-                         normalize_ai_config)
 from .builtins import to_text
+
+
+def _ai_network():
+    # كسول (موجة 19): عميل الذكاء/المقبس مش تمن بدء كل تشغيلة
+    from . import ai_network
+    return ai_network
 from .errors import SahlError
 from .stdlib_wave7 import (WAVE7_ALIASES, WAVE7_FUNCTION_DOCS,
                            WAVE7_MODULE_DOCS, WAVE7_MODULES,
@@ -715,21 +717,21 @@ def make_modules(call_value=None):
             **_both(_url_decode, "فك_رابط", "url_decode"),
         },
         "ذكاء_اصطناعي": {
-            **_both(lambda a, line: normalize_ai_config(
+            **_both(lambda a, line: _ai_network().normalize_ai_config(
                         a[0] if a else None, line)
                     if len(a) <= 1 else _need(a, 0, 1, "اعداد_ذكاء", line),
                     "اعداد_ذكاء", "ai_config"),
-            **_both(lambda a, line: ai_chat(
+            **_both(lambda a, line: _ai_network().ai_chat(
                         a[0], a[1], line) if len(a) == 2
-                    else ai_chat(None, a[0], line) if len(a) == 1
+                    else _ai_network().ai_chat(None, a[0], line) if len(a) == 1
                     else _need(a, 1, 2, "محادثة_ذكاء", line),
                     "محادثة_ذكاء", "ai_chat"),
-            **_both(lambda a, line: ai_chat_stream(
+            **_both(lambda a, line: _ai_network().ai_chat_stream(
                         a[0], a[1], a[2] if len(a) > 2 else None,
                         line, call_value) if 2 <= len(a) <= 3
                     else _need(a, 2, 3, "محادثة_ذكاء_متدفقة", line),
                     "محادثة_ذكاء_متدفقة", "ai_chat_stream"),
-            **_both(lambda a, line: ai_ready(a[0] if a else None, line)
+            **_both(lambda a, line: _ai_network().ai_ready(a[0] if a else None, line)
                     if len(a) <= 1
                     else _need(a, 0, 1, "هل_ذكاء_جاهز", line),
                     "هل_ذكاء_جاهز", "ai_ready"),

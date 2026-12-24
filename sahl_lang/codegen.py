@@ -999,6 +999,18 @@ class Codegen:
         self.global_string_vars = set()
         self.active_string_builders = {}  # id(جملة تجميع) -> (متغير، باني)
         self.ident_scopes = []  # إعادة تسمية متغيرات مظللة في كتل Java
+        self.cell_scopes = []  # [{اسم: حامل Object[]}] التقاط لكل لفة
+        # دوال داخلية بنفس الاسم في نطاقات مختلفة (موجة 19): كل
+        # تعريف ليه اسم Java فريد وإطار نطاق بيحسم النداء للأقرب،
+        # بدل سجل عالمي بالاسم كان بيحكم بتوقيع أول تعريف وبيولد
+        # طرق Java مكررة.
+        self.fn_scopes = []  # [{اسم: (عقدة fun، اسم Java)}]
+        self.fn_java_names = {}  # id(عقدة) -> اسم Java
+        self.generated_fn_names = set()
+        self.cls_scopes = []  # [{اسم: info}] أصناف داخلية بنفس الاسم
+        self.class_infos = {}  # id(عقدة صنف) -> info
+        self.all_class_infos = []  # [(اسم، info)] بترتيب التعريف
+        self.used_class_java = set()
 
     def _member_ident(self, name):
         """اسم حقل/طريقة/صنف في Java — دايماً الاسم القياسي."""
@@ -1011,12 +1023,90 @@ class Codegen:
         المظلل بياخد اسم فريد في نطاقه، والمراجع جواه بتروح له.
         الملتقط (promoted) حقل في النشاط/الصنف باسمه القياسي.
         """
-        if self._is_promoted(name):
-            return self._member_ident(name)
         for frame in reversed(self.ident_scopes):
             if name in frame:
                 return frame[name]
+        holder = self._cell_holder(name)
+        if holder is not None:
+            return f"{holder}[0]"
+        if self._is_promoted(name):
+            return self._member_ident(name)
         return self._member_ident(name)
+
+    def _cell_holder(self, name):
+        for frame in reversed(self.cell_scopes):
+            if name in frame:
+                return frame[name]
+        return None
+
+    def _direct_var_refs(self, stmts):
+        """أسماء متغيرات مقروءة بتنفيذ مباشر (من غير نزول لامبدا/دالة/
+        صنف — دول التقاط مؤجل والحامل بيخدمهم)."""
+        refs = set()
+
+        def visit_expr(node):
+            if not isinstance(node, tuple) or not node:
+                return
+            if node[0] == "var":
+                refs.add(node[1])
+                return
+            if node[0] in ("lambda", "scope_expr"):
+                return
+            for part in node[1:]:
+                if isinstance(part, tuple):
+                    visit_expr(part)
+                elif isinstance(part, list):
+                    for item in part:
+                        if isinstance(item, tuple):
+                            visit_expr(item)
+                elif isinstance(part, dict):
+                    for value in part.values():
+                        if isinstance(value, tuple):
+                            visit_expr(value)
+
+        def visit_stmt(stmt):
+            if stmt[0] in ("fun", "class"):
+                return
+            for expr in stmt_exprs(stmt):
+                visit_expr(expr)
+            if stmt[0] == "assign" and stmt[1][0] == "var":
+                refs.add(stmt[1][1])
+            for block in child_blocks(stmt):
+                for sub in block:
+                    visit_stmt(sub)
+
+        for stmt in stmts:
+            visit_stmt(stmt)
+        return refs
+
+    def _loop_cells(self, body, loop_var=None):
+        """متغيرات حلقة ملتقطة لازم خلية جديدة كل لفة (موجة 19).
+
+        الملتقط (promoted) كان حقلاً مشتركاً: دوال مجهولة اتعملت في
+        لفات مختلفة كلها شافت قيمة آخر لفة (333 بدل 123) والمفسر
+        بيدي كل لفة نطاقها. الخلية Object[] بتتولد أول كل لفة
+        واللامبدا بتلتقط الحامل نفسه. الشروط: متغير الحلقة نفسه،
+        أو تعريف مباشر في جسم الحلقة، ومفيش قراءة مباشرة للاسم
+        قبل تعريفه في الجسم (دي قراءة للخارجي المظلل)."""
+        cells = {}
+        if loop_var and self._is_promoted(loop_var):
+            cells[loop_var] = self.fresh("__cap")
+        if not cells and not any(
+                stmt[0] in ("let", "let_multi") for stmt in body):
+            return cells
+        refs_before = set()
+        for stmt in body:
+            names = []
+            if stmt[0] == "let":
+                names = [stmt[1]]
+            elif stmt[0] == "let_multi":
+                names = [t[0] for t in stmt[2] if t[0]]
+            for name in names:
+                if name not in cells and name not in refs_before \
+                        and self._is_promoted(name):
+                    cells[name] = self.fresh("__cap")
+            refs_before |= self._direct_var_refs([stmt])
+        return cells
 
     def _declare_ident(self, name):
         """اسم Java لتعريف محلي جديد، مع إعادة تسمية لو بيظلل اسم ظاهر."""
@@ -1605,6 +1695,30 @@ class Codegen:
     def _is_promoted(self, name):
         return any(name in s for s in self.promoted_stack)
 
+    def _resolve_cls(self, name):
+        for frame in reversed(self.cls_scopes):
+            if name in frame:
+                return frame[name]
+        return None
+
+    def _resolve_fn(self, name):
+        for frame in reversed(self.fn_scopes):
+            if name in frame:
+                return frame[name]
+        return None
+
+    def _fn_java_name(self, stmt):
+        java = self.fn_java_names.get(id(stmt))
+        if java is None:
+            canonical = self._member_ident(stmt[1])
+            if canonical in self.generated_fn_names:
+                java = self.fresh(canonical + "__fn")
+            else:
+                java = canonical
+            self.fn_java_names[id(stmt)] = java
+            self.generated_fn_names.add(java)
+        return java
+
     @staticmethod
     def _always_exits(stmt):
         """هل الجملة دي بتخرج دايماً (رجع/ارمي/اقطع/كمل) ومفيش سقوط
@@ -1654,7 +1768,15 @@ class Codegen:
             return node[1]
         if kind == "num":
             v = node[1]
-            return f"{v}L" if isinstance(v, int) else repr(v)
+            if isinstance(v, int):
+                # بره مدى long (زي -9223372036854775808 اللي بييجي
+                # نفي لرقم أكبر من Long.MAX): حرفي long كان بيكسر
+                # javac. نموذج أرقام Java أصلاً double/long، فالرقم
+                # بيطلع double بنفس تمثيل وقت التشغيل (حد موثق).
+                if -9223372036854775808 <= v <= 9223372036854775807:
+                    return f"{v}L"
+                return repr(float(v))
+            return repr(v)
         if kind == "str":
             return java_string(node[1])
         if kind == "bool":
@@ -1721,15 +1843,21 @@ class Codegen:
             if not self.is_local(node[1]) \
                     and node[1] not in self.fields \
                     and node[1] not in self.fn_vars:
-                if node[1] in self.functions:
-                    stmt = self.functions[node[1]]
+                resolved_fn = self._resolve_fn(node[1])
+                if resolved_fn is not None or node[1] in self.functions:
+                    if resolved_fn is not None:
+                        stmt, java_name = resolved_fn
+                    else:
+                        stmt = self.functions[node[1]]
+                        java_name = self._member_ident(node[1])
                     extras = stmt_extras(stmt)
                     return self._callable_value_java(
-                        f"{self._member_ident(node[1])}({{args}})",
+                        f"{java_name}({{args}})",
                         stmt[2], extras.get("param_defaults", {}),
                         extras.get("param_types", {}), container,
                         variadic=extras.get("variadic"), owner=node[1])
-                info = self.classes.get(node[1])
+                info = self._resolve_cls(node[1]) or \
+                    self.classes.get(node[1])
                 if info is not None and info["kind"] in ("class", "data"):
                     if info["kind"] == "data":
                         fields = self._all_fields(info)
@@ -1764,6 +1892,12 @@ class Codegen:
                 [p for p in params if p not in promoted]))
             self.locals_stack.append(set(params))
             self.promoted_stack.append(promoted)
+            # معامل بنفس اسم خلية حلقة بيظللها جوه اللامبدا
+            saved_cells = self.cell_scopes
+            if params and self.cell_scopes:
+                self.cell_scopes = [
+                    {n: h for n, h in frame.items() if n not in params}
+                    for frame in self.cell_scopes]
             saved_scopes = self.scope_stack
             self.scope_stack = []
             self.return_type_stack.append((extras.get("return_type"),
@@ -1819,6 +1953,7 @@ class Codegen:
                 else:
                     binds.append(f"                Object {self.ident(p)} = {value}; // {p}")
             self.ident_scopes.pop()
+            self.cell_scopes = saved_cells
             self.string_vars = saved_strings
             self.var_types = saved_var_types
             self.var_hints = saved_var_hints
@@ -2456,7 +2591,8 @@ class Codegen:
                         and name not in self.fields:
                     return self._construct_java(name, args, type_args,
                                                 container, kwargs, line)
-                if name in self.functions and not self.is_local(name) \
+                if (name in self.functions or self._resolve_fn(name)) \
+                        and not self.is_local(name) \
                         and name not in self.fields:
                     return self._function_call_java(name, args, type_args,
                                                    container, kwargs, line)
@@ -2602,7 +2738,8 @@ class Codegen:
         spread = self._spread_args_java(args, container)
         if callee[0] == "var":
             name = callee[1]
-            if name in self.functions and not self.is_local(name) \
+            if (name in self.functions or self._resolve_fn(name)) \
+                    and not self.is_local(name) \
                     and name not in self.fields:
                 fn_java = self.expr(callee, container)
                 return f"SahlRT.callFn({fn_java}, {spread})"
@@ -2833,10 +2970,12 @@ class Codegen:
         saved_locals, saved_promoted = self.locals_stack, self.promoted_stack
         saved_scopes = self.scope_stack
         saved_ident_scopes = self.ident_scopes
+        saved_cells = self.cell_scopes
         self.locals_stack = [set(captured)]
         self.promoted_stack = []
         self.scope_stack = []
         self.ident_scopes = []
+        self.cell_scopes = []
         lines = [f"    private Object {method_name}("
                  + ", ".join(f"Object {self._member_ident(c)}" for c in captured)
                  + f") {{ // نطاق_متزامن كتعبير (سطر {line})"]
@@ -2846,6 +2985,7 @@ class Codegen:
         self.locals_stack, self.promoted_stack = saved_locals, saved_promoted
         self.scope_stack = saved_scopes
         self.ident_scopes = saved_ident_scopes
+        self.cell_scopes = saved_cells
         self.methods.append("\n".join(lines))
         return f"{method_name}({call_args})"
 
@@ -2901,9 +3041,11 @@ class Codegen:
         saved_promoted = self.promoted_stack
         saved_receiver = self.extension_receiver
         saved_ident_scopes = self.ident_scopes
+        saved_cells = self.cell_scopes
         self.locals_stack = [set(captured) | set(binds)]
         self.promoted_stack = []
         self.ident_scopes = []
+        self.cell_scopes = []
         if uses_self:
             self.extension_receiver = self.extension_receiver or "اي"
         lines = [f"    private Object {method_name}(Object __matchSubject"
@@ -2950,6 +3092,7 @@ class Codegen:
         self.promoted_stack = saved_promoted
         self.extension_receiver = saved_receiver
         self.ident_scopes = saved_ident_scopes
+        self.cell_scopes = saved_cells
         self.methods.append("\n".join(lines))
         return f"{method_name}({', '.join(call_args)})"
 
@@ -2994,7 +3137,7 @@ class Codegen:
 
     def _construct_java(self, name, args, type_args, container, kwargs=None,
                         line=None):
-        info = self.classes[name]
+        info = self._resolve_cls(name) or self.classes[name]
         if info["kind"] == "data":
             fields = self._all_fields(info)
             params = [f[0] for f in fields]
@@ -3066,7 +3209,11 @@ class Codegen:
 
     def _function_call_java(self, name, args, type_args, container,
                             kwargs=None, line=None):
-        stmt = self.functions[name]
+        resolved = self._resolve_fn(name)
+        if resolved is not None:
+            stmt, java_name = resolved
+        else:
+            stmt, java_name = self.functions[name], self._member_ident(name)
         extras = stmt_extras(stmt)
         nodes = self._bind_call_nodes(
             name, stmt[2], extras.get("param_defaults", {}), args,
@@ -3085,7 +3232,7 @@ class Codegen:
             self.expr(node, container),
             extras.get("param_types", {}).get(pname), check_bindings)
             for pname, node in zip(stmt[2], nodes)]
-        java = f"{self._member_ident(name)}({', '.join(checked)})"
+        java = f"{java_name}({', '.join(checked)})"
         if extras.get("return_type") and not extras.get("is_async"):
             java = self.check_expr(java, extras["return_type"], check_bindings)
         return self._wrap_bound_checks(java, extras.get("type_params", []),
@@ -3112,6 +3259,16 @@ class Codegen:
         self.const_frames.append(
             _ConstFrame(stmts, self.deferred_level, seed))
         self.ident_scopes.append({})
+        fn_frame = {}
+        cls_frame = {}
+        for _stmt in stmts:
+            if _stmt[0] == "fun" and _stmt[3] is not None and \
+                    not stmt_extras(_stmt).get("receiver_type"):
+                fn_frame[_stmt[1]] = (_stmt, self._fn_java_name(_stmt))
+            elif _stmt[0] == "class" and id(_stmt) in self.class_infos:
+                cls_frame[_stmt[1]] = self.class_infos[id(_stmt)]
+        self.fn_scopes.append(fn_frame)
+        self.cls_scopes.append(cls_frame)
         try:
             dead = False
             for stmt in stmts:
@@ -3128,6 +3285,8 @@ class Codegen:
                 if self._always_exits(stmt):
                     dead = True
         finally:
+            self.cls_scopes.pop()
+            self.fn_scopes.pop()
             self.ident_scopes.pop()
             self.const_frames.pop()
         return lines
@@ -3227,7 +3386,7 @@ class Codegen:
                 if self.class_field_sink is not None and self._is_promoted(name):
                     if name not in self.class_field_sink:
                         self.class_field_sink.append(name)
-                elif name not in self.fields:
+                elif name not in self.fields and self._cell_holder(name) is None:
                     self.fields.append(name)
                 lines.append(f"{pad}{self.ident(name)} = {val}; // {name}")
             lines += self._annotation_registration_lines(stmt, pad, container)
@@ -3275,7 +3434,7 @@ class Codegen:
                             self._is_promoted(name):
                         if name not in self.class_field_sink:
                             self.class_field_sink.append(name)
-                    elif name not in self.fields:
+                    elif name not in self.fields and self._cell_holder(name) is None:
                         self.fields.append(name)
                     lines.append(
                         f"{pad}{self.ident(name)} = {source}; // {name}")
@@ -3447,7 +3606,16 @@ class Codegen:
                     f"{lpad}while (SahlRT.truthy("
                     f"{self.expr(cond, container)})) {{",
                     f"{lpad}    __sahlCheckpoint();"]
-                lines += self.block(body, container, loop_indent + 1)
+                cells = self._loop_cells(body)
+                self.cell_scopes.append(cells)
+                try:
+                    for cname, holder in cells.items():
+                        lines.append(
+                            f"{lpad}    Object[] {holder} = {{null}}; "
+                            f"// خلية {cname} لكل لفة")
+                    lines += self.block(body, container, loop_indent + 1)
+                finally:
+                    self.cell_scopes.pop()
                 lines.append(f"{lpad}}}")
                 return lines
 
@@ -3490,17 +3658,30 @@ class Codegen:
                     f"{counter} = SahlRT.add({counter}, {step_temp})) {{"]
                 self.ident_scopes.append(self._shadow_frame([name]))
                 self.locals_stack.append({name})
+                cells = self._loop_cells(body, name)
+                self.cell_scopes.append(cells)
                 try:
-                    jname = self.ident(name)
-                    decl = "" if self._is_promoted(name) else "Object "
-                    lines.append(
-                        f"{lpad}    {decl}{jname} = {counter}; // {name}")
+                    if name in cells:
+                        lines.append(
+                            f"{lpad}    Object[] {cells[name]} = "
+                            f"{{{counter}}}; // خلية {name} لكل لفة")
+                    else:
+                        jname = self.ident(name)
+                        decl = "" if self._is_promoted(name) else "Object "
+                        lines.append(
+                            f"{lpad}    {decl}{jname} = {counter}; // {name}")
+                    for cname, holder in cells.items():
+                        if cname != name:
+                            lines.append(
+                                f"{lpad}    Object[] {holder} = {{null}}; "
+                                f"// خلية {cname} لكل لفة")
                     lines += self.block(
                         body, container, loop_indent + 1,
                         seed={name: False})
                     lines.append(f"{lpad}}}")
                     return lines
                 finally:
+                    self.cell_scopes.pop()
                     self.locals_stack.pop()
                     self.ident_scopes.pop()
 
@@ -3522,9 +3703,19 @@ class Codegen:
                     item = self.fresh("__chanItem")
                     self.ident_scopes.append(self._shadow_frame([name]))
                     self.locals_stack.append({name})
+                    cells = self._loop_cells(body, name)
+                    self.cell_scopes.append(cells)
                     try:
-                        jname = self.ident(name)
-                        decl = "" if self._is_promoted(name) else "Object "
+                        if name in cells:
+                            decl_line = (
+                                f"{lpad}        Object[] {cells[name]} = "
+                                f"{{{item}}}; // خلية {name} لكل لفة")
+                        else:
+                            jname = self.ident(name)
+                            decl = "" if self._is_promoted(name) else "Object "
+                            decl_line = (
+                                f"{lpad}        {decl}{jname} = {item}; "
+                                f"// {name}")
                         lines = [
                             f"{lpad}{{",
                             f"{lpad}    Object {chan} = {iter_java};",
@@ -3533,14 +3724,19 @@ class Codegen:
                             f"__sahlChannelNext({chan});",
                             f"{lpad}        if ({item} == __SAHL_CLOSED) "
                             f"break;",
-                            f"{lpad}        {decl}{jname} = {item}; "
-                            f"// {name}"]
+                            decl_line]
+                        for cname, holder in cells.items():
+                            if cname != name:
+                                lines.append(
+                                    f"{lpad}        Object[] {holder} = "
+                                    f"{{null}}; // خلية {cname} لكل لفة")
                         lines += self.block(
                             body, container, loop_indent + 2,
                             seed={name: False})
                         lines += [f"{lpad}    }}", f"{lpad}}}"]
                         return lines
                     finally:
+                        self.cell_scopes.pop()
                         self.locals_stack.pop()
                         self.ident_scopes.pop()
                 if hint in ("تدفق", "flow") or (
@@ -3551,24 +3747,40 @@ class Codegen:
                     iter_java = f"__sahlFlowList({iter_java})"
                 self.ident_scopes.append(self._shadow_frame([name]))
                 self.locals_stack.append({name})
+                cells = self._loop_cells(body, name)
+                self.cell_scopes.append(cells)
                 try:
-                    jname = self.ident(name)
-                    if self._is_promoted(name):
+                    if name in cells:
+                        item = self.fresh("__item")
+                        lines = [
+                            f"{lpad}for (Object {item} : "
+                            f"__sahlIterate({iter_java})) {{",
+                            f"{lpad}    Object[] {cells[name]} = "
+                            f"{{{item}}}; // خلية {name} لكل لفة"]
+                    elif self._is_promoted(name):
+                        jname = self.ident(name)
                         item = self.fresh("__item")
                         lines = [
                             f"{lpad}for (Object {item} : "
                             f"__sahlIterate({iter_java})) {{",
                             f"{lpad}    {jname} = {item};"]
                     else:
+                        jname = self.ident(name)
                         lines = [
                             f"{lpad}for (Object {jname} : "
                             f"__sahlIterate({iter_java})) {{"]
+                    for cname, holder in cells.items():
+                        if cname != name:
+                            lines.append(
+                                f"{lpad}    Object[] {holder} = {{null}}; "
+                                f"// خلية {cname} لكل لفة")
                     lines += self.block(
                         body, container, loop_indent + 1,
                         seed={name: False})
                     lines.append(f"{lpad}}}")
                     return lines
                 finally:
+                    self.cell_scopes.pop()
                     self.locals_stack.pop()
                     self.ident_scopes.pop()
 
@@ -3581,7 +3793,9 @@ class Codegen:
             if stmt[3] is None:
                 return [f"{pad}// دالة مجردة {stmt[1]}"]
             promoted_sink = []
-            method = self._method_java(stmt, 1, promoted_sink)
+            method = self._method_java(
+                stmt, 1, promoted_sink,
+                name_override=self._fn_java_name(stmt))
             for pname in promoted_sink:
                 if pname not in self.fields:
                     self.fields.append(pname)
@@ -3620,7 +3834,9 @@ class Codegen:
         if kind == "import":
             return [f"{pad}// استورد {stmt[1]}"]
         if kind == "throw":
-            return [f"{pad}throw new RuntimeException(SahlRT.text({self.expr(stmt[1], container)}));"]
+            # القيمة بتتحفظ بنوعها (موجة 19): ارمي 42 وخطأ + 1 = 43
+            # زي المفسر، مش نص "42" + 1. رسالة الاستثناء نص القيمة.
+            return [f"{pad}throw new SahlRT.SahlThrow({self.expr(stmt[1], container)});"]
         if kind == "try":
             _, body, catch_name, catch_body, finally_body, _ = stmt
             lines = [f"{pad}try {{"]
@@ -3631,7 +3847,7 @@ class Codegen:
                     self.ident_scopes.append(
                         self._shadow_frame([catch_name]))
                     self.locals_stack.append({catch_name})
-                    lines.append(f"{pad}    Object {self.ident(catch_name)} = __err.getMessage(); // {catch_name}")
+                    lines.append(f"{pad}    Object {self.ident(catch_name)} = __err instanceof SahlRT.SahlThrow ? ((SahlRT.SahlThrow) __err).value : __err.getMessage(); // {catch_name}")
                     lines += self.block(catch_body, container, indent + 1,
                                         seed={catch_name: False})
                     self.locals_stack.pop()
@@ -3812,9 +4028,11 @@ class Codegen:
         saved_locals = self.locals_stack
         saved_promoted = self.promoted_stack
         saved_ident_scopes = self.ident_scopes
+        saved_cells = self.cell_scopes
         self.locals_stack = [set(params)]
         self.promoted_stack = [promoted]
         self.ident_scopes = []
+        self.cell_scopes = []  # طريقة Java جديدة: خلايا الحلقة بره مش باينة
         saved_scopes = self.scope_stack
         self.scope_stack = []
         self.return_type_stack.append((extras.get("return_type"),
@@ -3860,6 +4078,7 @@ class Codegen:
         self.promoted_stack = saved_promoted
         self.locals_stack = saved_locals
         self.ident_scopes = saved_ident_scopes
+        self.cell_scopes = saved_cells
         params_java = ", ".join(
             f"Object {self._member_ident(p)}{'_arg' if p in promoted else ''}"
             for p in params)
@@ -4256,11 +4475,15 @@ class Codegen:
                 extras = stmt_extras(stmt)
                 kind = extras.get("kind", "class")
                 prefix = {"interface": "Iface_", "enum": "Enum_"}.get(kind, "Cls_")
-                self.classes[name] = {
+                java_name = prefix + self._member_ident(name)
+                if java_name in self.used_class_java:
+                    java_name = self.fresh(java_name + "__cls")
+                self.used_class_java.add(java_name)
+                info = {
                     "fields": [(m[1], m[2], m[4] if len(m) > 4 else None)
                                for m in body if m[0] == "let"],
                     "methods": [m for m in body if m[0] == "fun"],
-                    "java": prefix + self._member_ident(name),
+                    "java": java_name,
                     "kind": kind,
                     "parent": extras.get("parent"),
                     "parent_type_args": extras.get("parent_type_args", []),
@@ -4284,6 +4507,9 @@ class Codegen:
                     "nested": [m[1] for m in body if m[0] == "class"],
                     "line": stmt[3],
                 }
+                self.class_infos[id(stmt)] = info
+                self.all_class_infos.append((name, info))
+                self.classes.setdefault(name, info)
             elif stmt[0] == "type_alias":
                 self.aliases[stmt[1]] = stmt[2]
             elif stmt[0] == "fun":
@@ -4357,7 +4583,7 @@ class Codegen:
 
     def _class_java(self):
         chunks = []
-        for name, info in self.classes.items():
+        for name, info in self.all_class_infos:
             if info["kind"] == "interface":
                 chunks.append(self._interface_java(name, info))
             elif info["kind"] == "enum":
@@ -6416,6 +6642,14 @@ __SUBTYPE_CASES__
                 self.app_name = stmt[1][1]
                 break
         self._register_classes(ast)
+        # أسماء Java القياسية لدوال المستوى الأعلى/التطبيق أولاً،
+        # عشان دالة داخلية بنفس الاسم تاخد اسم فريد مش العكس
+        for _stmt in ast:
+            _scope = _stmt[2] if _stmt[0] == "app" else [_stmt]
+            for _decl in _scope:
+                if _decl[0] == "fun" and _decl[3] is not None and \
+                        not stmt_extras(_decl).get("receiver_type"):
+                    self._fn_java_name(_decl)
         _web_names = {"متصفح", "عارض_ويب", "webview", "browser",
                       "بطاقة_ويب", "web_card", "جسر_ويب", "web_bridge",
                       "متصفح_جيكو", "geckoview", "متصفح_جيكو_متخفي",

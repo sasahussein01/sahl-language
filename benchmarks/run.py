@@ -211,6 +211,16 @@ public class Harness {
     return out
 
 
+def compiler_bench():
+    """زمن تحويل 300 دالة (دلالي + توليد Java) — موجة 19."""
+    from transpiler import transpile
+    src = "\n".join(
+        f"دالة ف{i}(أ، ب) {{ متغير س = أ * ب + {i} لو س > 10 {{ س -= 1 }} رجع س }}"
+        for i in range(300)) + '\nتطبيق "س" { عنوان نص(ف0(1،2)) }\n'
+    ms, java, _times = median_ms(lambda: transpile(src)[0])
+    return {"transpile_300_fns_ms": ms, "java_chars": len(java)}
+
+
 def startup_proxy():
     def wall(cmd, reps=5):
         times = []
@@ -281,6 +291,8 @@ def main():
               + f" | نتيجة {sahl_res}")
     startup = startup_proxy()
     print("وكيل بدء التشغيل:", json.dumps(startup, ensure_ascii=False))
+    compiler = compiler_bench()
+    print("المترجم:", json.dumps(compiler, ensure_ascii=False))
     results = {
         "date": time.strftime("%Y-%m-%d %H:%M %Z"),
         "platform": platform.platform(),
@@ -291,6 +303,7 @@ def main():
         "reps_median_of": REPS,
         "workloads": rows,
         "startup_proxy": startup,
+        "compiler": compiler,
     }
     out_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                             "results.json")

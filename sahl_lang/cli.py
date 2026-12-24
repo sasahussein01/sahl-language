@@ -1,19 +1,13 @@
 """واجهة سطر أوامر سهل: sahlc (مشاريع/بناء) و sahl (مفسر/REPL)."""
-import argparse
 import os
 import sys
 import time
 
 from . import __version__
-from .deps import (CATALOG, PRESETS, apply_preset_to_project, cache_status,
-                   doctor_report as deps_doctor, load_project_deps,
-                   offline_cache_dir, resolve_dependencies, write_lock)
 from .errors import SahlError
 from .interpreter import Interpreter
-from .project import (build_apk, check_target, doctor, export_project, load_program,
-                      resolve_target, write_preview)
-from .scaffolder import TEMPLATES, create_project, gallery_source
-from .tools import format_target, lint_target, run_project_tests
+# deps/project/scaffolder/tools بيستوردوا كسولاً جوه الدوال (موجة 19):
+# sahl.py -e والمفسر مش لازم يدفعوا تمن استيراد المترجم كله.
 
 _EPILOG = """أمثلة:
   python3 sahlc.py new myapp --template expenses
@@ -81,6 +75,7 @@ def _emit_json(report):
 
 
 def _tree(path):
+    from .project import load_program, resolve_target
     target = resolve_target(path)
     root = target.project_dir or os.path.dirname(target.entry)
     counts = {"dirs": 0, "files": 0, "sahl_files": 0, "lines": 0}
@@ -116,6 +111,7 @@ def _tree(path):
 
 
 def _run_watch(path):
+    from .project import load_program, resolve_target
     target = resolve_target(path)
     debounce = 0.3
     if target.config:
@@ -143,6 +139,8 @@ def _run_watch(path):
 
 def _doctor_all(path):
     """doctor الشجرة + تقرير التبعيات (ترخيص/حجم/قفل/كاش) في نتيجة واحدة."""
+    from .deps import doctor_report as deps_doctor
+    from .project import doctor
     problems, warnings, stats = doctor(path)
     if os.path.isdir(path):
         d_problems, d_warnings, d_stats = deps_doctor(path)
@@ -153,6 +151,9 @@ def _doctor_all(path):
 
 
 def _deps(path, catalog=False, fetch=False, presets=False, preset=None):
+    from .deps import (CATALOG, PRESETS, apply_preset_to_project,
+                       cache_status, load_project_deps, offline_cache_dir,
+                       resolve_dependencies, write_lock)
     if presets:
         print("إعدادات مكتبات سهل الجاهزة (إصدارات مثبّتة مجرّبة، "
               "الحجم تقريبي للمكتبة نفسها):")
@@ -245,6 +246,7 @@ def _deps(path, catalog=False, fetch=False, presets=False, preset=None):
 
 
 def _lint(path, strict=False):
+    from .tools import lint_target
     issues = lint_target(path)
     for issue in issues:
         print(issue)
@@ -256,6 +258,7 @@ def _lint(path, strict=False):
 
 
 def _test(path):
+    from .tools import run_project_tests
     results = run_project_tests(path)
     if not results:
         print("مفيش اختبارات: حط ملفات .sahl في tests/ في المشروع",
@@ -276,6 +279,13 @@ def _test(path):
 
 
 def main(argv=None):
+    from .deps import (CATALOG, PRESETS, cache_status, load_project_deps,
+                       offline_cache_dir, resolve_dependencies, write_lock)
+    from .project import (build_apk, check_target, export_project,
+                          load_program, resolve_target, write_preview)
+    from .scaffolder import TEMPLATES, create_project, gallery_source
+    from .tools import format_target, lint_target, run_project_tests
+    import argparse
     ap = argparse.ArgumentParser(description="مترجم لغة سهل Sahl", epilog=_EPILOG,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--version", "-v", action="version",
@@ -876,47 +886,5 @@ def main(argv=None):
     return 0
 
 
-_INTERPRETER_HELP = """مفسر لغة سهل Sahl
 
-الاستخدام:
-  python3 sahl.py ملف.sahl        تشغيل ملف (أو مجلد مشروع)
-  python3 sahl.py -e "اطبع 1 + 2"  تنفيذ كود مباشر
-  python3 sahl.py                  REPL تفاعلي (:help للمساعدة)
-  python3 sahl.py --version        الإصدار
-  python3 sahl.py --help           المساعدة دي
-
-لأوامر المشاريع والبناء والأدوات: python3 sahlc.py --help"""
-
-
-def interpreter_main(argv):
-    """CLI المفسر: sahl.py [--help | -e كود | ملف] أو REPL."""
-    if len(argv) >= 2 and argv[1] in ("--help", "-h", "help"):
-        print(_INTERPRETER_HELP)
-        return 0
-    if "--version" in argv or "-v" in argv:
-        print(f"Sahl سهل {__version__}")
-        return 0
-    interp = Interpreter()
-    try:
-        if len(argv) >= 2 and argv[1] == "-e":
-            if len(argv) < 3:
-                print("خطأ: -e محتاجة كود بعدها، مثال: "
-                      'python3 sahl.py -e "اطبع 1"', file=sys.stderr)
-                return 2
-            interp.run(argv[2])
-        elif len(argv) >= 2 and argv[1].startswith("-"):
-            print(f"خيار مش معروف: {argv[1]}\n\n{_INTERPRETER_HELP}",
-                  file=sys.stderr)
-            return 2
-        elif len(argv) >= 2:
-            interp.run_file(argv[1])
-        else:
-            from .repl import run_repl
-            return run_repl()
-    except SahlError as e:
-        print("خطأ في سهل:", e, file=sys.stderr)
-        return 1
-    except FileNotFoundError:
-        print(f"الملف مش موجود: {argv[1]}", file=sys.stderr)
-        return 1
-    return 0
+from .interpreter import interpreter_main  # noqa: E402,F401  (توافق)

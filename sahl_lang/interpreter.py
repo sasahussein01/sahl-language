@@ -516,6 +516,11 @@ class Interpreter:
         self.extensions = []    # دوال امتداد SahlFunction (receiver_type)
         self.builtin_params = {}  # اسم مدمجة -> أسماء معاملاتها (للمسماة)
         self._reuse_cache = {}  # id(body) -> (body, قابل لإعادة نطاق الحلقة)
+        # بوابات مسار ساخن (موجة 19): بحث التعليقات @ ونقطة إلغاء
+        # المهام كانوا بيتمشوا في كل تعيين/جملة حتى لو البرنامج
+        # مافيهوش تعليقات ولا مهام أصلاً.
+        self._annots_seen = False
+        self._tasks_launched = False
         # حالة لكل خيط: مهمة حالية/نطاقات/مكدس نداء/باث تدفق
         self._local = threading.local()
         self._local.current_task = None
@@ -2369,6 +2374,7 @@ class Interpreter:
             raise SahlCancelled()
 
     def _launch_callable(self, thunk, name, line):
+        self._tasks_launched = True
         self._check_cancelled(line)
         stack = getattr(self._local, "scope_stack", [])
         scope = stack[-1] if stack else None
@@ -2763,33 +2769,37 @@ class Interpreter:
             return bindings
         return None
 
-    def _loop_scope(self, body, env):
-        """نطاق حلقة يعاد استخدامه بين اللفات لو الجسم مايعرفش متغيرات
-        جديدة في النطاق ولا يلتقطه في إغلاق/مهمة — ساعتها النطاق فاضي
-        دايماً إلا متغير الحلقة، وإعادة استخدامه نفس الدلالات بالضبط.
-        غير كده يرجع None والمتصل يعمل نطاق جديد كل لفة زي الأصلي."""
+    def _body_reusable(self, body):
+        """الجسم مايعرفش متغيرات جديدة في النطاق ولا يلتقطه في
+        إغلاق/مهمة — تنفيذه في نطاق الأب/نطاق معاد استخدامه نفس
+        الدلالات بالضبط. النتيجة متخزنة على هوية قائمة الجسم."""
         cached = self._reuse_cache.get(id(body))
         if cached is not None and cached[0] is body:
-            reusable = cached[1]
-        else:
-            reusable = True
-            stack = [body]
-            while stack and reusable:
-                node = stack.pop()
-                node_type = type(node)
-                if node_type is tuple:
-                    if node and type(node[0]) is str and \
-                            node[0] in _NO_REUSE_KINDS:
-                        reusable = False
-                    else:
-                        stack.extend(node[1:])
-                elif node_type is list:
-                    stack.extend(node)
-                elif node_type is dict:
-                    stack.extend(node.values())
-            if len(self._reuse_cache) < 4096:
-                self._reuse_cache[id(body)] = (body, reusable)
-        return Env(env) if reusable else None
+            return cached[1]
+        reusable = True
+        stack = [body]
+        while stack and reusable:
+            node = stack.pop()
+            node_type = type(node)
+            if node_type is tuple:
+                if node and type(node[0]) is str and \
+                        node[0] in _NO_REUSE_KINDS:
+                    reusable = False
+                else:
+                    stack.extend(node[1:])
+            elif node_type is list:
+                stack.extend(node)
+            elif node_type is dict:
+                stack.extend(node.values())
+        if len(self._reuse_cache) < 4096:
+            self._reuse_cache[id(body)] = (body, reusable)
+        return reusable
+
+    def _loop_scope(self, body, env):
+        """نطاق حلقة يعاد استخدامه بين اللفات لو الجسم قابل لإعادة
+        الاستخدام — ساعتها النطاق فاضي دايماً إلا متغير الحلقة.
+        غير كده يرجع None والمتصل يعمل نطاق جديد كل لفة زي الأصلي."""
+        return Env(env) if self._body_reusable(body) else None
 
     def _destructure_pairs(self, pattern_kind, targets, value, line,
                            rest_dict):
@@ -2843,14 +2853,16 @@ class Interpreter:
             self.trace({"kind": "stmt", "stmt": stmt, "env": env,
                         "line": stmt_line(stmt), "interp": self})
         kind = stmt[0]
-        # نقطة إلغاء تعاونية عند حدود كل جملة (اخيرا مستثناة)
-        try:
-            _task = self._local.current_task
-        except AttributeError:
-            _task = self._local.current_task = None
-        if _task is not None and _task.cancelled and \
-                not getattr(self._local, "finally_depth", 0):
-            raise SahlCancelled()
+        # نقطة إلغاء تعاونية عند حدود كل جملة (اخيرا مستثناة) —
+        # بس لو اتطلقت مهمة أصلاً في التشغيلة دي (موجة 19)
+        if self._tasks_launched:
+            try:
+                _task = self._local.current_task
+            except AttributeError:
+                _task = self._local.current_task = None
+            if _task is not None and _task.cancelled and \
+                    not getattr(self._local, "finally_depth", 0):
+                raise SahlCancelled()
         if kind == "scope":
             self._exec_scope(stmt[1], env, stmt[2])
             return
@@ -2872,11 +2884,13 @@ class Interpreter:
         if kind == "if":
             _, cond, then, otherwise, _ = stmt
             if truthy(self.eval(cond, env)):
-                scope = Env(env)
+                # فرع من غير تعريفات/التقاط: تنفيذه في نفس النطاق
+                # نفس الدلالات من غير Env جديد كل مرة (موجة 19)
+                scope = env if self._body_reusable(then) else Env(env)
                 for _stmt in then:
                     self.exec_stmt(_stmt, scope)
             elif otherwise:
-                scope = Env(env)
+                scope = env if self._body_reusable(otherwise) else Env(env)
                 for _stmt in otherwise:
                     self.exec_stmt(_stmt, scope)
         elif kind == "return":
@@ -2941,7 +2955,8 @@ class Interpreter:
                             val = self._binop(op[:-1], cur, val, line)
                     if hint:
                         self.check_value_type(val, hint, line, f"«{name}»")
-                    annots = env.lookup_annots(name)
+                    annots = (env.lookup_annots(name)
+                              if self._annots_seen else None)
                     if annots:
                         validate_value(val, annots, name, line)
                     if owner.consts is not None and name in owner.consts:
@@ -2978,7 +2993,8 @@ class Interpreter:
                 hint = env.lookup_type(target[1])
                 if hint:
                     self.check_value_type(val, hint, line, f"«{target[1]}»")
-                annots = env.lookup_annots(target[1])
+                annots = (env.lookup_annots(target[1])
+                          if self._annots_seen else None)
                 if annots:
                     validate_value(val, annots, target[1], line)
                 env.assign(target[1], val, line)
@@ -3027,6 +3043,7 @@ class Interpreter:
                       if extras and extras.get("annotations") else None)
             if annots:
                 validate_value(val, annots, name, line)
+                self._annots_seen = True
                 if env.annots is None:
                     env.annots = {}
                 env.annots[name] = annots
@@ -3548,7 +3565,8 @@ class Interpreter:
             hint = env.lookup_type(target[1])
             if hint:
                 self.check_value_type(value, hint, line, f"«{target[1]}»")
-            annots = env.lookup_annots(target[1])
+            annots = (env.lookup_annots(target[1])
+                      if self._annots_seen else None)
             if annots:
                 validate_value(value, annots, target[1], line)
             env.assign(target[1], value, line)
@@ -4084,7 +4102,11 @@ class Interpreter:
                                        fn.owner.interfaces)
                     for super_name in SUPER_NAMES:
                         vars_[super_name] = proxy
-            vars_.update(zip(fn.params, args))
+            _params = fn.params
+            if len(_params) == 1:
+                vars_[_params[0]] = args[0]
+            elif _params:
+                vars_.update(zip(_params, args))
             stack = getattr(self._local, "call_stack", None)
             if stack is None:
                 stack = self._local.call_stack = []
@@ -4350,3 +4372,52 @@ class Interpreter:
                 f"«{to_text(a)}» و {self.value_type_name(b)} "
                 f"«{to_text(b)}»", line)
         raise SahlError(f"عملية مش معروفة: {op}", line)
+
+
+# ---------- CLI المفسر (موجة 19: هنا مش في cli عشان sahl.py -e
+# مايستوردش وحدة المترجم كلها عند بدء التشغيل) ----------
+_INTERPRETER_HELP = """مفسر لغة سهل Sahl
+
+الاستخدام:
+  python3 sahl.py ملف.sahl        تشغيل ملف (أو مجلد مشروع)
+  python3 sahl.py -e "اطبع 1 + 2"  تنفيذ كود مباشر
+  python3 sahl.py                  REPL تفاعلي (:help للمساعدة)
+  python3 sahl.py --version        الإصدار
+  python3 sahl.py --help           المساعدة دي
+
+لأوامر المشاريع والبناء والأدوات: python3 sahlc.py --help"""
+
+
+def interpreter_main(argv):
+    """CLI المفسر: sahl.py [--help | -e كود | ملف] أو REPL."""
+    if len(argv) >= 2 and argv[1] in ("--help", "-h", "help"):
+        print(_INTERPRETER_HELP)
+        return 0
+    if "--version" in argv or "-v" in argv:
+        from . import __version__
+        print(f"Sahl سهل {__version__}")
+        return 0
+    interp = Interpreter()
+    try:
+        if len(argv) >= 2 and argv[1] == "-e":
+            if len(argv) < 3:
+                print("خطأ: -e محتاجة كود بعدها، مثال: "
+                      'python3 sahl.py -e "اطبع 1"', file=sys.stderr)
+                return 2
+            interp.run(argv[2])
+        elif len(argv) >= 2 and argv[1].startswith("-"):
+            print(f"خيار مش معروف: {argv[1]}\n\n{_INTERPRETER_HELP}",
+                  file=sys.stderr)
+            return 2
+        elif len(argv) >= 2:
+            interp.run_file(argv[1])
+        else:
+            from .repl import run_repl
+            return run_repl()
+    except SahlError as e:
+        print("خطأ في سهل:", e, file=sys.stderr)
+        return 1
+    except FileNotFoundError:
+        print(f"الملف مش موجود: {argv[1]}", file=sys.stderr)
+        return 1
+    return 0

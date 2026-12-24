@@ -141,7 +141,7 @@ python3 sahlc.py registry info lib --index registry.json --json   # وكمان r
 `docs/browser.md`، `docs/game.md`، `docs/location-i18n.md`،
 `docs/stdlib-wave7.md`، `docs/stdlib-wave8.md`، `docs/native-security.md`،
 `docs/ai-network.md`، `docs/android-plus.md`،
-`docs/core-wave14.md` (نواة موجة 14)، `docs/ui-wave15.md` (واجهة موجة 15)، `docs/data-wave16.md` (بيانات وشبكة موجة 16)، `docs/emulator-proof.md` (برهان محاكي، مش هاتف)،
+`docs/core-wave14.md` (نواة موجة 14)، `docs/ui-wave15.md` (واجهة موجة 15)، `docs/data-wave16.md` (بيانات وشبكة موجة 16)، `docs/perf-fuzz-wave19.md` (أداء/فاز موجة 19: خلايا التقاط حلقة، ارمي بنوعه، حدود أرقام ضخمة)، `docs/emulator-proof.md` (برهان محاكي، مش هاتف)،
 `docs/benchmarks.md`، `CHANGELOG.md`.
 
 ## مشروع ضخم بأمر واحد (wave13 — docs/agent-pipeline.md)

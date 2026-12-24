@@ -154,7 +154,7 @@ def child_blocks(stmt):
 def walk_stmts(stmts):
     """يمر على كل الجمل بعمق (الأب قبل الأولاد)."""
     for stmt in stmts:
-        if not isinstance(stmt, tuple) or not stmt:
+        if type(stmt) is not tuple or not stmt:
             continue
         yield stmt
         for block in child_blocks(stmt):
@@ -165,7 +165,7 @@ def walk_stmts(stmts):
 
 
 def _lambda_stmts(expr):
-    if not isinstance(expr, tuple) or not expr:
+    if type(expr) is not tuple or not expr:
         return
     if expr[0] == "lambda":
         yield from walk_stmts(expr[2])
@@ -174,40 +174,47 @@ def _lambda_stmts(expr):
         yield from walk_stmts(expr[1])
         return
     for part in expr[1:]:
-        if isinstance(part, dict):
+        part_type = type(part)
+        if part_type is dict:
             for value in part.values():
-                if isinstance(value, tuple):
+                if type(value) is tuple:
                     yield from _lambda_stmts(value)
-        elif isinstance(part, tuple):
+        elif part_type is tuple:
             yield from _lambda_stmts(part)
-        elif isinstance(part, list):
+        elif part_type is list:
             for item in part:
-                if isinstance(item, tuple):
+                if type(item) is tuple:
                     # أزواج القاموس (مفتاح، قيمة)
-                    if len(item) == 2 and isinstance(item[0], tuple):
+                    if len(item) == 2 and type(item[0]) is tuple:
                         yield from _lambda_stmts(item[0])
                         yield from _lambda_stmts(item[1])
                     else:
                         yield from _lambda_stmts(item)
 
 
+# موجة 19: كان بيتبني قاموس جديد في كل نداء stmt_exprs (أسخن دالة
+# في المترجم) — ثابت على مستوى الوحدة دلوقتي.
+_STMT_EXPR_IDX = {
+    "let": (2,), "print": (), "if": (1,), "while": (1,),
+    "for_range": (2, 3, 4), "for_in": (2,), "throw": (1,),
+    "return": (1,), "assign": (1, 3), "expr": (1,), "app": (1,),
+    "heading": (1,), "subtitle": (1,), "spacer": (1,),
+    "lottie": (1,), "permission": (1,), "button": (1, 2),
+    "theme": (1,), "animate": (1,), "page": (1, 2), "navigate": (1,),
+    "navitem": (1, 2), "dialog": (1, 2), "sheet": (1,), "toast": (1,),
+    "confirm": (1, 2), "listitem": (1, 2), "search": (1,),
+    "avatar": (1, 2), "chip": (1, 2), "badge": (1,),
+    "group": (1,), "glass": (1,), "gradientcard": (1,),
+    "liquidglass": (1,), "match": (1,), "cancel": (1,),
+    "grid": (1, 2), "absolute": (1, 2), "let_multi": (2,)}
+
+
 def stmt_exprs(stmt):
     """التعبيرات المباشرة في جملة (من غير نزول لجمل فرعية)."""
     kind = stmt[0]
-    idx = {"let": (2,), "print": (), "if": (1,), "while": (1,),
-           "for_range": (2, 3, 4), "for_in": (2,), "throw": (1,),
-           "return": (1,), "assign": (1, 3), "expr": (1,), "app": (1,),
-           "heading": (1,), "subtitle": (1,), "spacer": (1,),
-           "lottie": (1,), "permission": (1,), "button": (1, 2),
-           "theme": (1,), "animate": (1,), "page": (1, 2), "navigate": (1,),
-           "navitem": (1, 2), "dialog": (1, 2), "sheet": (1,), "toast": (1,),
-           "confirm": (1, 2), "listitem": (1, 2), "search": (1,),
-           "avatar": (1, 2), "chip": (1, 2), "badge": (1,),
-           "group": (1,), "glass": (1,), "gradientcard": (1,),
-           "liquidglass": (1,), "match": (1,), "cancel": (1,),
-           "grid": (1, 2), "absolute": (1, 2),
-           "let_multi": (2,)}.get(kind, ())
-    exprs = [stmt[i] for i in idx if i < len(stmt) and isinstance(stmt[i], tuple)]
+    idx = _STMT_EXPR_IDX.get(kind, ())
+    exprs = [stmt[i] for i in idx
+             if i < len(stmt) and type(stmt[i]) is tuple]
     if kind == "print":
         exprs += list(stmt[1])
     if kind == "assign_multi":
@@ -220,16 +227,19 @@ def stmt_exprs(stmt):
         for _mname, mvalue in stmt_extras(stmt).get("enum_members", []):
             if mvalue is not None:
                 exprs.append(mvalue)
-    extras = stmt_extras(stmt)
-    exprs += list(extras.get("param_defaults", {}).values())
-    for _aname, aargs, akwargs, _aline in extras.get("annotations", []):
-        exprs += list(aargs) + list(akwargs.values())
+    if type(stmt[-1]) is dict:  # إضافات: افتراضيات/تعليقات بس
+        extras = stmt[-1]
+        defaults = extras.get("param_defaults")
+        if defaults:
+            exprs += list(defaults.values())
+        for _aname, aargs, akwargs, _aline in extras.get("annotations", []):
+            exprs += list(aargs) + list(akwargs.values())
     return exprs
 
 
 def walk_exprs(node):
     """يمر على تعبير وكل تعبيراته الفرعية."""
-    if not isinstance(node, tuple) or not node:
+    if type(node) is not tuple or not node:
         return
     yield node
     if node[0] in ("call", "safe_call"):
@@ -268,20 +278,21 @@ def walk_exprs(node):
                 yield from walk_exprs(expr)
         return
     for part in node[1:]:
-        if isinstance(part, dict):
+        part_type = type(part)
+        if part_type is dict:
             for value in part.values():
-                if isinstance(value, tuple):
+                if type(value) is tuple:
                     yield from walk_exprs(value)
             continue
-        if isinstance(part, tuple):
+        if part_type is tuple:
             yield from walk_exprs(part)
-        elif isinstance(part, list):
+        elif part_type is list:
             for item in part:
-                if isinstance(item, tuple) and len(item) == 2 \
-                        and isinstance(item[0], tuple):
+                if type(item) is tuple and len(item) == 2 \
+                        and type(item[0]) is tuple:
                     yield from walk_exprs(item[0])
                     yield from walk_exprs(item[1])
-                elif isinstance(item, tuple):
+                elif type(item) is tuple:
                     yield from walk_exprs(item)
 
 

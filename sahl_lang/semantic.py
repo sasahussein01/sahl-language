@@ -377,9 +377,55 @@ def _is_subtype_name(arg, bound, classes, aliases):
     return bbase in seen
 
 
+def _ambiguous_call_names(stmts):
+    """أسماء ماينفعش فحص ندائها ساكناً بسجل عالمي بالاسم (موجة 19):
+    دالة/صنف بنفس الاسم في نطاقات مختلفة (دالة داخلية في دالتين)،
+    أو اسم مظلل بمتغير/معامل/ربط في أي نطاق (معامل اسمه زي دالة
+    عامة وبيتنادى كدالة). الفحص الساكن كان بيحكم بتوقيع أول تعريف
+    ويرفض برامج سليمة؛ الأسماء دي بتتساب لفحص وقت التشغيل (المفسر
+    وJava بيتحققوا من العدد والمسماة عند النداء نفسه)."""
+    counts, shadows = {}, set()
+    for stmt in walk_stmts(stmts):
+        kind = stmt[0]
+        if kind in ("fun", "class"):
+            if not stmt_extras(stmt).get("receiver_type"):
+                counts[stmt[1]] = counts.get(stmt[1], 0) + 1
+            if kind == "fun":
+                shadows.update(stmt[2])
+        elif kind == "let":
+            shadows.add(stmt[1])
+        elif kind == "let_multi":
+            shadows.update(t[0] for t in stmt[2] if t[0])
+        elif kind in ("for_range", "for_in"):
+            shadows.add(stmt[1])
+        elif kind == "try" and stmt[2]:
+            shadows.add(stmt[2])
+        elif kind == "match":
+            for patterns, _guard, _body in stmt[2]:
+                for pattern in patterns:
+                    if pattern[0] == "var":
+                        shadows.add(pattern[1])
+                    elif pattern[0] == "type" and len(pattern) > 2:
+                        shadows.add(pattern[2])
+        for expr in stmt_exprs(stmt):
+            for node in walk_exprs(expr):
+                if node[0] == "lambda":
+                    shadows.update(node[1])
+                elif node[0] == "match_expr":
+                    for patterns, _guard, _result in node[2]:
+                        for pattern in patterns:
+                            if pattern[0] == "var":
+                                shadows.add(pattern[1])
+                            elif pattern[0] == "type" and len(pattern) > 2:
+                                shadows.add(pattern[2])
+    return {name for name, count in counts.items()
+            if count > 1 or name in shadows}
+
+
 def _check_v10(stmts, errors, decls):
     """فحوص 1.0: مسماة/افتراضية، حدود عامة، مختوم، امتدادات، طابق شامل."""
     classes, aliases, functions, _tp = decls
+    ambiguous_calls = _ambiguous_call_names(stmts)
     nested_of = {}
     for stmt in walk_stmts(stmts):
         if stmt[0] == "class":
@@ -534,6 +580,8 @@ def _check_v10(stmts, errors, decls):
                     isinstance(node[5], dict) else {}
                 type_args = node[4] if len(node) > 4 else None
                 target = functions.get(callee) or classes.get(callee)
+                if callee in ambiguous_calls:
+                    continue  # توقيع ملتبس/مظلل: الحسم وقت التشغيل
                 if target is None:
                     if callee in COLLECTION_BUILTINS and kwargs:
                         for kname in kwargs:

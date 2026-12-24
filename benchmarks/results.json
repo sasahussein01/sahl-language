@@ -1,12 +1,12 @@
 {
-  "date": "2026-12-23 00:36 UTC",
+  "date": "2026-12-24 01:52 UTC",
   "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
   "python": "3.12.3",
   "cpus": 4,
   "loadavg": [
-    1.67138671875,
-    2.16943359375,
-    2.32470703125
+    2.30517578125,
+    1.85498046875,
+    1.8759765625
   ],
   "quick": false,
   "reps_median_of": 5,
@@ -15,64 +15,64 @@
       "key": "fib",
       "label": "فيبوناتشي تكراري",
       "size": 25,
-      "sahl_interp_ms": 1902.072230000158,
-      "python_ms": 12.405000000399014,
+      "sahl_interp_ms": 2155.7032330001675,
+      "python_ms": 12.632891000066593,
       "result": 75025,
-      "java_generated_ms": 6.1754
+      "java_generated_ms": 0.928963
     },
     {
       "key": "loop",
       "label": "حلقة حسابية",
       "size": 1000000,
-      "sahl_interp_ms": 2429.0351399999963,
-      "python_ms": 97.15305800000351,
+      "sahl_interp_ms": 2447.4251009996806,
+      "python_ms": 100.95220399944083,
       "result": 999998,
-      "java_generated_ms": 84.492975
+      "java_generated_ms": 26.179243
     },
     {
       "key": "sort",
       "label": "توليد وفرز قائمة",
       "size": 20000,
-      "sahl_interp_ms": 117.99192299986316,
-      "python_ms": 8.479221000015968,
+      "sahl_interp_ms": 118.11757199939166,
+      "python_ms": 8.529028000339167,
       "result": 149774,
-      "java_generated_ms": 20.755048
+      "java_generated_ms": 13.687283
     },
     {
       "key": "string",
       "label": "بناء نص بالتجميع",
       "size": 20000,
-      "sahl_interp_ms": 56.11886799988497,
-      "python_ms": 1.2076349999006197,
+      "sahl_interp_ms": 59.51950199960265,
+      "python_ms": 1.0489830001461087,
       "result": 60000,
-      "java_generated_ms": 2.344022
+      "java_generated_ms": 1.232378
     }
   ],
   "startup_proxy": {
-    "python_empty_ms": 48.225887999706174,
-    "sahl_hello_ms": 162.67123099987657,
-    "java_hello_ms": 37.32566799999404,
+    "python_empty_ms": 27.308955999615137,
+    "sahl_hello_ms": 180.4704619999029,
+    "java_hello_ms": 39.89021000052162,
     "apks": {
       "Showcase.apk": {
-        "apk_bytes": 180963,
-        "dex_bytes": 171436
-      },
-      "Showcase-release.apk": {
-        "apk_bytes": 74475,
-        "dex_bytes": 64896
+        "apk_bytes": 226189,
+        "dex_bytes": 475368
       },
       "SahlBrowser.apk": {
-        "apk_bytes": 193241,
-        "dex_bytes": 158868
+        "apk_bytes": 250755,
+        "dex_bytes": 482084
       },
       "Yawmy.apk": {
-        "apk_bytes": 266709,
-        "dex_bytes": 255348
+        "apk_bytes": 254591,
+        "dex_bytes": 565004
       },
       "Noor.apk": {
-        "apk_bytes": 730165,
-        "dex_bytes": 144092
+        "apk_bytes": 517343,
+        "dex_bytes": 487516
       }
     }
+  },
+  "compiler": {
+    "transpile_300_fns_ms": 194.177774000309,
+    "java_chars": 224712
   }
 }

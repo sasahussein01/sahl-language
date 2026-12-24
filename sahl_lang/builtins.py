@@ -9,9 +9,18 @@ import queue
 import threading
 import time
 
-from .ai_network import (SECURE_STORE, open_websocket, ws_close,
-                         ws_receive, ws_send, ws_status)
 from .errors import SahlError
+
+# مخزن آمن المفسر (ذاكرة مؤقتة بس — التشفير الحقيقي في APK عبر
+# AndroidKeyStore). ai_network بيستورد نفس القاموس من هنا عشان
+# احفظ_آمن وعميل الذكاء يشوفوا نفس القيم، واستيراد ai_network
+# نفسه كسول (موجة 19): urllib/ssl/socket مش تمن بدء كل تشغيلة.
+SECURE_STORE = {}
+
+
+def _ai_network():
+    from . import ai_network
+    return ai_network
 
 
 def check_arity(args, n, name, line):
@@ -558,14 +567,19 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
                 "مقبس_ويب(\"wss://...\"، دالة(رسالة) { ... })", line)
         options = a[1] if len(a) > 1 else None
         callback = a[2] if len(a) > 2 else None
-        return open_websocket(a[0], options, callback, line, call_value)
+        return _ai_network().open_websocket(
+            a[0], options, callback, line, call_value)
 
     builtins.update({
         "مقبس_ويب": b_websocket, "websocket": b_websocket,
-        "ابعت_مقبس": ws_send, "websocket_send": ws_send,
-        "استقبل_مقبس": ws_receive, "websocket_receive": ws_receive,
-        "اقفل_مقبس": ws_close, "websocket_close": ws_close,
-        "حالة_مقبس": ws_status, "websocket_status": ws_status,
+        "ابعت_مقبس": lambda a, line: _ai_network().ws_send(a, line),
+        "websocket_send": lambda a, line: _ai_network().ws_send(a, line),
+        "استقبل_مقبس": lambda a, line: _ai_network().ws_receive(a, line),
+        "websocket_receive": lambda a, line: _ai_network().ws_receive(a, line),
+        "اقفل_مقبس": lambda a, line: _ai_network().ws_close(a, line),
+        "websocket_close": lambda a, line: _ai_network().ws_close(a, line),
+        "حالة_مقبس": lambda a, line: _ai_network().ws_status(a, line),
+        "websocket_status": lambda a, line: _ai_network().ws_status(a, line),
     })
     # ---- متصفح وميديا (0.7 + wave5) — المفسر: نموذج حالة رمزي ----
     # نفس دلالات SahlWeb في الـAPK: تبويبات/مجموعات/متخفي (من غير

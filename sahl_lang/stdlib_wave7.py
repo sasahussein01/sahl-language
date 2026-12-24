@@ -25,8 +25,8 @@ import shutil
 import struct
 import zipfile
 import zlib
-import xml.etree.ElementTree as ET
-from xml.sax.saxutils import escape as _xml_escape, quoteattr as _xml_quote
+# xml كسول جوه دواله (موجة 19): xml.sax بيشد urllib.request/http
+# لبدء كل تشغيلة مفسر على الفاضي.
 
 from .builtins import to_text
 from .errors import SahlError
@@ -546,6 +546,7 @@ def _parse_xml(a, line):
     if re.search(r"<!DOCTYPE|<!ENTITY", text, re.IGNORECASE):
         raise SahlError("XML فيه DOCTYPE/ENTITY — مرفوض للأمان "
                         "(هجمات XXE وتوسيع الكيانات)", line)
+    import xml.etree.ElementTree as ET
     try:
         root = ET.fromstring(text)
     except ET.ParseError as e:
@@ -582,6 +583,8 @@ def _xml_from_node(node, line, depth=0):
     attrs = node.get("الخصائص", node.get("attrs", {})) or {}
     if not isinstance(attrs, dict):
         raise SahlError("خصائص XML لازم تكون قاموس", line)
+    from xml.sax.saxutils import escape as _xml_escape
+    from xml.sax.saxutils import quoteattr as _xml_quote
     attr_text = "".join(
         f" {k}={_xml_quote(to_text(v))}" for k, v in attrs.items())
     children = node.get("الابناء", node.get("children", [])) or []

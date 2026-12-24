@@ -26,12 +26,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from .builtins import SECURE_STORE  # noqa: F401  (نفس قاموس builtins)
 from .errors import SahlError
-
-# مخزن آمن المفسر (ذاكرة مؤقتة بس — التشفير الحقيقي في APK عبر
-# AndroidKeyStore). builtins بيستخدم نفس القاموس عشان احفظ_آمن
-# وعميل الذكاء يشوفوا نفس القيم.
-SECURE_STORE = {}
 
 _DEFAULT_BASE = "https://api.openai.com/v1"
 _DEFAULT_SECURE_KEY = "sahl_ai_api_key"
