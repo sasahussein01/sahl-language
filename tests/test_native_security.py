@@ -105,16 +105,17 @@ def t_parse_security():
 # ---------- توليد ----------
 def t_bridge_c():
     c = NS.generate_bridge_c(["add", "mul"])
-    assert "Java_com_sahl_runtime_SahlNative_nativeCall" in c
-    assert "extern double add(double a, double b);" in c
-    assert 'sahl_eq(name, "mul")' in c
-    assert "native.functions" in c  # رسالة الدالة غير المعلنة
+    # موجة 25: دالة JNI مكتوبة النوع لكل دالة معلنة بدل التوزيع بالاسم
+    assert "Java_com_sahl_runtime_SahlNative_sahl_1n_1add" in c
+    assert "Java_com_sahl_runtime_SahlNative_sahl_1n_1mul" in c
+    assert "extern double add(double a0, double a1);" in c
+    assert "add(double,double)->double" in c
 
 
 def t_generated_java():
     java = NS.generate_native_java("mylib")
     assert 'System.loadLibrary(LIBRARY)' in java
-    assert '"mylib"' in java and "nativeCall" in java
+    assert '"mylib"' in java and "SahlNative" in java
     sec = NS.generate_security_java({"api.example.com": [PIN]})
     assert "api.example.com" in sec and PIN in sec
     # الـruntime الافتراضي متزامن مع المولّد
@@ -180,7 +181,7 @@ def t_arm64_so():
         eq(data[:4], b"\x7fELF")
         e_machine = struct.unpack("<H", data[18:20])[0]
         eq(e_machine, 0xB7)  # AArch64
-        assert b"Java_com_sahl_runtime_SahlNative_nativeCall" in data
+        assert b"Java_com_sahl_runtime_SahlNative_sahl_1n_1add" in data
         assert info["so_bytes"] > 0 and info["compiler"]
 
 

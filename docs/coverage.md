@@ -47,7 +47,7 @@
 | شرائح وشرطي وقوة وثابت مفروض | شغال | `ق[1:3]` و`شرط ? أ : ب` و`**` و`ثابت`، مفسر ومولّد |
 | تجميع نصوص StringBuilder | شغال | في أعلى جسم الحلقة بس؛ القراءة جواها أو نداء في التجميع بيلغي التحويل |
 | GeckoView وWebExtensions | جزئي | مربوط فعلاً، APK ‏94.4MiB في build/ بس، متخفي معزول وتثبيت uBlock — برهان بناء، مش جهاز |
-| Native/JNI | جزئي | جسر C و`ناتيف(...)`؛ بNDK كامل، ومن غيره freestanding من غير libc/C++؛ برهان ELF/dex |
+| Native/JNI موجة 25 | جزئي | جسر C مكتوب النوع (double/int/long/bool/string/double_array/callback/void) و`ناتيف(...)` ورد نداء متزامن واستعلام محمل/دوال/معلومات؛ بNDK كامل، ومن غيره freestanding من غير libc/C++؛ برهان JVM مضيف + ELF/رموز + APK، مش هاتف (`docs/native-wave25.md`) |
 | تخزين آمن وتثبيت شهادة وSBOM | شغال | AES-GCM بـKeyStore، pinning SPKI، CycloneDX 1.5 (`docs/native-security.md`) |
 | ويدجت وخدمة وعمل مجدول وإشعارات غنية | شغال | JobScheduler وخدمة أمامية؛ كود سهل مش بيشتغل بعد موت العملية |
 | روابط عميقة وهدف مشاركة وبصمة وSAF | شغال | البصمة أندرويد 9+؛ SAF بدالة رد |
@@ -185,6 +185,7 @@ Actions، محرر وترمينال كمكونات داخل التطبيقات،
 | `examples/mcp-server` | مثال MCP بايثون بسيط | متجرب JSON-RPC بالمفسر |
 | `examples/wave23-showcase` موجة الذكاء والويب 23 | أدوات ذكاء/نماذج/رموز + متصفح قراءة وأذونات ويب + شرح MCP | `dist/SahlWave23.apk` 449KB |
 | `examples/wave24-showcase` موجة القوالب 24 | قالب `store` الجديد (سلة محفوظة) + 5 قوالب جداد و12 برنامج `programs4` وتدقيق توثيق `tools/docs_audit.py` | `dist/SahlWave24.apk` 449KB، بناء وتدقيق مش هاتف |
+| `examples/wave25-showcase` موجة الناتيف 25 | توقيعات مكتوبة النوع ورد نداء سهل من C واستعلام ناتيف | `dist/SahlWave25.apk` 449KB فيه libsahltyped.so arm64، برهان JVM مضيف وبناء وتدقيق مش هاتف |
 | `examples/programs` + `programs2` + `programs3` + `programs4` | 41 برنامج (15 مبتدئين + 10 متقدمين + 4 نواة + 12 موجة 24) بنواتج ثابتة | مفسر، اختبارات برامج |
 
 أمثلة التطبيقات شجرة كاملة وبتتبني بـ

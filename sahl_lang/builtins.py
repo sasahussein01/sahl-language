@@ -559,6 +559,15 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     builtins.update({
         "ناتيف": b_native, "native_call": b_native,
         "مكتبة_ناتيف": b_native_lib, "native_library": b_native_lib,
+        # موجة 25: استعلام ناتيف صادق في المفسر (مفيش مكتبة محملة)
+        "هل_ناتيف_محمل": lambda a, line: False,
+        "native_loaded": lambda a, line: False,
+        "دوال_ناتيف": lambda a, line: [],
+        "native_functions": lambda a, line: [],
+        "معلومات_ناتيف": lambda a, line: {
+            "المكتبة": "", "محمل": False, "الدوال": []},
+        "native_info": lambda a, line: {
+            "المكتبة": "", "محمل": False, "الدوال": []},
         # المفسر: ذاكرة مؤقتة بس (مش مشفرة) — التشفير الحقيقي في APK
         "احفظ_آمن": lambda a, line: _secure.__setitem__(
             to_text(a[0]), a[1]) or a[1],

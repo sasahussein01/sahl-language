@@ -368,8 +368,9 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
    أندرويد الرسمية تبني APK موقّع جاهز للتثبيت.
 4. الأداء: الكود المتحول Java أصلي بيشتغل على ART زي أي تطبيق،
    والمكتبة صغيرة (APK كامل 217KB لأبسط مثال). أجزاء السرعة القصوى ليها جسر
-   Native/JNI (`ناتيف("add", 20, 22)`) — بNDK كامل، ومن غيره
-   freestanding من غير libc، وده معلن في `docs/native-security.md`.
+   Native/JNI مكتوب النوع (`ناتيف("add", 20, 22)` وتوقيعات
+   مصفوفة/نص/رد نداء في `sahl.json`) — بNDK كامل، ومن غيره
+   freestanding من غير libc، وده معلن في `docs/native-wave25.md`.
 
 ## الملفات
 

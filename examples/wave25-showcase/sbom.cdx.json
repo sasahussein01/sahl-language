@@ -1,0 +1,81 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:37a2cdc2-9d88-4e77-b41b-89514af8e820",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-24T04:54:54Z",
+    "tools": [
+      {
+        "vendor": "Sahl",
+        "name": "sahlc",
+        "version": "1.3.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "name": "موجة الناتيف 25",
+      "version": "1.0.0",
+      "bom-ref": "app:com.mostafa.wave25showcase"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "sahl-runtime",
+      "bom-ref": "sahl-runtime:1.3.0",
+      "version": "1.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "sahl:direct",
+          "value": "true"
+        },
+        {
+          "name": "sahl:scope",
+          "value": "runtime"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "libsahltyped.so",
+      "bom-ref": "native:sahltyped",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b9f5ef88b9bf288231b7138b863fb0ca04e551700ddd902d1cda1a1dd6d7f226"
+        }
+      ],
+      "properties": [
+        {
+          "name": "sahl:native-abi",
+          "value": "arm64-v8a"
+        },
+        {
+          "name": "sahl:native-functions",
+          "value": "add,sum_array,apply_twice,text_len,echo_label,is_positive,square_long,bump,counter_value"
+        },
+        {
+          "name": "sahl:native-signatures",
+          "value": "add(double,double)->double;sum_array(double_array)->double;apply_twice(callback,double)->double;text_len(string)->int;echo_label(string,int)->string;is_positive(double)->bool;square_long(long)->long;bump()->void;counter_value()->int"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "app:com.mostafa.wave25showcase",
+      "dependsOn": [
+        "sahl-runtime:1.3.0",
+        "native:sahltyped"
+      ]
+    }
+  ]
+}

@@ -1509,7 +1509,8 @@ def build_apk(source_path, out_apk, package=None, extra_java_dirs=None,
             src_dir, "com", "sahl", "runtime", "SahlNative.java")
         os.makedirs(os.path.dirname(gen_native), exist_ok=True)
         with open(gen_native, "w", encoding="utf-8") as f:
-            f.write(generate_native_java(cfg.native["library"]))
+            f.write(generate_native_java(
+                cfg.native["library"], cfg.native.get("signatures")))
     if cfg is not None and cfg.security.get("pins"):
         gen_sec = os.path.join(
             src_dir, "com", "sahl", "runtime", "SahlSecurityConfig.java")

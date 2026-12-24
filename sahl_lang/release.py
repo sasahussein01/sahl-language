@@ -532,7 +532,9 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
         gen_native = os.path.join(
             src_dir, "com", "sahl", "runtime", "SahlNative.java")
         with open(gen_native, "w", encoding="utf-8") as f:
-            f.write(generate_native_java(cfg.native["library"]))
+            f.write(generate_native_java(
+                cfg.native["library"],
+                cfg.native.get("signatures")))
         print(f"ناتيف: lib{cfg.native['library']}.so "
               f"({', '.join(cfg.native['abi'])})")
 

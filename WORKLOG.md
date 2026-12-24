@@ -737,3 +737,46 @@ tests/test_wave24_templates_docs.py 9 methods (13 templates,
 exit 0 after SBOM fix (release_audit initially 12/13 missing
 wave24 SBOM, rerun 13/13) => 1618 by wave counting (1609+9).
 Push non-force via tools/push_branch.py.
+
+## 2026-12-24 06:52 Cairo — wave12 native/JNI+interop started (wave25)
+Scope: typed safe native bindings (signatures beyond legacy
+double(double,double): int/bool/string/double_array/callback/void),
+ABI hardening + validation, synchronous Sahl callback from C via
+JNI trampoline, native introspection builtins, proof native-lib
+APK (host clang freestanding arm64, no NDK on this machine),
+full suite, docs/CHANGELOG, push non-force. Baseline 1618 tests
+(wave24). Existing: name-dispatch double-only bridge, interpreter
+Arabic error, native-proof example. Honest: no NDK/libc/C++ here,
+callback synchronous same-thread only, not A72-verified.
+
+## 2026-12-24 07:05 Cairo — wave25 native/JNI+interop done (wave12)
+Typed safe bindings: sahl.json functions accept
+{name,args,returns} (Arabic keys/types too) with types
+double/int/long/bool/string/double_array/callback/void over
+legacy "add"=double(double,double) (1-arg pad kept). Limits
+enforced at config parse: 64 fns, 6 args, 1 callback/fn, no
+array/callback return, reserved C/sahl_ names, dup fn/source,
+unknown keys, system library names rejected. Generated per-fn
+JNI bridge (C+Java): strict pre-call validation (finite numbers,
+int range, bool, NUL/length caps, array cap, SahlFn callback),
+string return copied before input release, array JNI_ABORT.
+Interop callback: Sahl fn called synchronously from C via
+trampoline (same thread, Java lock serializes, nested restore,
+exception propagates, non-number return rejected). Introspection
+هل_ناتيف_محمل/دوال_ناتيف/معلومات_ناتيف honest in interpreter
+(false/[]/not-loaded) and APK (load state/signatures/arch/load
+error). Compile hardening visibility/RELRO/no-undefined (+NDK
+stack-protector/FORTIFY), post-build ELF machine + JNI symbol
+verification, signatures in SBOM. Proof examples/wave25-showcase
++ dist/SahlWave25.apk 459,726B (lib/arm64-v8a/libsahltyped.so
+7,152B, audit min26/target34 debuggable=false 0 perms), host JVM
+actually ran same generated bridge (typed calls, callback 42,
+rejections). Tests: new tests/test_wave25_native.py 9; full
+suite 60 suites runner pass=1626 fail=1 = NO-COUNT parse artifact
+(test_wave13_manifest exit 0, 1 passed) => 1627 by wave counting
+(1618+9), all suites exit 0. Docs docs/native-wave25.md +
+native-security/AGENTS/README/coverage/CHANGELOG; docs_audit
+clean (56 files). Limits: no NDK here so freestanding no
+libc/C++/stack-protector, callback synchronous same-thread only,
+no array return, A72/Android .so load NOT verified.
+Push non-force via tools/push_branch.py.
