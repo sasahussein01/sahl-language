@@ -1,0 +1,32 @@
+# نقطة دخول قالب تعليمي — كتلة تطبيق واحدة هنا بس
+# الصفحات والمكونات والخدمات والنماذج في ملفاتها، وmain بيجمعهم
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/lesson.sahl"
+استورد "services/storage.sahl"
+استورد "services/learning.sahl"
+استورد "components/header.sahl"
+استورد "components/lesson_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "تعليمي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "الرئيسية" ايقونة "edit" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "الاختبار" ايقونة "check_circle" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "الرئيسية" ايقونة "edit"
+        عنصر_تنقل "الاختبار" ايقونة "check_circle"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

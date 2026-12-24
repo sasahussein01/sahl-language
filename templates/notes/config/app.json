@@ -1,0 +1,14 @@
+{
+  "appName": "ملاحظاتي",
+  "package": "com.mostafa.notes",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "sand",
+  "accent": "#8A6D3B",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "entry": "src/main.sahl"
+}

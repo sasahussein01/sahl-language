@@ -1,0 +1,32 @@
+{
+  "name": "education",
+  "nameAr": "تعليمي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.education",
+  "theme": "sage",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ت",
+    "gradient": [
+      "#2F6B45",
+      "#D5ECDC"
+    ]
+  },
+  "description": "قالب تعليم: دروس بمواد ودقائق، جلسات مذاكرة وعدّاد تقدم محفوظ، واختبار قصير بنقاط وتقدير من درجة."
+}

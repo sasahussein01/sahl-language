@@ -1,0 +1,32 @@
+{
+  "name": "fitness",
+  "nameAr": "نشاطي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.fitness",
+  "theme": "ocean",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ن",
+    "gradient": [
+      "#1F5F6B",
+      "#D3E8EC"
+    ]
+  },
+  "description": "قالب نشاط: عدّاد خطوات يدوي محفوظ، رسم أسبوعي، نسبة هدف وسعرات مشي تقريبية، وتمارين وعدّاد مية."
+}

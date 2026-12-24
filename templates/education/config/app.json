@@ -1,0 +1,15 @@
+{
+  "appName": "تعليمي",
+  "package": "com.mostafa.education",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "sage",
+  "accent": "#2F6B45",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "entry": "src/main.sahl"
+}

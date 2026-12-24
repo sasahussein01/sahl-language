@@ -1,0 +1,31 @@
+{
+  "name": "notes",
+  "nameAr": "ملاحظاتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.notes",
+  "theme": "sand",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "م",
+    "gradient": [
+      "#8A6D3B",
+      "#F0E4CC"
+    ]
+  },
+  "description": "قالب ملاحظات: كتابة وحفظ ملاحظة محلياً بوسوم، بحث، عد كلمات وملخص قصير، وقائمة ملاحظات عينة."
+}
