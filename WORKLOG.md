@@ -332,3 +332,38 @@ Limits: skeleton is alpha pulse not blur; snackbar is internal bar
 not Material library; glass blur API31+ only (wave13); emulator
 proof, NOT A72 proof. Docs docs/ui-wave15.md + ui-design pointer,
 CHANGELOG, AGENTS row.
+
+## 2026-12-24 02:21 Cairo — wave3 stdlib/data/network done (wave16)
+New sahl_lang/wave16_data.py + runtime SahlWave16Data.java
+(~3400 lines): 70 fns/140 names interpreter+Java parity —
+detailed files + JSON file (sandboxed app dir), JSON
+pretty/compact/sorted/deep-merge/diff/deep-equal, HTTP with
+options (timeout/headers/cookies/redirects/byte cap) + full
+JSON variant + status/retry-plan/query/cookie parsing,
+relative time/duration/day+month bounds/business days
+(Egypt Fri+Sat weekend default), regex flags i/m/s + detailed
+matches + $1/${name}/$$ replace + named groups, HMAC verify,
+PBKDF2, secure token, base64url, local table DB (tables/
+rows/equality query/sort/limit/update/delete/transactions,
+JSON file persistence), leveled logging ring+file, assert
+greater/less/between/type/empty + call spy. Codegen arity +
+init(filesDir via reflection) + INTERNET auto-permission.
+Proof: examples/programs3/data_network.sahl exact output;
+examples/wave16-showcase (3 pages, full tree, sbom) +
+dist/SahlWave16.apk 377KB built. Tests tests/test_wave16_data.py
+15 passed + 1 skipped: JVM parity exact (canonical sorted JSON,
+same ops both sides incl. files/DB/log/crypto/regex/dates);
+interpreter HTTP real vs local server (echo/POST JSON/404/
+redirect/cookies/cap). Java HTTP execution skipped honestly:
+VM network guard blocks TCP from Java processes (responds with
+denial instead of server reply) — code is standard
+HttpURLConnection, compile+codegen verified, NOT execution-
+verified here. Full suite: 51 suites all exit 0 (1494 wave15
+true total + 15 new = 1509 by prior counting; 1 skip above).
+Limits: HTTP call blocks caller (background thread + wait in
+APK); table DB is single-process JSON, not SQL/SQLite (existing
+SQLite key-value/Room remain); regex group names ASCII only;
+regex indices UTF-16 (Java) vs code points (Python) differ
+outside BMP. Emulator not run this wave (none booted); APK
+build-verified, NOT A72 proof. Docs docs/data-wave16.md +
+CHANGELOG + AGENTS row.

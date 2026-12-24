@@ -1631,4 +1631,8 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     # ---- موجة 15 واجهة غنية: نماذج/مكونات/حالات/قوائم/حركة ----
     from .wave15_ui import make_wave15_builtins
     builtins.update(make_wave15_builtins(out, call_value))
+    # ---- موجة 16 بيانات وشبكة: ملفات/JSON/HTTP/تواريخ/تعبيرات/
+    # تشفير/قاعدة جداول/سجل/اختبار ----
+    from .wave16_data import make_wave16_builtins
+    builtins.update(make_wave16_builtins())
     return builtins
