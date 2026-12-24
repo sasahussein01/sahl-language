@@ -3,7 +3,7 @@
 الحزمة مقسمة لوحدات: errors/keywords/lexer/parser/ast_utils/semantic/
 builtins/stdlib_registry/interpreter/codegen/project/scaffolder/cli.
 """
-__version__ = "2.5.0"
+__version__ = "3.0.0"
 VERSION = __version__
 
 from .errors import SahlError
