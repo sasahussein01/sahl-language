@@ -12,6 +12,11 @@
 - AAB: محاولة بـbundletool لو موجود (SAHL_BUNDLETOOL أو PATH)؛ لو مش
   موجود بيتسجل في التقرير بصراحة وبيتسلم APK موقّع (مش AAB مزيف).
 - كلمات السر عمرها ما بتتطبع ولا بتتكتب في التقرير.
+- موجة 33: تبعيات Maven المعلنة بتتربط في release زي build
+  بالظبط (AAR/JAR في dex/res/manifest/assets/jni + جسور
+  Lottie/Gecko/AndroidX) من الكاش الأوفلاين؛ التنزيل بس
+  بـ--fetch-deps صراحة. حزم المكتبات بتفضل بأسمائها في R8
+  (مكونات مانيفست/انعكاس المكتبة)، والتطبيق/runtime بيتعتموا.
 """
 import hashlib
 import json
@@ -29,7 +34,10 @@ from .android_plus import (activity_filters_xml, app_children_xml,
                            collect_components, generated_files)
 from .codegen import transpile
 from .errors import SahlError
-from .project import (REPO_ROOT, _project_assets, d8_command,
+from .deps import load_project_deps, resolve_dependencies
+from .project import (GECKO_BRIDGE_JAVA, LOTTIE_BRIDGE_JAVA, REPO_ROOT,
+                      _extract_aar, _merge_library_manifests,
+                      _project_assets, d8_command,
                       find_r8_jar, find_toolchain,
                       generate_app_icon, install_i18n_java,
                       integration_permissions, load_program,
@@ -198,7 +206,7 @@ def verify_aab(bundletool, aab_path):
     return report
 
 
-def r8_keep_rules(package, obfuscate=False):
+def r8_keep_rules(package, obfuscate=False, lib_packages=None):
     """قواعد keep: المانيفست والانعكاس بيحتاجوا الأسماء دي ثابتة.
 
     - MainActivity وكل أصناف حزمة التطبيق: مساعدات المترجم بتنادي
@@ -219,6 +227,16 @@ def r8_keep_rules(package, obfuscate=False):
 -keepattributes Signature,Exceptions,InnerClasses,EnclosingMethod
 -dontwarn android.**
 """
+    # حزم المكتبات المربوطة بأسمائها: مكونات مانيفستها وانعكاسها
+    # الداخلي (WorkManager/Room...) بيحتاجوا الاسم؛ قواعد
+    # consumer-rules بتاعة الـAAR مش بتتقرا (حد صريح) فالاحتفاظ
+    # بالحزمة هو البديل الآمن، والتطبيق/runtime بيتعتموا عادي.
+    for lib_pkg in lib_packages or []:
+        base += f"-keep class {lib_pkg}.** {{ *; }}\n"
+        # تبعيات اختيارية للمكتبة (Room->paging مثلاً) مش مربوطة:
+        # dontwarn بدل فشل R8 كله والرجوع d8 من غير تعتيم.
+        base += f"-dontwarn {lib_pkg}.**\n"
+    base += "-keep class com.sahl.deps.** { *; }\n"
     if not obfuscate:
         return base + f"-keep class {package}.** {{ *; }}\n"
     return base + f"""-keep class {package}.SahlWidgetProvider* {{ *; }}
@@ -276,11 +294,16 @@ def _sha256_file(path):
 
 
 def release_manifest(package, app_name, permissions, icon, version_name,
-                     version_code, components=None, adaptive=None):
+                     version_code, components=None, adaptive=None,
+                     extra_top_level="", extra_app_children=""):
     """مانيفست إنتاجي: versionCode/Name + debuggable=false صريح."""
+    children = "\n".join(
+        x for x in (app_children_xml(components or {}, package),
+                    extra_app_children) if x)
     xml = manifest_xml(
         package, app_name, permissions, icon=icon,
-        extra_app_children=app_children_xml(components or {}, package),
+        extra_top_level=extra_top_level,
+        extra_app_children=children,
         activity_filters=activity_filters_xml(components or {}),
         adaptive=adaptive)
     xml = xml.replace(
@@ -314,7 +337,8 @@ def apk_entry_report(apk_path):
 
 
 def _attempt_aab(bundletool, work, manifest, res_dir, android_jar,
-                 dex_dir, assets, keystore, alias, store, key, out_aab):
+                 dex_dir, assets, keystore, alias, store, key, out_aab,
+                 lib_res_dirs=(), lib_packages=()):
     """محاولة AAB حقيقية بـbundletool. أي فشل يرجع (None, سبب) بصراحة."""
     if not bundletool:
         return None, ("bundletool مش موجود (حط SAHL_BUNDLETOOL أو ثبته في PATH) "
@@ -327,11 +351,23 @@ def _attempt_aab(bundletool, work, manifest, res_dir, android_jar,
         compiled = os.path.join(work, "res-proto.zip")
         _run([aapt2, "compile", "--dir", res_dir, "-o", compiled],
              "aapt2 compile (AAB)")
+        compiled_res = [compiled]
+        for i, (_art, lib_res) in enumerate(lib_res_dirs):
+            out_zip = os.path.join(work, f"res-proto-lib-{i}.zip")
+            _run([aapt2, "compile", "--dir", lib_res, "-o", out_zip],
+                 "aapt2 compile مكتبة (AAB)")
+            compiled_res.append(out_zip)
         proto_apk = os.path.join(work, "proto.apk")
-        _run([aapt2, "link", "--proto-format", "-o", proto_apk,
-              "-I", android_jar, "--manifest", manifest,
-              "--min-sdk-version", "26", "--target-sdk-version", "34",
-              compiled], "aapt2 link proto (AAB)")
+        link_cmd = [aapt2, "link", "--proto-format", "-o", proto_apk,
+                    "-I", android_jar, "--manifest", manifest,
+                    "--min-sdk-version", "26",
+                    "--target-sdk-version", "34"]
+        if lib_res_dirs:
+            link_cmd.append("--auto-add-overlay")
+            if lib_packages:
+                link_cmd += ["--extra-packages",
+                             ":".join(lib_packages)]
+        _run(link_cmd + compiled_res, "aapt2 link proto (AAB)")
         module_dir = os.path.join(work, "aab-module")
         if os.path.isdir(module_dir):
             shutil.rmtree(module_dir)
@@ -390,7 +426,7 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
                   dname=DEFAULT_DNAME, version_code=None, minify=True,
                   want_aab=False, out_aab=None, obfuscate=True,
                   expect_cert_sha256=None, allow_debug_key=False,
-                  allow_secrets=False):
+                  allow_secrets=False, fetch_deps=False, offline=False):
     """بناء إصدار إنتاجي موقّع. يرجع تقرير dict (وبيكتبه جنب الـAPK)."""
     started = time.time()
     target = resolve_target(source_path)
@@ -466,20 +502,31 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
     for perm in android_components["permissions"]:
         if perm not in permissions:
             permissions.append(perm)
-    # بناء الإصدار مش بيربط تبعيات Maven لسه: جسور AndroidX/Gecko
-    # بتقف هنا برسالة واضحة بدل خطأ javac غامض (استخدم build العادي)
-    from .androidx_bridges import BRIDGES as _ANDROIDX_BRIDGES
-    for _bridge in _ANDROIDX_BRIDGES:
-        if _bridge["marker"] in java_code:
-            raise SahlError(
-                f"«{_bridge['builtin']}» بيحتاج ربط تبعيات Maven، "
-                "وبناء release مش بيربط تبعيات لسه — ابنِ بـ"
-                "python3 sahlc.py build (التبعيات بتتربط هناك) "
-                "لحد ما release يدعمها.")
-    if "com.sahl.deps.SahlGecko." in java_code:
-        raise SahlError(
-            "«متصفح_جيكو» بيحتاج ربط تبعيات Maven، وبناء release "
-            "مش بيربط تبعيات لسه — ابنِ بـpython3 sahlc.py build.")
+    # ---- تبعيات Maven (موجة 33): نفس ربط build بالظبط ----
+    # كاش أوفلاين افتراضياً؛ التنزيل بس بـfetch_deps صراحة.
+    resolved = None
+    abi_filters = None
+    if target.is_project:
+        deps_report = load_project_deps(target.project_dir)
+        if deps_report.dependencies:
+            if fetch_deps and offline:
+                raise SahlError("--fetch-deps و--offline عكس بعض — اختار واحد")
+            resolved = resolve_dependencies(
+                target.project_dir, report=deps_report,
+                fetch=fetch_deps and not offline)
+            for w in resolved.warnings:
+                if w not in deps_report.warnings:
+                    print("تحذير تبعيات:", w)
+            print(f"تبعيات مربوطة في release: "
+                  f"{len(resolved.artifacts)} مكتبة، "
+                  f"{resolved.total_bytes / 1048576:.2f}MB قبل الحزم")
+            for art in resolved.artifacts:
+                print(f"  {'مباشرة' if art.direct else 'متعدية'} "
+                      f"{art.coordinate} [{art.packaging}] "
+                      f"{(art.size_bytes or 0) / 1024:.0f}KB")
+        raw_abi = (cfg.raw or {}).get("abiFilters") if cfg else None
+        if isinstance(raw_abi, list) and raw_abi:
+            abi_filters = [str(a) for a in raw_abi]
 
     build_base = target.project_dir or REPO_ROOT
     # مجلد عمل فريد لكل عملية: بناءان متوازيان ميدوسوش على بعض
@@ -490,9 +537,43 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
     src_dir = os.path.join(work, "src")
     pkg_dir = os.path.join(src_dir, *package.split("."))
     os.makedirs(pkg_dir)
+    final_source = java_code
+    has_lottie = resolved is not None and any(
+        a.group == "com.airbnb.android" and a.artifact.startswith("lottie")
+        and a.runtime for a in resolved.artifacts)
+    if has_lottie and "SahlUI.lottie(" in final_source:
+        final_source = final_source.replace(
+            "SahlUI.lottie(", "com.sahl.deps.SahlLottie.lottie(")
+        bridge_dir = os.path.join(src_dir, "com", "sahl", "deps")
+        os.makedirs(bridge_dir, exist_ok=True)
+        with open(os.path.join(bridge_dir, "SahlLottie.java"), "w",
+                  encoding="utf-8") as f:
+            f.write(LOTTIE_BRIDGE_JAVA)
+        print("متحرك: مربوط بمكتبة Lottie الحقيقية في release")
+    has_gecko = resolved is not None and any(
+        a.group == "org.mozilla.geckoview" and a.runtime
+        for a in resolved.artifacts)
+    if "com.sahl.deps.SahlGecko." in final_source:
+        if not has_gecko:
+            raise SahlError(
+                "«متصفح_جيكو» محتاج تبعية GeckoView مربوطة فعلاً — "
+                "ضيف repositories فيها "
+                "\"https://maven.mozilla.org/maven2\" وdependencies "
+                "فيها \"org.mozilla.geckoview:geckoview-arm64-v8a:"
+                "<إصدار مثبّت>\" و\"abiFilters\": [\"arm64-v8a\"]، "
+                "وبعدين python3 sahlc.py deps <project> --fetch "
+                "(حوالي 94MB تنزيل — قرار حصة، مش تلقائي أبداً).")
+        bridge_dir = os.path.join(src_dir, "com", "sahl", "deps")
+        os.makedirs(bridge_dir, exist_ok=True)
+        with open(os.path.join(bridge_dir, "SahlGecko.java"), "w",
+                  encoding="utf-8") as f:
+            f.write(GECKO_BRIDGE_JAVA)
+        print("متصفح_جيكو: مربوط بمحرك GeckoView الحقيقي في release")
+    from .androidx_bridges import install_bridges as _install_androidx
+    _install_androidx(final_source, resolved, src_dir)
     with open(os.path.join(pkg_dir, "MainActivity.java"), "w",
               encoding="utf-8") as f:
-        f.write(java_code)
+        f.write(final_source)
     _widget_java, _widget_res = generated_files(android_components, package)
     for _rel, _content in _widget_java.items():
         _dest = os.path.join(src_dir, _rel)
@@ -556,19 +637,108 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
     # تحصين (allowBackup/cleartext) + strings.xml من locales
     write_hardening_res(res_dir)
     write_i18n_res(res_dir, cfg)
+
+    # ---- فك الـAARs وتجميع أجزاء الربط (زي build، موجة 33) ----
+    compile_jars, runtime_jars = [], []
+    lib_res_dirs, lib_manifests, lib_packages = [], [], []
+    aar_assets, aar_native_libs = [], []
+    if resolved is not None:
+        for art in resolved.artifacts:
+            if art.packaging == "aar":
+                dest = os.path.join(
+                    work, "deps",
+                    f"{art.group}-{art.artifact}-{art.version}")
+                parts = _extract_aar(art.path, dest)
+                jars = parts["jars"]
+                if art.runtime:
+                    if parts["res"]:
+                        lib_res_dirs.append((art, parts["res"]))
+                    if parts["manifest"]:
+                        lib_manifests.append((parts["manifest"],
+                                              parts["package"]))
+                    if parts["package"] and parts["package"] != package \
+                            and parts["package"] not in lib_packages:
+                        lib_packages.append(parts["package"])
+                    if parts["assets"]:
+                        for root, _d, files in os.walk(parts["assets"]):
+                            for fn in sorted(files):
+                                full = os.path.join(root, fn)
+                                rel = os.path.relpath(full, parts["assets"])
+                                aar_assets.append(
+                                    (full, "assets/"
+                                     + rel.replace(os.sep, "/")))
+                    if parts["jni"]:
+                        for abi in sorted(os.listdir(parts["jni"])):
+                            if abi_filters and abi not in abi_filters:
+                                continue
+                            abi_dir = os.path.join(parts["jni"], abi)
+                            if not os.path.isdir(abi_dir):
+                                continue
+                            for fn in sorted(os.listdir(abi_dir)):
+                                if fn.endswith(".so"):
+                                    aar_native_libs.append(
+                                        (os.path.join(abi_dir, fn),
+                                         f"lib/{abi}/{fn}"))
+            else:
+                jars = [art.path]
+            if art.compile:
+                compile_jars += jars
+            if art.runtime:
+                runtime_jars += jars
+    native_libs = native_libs + aar_native_libs
+    extra_top, extra_children = "", ""
+    if lib_manifests:
+        permissions, extra_top, extra_children, mw = \
+            _merge_library_manifests(lib_manifests, package, permissions)
+        for w in mw:
+            print("تحذير مانيفست:", w)
     manifest = os.path.join(work, "AndroidManifest.xml")
     with open(manifest, "w", encoding="utf-8") as f:
         f.write(release_manifest(package, app_name, permissions, icon_ref,
                                  version_name, vcode,
                                  components=android_components,
-                                 adaptive=cfg.adaptive if cfg else None))
+                                 adaptive=cfg.adaptive if cfg else None,
+                                 extra_top_level=extra_top,
+                                 extra_app_children=extra_children))
+
+    # ---- موارد: compile لكل res (تطبيق + مكتبات) ثم link واحد ----
+    # قبل javac عشان R.java بتاعة حزم المكتبات تبقى متاحة.
+    aapt2 = os.path.join(build_tools, "aapt2")
+    compiled_res = []
+    compiled = os.path.join(work, "res.zip")
+    _run([aapt2, "compile", "--dir", res_dir, "-o", compiled],
+         "aapt2 compile")
+    compiled_res.append(compiled)
+    for i, (_art, lib_res) in enumerate(lib_res_dirs):
+        out_zip = os.path.join(work, f"res-lib-{i}.zip")
+        _run([aapt2, "compile", "--dir", lib_res, "-o", out_zip],
+             "aapt2 compile مكتبة")
+        compiled_res.append(out_zip)
+    unsigned = os.path.join(work, "unsigned.apk")
+    gen_dir = os.path.join(work, "gen")
+    link_cmd = [aapt2, "link", "-o", unsigned,
+                "-I", android_jar, "--manifest", manifest,
+                "--min-sdk-version", "26", "--target-sdk-version", "34",
+                "--version-code", str(vcode),
+                "--version-name", version_name]
+    if lib_res_dirs:
+        os.makedirs(gen_dir, exist_ok=True)
+        link_cmd += ["--auto-add-overlay", "--java", gen_dir]
+        if lib_packages:
+            link_cmd += ["--extra-packages", ":".join(lib_packages)]
+    _run(link_cmd + compiled_res, "aapt2 link")
 
     classes = os.path.join(work, "classes")
     os.makedirs(classes)
     java_files = [os.path.join(root, fn) for root, _d, files in os.walk(src_dir)
                   for fn in files if fn.endswith(".java")]
+    if lib_res_dirs and os.path.isdir(gen_dir):
+        java_files += [os.path.join(root, fn)
+                       for root, _d, files in os.walk(gen_dir)
+                       for fn in files if fn.endswith(".java")]
+    classpath = os.pathsep.join([android_jar] + compile_jars)
     _run([javac, "-encoding", "UTF-8", "-source", "8", "-target", "8",
-          "-cp", android_jar, "-d", classes] + java_files, "javac")
+          "-cp", classpath, "-d", classes] + java_files, "javac")
     class_files = [os.path.join(root, fn)
                    for root, _d, files in os.walk(classes)
                    for fn in files if fn.endswith(".class")]
@@ -584,12 +754,23 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
     plain_dex_dir = os.path.join(work, "dex-plain")
     os.makedirs(plain_dex_dir)
     _run(d8_command(build_tools, javac) + ["--lib", android_jar,
-          "--min-api", "26", "--output", plain_dex_dir] + class_files, "d8")
-    plain_dex = os.path.getsize(os.path.join(plain_dex_dir, "classes.dex"))
+          "--min-api", "26", "--output", plain_dex_dir]
+         + class_files + runtime_jars, "d8")
+
+    def _dex_files(folder):
+        return sorted(fn for fn in os.listdir(folder)
+                      if re.match(r"classes\d*\.dex$", fn))
+
+    plain_dex_files = _dex_files(plain_dex_dir)
+    if not plain_dex_files:
+        raise SahlError("d8 ماطلعش أي dex")
+    plain_dex = sum(os.path.getsize(os.path.join(plain_dex_dir, fn))
+                    for fn in plain_dex_files)
     if r8_jar:
         rules = os.path.join(work, "r8-rules.pro")
         with open(rules, "w", encoding="utf-8") as f:
-            f.write(r8_keep_rules(package, obfuscate=obfuscate))
+            f.write(r8_keep_rules(package, obfuscate=obfuscate,
+                                  lib_packages=lib_packages))
         java = os.path.join(os.path.dirname(javac), "java")
         try:
             _run([java, "-cp", r8_jar, "com.android.tools.r8.R8",
@@ -598,47 +779,51 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
                  + (["--pg-map-output",
                      os.path.join(work, "mapping.txt")]
                     if obfuscate else [])
-                 + class_files,
+                 + class_files + runtime_jars,
                  "R8")
             minify_report["tool"] = "r8"
         except SahlError as e:
             minify_report["note"] = f"R8 فشل، رجعنا d8: {e}"
-            shutil.copy(os.path.join(plain_dex_dir, "classes.dex"),
-                        os.path.join(dex_dir, "classes.dex"))
+            for fn in plain_dex_files:
+                shutil.copy(os.path.join(plain_dex_dir, fn),
+                            os.path.join(dex_dir, fn))
     else:
         minify_report["note"] = ("R8 مش متاح أو التصغير مقفول — dex عادي "
                                  "من d8، وتقرير الأحجام تحت بيبين التوزيع")
-        shutil.copy(os.path.join(plain_dex_dir, "classes.dex"),
-                    os.path.join(dex_dir, "classes.dex"))
+        for fn in plain_dex_files:
+            shutil.copy(os.path.join(plain_dex_dir, fn),
+                        os.path.join(dex_dir, fn))
+    dex_files = _dex_files(dex_dir)
+    if not dex_files:
+        raise SahlError("مفيش dex بعد التصغير")
+    minify_report["dex_files"] = dex_files
     minify_report["dex_bytes_before"] = plain_dex
-    minify_report["dex_bytes_after"] = os.path.getsize(
-        os.path.join(dex_dir, "classes.dex"))
+    minify_report["dex_bytes_after"] = sum(
+        os.path.getsize(os.path.join(dex_dir, fn)) for fn in dex_files)
 
-    compiled = os.path.join(work, "res.zip")
-    _run([os.path.join(build_tools, "aapt2"), "compile", "--dir", res_dir,
-          "-o", compiled], "aapt2 compile")
-    unsigned = os.path.join(work, "unsigned.apk")
-    _run([os.path.join(build_tools, "aapt2"), "link", "-o", unsigned,
-          "-I", android_jar, "--manifest", manifest,
-          "--min-sdk-version", "26", "--target-sdk-version", "34",
-          "--version-code", str(vcode), "--version-name", version_name,
-          compiled], "aapt2 link")
     assets = _project_assets(target.project_dir, cfg)
+    written = set()
     with zipfile.ZipFile(unsigned, "a") as z:
         # ضغط حقيقي للـdex والأصول زي build_apk: من غيره الخطوط
         # والأصول بتتخزن خام وrelease نور بيطلع أكبر من dist
         # رغم R8 (اتقاس 753KB مقابل 505KB قبل الإصلاح، موجة 9).
-        z.write(os.path.join(dex_dir, "classes.dex"), "classes.dex",
-                compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
-        for full, arc in assets:
+        for fn in dex_files:
+            z.write(os.path.join(dex_dir, fn), fn,
+                    compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
+            written.add(fn)
+        # أصول المشروع تكسب أي تعارض مع أصول المكتبات
+        for full, arc in assets + aar_assets + native_libs:
+            if arc in written:
+                print(f"تحذير: {arc} مكرر — اتساب الأول واتخطى التاني")
+                continue
             z.write(full, arc, compress_type=zipfile.ZIP_DEFLATED,
                     compresslevel=6)
-        for full, arc in native_libs:
-            z.write(full, arc, compress_type=zipfile.ZIP_DEFLATED,
-                    compresslevel=6)
+            written.add(arc)
     aligned = os.path.join(work, "aligned.apk")
-    _run([os.path.join(build_tools, "zipalign"), "-f", "4", unsigned, aligned],
-         "zipalign")
+    align_cmd = [os.path.join(build_tools, "zipalign"), "-f"]
+    if native_libs:
+        align_cmd.append("-p")   # محاذاة صفحات للـ.so
+    _run(align_cmd + ["4", unsigned, aligned], "zipalign")
     out_apk = os.path.abspath(out_apk)
     os.makedirs(os.path.dirname(out_apk) or ".", exist_ok=True)
     _run([os.path.join(build_tools, "apksigner"), "sign", "--ks", keystore,
@@ -657,9 +842,12 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
     if want_aab:
         aab_path = os.path.abspath(out_aab or
                                    os.path.splitext(out_apk)[0] + ".aab")
-        made, note = _attempt_aab(find_bundletool(), work, manifest, res_dir,
-                                  android_jar, dex_dir, assets + native_libs, keystore,
-                                  alias, store, key, aab_path)
+        made, note = _attempt_aab(
+            find_bundletool(), work, manifest, res_dir,
+            android_jar, dex_dir,
+            assets + aar_assets + native_libs, keystore,
+            alias, store, key, aab_path,
+            lib_res_dirs=lib_res_dirs, lib_packages=lib_packages)
         aab_report.update({"path": made, "note": note,
                            "bundletool": find_bundletool(),
                            "size_bytes": os.path.getsize(made) if made else None})
@@ -694,6 +882,11 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
         "apk_sha256": _sha256_file(out_apk),
         "entries": apk_entry_report(out_apk),
         "permissions": permissions,
+        "dependencies": [a.to_lock_entry() for a in resolved.artifacts]
+        if resolved is not None else [],
+        "deps_total_bytes": resolved.total_bytes if resolved else 0,
+        "abi_filters": abi_filters,
+        "dex_files": dex_files,
         "counts": {
             "source_files": len(program.files),
             "java_files": len(java_files),
@@ -729,7 +922,10 @@ def build_release(source_path, out_apk, keystore=None, alias=DEFAULT_ALIAS,
                     "sahl_version": __version__,
                     "obfuscated": minify_report["obfuscated"],
                     "certificate_pinning":
-                        report["certificate_pinning"]}},
+                        report["certificate_pinning"],
+                    "dependencies": [
+                        a.coordinate for a in resolved.artifacts]
+                    if resolved is not None else []}},
             "runDetails": {"builder": {"id": "sahlc release"},
                            "metadata": {"built_at": report["built_at"]}}},
         "signed": False,
@@ -782,7 +978,9 @@ def main_release(args):
                           args, "expect_cert", None),
                       allow_debug_key=getattr(
                           args, "allow_debug_key", False),
-                      allow_secrets=getattr(args, "allow_secrets", False))
+                      allow_secrets=getattr(args, "allow_secrets", False),
+                      fetch_deps=getattr(args, "fetch_deps", False),
+                      offline=getattr(args, "offline", False))
     except SahlError as e:
         print("خطأ في سهل:", e, file=sys.stderr)
         return 1

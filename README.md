@@ -394,7 +394,11 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
    ناشر Ed25519 لسجل الحزم (موجة 32):
    `registry keygen/sign/verify` و`--require-signed` —
    `docs/designer-registry-wave32.md` ومثال
-   `examples/wave32-showcase`.
+   `examples/wave32-showcase`. وربط Maven في `release` نفسه
+   (موجة 33): التبعيات والجسور جوه APK الإصدار الموقّع
+   المعتّم + رد نداء SAM (`رد_جافا` وتلقائي مكان واجهة
+   بدالة مجردة واحدة) — `docs/release-sam-wave33.md` ومثال
+   `examples/wave33-showcase`.
 
 ## الملفات
 
@@ -418,12 +422,14 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
 ## حدود صريحة وخطوات جاية
 
 - مفيش VPN (البروكسي مش VPN) ولا بوابة دفع حقيقية، وgRPC
-  مش مدعوم، ومفيش مولدات غير متزامنة ولا callback SAM
-  لجافا. المصمم متعدد الصفحات والسجل الموقّع شغالين
+  مش مدعوم، ومفيش مولدات غير متزامنة. رد نداء SAM لجافا
+  شغال (موجة 33، واجهات دالة واحدة بس). المصمم متعدد
+  الصفحات والسجل الموقّع شغالين
   (موجة 32) من غير سجل مركزي ولا إلغاء مفاتيح.
 - ربط Maven من POM بس: مفيش annotation processing (Hilt
-  وDAO Room المولّد) ولا Gradle metadata، و`release` لسه
-  مش بيربط تبعيات خارجية.
+  وDAO Room المولّد) ولا Gradle metadata ولا consumer-rules
+  بتاعة AAR؛ و`release` بيربط التبعيات (موجة 33) مع
+  الاحتفاظ بحزم المكتبات بأسمائها في R8.
 - براهين المكتبات الكبيرة (Lottie وAndroidX وGeckoView)
   بناء وفحص dex، مش تشغيل على هاتف حقيقي؛ وبرهان المحاكي
   على أندرويد 28 بمحاكاة برمجية مش بديل عن تجربة موبايلك.

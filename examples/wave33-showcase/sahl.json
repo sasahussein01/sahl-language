@@ -1,0 +1,34 @@
+{
+  "name": "wave33-showcase",
+  "package": "com.mostafa.wave33showcase",
+  "entry": "src/main.sahl",
+  "version": "1.0.0",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "theme": "sage",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "integrations": [],
+  "assets": "assets",
+  "icon": {
+    "letter": "w",
+    "gradient": [
+      "#0F766E",
+      "#F59E0B"
+    ]
+  },
+  "dependencies": [
+    "androidx.room:room-runtime:2.8.5",
+    "androidx.work:work-runtime:2.12.0"
+  ],
+  "repositories": [
+    "google()",
+    "mavenCentral()"
+  ]
+}

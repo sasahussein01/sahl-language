@@ -8,8 +8,10 @@
   نجاح متفبرك)؛ صنف_جافا بيرجع مقبض متحقق منه.
 - فحص دلالي: اسم صنف/دالة/أنواع حرفية غلط = خطأ عربي وقت
   الفحص قبل البناء، مش خطأ انعكاس وقت التشغيل.
-حدود: دوال سهل مش بتتحول callback جافا (SAM)، الأصناف العامة
-بس، وأصناف تنفيذ العمليات/الانعكاس ممنوعة (قائمة في SahlJava).
+موجة 33: دالة سهل بتتحول callback لأي واجهة SAM (دالة مجردة
+واحدة) بـProxy — رد_جافا صراحة أو تلقائياً مكان معامل/حقل
+واجهة SAM. حدود: الأصناف العامة بس، الواجهات متعددة الدوال
+المجردة مرفوضة، وأصناف تنفيذ العمليات/الانعكاس ممنوعة.
 """
 import re
 
@@ -106,6 +108,8 @@ _SPECS = [
     ("جافا_نوع", "java_type", "typeName", 1, 1, "any"),
     ("جافا_هل_من", "java_is", "isInstance", 2, 2, "is"),
     ("كتالوج_جافا", "java_catalog", "catalog", 1, 1, "class"),
+    ("رد_جافا", "java_callback", "callback", 2, 2, "callback"),
+    ("معلومات_رد_جافا", "java_sam_info", "samInfo", 1, 1, "sam_info"),
 ]
 
 WAVE20_ARITY = {}
@@ -157,6 +161,8 @@ def _validate_call(kind, a, line):
         validate_method_name(a[1], line)
     elif kind == "is":
         validate_class_name(a[1], line)
+    elif kind in ("callback", "sam_info"):
+        validate_class_name(a[0], line)
 
 
 def make_wave20_builtins():
@@ -179,6 +185,22 @@ def make_wave20_builtins():
                 if kind == "class" and ar in ("صنف_جافا",):
                     return {"__java_class__":
                             validate_class_name(a[0], line)}
+                if ar in ("رد_جافا",):
+                    name = validate_class_name(a[0], line)
+                    fn = a[1]
+                    callable_fn = type(fn).__name__ in (
+                        "SahlFunction", "BoundMethod", "SahlClass") or (
+                        isinstance(fn, tuple) and bool(fn)
+                        and fn[0] == "builtin")
+                    if not callable_fn:
+                        _err("رد_جافا بياخد دالة سهل كقيمة تانية، "
+                             "مثال رد_جافا(\"java.lang.Runnable\"، "
+                             "دالة() { اطبع \"تمام\" })", line)
+                    return {"__java_callback__": name, "واجهة": name,
+                            "interface": name,
+                            "بيئة": "مفسر", "environment": "interpreter",
+                            "ملحوظة": "المقبض اتحقق منه؛ التنفيذ "
+                                      "الحقيقي Proxy في APK"}
                 if ar in ("جافا_نوع",):
                     v = a[0]
                     if isinstance(v, dict) and "__java_class__" in v:
@@ -237,7 +259,8 @@ def check_wave20(stmts, errors):
                 try:
                     vals = [_literal(a) for a in args]
                     # نتحقق بس من اللي حرفي فعلاً
-                    if kind == "class" and vals and vals[0] is not None:
+                    if kind in ("class", "callback", "sam_info") \
+                            and vals and vals[0] is not None:
                         validate_class_name(vals[0], line)
                     elif kind in ("static", "call", "static_typed",
                                   "call_typed", "field", "set_field"):

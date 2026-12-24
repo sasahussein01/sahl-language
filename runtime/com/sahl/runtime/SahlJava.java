@@ -5,7 +5,9 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -27,8 +29,10 @@ import java.util.HashSet;
  * تحويل القيم: رقم سهل (Long/Double) <-> بدائيات ومغلّفات،
  * نص/منطقي زي ما هم، قائمة سهل -> مصفوفة/List، قاموس -> Map،
  * والراجع العكس؛ أي كائن تاني بيفضل مقبض معتم (opaque) يعدي
- * لنداءات جافا_نادي/جافا_حقل. دوال سهل مش بتتحول لـcallback
- * جافا (مفيش واجهات SAM مولّدة) — دي حدود صريحة.
+ * لنداءات جافا_نادي/جافا_حقل. موجة 33: دالة سهل بتتحول
+ * callback جافا لأي واجهة SAM (دالة مجردة واحدة) بـProxy —
+ * صراحة بـرد_جافا أو تلقائياً لما معامل/حقل نوعه واجهة SAM.
+ * الواجهات متعددة الدوال المجردة مرفوضة بصراحة.
  *
  * أمان: ده كود المطوّر نفسه جوه تطبيقه، نفس قوة Java بالظبط.
  * قائمة منع صغيرة لأصناف تنفيذ العمليات/الخروج/الانعكاس نفسه
@@ -110,6 +114,9 @@ public final class SahlJava {
     public static Object typeName(Object v) {
         if (v == null) return "لا";
         if (isClassTarget(v)) return targetClass(v).getName();
+        if (Proxy.isProxyClass(v.getClass())
+                && v.getClass().getInterfaces().length > 0)
+            return v.getClass().getInterfaces()[0].getName();
         return v.getClass().getName();
     }
 
@@ -149,6 +156,7 @@ public final class SahlJava {
             if (Collection.class.isAssignableFrom(t)) return 2;
             return -1;
         }
+        if (isSahlFn(v)) return samMethod(t) != null ? 1 : -1;
         if (v instanceof Map) {
             if (isClassTarget(v)) return t == Class.class ? 0 : -1;
             return Map.class.isAssignableFrom(t) ? 1 : -1;
@@ -183,6 +191,7 @@ public final class SahlJava {
         if (Collection.class.isAssignableFrom(t) && v instanceof List)
             return new ArrayList<>((List<?>) v);
         if (t == Class.class && isClassTarget(v)) return targetClass(v);
+        if (isSahlFn(v) && samMethod(t) != null) return callbackFor(t, v);
         return v;
     }
 
@@ -428,6 +437,139 @@ public final class SahlJava {
 
     public static Object constructTyped(Object cls, Object types, Object args) {
         return construct(cls, args, types);
+    }
+
+
+    // ---------------- رد نداء SAM (موجة 33) ----------------
+    /** دالة سهل مولّدة بتنفذ SahlRT.SahlFn — فحص بالاسم عشان
+     *  SahlJava يفضل قابل للترجمة لوحده من غير باقي runtime. */
+    static boolean isSahlFn(Object v) {
+        if (v == null) return false;
+        for (Class<?> c = v.getClass(); c != null; c = c.getSuperclass())
+            for (Class<?> i : c.getInterfaces())
+                if (i.getName().equals("com.sahl.runtime.SahlRT$SahlFn"))
+                    return true;
+        return false;
+    }
+
+    private static Object callSahlFn(Object fn, Object[] args) {
+        try {
+            // نداء عبر واجهة SahlFn نفسها: صنف اللامدا المولّد
+            // مش عام فالانعكاس عليه مباشرة بيترفض.
+            Method call = null;
+            for (Class<?> c = fn.getClass(); c != null && call == null;
+                    c = c.getSuperclass())
+                for (Class<?> i : c.getInterfaces())
+                    if (i.getName().equals(
+                            "com.sahl.runtime.SahlRT$SahlFn"))
+                        call = i.getMethod("call", Object[].class);
+            if (call == null)
+                throw err("ده مش دالة سهل عشان تتنادى");
+            return call.invoke(fn, (Object) args);
+        } catch (InvocationTargetException e) {
+            Throwable cause = e.getCause() == null ? e : e.getCause();
+            if (cause instanceof RuntimeException)
+                throw (RuntimeException) cause;
+            throw err("رد النداء رمى " + cause.getClass().getSimpleName()
+                    + (cause.getMessage() != null
+                       ? ": " + cause.getMessage() : ""));
+        } catch (ReflectiveOperationException e) {
+            throw err("مش قادر أنادي دالة سهل: " + e.getMessage());
+        }
+    }
+
+    /** الدالة المجردة الوحيدة لو الواجهة SAM، وإلا null. دوال
+     *  Object العامة (equals/hashCode/toString) مش بتتحسب. */
+    static Method samMethod(Class<?> t) {
+        if (t == null || !t.isInterface()) return null;
+        Method found = null;
+        for (Method m : t.getMethods()) {
+            if (!Modifier.isAbstract(m.getModifiers())) continue;
+            String n = m.getName();
+            if ((n.equals("equals") && m.getParameterCount() == 1)
+                    || (n.equals("hashCode") && m.getParameterCount() == 0)
+                    || (n.equals("toString") && m.getParameterCount() == 0))
+                continue;
+            if (found != null) return null;  // أكتر من دالة مجردة
+            found = m;
+        }
+        return found;
+    }
+
+    private static Object callbackFor(final Class<?> iface, final Object fn) {
+        final Method sam = samMethod(iface);
+        if (sam == null)
+            throw err("الواجهة «" + iface.getName() + "» مش SAM "
+                    + "(لازم دالة مجردة واحدة بالظبط) — رد النداء "
+                    + "بيشتغل على واجهات الدالة الواحدة بس زي "
+                    + "java.lang.Runnable وjava.util.Comparator");
+        if (!isSahlFn(fn))
+            throw err("رد_جافا بياخد دالة سهل، جاله "
+                    + (fn == null ? "لا" : fn.getClass().getSimpleName()));
+        InvocationHandler handler = (proxy, method, argv) -> {
+            String n = method.getName();
+            if (n.equals("equals") && method.getParameterCount() == 1)
+                return proxy == argv[0];
+            if (n.equals("hashCode") && method.getParameterCount() == 0)
+                return System.identityHashCode(proxy);
+            if (n.equals("toString") && method.getParameterCount() == 0)
+                return "رد_جافا(" + iface.getName() + ")";
+            if (!method.equals(sam) && !n.equals(sam.getName()))
+                throw err("الواجهة «" + iface.getName() + "» دالتها "
+                        + "المجردة «" + sam.getName() + "» بس");
+            Object[] in = argv == null ? new Object[0] : argv;
+            Object[] sahlArgs = new Object[in.length];
+            for (int i = 0; i < in.length; i++)
+                sahlArgs[i] = fromJava(in[i]);
+            Object result = callSahlFn(fn, sahlArgs);
+            Class<?> ret = sam.getReturnType();
+            if (ret == void.class) return null;
+            if (result == null) {
+                if (ret.isPrimitive())
+                    throw err("رد النداء رجع لا والدالة «" + sam.getName()
+                            + "» لازم ترجع " + ret.getSimpleName());
+                return null;
+            }
+            if (score(result, ret) < 0)
+                throw err("رد النداء رجع قيمة مش مناسبة لنوع راجع «"
+                        + sam.getName() + "» (" + ret.getSimpleName() + ")");
+            return convert(result, ret);
+        };
+        return Proxy.newProxyInstance(iface.getClassLoader(),
+                new Class<?>[] {iface}, handler);
+    }
+
+    /** رد_جافا("java.lang.Runnable", دالة) — مقبض واجهة SAM حقيقي. */
+    public static Object callback(Object ifaceName, Object fn) {
+        Class<?> iface = resolveClass(String.valueOf(ifaceName));
+        if (iface.isInstance(fn)) return fn;
+        return callbackFor(iface, fn);
+    }
+
+    /** معلومات_رد_جافا: هل الواجهة SAM وإيه دالتها؟ */
+    public static Object samInfo(Object ifaceName) {
+        Class<?> iface = resolveClass(String.valueOf(ifaceName));
+        Method sam = samMethod(iface);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("واجهة", iface.getName());
+        out.put("interface", iface.getName());
+        out.put("هل_واجهة", iface.isInterface());
+        out.put("is_interface", iface.isInterface());
+        out.put("هل_سام", sam != null);
+        out.put("is_sam", sam != null);
+        out.put("دالة", sam == null ? null : sam.getName());
+        out.put("method", sam == null ? null : sam.getName());
+        List<Object> params = new ArrayList<>();
+        if (sam != null)
+            for (Class<?> pt : sam.getParameterTypes())
+                params.add(pt.getName());
+        out.put("معاملات", params);
+        out.put("params", params);
+        out.put("راجع", sam == null ? null
+                : sam.getReturnType().getName());
+        out.put("returns", sam == null ? null
+                : sam.getReturnType().getName());
+        return out;
     }
 
     // ---------------- حقول ----------------

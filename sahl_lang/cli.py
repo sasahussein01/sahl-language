@@ -349,6 +349,11 @@ def main(argv=None):
                    help="اسمح بمفتاح debug في الإصدار (مش للنشر)")
     p.add_argument("--allow-secrets", action="store_true",
                    help="عدي بوابة مسح الأسرار (النتائج بتتسجل في التقرير)")
+    p.add_argument("--fetch-deps", action="store_true",
+                   help="تنزيل التبعيات الناقصة من Maven (شبكة صريحة)؛ "
+                        "الافتراضي كاش أوفلاين والتبعيات بتتربط في release")
+    p.add_argument("--offline", action="store_true",
+                   help="كاش أوفلاين بس، من غير شبكة")
     p = sub.add_parser("doctor", help="فحص شجرة المشروع الكاملة (مش ملف واحد)")
     p.add_argument("file")
     p.add_argument("--fix", action="store_true",

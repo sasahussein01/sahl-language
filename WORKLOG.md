@@ -1041,3 +1041,60 @@ release Maven linking.
 - Deferred honestly: async generators, callback SAM interop,
   release Maven linking.
 - Push non-force via tools/push_branch.py.
+
+## 2026-12-24 10:41 Cairo — wave20 release Maven + SAM started (wave33)
+Scope: release Maven linking (release rejected AndroidX/Gecko
+bridges and ignored declared dependencies) + callback SAM
+interop (Sahl fn -> Java single-abstract-method interface via
+Proxy, explicit رد_جافا + automatic wrap where an interface
+parameter/field is expected), tested subset, proof APK/AAB,
+full suite, docs/CHANGELOG, push non-force. Baseline 1775
+tests (wave32). Async generators remain deferred honestly.
+
+## 2026-12-24 11:01 Cairo — wave20 release Maven + SAM done (wave33)
+- Release Maven linking: build_release now resolves declared
+  dependencies (offline cache default, --fetch-deps explicit
+  download, --offline) and links them exactly like build:
+  AAR/JAR dex (multi-dex), lib res compile/link with
+  --extra-packages R.java, library manifest merge
+  (permissions/components/meta-data), assets/jni with
+  abiFilters, zipalign -p, Lottie/Gecko/AndroidX bridges
+  planted in release (missing bridge dep = Arabic error with
+  coordinates), AAB proto link with lib res + assets/.so in
+  base module, report/provenance carry dependencies/
+  deps_total_bytes/abi_filters/dex_files. R8 keeps library
+  packages + com.sahl.deps by name with -dontwarn for their
+  optional deps (first proof R8 failed on Room->paging
+  missing classes and fell back to d8; fixed, app/runtime
+  still obfuscated). AAR consumer-rules not read (stated).
+- Callback SAM interop: Sahl fn -> Java single-abstract-
+  method interface via real Proxy. Explicit
+  رد_جافا("java.lang.Runnable", fn) + معلومات_رد_جافا, and
+  automatic wrap wherever a SAM interface parameter/field/
+  constructor arg is expected (Comparator sort), return
+  conversion to the abstract method type, identity
+  equals/hashCode/toString, fn exceptions propagate.
+  Non-SAM interface / non-interface / null return for
+  primitive = Arabic errors. Interpreter validates and
+  returns handle / unavailable honestly (no JVM inside).
+  Callback runs on caller's thread (stated).
+- Proof: examples/wave33-showcase full tree (Room +
+  WorkManager, Comparator sort + Runnable + samInfo);
+  doctor/check/test/fmt clean, lint 0 errors (scaffold
+  warnings). Release: dist/SahlWave33.apk 998,810B signed
+  debuggable=false, 39 libraries linked (8,104,403B pre-
+  pack), R8 dex 8,589,056 -> 2,232,340B obfuscated with
+  mapping, dist/SahlWave33.aab 955,085B bundletool validate
+  ok, apk-audit --strict clean (7 permissions incl. merged
+  library ones), SBOM/provenance/report in dist/. Host JVM
+  SAM harness real (sort/Runnable/samInfo/field/rejections).
+  No emulator, A72 NOT verified.
+- Tests: +14 tests/test_wave33_release_sam.py; full suite
+  68 suites all exit 0 (runner miscounts wave13_manifest
+  format as 0/1; it printed 1 passed exit 0) => 1789 by
+  wave counting (1775+14). Docs docs/release-sam-wave33.md
+  + libs-wave20/dependencies/coverage/roadmap/README/
+  AGENTS/CHANGELOG stale limits fixed; docs_audit clean
+  (65 files).
+- Deferred honestly: async generators.
+- Push non-force via tools/push_branch.py.
