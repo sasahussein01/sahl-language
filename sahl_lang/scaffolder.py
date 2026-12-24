@@ -34,7 +34,9 @@ TEMPLATES = ("app", "expenses", "todo", "calculator", "browser", "chat", "media"
              "carwash", "tireshop", "glassshop", "sweetshop", "icecream", "nutshop", "herbshop", "giftshop", "beautysalon", "nursery", "martialarts", "footballacademy", "catering", "homecleaning", "waterfilter", "marble",
              "padel", "bowling", "climbing", "gokart", "arcade", "yogastudio", "theatertroupe", "podcast", "photostudio", "signshop", "frameshop", "aluminum", "welding", "ironing", "phonerepair", "skating",
              "lighthousecare", "greenhouse", "hydroponics", "windfarm", "desalination", "ferry", "tramway", "planetarium", "saltworks", "grainmill", "cottongin", "backgammon", "ballooning", "divingcenter", "rowingclub", "makerspace",
-             "railwaystation", "postoffice", "recycling", "composting", "seedbank", "fishfarm", "poultry", "coldstore", "shipyard", "brickkiln", "roadworks", "parkcare", "zoocare", "horsestable", "boxinggym", "laboratory")
+             "railwaystation", "postoffice", "recycling", "composting", "seedbank", "fishfarm", "poultry", "coldstore", "shipyard", "brickkiln", "roadworks", "parkcare", "zoocare", "horsestable", "boxinggym", "laboratory",
+             "nilometer", "sluicegate", "canalcare", "fountain", "caravanserai", "bathhouse", "limekiln", "charcoal",
+             "ropewalk", "saddlery", "granary", "threshingfloor", "quarry", "observatory", "sundial", "puppetry")
 
 _VARIANTS = {
     "app": {
@@ -4448,6 +4450,294 @@ _VARIANTS = {
         }
     }''',
     },
+    "nilometer": {
+        "title": "مقياسي", "theme": "calm-light",
+        "permissions": ["اهتزاز", "اشعارات"],
+        "home": '''    متغير عناصر_nilometer = رقم(اقرا_قيمة("عدد_قراءات_مقياس", "0"))
+    بطاقة {
+        عنوان "مقياسي"
+        وصف "قراءات_مقياس محفوظة محلياً، مش تنفيذ فعلي من التطبيق ولا قياس منسوب رسمي ولا إعلان فيضان من التطبيق ولا اعتماد ري معتمد."
+        متغير عرض_عناصر_nilometer = نص_عرض("قراءات_مقياس: " + نص(عناصر_nilometer))
+        متغير حقل_عنصر_nilometer = حقل_ادخال("اسم قراءة المنسوب")
+        زر "ضيف العنصر" ايقونة "save" {
+            عناصر_nilometer += 1
+            احفظ_قيمة("عدد_قراءات_مقياس", نص(عناصر_nilometer))
+            احفظ_قيمة("اخر_قراءة_مقياس_واحدة", قيمة_الحقل(حقل_عنصر_nilometer))
+            حدث(عرض_عناصر_nilometer, "قراءات_مقياس: " + نص(عناصر_nilometer))
+            اهتز(40)
+        }
+    }''',
+    },
+    "sluicegate": {
+        "title": "هويسي", "theme": "calm-light",
+        "permissions": ["اهتزاز", "اشعارات"],
+        "home": '''    متغير عناصر_sluicegate = رقم(اقرا_قيمة("عدد_فتحات_هويس", "0"))
+    بطاقة {
+        عنوان "هويسي"
+        وصف "فتحات_هويس محفوظة محلياً، مش تنفيذ فعلي من التطبيق ولا فتح بوابة فعلي ولا عبور مركب من التطبيق ولا تصريح ري رسمي."
+        متغير عرض_عناصر_sluicegate = نص_عرض("فتحات_هويس: " + نص(عناصر_sluicegate))
+        متغير حقل_عنصر_sluicegate = حقل_ادخال("اسم فتحة الهويس")
+        زر "ضيف العنصر" ايقونة "save" {
+            عناصر_sluicegate += 1
+            احفظ_قيمة("عدد_فتحات_هويس", نص(عناصر_sluicegate))
+            احفظ_قيمة("اخر_فتحة_هويس_واحدة", قيمة_الحقل(حقل_عنصر_sluicegate))
+            حدث(عرض_عناصر_sluicegate, "فتحات_هويس: " + نص(عناصر_sluicegate))
+            اهتز(40)
+        }
+    }''',
+    },
+    "canalcare": {
+        "title": "ترعتي", "theme": "calm-light",
+        "permissions": ["اهتزاز", "اشعارات"],
+        "home": '''    متغير عناصر_canalcare = رقم(اقرا_قيمة("عدد_جولات_ترعة", "0"))
+    بطاقة {
+        عنوان "ترعتي"
+        وصف "جولات_ترعة محفوظة محلياً، مش تنفيذ فعلي من التطبيق ولا تطهير ترعة فعلي ولا فتح ري من التطبيق ولا بلاغ ري رسمي."
+        متغير عرض_عناصر_canalcare = نص_عرض("جولات_ترعة: " + نص(عناصر_canalcare))
+        متغير حقل_عنصر_canalcare = حقل_ادخال("اسم جولة الترعة")
+        زر "ضيف العنصر" ايقونة "save" {
+            عناصر_canalcare += 1
+            احفظ_قيمة("عدد_جولات_ترعة", نص(عناصر_canalcare))
+            احفظ_قيمة("اخر_جولة_ترعة_واحدة", قيمة_الحقل(حقل_عنصر_canalcare))
+            حدث(عرض_عناصر_canalcare, "جولات_ترعة: " + نص(عناصر_canalcare))
+            اهتز(40)
+        }
+    }''',
+    },
+    "fountain": {
+        "title": "سبيلتي", "theme": "calm-light",
+        "permissions": ["اهتزاز", "اشعارات"],
+        "home": '''    متغير عناصر_fountain = رقم(اقرا_قيمة("عدد_سقايات_سبيل", "0"))
+    بطاقة {
+        عنوان "سبيلتي"
+        وصف "سقايات_سبيل محفوظة محلياً، مش تنفيذ فعلي من التطبيق ولا سقاية مية فعلية ولا صيانة سبيل من التطبيق ولا شهادة سلامة مية."
+        متغير عرض_عناصر_fountain = نص_عرض("سقايات_سبيل: " + نص(عناصر_fountain))
+        متغير حقل_عنصر_fountain = حقل_ادخال("اسم سقاية السبيل")
+        زر "ضيف العنصر" ايقونة "save" {
+            عناصر_fountain += 1
+            احفظ_قيمة("عدد_سقايات_سبيل", نص(عناصر_fountain))
+            احفظ_قيمة("اخر_سقاية_سبيل_واحدة", قيمة_الحقل(حقل_عنصر_fountain))
+            حدث(عرض_عناصر_fountain, "سقايات_سبيل: " + نص(عناصر_fountain))
+            اهتز(40)
+        }
+    }''',
+    },
+    "caravanserai": {
+        "title": "وكالتي", "theme": "calm-light",
+        "permissions": ["اهتزاز", "اشعارات"],
+        "home": '''    متغير عناصر_caravanserai = رقم(اقرا_قيمة("عدد_ليالي_وكالة", "0"))
+    بطاقة {
+        عنوان "وكالتي"
+        وصف "ليالي_وكالة محفوظة محلياً، مش تنفيذ فعلي من التطبيق ولا حجز غرفة فعلي ولا تخزين بضاعة من التطبيق ولا عقد إيجار رسمي."
+        متغير عرض_عناصر_caravanserai = نص_عرض("ليالي_وكالة: " + نص(عناصر_caravanserai))
+        متغير حقل_عنصر_caravanserai = حقل_ادخال("اسم ليلة الوكالة")
+        زر "ضيف العنصر" ايقونة "save" {
+            عناصر_caravanserai += 1
+            احفظ_قيمة("عدد_ليالي_وكالة", نص(عناصر_caravanserai))
+            احفظ_قيمة("اخر_ليلة_وكالة_واحدة", قيمة_الحقل(حقل_عنصر_caravanserai))
+            حدث(عرض_عناصر_caravanserai, "ليالي_وكالة: " + نص(عناصر_caravanserai))
+            اهتز(40)
+        }
+    }''',
+    },
+    "bathhouse": {
+        "title": "حمامي التراثي", "theme": "calm-light",
+        "permissions": ["اهتزاز", "اشعارات"],
+        "home": '''    متغير عناصر_bathhouse = رقم(اقرا_قيمة("عدد_جلسات_حمام", "0"))
+    بطاقة {
+        عنوان "حمامي التراثي"
+        وصف "جلسات_حمام محفوظة محلياً، مش تنفيذ فعلي من التطبيق ولا جلسة حمام فعلية ولا حجز مكيساتي من التطبيق ولا شهادة صحية معتمدة."
+        متغير عرض_عناصر_bathhouse = نص_عرض("جلسات_حمام: " + نص(عناصر_bathhouse))
+        متغير حقل_عنصر_bathhouse = حقل_ادخال("اسم جلسة الحمام")
+        زر "ضيف العنصر" ايقونة "save" {
+            عناصر_bathhouse += 1
+            احفظ_قيمة("عدد_جلسات_حمام", نص(عناصر_bathhouse))
+            احفظ_قيمة("اخر_جلسة_حمام_واحدة", قيمة_الحقل(حقل_عنصر_bathhouse))
+            حدث(عرض_عناصر_bathhouse, "جلسات_حمام: " + نص(عناصر_bathhouse))
+            اهتز(40)
+        }
+    }''',
+    },
+    "limekiln": {
+        "title": "جيرتي", "theme": "calm-light",
+        "permissions": ["اهتزاز", "اشعارات"],
+        "home": '''    متغير عناصر_limekiln = رقم(اقرا_قيمة("عدد_حرقات_جير", "0"))
+    بطاقة {
+        عنوان "جيرتي"
+        وصف "حرقات_جير محفوظة محلياً، مش تنفيذ فعلي من التطبيق ولا حرق جير فعلي ولا بيع أكياس من التطبيق ولا اعتماد جودة بناء."
+        متغير عرض_عناصر_limekiln = نص_عرض("حرقات_جير: " + نص(عناصر_limekiln))
+        متغير حقل_عنصر_limekiln = حقل_ادخال("اسم حرقة الجير")
+        زر "ضيف العنصر" ايقونة "save" {
+            عناصر_limekiln += 1
+            احفظ_قيمة("عدد_حرقات_جير", نص(عناصر_limekiln))
+            احفظ_قيمة("اخر_حرقة_جير_واحدة", قيمة_الحقل(حقل_عنصر_limekiln))
+            حدث(عرض_عناصر_limekiln, "حرقات_جير: " + نص(عناصر_limekiln))
+            اهتز(40)
+        }
+    }''',
+    },
+    "charcoal": {
+        "title": "فحمي", "theme": "calm-light",
+        "permissions": ["اهتزاز", "اشعارات"],
+        "home": '''    متغير عناصر_charcoal = رقم(اقرا_قيمة("عدد_مكامير_فحم", "0"))
+    بطاقة {
+        عنوان "فحمي"
+        وصف "مكامير_فحم محفوظة محلياً، مش تنفيذ فعلي من التطبيق ولا إنتاج فحم فعلي ولا بيع أجولة من التطبيق ولا تصريح بيئة رسمي."
+        متغير عرض_عناصر_charcoal = نص_عرض("مكامير_فحم: " + نص(عناصر_charcoal))
+        متغير حقل_عنصر_charcoal = حقل_ادخال("اسم مكمورة الفحم")
+        زر "ضيف العنصر" ايقونة "save" {
+            عناصر_charcoal += 1
+            احفظ_قيمة("عدد_مكامير_فحم", نص(عناصر_charcoal))
+            احفظ_قيمة("اخر_مكمورة_فحم_واحدة", قيمة_الحقل(حقل_عنصر_charcoal))
+            حدث(عرض_عناصر_charcoal, "مكامير_فحم: " + نص(عناصر_charcoal))
+            اهتز(40)
+        }
+    }''',
+    },
+    "ropewalk": {
+        "title": "حبالي", "theme": "calm-light",
+        "permissions": ["اهتزاز", "اشعارات"],
+        "home": '''    متغير عناصر_ropewalk = رقم(اقرا_قيمة("عدد_لفات_حبال", "0"))
+    بطاقة {
+        عنوان "حبالي"
+        وصف "لفات_حبال محفوظة محلياً، مش تنفيذ فعلي من التطبيق ولا جدل حبل فعلي ولا بيع حبال من التطبيق ولا شهادة متانة معتمدة."
+        متغير عرض_عناصر_ropewalk = نص_عرض("لفات_حبال: " + نص(عناصر_ropewalk))
+        متغير حقل_عنصر_ropewalk = حقل_ادخال("اسم لفة الحبال")
+        زر "ضيف العنصر" ايقونة "save" {
+            عناصر_ropewalk += 1
+            احفظ_قيمة("عدد_لفات_حبال", نص(عناصر_ropewalk))
+            احفظ_قيمة("اخر_لفة_حبل_واحدة", قيمة_الحقل(حقل_عنصر_ropewalk))
+            حدث(عرض_عناصر_ropewalk, "لفات_حبال: " + نص(عناصر_ropewalk))
+            اهتز(40)
+        }
+    }''',
+    },
+    "saddlery": {
+        "title": "سراجي", "theme": "calm-light",
+        "permissions": ["اهتزاز", "اشعارات"],
+        "home": '''    متغير عناصر_saddlery = رقم(اقرا_قيمة("عدد_سروج_سراج", "0"))
+    بطاقة {
+        عنوان "سراجي"
+        وصف "سروج_سراج محفوظة محلياً، مش تنفيذ فعلي من التطبيق ولا صناعة سرج فعلية ولا بيع لجام من التطبيق ولا شهادة بيطرية معتمدة."
+        متغير عرض_عناصر_saddlery = نص_عرض("سروج_سراج: " + نص(عناصر_saddlery))
+        متغير حقل_عنصر_saddlery = حقل_ادخال("اسم سرج السراجة")
+        زر "ضيف العنصر" ايقونة "save" {
+            عناصر_saddlery += 1
+            احفظ_قيمة("عدد_سروج_سراج", نص(عناصر_saddlery))
+            احفظ_قيمة("اخر_سرج_سراج_واحدة", قيمة_الحقل(حقل_عنصر_saddlery))
+            حدث(عرض_عناصر_saddlery, "سروج_سراج: " + نص(عناصر_saddlery))
+            اهتز(40)
+        }
+    }''',
+    },
+    "granary": {
+        "title": "صومعتي", "theme": "calm-light",
+        "permissions": ["اهتزاز", "اشعارات"],
+        "home": '''    متغير عناصر_granary = رقم(اقرا_قيمة("عدد_خانات_صومعة", "0"))
+    بطاقة {
+        عنوان "صومعتي"
+        وصف "خانات_صومعة محفوظة محلياً، مش تنفيذ فعلي من التطبيق ولا تخزين غلة فعلي ولا بيع قمح من التطبيق ولا اعتماد تموين رسمي."
+        متغير عرض_عناصر_granary = نص_عرض("خانات_صومعة: " + نص(عناصر_granary))
+        متغير حقل_عنصر_granary = حقل_ادخال("اسم خانة الصومعة")
+        زر "ضيف العنصر" ايقونة "save" {
+            عناصر_granary += 1
+            احفظ_قيمة("عدد_خانات_صومعة", نص(عناصر_granary))
+            احفظ_قيمة("اخر_خانة_صومعة_واحدة", قيمة_الحقل(حقل_عنصر_granary))
+            حدث(عرض_عناصر_granary, "خانات_صومعة: " + نص(عناصر_granary))
+            اهتز(40)
+        }
+    }''',
+    },
+    "threshingfloor": {
+        "title": "دراسي", "theme": "calm-light",
+        "permissions": ["اهتزاز", "اشعارات"],
+        "home": '''    متغير عناصر_threshingfloor = رقم(اقرا_قيمة("عدد_أيام_جرن", "0"))
+    بطاقة {
+        عنوان "دراسي"
+        وصف "أيام_جرن محفوظة محلياً، مش تنفيذ فعلي من التطبيق ولا دراس قمح فعلي ولا بيع تبن من التطبيق ولا اعتماد محصول رسمي."
+        متغير عرض_عناصر_threshingfloor = نص_عرض("أيام_جرن: " + نص(عناصر_threshingfloor))
+        متغير حقل_عنصر_threshingfloor = حقل_ادخال("اسم يوم الجرن")
+        زر "ضيف العنصر" ايقونة "save" {
+            عناصر_threshingfloor += 1
+            احفظ_قيمة("عدد_أيام_جرن", نص(عناصر_threshingfloor))
+            احفظ_قيمة("اخر_يوم_جرن_واحدة", قيمة_الحقل(حقل_عنصر_threshingfloor))
+            حدث(عرض_عناصر_threshingfloor, "أيام_جرن: " + نص(عناصر_threshingfloor))
+            اهتز(40)
+        }
+    }''',
+    },
+    "quarry": {
+        "title": "محجري", "theme": "calm-light",
+        "permissions": ["اهتزاز", "اشعارات"],
+        "home": '''    متغير عناصر_quarry = رقم(اقرا_قيمة("عدد_كتل_محجر", "0"))
+    بطاقة {
+        عنوان "محجري"
+        وصف "كتل_محجر محفوظة محلياً، مش تنفيذ فعلي من التطبيق ولا قطع حجر فعلي ولا بيع جرانيت من التطبيق ولا تصريح محجر رسمي."
+        متغير عرض_عناصر_quarry = نص_عرض("كتل_محجر: " + نص(عناصر_quarry))
+        متغير حقل_عنصر_quarry = حقل_ادخال("اسم كتلة المحجر")
+        زر "ضيف العنصر" ايقونة "save" {
+            عناصر_quarry += 1
+            احفظ_قيمة("عدد_كتل_محجر", نص(عناصر_quarry))
+            احفظ_قيمة("اخر_كتلة_محجر_واحدة", قيمة_الحقل(حقل_عنصر_quarry))
+            حدث(عرض_عناصر_quarry, "كتل_محجر: " + نص(عناصر_quarry))
+            اهتز(40)
+        }
+    }''',
+    },
+    "observatory": {
+        "title": "مرصدي", "theme": "calm-light",
+        "permissions": ["اهتزاز", "اشعارات"],
+        "home": '''    متغير عناصر_observatory = رقم(اقرا_قيمة("عدد_ليالي_رصد", "0"))
+    بطاقة {
+        عنوان "مرصدي"
+        وصف "ليالي_رصد محفوظة محلياً، مش تنفيذ فعلي من التطبيق ولا رصد فلكي فعلي ولا إعلان هلال من التطبيق ولا نشرة فلكية رسمية."
+        متغير عرض_عناصر_observatory = نص_عرض("ليالي_رصد: " + نص(عناصر_observatory))
+        متغير حقل_عنصر_observatory = حقل_ادخال("اسم ليلة الرصد")
+        زر "ضيف العنصر" ايقونة "save" {
+            عناصر_observatory += 1
+            احفظ_قيمة("عدد_ليالي_رصد", نص(عناصر_observatory))
+            احفظ_قيمة("اخر_ليلة_رصد_واحدة", قيمة_الحقل(حقل_عنصر_observatory))
+            حدث(عرض_عناصر_observatory, "ليالي_رصد: " + نص(عناصر_observatory))
+            اهتز(40)
+        }
+    }''',
+    },
+    "sundial": {
+        "title": "مزولتي", "theme": "calm-light",
+        "permissions": ["اهتزاز", "اشعارات"],
+        "home": '''    متغير عناصر_sundial = رقم(اقرا_قيمة("عدد_قراءات_مزولة", "0"))
+    بطاقة {
+        عنوان "مزولتي"
+        وصف "قراءات_مزولة محفوظة محلياً، مش تنفيذ فعلي من التطبيق ولا قياس وقت رسمي ولا ترميم مزولة من التطبيق ولا اعتماد أثري معتمد."
+        متغير عرض_عناصر_sundial = نص_عرض("قراءات_مزولة: " + نص(عناصر_sundial))
+        متغير حقل_عنصر_sundial = حقل_ادخال("اسم قراءة المزولة")
+        زر "ضيف العنصر" ايقونة "save" {
+            عناصر_sundial += 1
+            احفظ_قيمة("عدد_قراءات_مزولة", نص(عناصر_sundial))
+            احفظ_قيمة("اخر_قراءة_مزولة_واحدة", قيمة_الحقل(حقل_عنصر_sundial))
+            حدث(عرض_عناصر_sundial, "قراءات_مزولة: " + نص(عناصر_sundial))
+            اهتز(40)
+        }
+    }''',
+    },
+    "puppetry": {
+        "title": "عرايسي", "theme": "calm-light",
+        "permissions": ["اهتزاز", "اشعارات"],
+        "home": '''    متغير عناصر_puppetry = رقم(اقرا_قيمة("عدد_عروض_عرايس", "0"))
+    بطاقة {
+        عنوان "عرايسي"
+        وصف "عروض_عرايس محفوظة محلياً، مش تنفيذ فعلي من التطبيق ولا عرض عرايس فعلي ولا حجز مسرح من التطبيق ولا تصريح عرض رسمي."
+        متغير عرض_عناصر_puppetry = نص_عرض("عروض_عرايس: " + نص(عناصر_puppetry))
+        متغير حقل_عنصر_puppetry = حقل_ادخال("اسم عرض العرايس")
+        زر "ضيف العنصر" ايقونة "save" {
+            عناصر_puppetry += 1
+            احفظ_قيمة("عدد_عروض_عرايس", نص(عناصر_puppetry))
+            احفظ_قيمة("اخر_عرض_عرايس_واحدة", قيمة_الحقل(حقل_عنصر_puppetry))
+            حدث(عرض_عناصر_puppetry, "عروض_عرايس: " + نص(عناصر_puppetry))
+            اهتز(40)
+        }
+    }''',
+    },
 }
 
 AGENTS_MD = """# دليل الوكلاء — مشروع سهل
@@ -4472,7 +4762,7 @@ AGENTS_MD = """# دليل الوكلاء — مشروع سهل
    رسمية، ممنوع إيموجي في الواجهة.
 
 ## أوامر
-- مشروع جديد: `python3 sahlc.py new <name> --template app|browser|chat|media|expenses|todo|calculator|store|notes|weather|game|study|fitness|bank|maps|music|education|restaurant|travel|tasks|health|recipes|inventory|journal|clinic|library|car|focus|garden|pets|photography|home|astronomy|kids|volunteering|events|sports|cinema|delivery|jobs|pharmacy|housing|farming|freelance|charity|bakery|workshop|museum|wedding|laundry|tailoring|florist|beekeeping|camping|printing|optics|stationery|veterinary|plumbing|carpentry|electrician|painting|moving|cooling|appliances|solar|barber|fishing|perfumery|jewelry|ceramics|calligraphy|locksmith|archery|blacksmith|embroidery|weaving|glassblowing|bookbinding|leatherwork|soapmaking|candles|mosaic|basketry|papermaking|dyeing|clockrepair|shoemaking|woodturning|stainedglass|copperwork|silversmith|upholstery|quilting|macrame|resinart|cheesemaking|olivepress|roastery|lutherie|henna|pigeonry|aquarium|kitemaking|khayamiya|palmcraft|tannery|spiceblending|kunafa|bikerepair|gasdelivery|falconry|lanterns|papyrus|alabaster|pearlinlay|sailmaking|boatbuilding|naymaking|fezmaking|sugarcane|fulcart|pickles|prayerbeads|kahk|incense|reedmats|manuscripts|promptlab|ragsearch|visiontag|speechscribe|agentflow|modelbench|datasetcurator|finetuneplan|embeddingsmap|tokenbudget|guardrails|evalsuite|ttsstudio|imageplan|codeassistant|summarizer|chessclub|sudokuclub|crossword|boardgames|cardgames|puzzleroom|triviaquiz|rubikcube|geocache|birdwatch|coincollect|stampcollect|modeltrains|orienteering|scavengerhunt|magictricks|coffeeshop|juicebar|butcher|grocer|bookshop|toyshop|mobileacc|photocopy|swimmingpool|drivingschool|elderlycare|pestcontrol|elevatorcare|felucca|dateshop|tilelaying|carwash|tireshop|glassshop|sweetshop|icecream|nutshop|herbshop|giftshop|beautysalon|nursery|martialarts|footballacademy|catering|homecleaning|waterfilter|marble|padel|bowling|climbing|gokart|arcade|yogastudio|theatertroupe|podcast|photostudio|signshop|frameshop|aluminum|welding|ironing|phonerepair|skating|lighthousecare|greenhouse|hydroponics|windfarm|desalination|ferry|tramway|planetarium|saltworks|grainmill|cottongin|backgammon|ballooning|divingcenter|rowingclub|makerspace|railwaystation|postoffice|recycling|composting|seedbank|fishfarm|poultry|coldstore|shipyard|brickkiln|roadworks|parkcare|zoocare|horsestable|boxinggym|laboratory`
+- مشروع جديد: `python3 sahlc.py new <name> --template app|browser|chat|media|expenses|todo|calculator|store|notes|weather|game|study|fitness|bank|maps|music|education|restaurant|travel|tasks|health|recipes|inventory|journal|clinic|library|car|focus|garden|pets|photography|home|astronomy|kids|volunteering|events|sports|cinema|delivery|jobs|pharmacy|housing|farming|freelance|charity|bakery|workshop|museum|wedding|laundry|tailoring|florist|beekeeping|camping|printing|optics|stationery|veterinary|plumbing|carpentry|electrician|painting|moving|cooling|appliances|solar|barber|fishing|perfumery|jewelry|ceramics|calligraphy|locksmith|archery|blacksmith|embroidery|weaving|glassblowing|bookbinding|leatherwork|soapmaking|candles|mosaic|basketry|papermaking|dyeing|clockrepair|shoemaking|woodturning|stainedglass|copperwork|silversmith|upholstery|quilting|macrame|resinart|cheesemaking|olivepress|roastery|lutherie|henna|pigeonry|aquarium|kitemaking|khayamiya|palmcraft|tannery|spiceblending|kunafa|bikerepair|gasdelivery|falconry|lanterns|papyrus|alabaster|pearlinlay|sailmaking|boatbuilding|naymaking|fezmaking|sugarcane|fulcart|pickles|prayerbeads|kahk|incense|reedmats|manuscripts|promptlab|ragsearch|visiontag|speechscribe|agentflow|modelbench|datasetcurator|finetuneplan|embeddingsmap|tokenbudget|guardrails|evalsuite|ttsstudio|imageplan|codeassistant|summarizer|chessclub|sudokuclub|crossword|boardgames|cardgames|puzzleroom|triviaquiz|rubikcube|geocache|birdwatch|coincollect|stampcollect|modeltrains|orienteering|scavengerhunt|magictricks|coffeeshop|juicebar|butcher|grocer|bookshop|toyshop|mobileacc|photocopy|swimmingpool|drivingschool|elderlycare|pestcontrol|elevatorcare|felucca|dateshop|tilelaying|carwash|tireshop|glassshop|sweetshop|icecream|nutshop|herbshop|giftshop|beautysalon|nursery|martialarts|footballacademy|catering|homecleaning|waterfilter|marble|padel|bowling|climbing|gokart|arcade|yogastudio|theatertroupe|podcast|photostudio|signshop|frameshop|aluminum|welding|ironing|phonerepair|skating|lighthousecare|greenhouse|hydroponics|windfarm|desalination|ferry|tramway|planetarium|saltworks|grainmill|cottongin|backgammon|ballooning|divingcenter|rowingclub|makerspace|railwaystation|postoffice|recycling|composting|seedbank|fishfarm|poultry|coldstore|shipyard|brickkiln|roadworks|parkcare|zoocare|horsestable|boxinggym|laboratory|nilometer|sluicegate|canalcare|fountain|caravanserai|bathhouse|limekiln|charcoal|ropewalk|saddlery|granary|threshingfloor|quarry|observatory|sundial|puppetry`
 - فحص الشجرة: `python3 sahlc.py doctor .`
 - فحص دلالي: `python3 sahlc.py check .`
 - تشغيل بالمفسر: `python3 sahlc.py run .`

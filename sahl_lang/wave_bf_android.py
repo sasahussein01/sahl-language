@@ -691,7 +691,7 @@ _SPECS = [
     ("قيمة_خيوط_تطريز", "embroidery_value", "embroideryValue", 1, 1),
     ("وفر_خيط_تطريز", "stock_embroidery_thread", "stockEmbroideryThread", 2, 3),
     ("ناقص_خيوط_تطريز_لوحة", "embroidery_missing_of", "embroideryMissingOf", 1, 1),
-    ("قيمة_ورش_نجارة", "carpentry_value", "carpentryValue", 1, 1),
+    ("قيمة_ورش_نجارة", "carpentry_workshop_value", "carpentryValue", 1, 1),
     ("احضر_ورشة_نجارة", "attend_carpentry_workshop", "attendCarpentryWorkshop", 1, 1),
     ("باقي_ورش_نجارة_بطاقة", "carpentry_left_of", "carpentryLeftOf", 1, 1),
     ("قيمة_تدريب_إملاء", "dictation_value", "dictationValue", 1, 1),
