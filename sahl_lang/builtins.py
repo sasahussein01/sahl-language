@@ -1628,4 +1628,7 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     # ---- موجة 13 تصميم: زجاج سائل/تدرجات/حزم خطوط ----
     from .wave13_design import make_wave13_builtins
     builtins.update(make_wave13_builtins(out))
+    # ---- موجة 15 واجهة غنية: نماذج/مكونات/حالات/قوائم/حركة ----
+    from .wave15_ui import make_wave15_builtins
+    builtins.update(make_wave15_builtins(out, call_value))
     return builtins

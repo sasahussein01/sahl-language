@@ -230,6 +230,8 @@ public final class SahlUI {
     private static final java.util.ArrayList<String> NAV_STACK =
             new java.util.ArrayList<>();
     private static String currentPage = null;
+    /** انتقال_صفحة (موجة 15): حركة ظهور الصفحة عند التنقل. */
+    public static String pageTransitionKind = "ظهور";
     private static final java.util.ArrayList<Button> NAV_BUTTONS =
             new java.util.ArrayList<>();
 
@@ -843,6 +845,13 @@ public final class SahlUI {
             } else if (k.equals("تكبير") || k.equals("zoom")) {
                 v.setAlpha(0f); v.setScaleX(0.92f); v.setScaleY(0.92f);
                 v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(340).start();
+            } else if (k.equals("دوران") || k.equals("rotate")) {
+                v.setRotation(0f);
+                v.animate().rotation(360f).setDuration(560)
+                        .withEndAction(() -> v.setRotation(0f)).start();
+            } else if (k.equals("اهتزاز") || k.equals("shake")) {
+                android.animation.ObjectAnimator.ofFloat(v, "translationX",
+                        0, -10, 10, -8, 8, -4, 4, 0).setDuration(420).start();
             } else { // ظهور / fade
                 v.setAlpha(0f); v.setTranslationY(dp(v.getContext(), 14));
                 v.animate().alpha(1f).translationY(0f).setDuration(320).start();
@@ -1104,7 +1113,9 @@ public final class SahlUI {
         for (java.util.Map.Entry<String, LinearLayout> e : PAGES.entrySet())
             e.getValue().setVisibility(e.getKey().equals(key) ? View.VISIBLE : View.GONE);
         LinearLayout target = PAGES.get(key);
-        if (target != null) animate(target, "ظهور");
+        if (target != null && !"بدون".equals(pageTransitionKind)
+                && !"none".equals(pageTransitionKind))
+            animate(target, pageTransitionKind);
         currentPage = key;
         if (titleView != null)
             titleView.setText(appTitle.isEmpty() ? key : appTitle + " — " + key);

@@ -294,3 +294,41 @@ miscounts it; verified manually). Limits: spread+named-args and
 spread-into-builtin are interp-only, codegen raises clear Arabic
 error; postfix ++ huge-float old-value precision in Java; JVM proof,
 not phone proof. No APK built this wave.
+
+## 2026-12-24 01:20 Cairo — wave2 UI/design richness started (wave15)
+Scope: components/design custom/liquid-glass presets/fonts/animations/
+navigation transition/forms+validation/lists, rich proof APK, emulator
+screenshot if possible, full suite, docs/CHANGELOG, GitHub push non-force.
+Baseline: wave1 core, 1477 tests. No A72 claim.
+
+## 2026-12-24 02:03 Cairo — wave2 UI/design done (wave15)
+New sahl_lang/wave15_ui.py + runtime SahlUI15.java (2205 lines):
+forms (حقل_موسوم + تحقق_قيمة/تحقق_نموذج rules incl. Egyptian mobile,
+Arabic errors, optional-empty passes), choice components with real
+state+callbacks (segmented/rating/stepper/slider/checkbox/radio/
+dropdown/multi-chips, قيمة_*/عين_*), empty/error/skeleton states,
+stat card, drawn progress ring, timeline, accordion, horizontal
+carousel, rich list+update, section header, step indicator, avatar
+stack, segmented progress, FAB overlay, gradient page header,
+snackbar-with-action, animate element/stagger, page transition
+(SahlUI.showPage hook + shake/rotate in animate), custom theme
+tokens, liquid-glass presets (فاتح/داكن/ملون/خفيف) composing with
+wave13 glass, font size/line-spacing/weight. Interpreter mirrors
+state honestly (text preview, no drawing); semantic checks for
+literal rules/presets/theme/animation/transition; JVM parity test
+for pure validation/preset/components.
+Proof: examples/wave15-showcase (4 pages, full tree, Plex font +
+hero image), dist/SahlWave15.apk 757KB. Emulator (sahl AVD, TCG,
+no KVM): installed, launched, pid alive, 0 FATAL, screenshot
+assets/emulator-wave15.png (gradient header/hero/section/FAB/nav).
+Row-card width + FAB margin fix rebuilt into APK after screenshot;
+reinstall then failed (package service broken pipe, system_server
+died under TCG) so fixed build is build-verified, not re-screenshotted.
+Full suite: 50 suites, runner 1492 passed/2 failed = release_audit
+SBOM missing for new example (generated sbom.cdx.json, rerun 13/13)
++ known wave13_manifest runner miscount (exit 0, 1 passed);
+true total 1494 passed 0 failed (1477 wave1 + 17 new).
+Limits: skeleton is alpha pulse not blur; snackbar is internal bar
+not Material library; glass blur API31+ only (wave13); emulator
+proof, NOT A72 proof. Docs docs/ui-wave15.md + ui-design pointer,
+CHANGELOG, AGENTS row.

@@ -1,0 +1,4 @@
+# هوية هادية: مريمي مطفي + خط IBM Plex Sans Arabic (OFL)
+حزمة_خط("هادي", {"عادي": "fonts/plex.ttf", "عريض": "fonts/plex-semibold.ttf", "عنوان": {"ملف": "fonts/plex-semibold.ttf", "حجم": 20}, "كبير": {"ملف": "fonts/plex-semibold.ttf", "حجم": 26}})
+سمة_مخصصة({"لون_اساسي": "#256B57", "خلفية": "#FBFBF9", "سطح": "#FFFFFF", "حواف": 24})
+انتقال_صفحة("انزلاق")
