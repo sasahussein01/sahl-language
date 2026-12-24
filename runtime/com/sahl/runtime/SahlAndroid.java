@@ -640,7 +640,14 @@ public final class SahlAndroid {
         if (data != null) {
             lastLink = linkMap(data, intent);
             Object targetPage = lastLink.get("صفحة");
-            if (targetPage != null) {
+            // نمط رابط عميق معرف (موجة 27) بيفتح صفحته بمعاملاته
+            // وحراسه؛ من غير نمط مطابق بيكمل سلوك صفحة الاستعلام
+            boolean routed = false;
+            try {
+                routed = SahlWave27.handleIncomingDeepLink(
+                        data.toString());
+            } catch (Throwable ignored) {}
+            if (!routed && targetPage != null) {
                 try { SahlUI.navigate(targetPage); }
                 catch (Throwable ignored) {}
             }

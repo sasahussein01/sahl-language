@@ -814,3 +814,30 @@ hinge unknown without androidx.window (declared in values), TV
 basics only (no banner/real TV), formatting deterministic ar/en
 not ICU, not A72/tablet/TV verified.
 Push non-force via tools/push_branch.py.
+
+## 2026-12-24 07:51 Cairo — wave14 architecture/state/navigation/DI/testing started (wave27)
+Scope: reactive computed/effect/batch/previous, navigation guards
+(allow/deny/redirect, global+page, back too) + deep-link route
+patterns (:param, query, auto-open), viewmodel-ish registry
+(singleton by name, per-key states, snapshot/reset/dispose,
+data-state loading/success/error), DI container (singleton lazy/
+transient/scoped/override/cycle detection), UI test helpers
+(tree snapshot/find/assert/click registered), proof app, full
+suite, docs/CHANGELOG, push non-force. Baseline 1642 tests
+(wave26). Existing: تفاعلي/قيمة_الحالة/منطقة_تفاعلية/مخزن,
+تنقل stack+typed args, رابط_عميق manifest+عند_رابط, تأكد_*/جاسوس.
+Honest: viewmodel survives navigation not process death (not
+AndroidX ViewModel), UI helpers synchronous in-process (not
+Espresso/UIAutomator), guards synchronous only.
+
+## 2026-12-24 08:22 Cairo — wave14 architecture/state/navigation/DI/testing complete (wave27)
+- Reactive: `مشتق` computed (read-only, explicit deps), `تأثير`+cleanup+`الغ_تأثير`, `دفعة_حالة` coalesced notifications, `قيمة_سابقة`, `معلومات_حالة`.
+- Navigation: `حارس_تنقل`/`حارس_عام` (allow/deny/redirect+reason, redirect cap 5, all nav paths incl. back), deep-link patterns `:param`/`*wildcard` (`عرف_رابط_عميق`/`افتح_رابط_عميق`/`بني_رابط_عميق`), incoming Android deep links routed through guards with typed-arg coercion.
+- ViewModel: `نموذج_عرض` singleton-by-name surviving navigation, per-key reactive state, snapshot/reset/dispose, `حالة_بيانات` loading/success/error.
+- DI: `حاوية_حقن`/`نطاق_حقن` scopes inheriting+shadowing, lazy singleton/transient/eager, `بديل_خدمة`/`استعد_خدمة`, circular detection; old service names/defaults preserved.
+- UI-test helpers: `شجرة_واجهة`/`ابحث_عنصر_واجهة`/`تأكد_عنصر_موجود`/`اضغط_عنصر_واجهة`/`تأكد_صفحة`/`لقطة_اختبار`; Android walks real view tree + performClick, interpreter declares source=mفسر with pages/registered nodes only.
+- Proof: examples/wave27-showcase (5 pages, guard→login, deep link sahl27://item/42, ViewModel cart, DI override) interpreter-run + smoke 1/1 + doctor clean; dist/SahlWave27.apk 473 KB, apk-audit --strict clean except dev versionCode warning, 0 permissions, VIEW/BROWSABLE sahl27/item in manifest, SBOM generated.
+- Tests: +16 (tests/test_wave27_arch.py incl. host-JVM parity) → 62 suites, 1658 passed, 0 real failures (known wave13_manifest NO-COUNT artifact, exit 0). Two collisions fixed en route: عين_نموذج→عين_قيمة_نموذج (chat fn existed), DI codegen owner SahlStd→SahlWave27 expectation updated.
+- Docs: docs/architecture-wave27.md, coverage/README/AGENTS/CHANGELOG updated; docs_audit 58 files clean.
+- Honest limits: no emulator screenshot and no Galaxy A72 verification this wave; ViewModel survives navigation not process death (not AndroidX/SavedState); guards synchronous only; computed deps explicit; DI manual runtime (not Hilt/Dagger); UI-test helpers in-process/synchronous (not Espresso/UIAutomator/idle/screenshots).
+- Push non-force via tools/push_branch.py.

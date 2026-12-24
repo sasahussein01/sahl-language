@@ -488,6 +488,7 @@ public final class SahlUI {
         NAV_ROUTES.clear(); navArgs = new java.util.LinkedHashMap<>();
         NAV_BUTTONS.clear(); currentPage = null;
         ALL_REGIONS.clear(); TRACKING.clear();
+        SahlWave27.resetAll();  // حراس/روابط/نماذج/حقن موجة 27
         SahlRT.activity = activity;
         appTitle = title == null ? "" : SahlRT.text(title);
         if (Build.VERSION.SDK_INT >= 17) {
@@ -919,6 +920,8 @@ public final class SahlUI {
         String key = SahlRT.text(name);
         if (!PAGES.containsKey(key)) { toast("مفيش صفحة اسمها " + key); return; }
         if (key.equals(currentPage)) return;
+        String from = currentPage;
+        if (SahlWave27.guardGate(from, key, null, "تنقل") != null) return;
         int existing = NAV_STACK.lastIndexOf(key);
         if (existing >= 0) {
             navTrimTo(existing);
@@ -929,6 +932,12 @@ public final class SahlUI {
             navArgs = new java.util.LinkedHashMap<>();
         }
         showPage(key);
+        SahlWave27.recordNav(from, key, "تنقل");
+    }
+
+    /** مواصفة معاملات مسار لصفحة (لتحويل أنواع الرابط العميق). */
+    static java.util.Map<String, String> navRouteSpec(String page) {
+        return NAV_ROUTES.get(page);
     }
 
     private static String navArgKind(String typeName) {
@@ -1027,6 +1036,9 @@ public final class SahlUI {
             navArgs = args;
             return true;
         }
+        String from = currentPage;
+        Boolean gated = SahlWave27.guardGate(from, key, args, "تنقل_مع");
+        if (gated != null) return gated;
         int existing = NAV_STACK.lastIndexOf(key);
         if (existing >= 0) {
             while (NAV_STACK.size() > existing)
@@ -1038,6 +1050,7 @@ public final class SahlUI {
         }
         navArgs = args;
         showPage(key);
+        SahlWave27.recordNav(from, key, "تنقل_مع");
         return true;
     }
 
@@ -1060,6 +1073,8 @@ public final class SahlUI {
     public static void navigateReplace(Object name) {
         String key = SahlRT.text(name);
         if (!PAGES.containsKey(key)) { toast("مفيش صفحة اسمها " + key); return; }
+        String from = currentPage;
+        if (SahlWave27.guardGate(from, key, null, "بدون_رجوع") != null) return;
         int idx = NAV_STACK.indexOf(key);
         while (idx >= 0) {
             NAV_STACK.remove(idx);
@@ -1068,16 +1083,22 @@ public final class SahlUI {
         }
         navArgs = new java.util.LinkedHashMap<>();
         showPage(key);
+        SahlWave27.recordNav(from, key, "بدون_رجوع");
     }
 
     /** ارجع: الصفحة السابقة في مكدس التنقل (بمعاملاتها). */
     public static Object back() {
         if (NAV_STACK.isEmpty()) return false;
+        String from = currentPage;
+        Boolean gated = SahlWave27.guardGate(
+                from, NAV_STACK.get(NAV_STACK.size() - 1), null, "رجوع");
+        if (gated != null) return gated;
         String target = NAV_STACK.remove(NAV_STACK.size() - 1);
         navArgs = NAV_ARGS_STACK.isEmpty()
                 ? new java.util.LinkedHashMap<>()
                 : NAV_ARGS_STACK.remove(NAV_ARGS_STACK.size() - 1);
         showPage(target);
+        SahlWave27.recordNav(from, target, "رجوع");
         return true;
     }
 
@@ -1085,6 +1106,9 @@ public final class SahlUI {
     public static Object backTo(Object name) {
         String key = SahlRT.text(name);
         if (!PAGES.containsKey(key)) { toast("مفيش صفحة اسمها " + key); return false; }
+        String from = currentPage;
+        Boolean gated = SahlWave27.guardGate(from, key, null, "رجوع_لـ");
+        if (gated != null) return gated;
         int existing = NAV_STACK.lastIndexOf(key);
         if (existing >= 0) {
             navTrimTo(existing);
@@ -1094,6 +1118,7 @@ public final class SahlUI {
             navArgs = new java.util.LinkedHashMap<>();
         }
         showPage(key);
+        SahlWave27.recordNav(from, key, "رجوع_لـ");
         return true;
     }
 
@@ -1479,6 +1504,10 @@ public final class SahlUI {
      */
     public static final class State {
         Object value;
+        Object previous;
+        boolean computed;
+        final java.util.ArrayList<Runnable> derived =
+                new java.util.ArrayList<>();
         final java.util.LinkedHashSet<ReactiveRegion> dependents =
                 new java.util.LinkedHashSet<>();
         final java.util.LinkedHashMap<Long, Object> listeners =
@@ -1512,21 +1541,30 @@ public final class SahlUI {
         return st.value;
     }
 
-    /** عين_الحالة(ح, قيمة): تغيير + إعادة بناء المعتمدين + إشعار المشتركين. */
+    /** عين_الحالة(ح, قيمة): تغيير + إعادة بناء المعتمدين + إشعار
+     *  المشتركين. المشتقة للقراءة بس؛ جوه دفعة_حالة الإشعار بيتجمع. */
     public static Object setState(Object o, Object value) {
         State st = asState(o, "عين_الحالة");
+        if (st.computed)
+            throw new RuntimeException(
+                    "الحالة المشتقة للقراءة بس — غير الحالة الأصلية "
+                    + "اللي اتبنت منها بـ«عين_الحالة»");
+        return setStateInternal(st, value);
+    }
+
+    static Object setStateInternal(State st, Object value) {
         if (java.util.Objects.equals(st.value, value)
                 || (st.value instanceof Number && value instanceof Number
                     && SahlRT.num(st.value) == SahlRT.num(value))) {
             return value; // نفس القيمة: مفيش إعادة بناء على الفاضي
         }
+        st.previous = st.value;
         st.value = value;
-        for (ReactiveRegion region : new ArrayList<>(st.dependents))
-            region.scheduleRebuild();
-        for (Object fn : new ArrayList<>(st.listeners.values())) {
-            try { SahlRT.callFn(fn, value); }
-            catch (Throwable e) { SahlRT.print("خطأ في عند_تغير_الحالة: " + e.getMessage()); }
+        if (SahlWave27.batching()) {
+            SahlWave27.queueBatch(st);
+            return value;
         }
+        SahlWave27.notifyState(st);
         return value;
     }
 

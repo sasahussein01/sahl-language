@@ -506,6 +506,22 @@ class Interpreter:
         self._ui_tracking = []    # مناطق بتتبني دلوقتي (اعتماديات)
         self._dark_mode = False
         self._i18n = {"config": None, "current": None}
+        # معمارية (موجة 27): دفعة حالة/تأثيرات/حراس/روابط عميقة/
+        # نماذج عرض/حقن/عناصر اختبار — نفس دلالات SahlWave27
+        self._batch_depth = 0
+        self._batch_pending = []
+        self._effects = {}
+        self._next_effect = 1
+        self._guards_global = []
+        self._guards_page = {}
+        self._guard_deny_reason = ""
+        self._last_nav = {}
+        self._deep_routes = []
+        self._view_models = {}
+        self._di_global = {"__di": True, "اسم": "عام", "أب": None,
+                           "خدمات": {}}
+        self._di_resolving = []
+        self._test_nodes = {}
         for name, fn in make_builtins(self.out, self._after, self._background,
                       call_value=self._call_value,
                       i18n_state=self._i18n).items():
@@ -736,6 +752,7 @@ class Interpreter:
             "انتظر_الكل": ["مهام"], "await_all": ["tasks"],
             "سباق_مهام": ["مهام"], "race_tasks": ["tasks"]})
         self._install_ui_builtins()
+        self._install_wave27()
         self._install_wave8()
 
     # ---------- واجهة تفاعلية 1.0 (تكافؤ مع SahlUI على أندرويد) ----------
@@ -780,18 +797,47 @@ class Interpreter:
                       "(حلقة حالة؟)]", file=self.out)
                 return
 
-    def _set_state(self, state, value, line):
-        if self._values_equal(state["__value"], value):
-            return value  # نفس القيمة: مفيش إعادة بناء على الفاضي
-        state["__value"] = value
+    def _call_flexible(self, fn, args, line):
+        """ينادي دالة سهل بعدد معاملاتها الفعلي (حارس بـ0..3، مصنع
+        خدمة بـ0 أو 1، تأثير بعدد الاعتماديات) — الزيادة بتتقطع
+        والناقص بياخد افتراضياته/خطأه الطبيعي."""
+        target = fn.fn if isinstance(fn, BoundMethod) else fn
+        if isinstance(target, SahlFunction) and not target.variadic:
+            args = list(args)[:len(target.params)]
+        return self._call_value(fn, list(args), line)
+
+    def _notify_state(self, state, line):
         for region in list(state["__dependents"]):
             if region["__rebuilding"]:
                 region["__dirty_again"] = True
             else:
                 self._rebuild_region(region, line)
+        # مشتقات/تأثيرات الأول عشان اللي بيقرأ مشتق يشوف الجديد
+        for hook in list(state.get("__derived", [])):
+            hook(line)
         for fn in list(state["__listeners"].values()):
-            self._call_value(fn, [value], line)
+            self._call_flexible(fn, [state["__value"]], line)
+
+    def _set_state(self, state, value, line, internal=False):
+        if state.get("__computed") and not internal:
+            raise SahlError(
+                "الحالة المشتقة للقراءة بس — غير الحالة الأصلية "
+                "اللي اتبنت منها بـ«عين_الحالة»", line)
+        if self._values_equal(state["__value"], value):
+            return value  # نفس القيمة: مفيش إعادة بناء على الفاضي
+        state["__previous"] = state["__value"]
+        state["__value"] = value
+        if self._batch_depth > 0:
+            if not any(s is state for s in self._batch_pending):
+                self._batch_pending.append(state)
+            return value
+        self._notify_state(state, line)
         return value
+
+    def _flush_batch(self, line):
+        pending, self._batch_pending = self._batch_pending, []
+        for state in pending:
+            self._notify_state(state, line)
 
     def _render_recycling(self, holder, line):
         items = holder["__items"]
@@ -805,7 +851,69 @@ class Interpreter:
     def _nav_known(self, name):
         return not self._nav_pages or name in self._nav_pages
 
-    def _nav_go(self, name, replace=False, nav_args=None):
+    def _guard_decision(self, target, nav_args, line=None):
+        """حراس عامة ثم حارس الصفحة: أول منع/تحويل بيكسب."""
+        from .wave27_arch import normalize_guard_decision
+        fns = list(self._guards_global) + \
+            list(self._guards_page.get(target, []))
+        for fn in fns:
+            decision = normalize_guard_decision(self._call_flexible(
+                fn, [self.current_page or "", target,
+                     dict(nav_args or {})], line), line)
+            if not decision["اسمح"]:
+                return decision
+        return {"اسمح": True, "تحويل": "", "سبب": ""}
+
+    def _guard_gate(self, name, nav_args=None, _depth=0,
+                    _kind="تنقل"):
+        """None = كمل التنقل، أو نتيجة نهائية (منع/تحويل اتنفذ)."""
+        if name == self.current_page or not self._nav_known(name) or \
+                not (self._guards_global or self._guards_page.get(name)):
+            return None
+        decision = self._guard_decision(name, nav_args)
+        if decision["اسمح"]:
+            return None
+        self._guard_deny_reason = decision["سبب"]
+        self._last_nav = {
+            "من": self.current_page or "", "إلى": name,
+            "مسموح": False, "سبب": decision["سبب"],
+            "تحويل": decision["تحويل"], "نوع": _kind,
+            "from": self.current_page or "", "to": name,
+            "allowed": False, "reason": decision["سبب"],
+            "redirect": decision["تحويل"], "kind": _kind}
+        if decision["تحويل"]:
+            if _depth >= 5:
+                print("[حلقة تحويل حراس تنقل: وقفنا بعد 5]",
+                      file=self.out)
+                return False
+            print(f"[حارس تنقل حول لـ: {decision['تحويل']}]",
+                  file=self.out)
+            return self._nav_go(decision["تحويل"],
+                                nav_args=nav_args,
+                                _depth=_depth + 1, _kind=_kind)
+        print(f"[منع تنقل لـ{name}: {decision['سبب']}]",
+              file=self.out)
+        return False
+
+    def _nav_go(self, name, replace=False, nav_args=None,
+                _depth=0, _kind="تنقل"):
+        gated = self._guard_gate(name, nav_args, _depth, _kind)
+        if gated is not None:
+            return gated
+        source = self.current_page or ""
+        ok = self._nav_go_apply(name, replace=replace,
+                                nav_args=nav_args)
+        if ok:
+            if _depth == 0:
+                self._guard_deny_reason = ""
+            self._last_nav = {
+                "من": source, "إلى": name, "مسموح": True,
+                "سبب": "", "تحويل": "", "نوع": _kind,
+                "from": source, "to": name, "allowed": True,
+                "reason": "", "redirect": "", "kind": _kind}
+        return ok
+
+    def _nav_go_apply(self, name, replace=False, nav_args=None):
         """تنقل: دفع الحالية في المكدس (أو pop-to لو الهدف فيه أصلاً).
         nav_args=None تنقل عادي (معاملات فاضية أو مستعادة عند pop-to)،
         وقاموس من تنقل_مع بعد التحقق من نوعه."""
@@ -851,10 +959,19 @@ class Interpreter:
         if not self._nav_stack:
             print("[رجوع]", file=self.out)
             return False
+        gated = self._guard_gate(self._nav_stack[-1], _kind="رجوع")
+        if gated is not None:
+            return gated
+        source = self.current_page or ""
         self.current_page = self._nav_stack.pop()
         self._nav_args = self._nav_args_stack.pop() \
             if self._nav_args_stack else {}
         print(f"[رجوع: {self.current_page}]", file=self.out)
+        self._last_nav = {
+            "من": source, "إلى": self.current_page, "مسموح": True,
+            "سبب": "", "تحويل": "", "نوع": "رجوع",
+            "from": source, "to": self.current_page, "allowed": True,
+            "reason": "", "redirect": "", "kind": "رجوع"}
         return True
 
     # أنواع معاملات التنقل المكتوبة (عرف_مسار/تنقل_مع) — نفس SahlUI
@@ -919,7 +1036,8 @@ class Interpreter:
             return {"__state": True,
                     "__value": args[0] if args else None,
                     "__listeners": {}, "__next_listener": 1,
-                    "__dependents": []}
+                    "__dependents": [], "__derived": [],
+                    "__previous": None, "__computed": False}
 
         def b_counter_state(args, line):
             # عداد_حالة() من غير قيمة بيبدأ من صفر (مش فاضي)
@@ -927,7 +1045,8 @@ class Interpreter:
             return {"__state": True,
                     "__value": args[0] if args else 0,
                     "__listeners": {}, "__next_listener": 1,
-                    "__dependents": []}
+                    "__dependents": [], "__derived": [],
+                    "__previous": None, "__computed": False}
 
         def b_state_value(args, line):
             check_arity(args, 1, "قيمة_الحالة", line)
@@ -1789,6 +1908,697 @@ class Interpreter:
                     instance.fields[fname],
                     validation_rules(annots), fname)
         return errors
+
+    def _install_wave27(self):
+        """موجة 27 معمارية: مشتق/تأثير/دفعة، حراس وروابط عميقة،
+        نموذج عرض وحالة بيانات، حاويات حقن، مساعدات اختبار واجهة.
+        نفس دلالات SahlWave27.java؛ المفسر بلا شجرة واجهة حقيقية
+        فعناصر الاختبار هي المسجلة صراحة + الصفحات."""
+        from .wave27_arch import (WAVE27_SPECS, build_deep_link,
+                                  match_deep_link, parse_deep_pattern)
+
+        def need(args, lo, hi, name, line):
+            if not lo <= len(args) <= hi:
+                want = str(lo) if lo == hi else f"{lo}..{hi}"
+                raise SahlError(
+                    f"الدالة «{name}» بتاخد {want} قيمة، جالها {len(args)}",
+                    line)
+
+        def copy_value(v):
+            if isinstance(v, dict) and not v.get("__state"):
+                return {k: copy_value(x) for k, x in v.items()}
+            if isinstance(v, list):
+                return [copy_value(x) for x in v]
+            return v
+
+        def as_deps(value, name, line):
+            if not isinstance(value, list) or not value:
+                raise SahlError(
+                    f"«{name}» مستنية قائمة حالات معتمدة مش فاضية: "
+                    f"{name}([حالة1، حالة2]، دالة(...) {{ ... }})", line)
+            return [self._as_state(v, name, line) for v in value]
+
+        def dep_values(deps):
+            return [d["__value"] for d in deps]
+
+        # ---------- حالة مشتقة/تأثير/دفعة ----------
+        def b_computed(args, line):
+            need(args, 2, 2, "مشتق", line)
+            deps = as_deps(args[0], "مشتق", line)
+            if not self._is_callable(args[1]):
+                raise SahlError("«مشتق» مستنية دالة حساب تاني قيمة", line)
+            state = {"__state": True, "__value": None,
+                     "__listeners": {}, "__next_listener": 1,
+                     "__dependents": [], "__derived": [],
+                     "__previous": None, "__computed": True}
+            state["__value"] = self._call_flexible(
+                args[1], dep_values(deps), line)
+
+            def recompute(ln, _s=state, _deps=deps, _fn=args[1]):
+                seen = getattr(self, "_flush_seen", None)
+                if seen is not None:
+                    if id(_s) in seen:
+                        return
+                    seen.add(id(_s))
+                self._set_state(_s, self._call_flexible(
+                    _fn, dep_values(_deps), ln), ln, internal=True)
+            for dep in deps:
+                dep.setdefault("__derived", []).append(recompute)
+            return state
+
+        def b_effect(args, line):
+            need(args, 2, 2, "تأثير", line)
+            deps = as_deps(args[0], "تأثير", line)
+            if not self._is_callable(args[1]):
+                raise SahlError("«تأثير» مستنية دالة تاني قيمة", line)
+            effect_id = self._next_effect
+            self._next_effect += 1
+            record = {"deps": deps, "fn": args[1], "cleanup": None,
+                      "cancelled": False}
+            self._effects[effect_id] = record
+
+            def run(ln, _r=record, _id=effect_id):
+                if _r["cancelled"]:
+                    return
+                seen = getattr(self, "_flush_seen", None)
+                if seen is not None:
+                    if ("effect", _id) in seen:
+                        return
+                    seen.add(("effect", _id))
+                if _r["cleanup"] is not None:
+                    cleanup, _r["cleanup"] = _r["cleanup"], None
+                    self._call_flexible(cleanup, [], ln)
+                result = self._call_flexible(
+                    _r["fn"], dep_values(_r["deps"]), ln)
+                if self._is_callable(result):
+                    _r["cleanup"] = result
+            record["run"] = run
+            for dep in deps:
+                dep.setdefault("__derived", []).append(run)
+            run(line)
+            return effect_id
+
+        def b_cancel_effect(args, line):
+            need(args, 1, 1, "الغ_تأثير", line)
+            record = self._effects.pop(args[0], None)
+            if record is None:
+                return False
+            record["cancelled"] = True
+            for dep in record["deps"]:
+                dep["__derived"] = [h for h in dep.get("__derived", [])
+                                    if h is not record["run"]]
+            if record["cleanup"] is not None:
+                self._call_flexible(record["cleanup"], [], line)
+            return True
+
+        def b_batch(args, line):
+            need(args, 1, 1, "دفعة_حالة", line)
+            if not self._is_callable(args[0]):
+                raise SahlError("«دفعة_حالة» مستنية دالة", line)
+            self._batch_depth += 1
+            try:
+                return self._call_flexible(args[0], [], line)
+            finally:
+                self._batch_depth -= 1
+                if self._batch_depth == 0:
+                    self._flush_seen = set()
+                    try:
+                        self._flush_batch(line)
+                    finally:
+                        self._flush_seen = None
+
+        def b_previous(args, line):
+            need(args, 1, 1, "قيمة_سابقة", line)
+            return self._as_state(args[0], "قيمة_سابقة", line).get(
+                "__previous")
+
+        def b_state_info(args, line):
+            need(args, 1, 1, "معلومات_حالة", line)
+            st = self._as_state(args[0], "معلومات_حالة", line)
+            return {"قيمة": st["__value"], "value": st["__value"],
+                    "سابقة": st.get("__previous"),
+                    "previous": st.get("__previous"),
+                    "مشتقة": bool(st.get("__computed")),
+                    "computed": bool(st.get("__computed")),
+                    "مشتركين": len(st["__listeners"]),
+                    "listeners": len(st["__listeners"]),
+                    "مناطق": len(st["__dependents"]),
+                    "regions": len(st["__dependents"])}
+
+        # ---------- حراس تنقل ----------
+        def b_nav_guard(args, line):
+            need(args, 2, 2, "حارس_تنقل", line)
+            page = to_text(args[0]).strip()
+            if not page or not self._is_callable(args[1]):
+                raise SahlError(
+                    "«حارس_تنقل» مستنية اسم صفحة ودالة قرار: "
+                    "حارس_تنقل(\"محمية\"، دالة(مصدر، هدف، معاملات) "
+                    "{ رجع صح })", line)
+            self._guards_page.setdefault(page, []).append(args[1])
+            return True
+
+        def b_global_guard(args, line):
+            need(args, 1, 1, "حارس_عام", line)
+            if not self._is_callable(args[0]):
+                raise SahlError("«حارس_عام» مستنية دالة قرار", line)
+            self._guards_global.append(args[0])
+            return True
+
+        def b_remove_guard(args, line):
+            need(args, 0, 1, "الغ_حارس_تنقل", line)
+            if args:
+                return self._guards_page.pop(
+                    to_text(args[0]), None) is not None
+            had = bool(self._guards_global)
+            self._guards_global = []
+            return had
+
+        def b_list_guards(args, line):
+            need(args, 0, 0, "حراس_التنقل", line)
+            out = [{"صفحة": "*", "page": "*", "عام": True}
+                   for _ in self._guards_global]
+            for page, fns in self._guards_page.items():
+                out += [{"صفحة": page, "page": page, "عام": False}
+                        for _ in fns]
+            return out
+
+        # ---------- روابط عميقة ----------
+        def b_define_deep(args, line):
+            need(args, 2, 2, "عرف_رابط_عميق", line)
+            pattern = to_text(args[0]).strip()
+            parse_deep_pattern(pattern, line)
+            page = to_text(args[1]).strip()
+            if not page:
+                raise SahlError("«عرف_رابط_عميق» اسم الصفحة فاضي", line)
+            self._deep_routes = [(p, pg) for p, pg in self._deep_routes
+                                 if p != pattern]
+            self._deep_routes.append((pattern, page))
+            return True
+
+        def parse_deep(url, line):
+            from urllib.parse import parse_qsl, urlsplit
+            raw = to_text(url).strip()
+            query = {}
+            if "?" in raw:
+                for k, v in parse_qsl(urlsplit(raw).query,
+                                      keep_blank_values=True):
+                    query[k] = v
+            for pattern, page in self._deep_routes:
+                params = match_deep_link(pattern, raw, line)
+                if params is not None:
+                    return {"مطابق": True, "matched": True,
+                            "صفحة": page, "page": page,
+                            "نمط": pattern, "pattern": pattern,
+                            "معاملات": params, "params": dict(params),
+                            "استعلام": query, "query": dict(query),
+                            "رابط": raw, "url": raw}
+            return {"مطابق": False, "matched": False, "صفحة": "",
+                    "page": "", "نمط": "", "pattern": "",
+                    "معاملات": {}, "params": {},
+                    "استعلام": query, "query": query,
+                    "رابط": raw, "url": raw}
+
+        def b_parse_deep(args, line):
+            need(args, 1, 1, "حلل_رابط_عميق", line)
+            return parse_deep(args[0], line)
+
+        def coerce_nav(page, params):
+            spec = self._nav_routes.get(page, {})
+            out = {}
+            for key, value in params.items():
+                kind = spec.get(key, "").rstrip("؟?").strip()
+                if kind in ("رقم", "number") and isinstance(value, str):
+                    try:
+                        num = float(value)
+                        value = int(num) if num == int(num) else num
+                    except ValueError:
+                        pass
+                elif kind in ("منطقي", "boolean") and \
+                        isinstance(value, str):
+                    if value in ("صح", "true"):
+                        value = True
+                    elif value in ("غلط", "false"):
+                        value = False
+                out[key] = value
+            return out
+
+        def b_open_deep(args, line):
+            need(args, 1, 1, "افتح_رابط_عميق", line)
+            parsed = parse_deep(args[0], line)
+            if not parsed["مطابق"]:
+                print(f"[رابط عميق مش مطابق: {parsed['رابط']}]",
+                      file=self.out)
+                return False
+            merged = dict(parsed["استعلام"])
+            merged.update(parsed["معاملات"])
+            nav_args = coerce_nav(parsed["صفحة"], merged)
+            if parsed["صفحة"] in self._nav_routes:
+                nav_args = self._validate_nav_args(
+                    parsed["صفحة"], nav_args, line)
+            return self._nav_go(parsed["صفحة"], nav_args=nav_args,
+                                _kind="رابط_عميق")
+
+        # ---------- نموذج عرض ----------
+        def new_state(initial):
+            return {"__state": True, "__value": copy_value(initial),
+                    "__listeners": {}, "__next_listener": 1,
+                    "__dependents": [], "__derived": [],
+                    "__previous": None, "__computed": False}
+
+        def vm_notify(vm, key, value, line):
+            snapshot = {k: copy_value(s["__value"])
+                        for k, s in vm["حالات"].items()}
+            for fn in list(vm["مستمعين"].values()):
+                self._call_flexible(fn, [key, value, snapshot], line)
+
+        def vm_state_for(vm, key):
+            if key not in vm["حالات"]:
+                state = new_state(vm["ابتدائي"].get(key))
+                vm["حالات"][key] = state
+
+                def hook(ln, _vm=vm, _key=key, _s=state):
+                    vm_notify(_vm, _key, _s["__value"], ln)
+                state["__derived"].append(hook)
+            return vm["حالات"][key]
+
+        def as_vm(value, name, line):
+            if isinstance(value, dict) and value.get("__vm"):
+                return value
+            if isinstance(value, str) and value in self._view_models:
+                return self._view_models[value]
+            raise SahlError(
+                f"«{name}» مستنية نموذج عرض من نموذج_عرض(...)، "
+                f"جالها «{self.fmt(value)}»", line)
+
+        def make_vm(name, initial):
+            vm = {"__vm": True, "اسم": name,
+                  "ابتدائي": copy_value(initial or {}),
+                  "حالات": {}, "مستمعين": {}, "عند_مسح": [],
+                  "تالي": 1}
+            for key in vm["ابتدائي"]:
+                vm_state_for(vm, key)
+            return vm
+
+        def b_view_model(args, line):
+            need(args, 1, 2, "نموذج_عرض", line)
+            name = to_text(args[0]).strip()
+            if not name:
+                raise SahlError("«نموذج_عرض» الاسم فاضي", line)
+            if name in self._view_models:
+                return self._view_models[name]
+            initial = args[1] if len(args) > 1 else {}
+            if initial is None:
+                initial = {}
+            if not isinstance(initial, dict):
+                raise SahlError(
+                    "«نموذج_عرض» القيم الابتدائية قاموس: "
+                    "نموذج_عرض(\"سلة\"، {\"عدد\": 0})", line)
+            vm = make_vm(name, initial)
+            self._view_models[name] = vm
+            return vm
+
+        def b_vm_set(args, line):
+            need(args, 3, 3, "عين_قيمة_نموذج", line)
+            vm = as_vm(args[0], "عين_قيمة_نموذج", line)
+            key = to_text(args[1])
+            return self._set_state(vm_state_for(vm, key), args[2], line)
+
+        def b_vm_update(args, line):
+            need(args, 2, 2, "حدث_نموذج", line)
+            vm = as_vm(args[0], "حدث_نموذج", line)
+            if not isinstance(args[1], dict):
+                raise SahlError("«حدث_نموذج» مستنية قاموس قيم", line)
+            self._batch_depth += 1
+            try:
+                for key, value in args[1].items():
+                    self._set_state(vm_state_for(vm, to_text(key)),
+                                    value, line)
+            finally:
+                self._batch_depth -= 1
+                if self._batch_depth == 0:
+                    self._flush_seen = set()
+                    try:
+                        self._flush_batch(line)
+                    finally:
+                        self._flush_seen = None
+            return {k: copy_value(s["__value"])
+                    for k, s in vm["حالات"].items()}
+
+        def b_data_state(args, line):
+            need(args, 0, 1, "حالة_بيانات", line)
+            return make_vm("", {"وضع": "خامل",
+                                "بيانات": args[0] if args else None,
+                                "خطأ": ""})
+
+        def data_update(vm, values, line):
+            return b_vm_update([vm, values], line)
+
+        # ---------- حقن تبعيات ----------
+        def as_container(value):
+            return value if isinstance(value, dict) and \
+                value.get("__di") else None
+
+        def split_container(args, name, line):
+            if args and as_container(args[0]) is not None:
+                return args[0], list(args[1:])
+            return self._di_global, list(args)
+
+        def find_entry(container, name):
+            cur = container
+            while cur is not None:
+                if name in cur["خدمات"]:
+                    return cur, cur["خدمات"][name]
+                cur = cur["أب"]
+            return None, None
+
+        def resolve(container, name, line):
+            owner, entry = find_entry(container, name)
+            if entry is None:
+                known = []
+                cur = container
+                while cur is not None:
+                    known += list(cur["خدمات"])
+                    cur = cur["أب"]
+                raise SahlError(
+                    f"خدمة «{name}» مش مسجلة — المسجل: "
+                    f"{'، '.join(sorted(set(known))) or 'مفيش خدمات مسجلة'}",
+                    line)
+            override = entry.get("بديل")
+            factory = override["factory"] if override else entry["factory"]
+            singleton = override["singleton"] if override \
+                else entry["singleton"]
+            cache = override if override else entry
+            if singleton and cache.get("ready"):
+                return cache["instance"]
+            if self._is_callable(factory):
+                key = (id(owner), name)
+                if key in self._di_resolving:
+                    chain = " ← ".join(
+                        [n for _i, n in self._di_resolving] + [name])
+                    raise SahlError(
+                        f"اعتماد دائري بين الخدمات: {chain}", line)
+                self._di_resolving.append(key)
+                try:
+                    instance = self._call_flexible(
+                        factory, [container], line)
+                finally:
+                    self._di_resolving.pop()
+            else:
+                instance = factory
+            if singleton:
+                cache["instance"] = instance
+                cache["ready"] = True
+            return instance
+
+        def parse_opts(opts, name, line):
+            singleton, lazy = True, True
+            if opts is None:
+                pass
+            elif isinstance(opts, bool):
+                singleton = opts
+            elif isinstance(opts, dict):
+                singleton = bool(opts.get(
+                    "مفرد", opts.get("singleton", True)))
+                lazy = bool(opts.get("كسول", opts.get("lazy", True)))
+            else:
+                raise SahlError(
+                    f"خيارات «{name}»: منطقي (مفرد؟) أو قاموس "
+                    "{\"مفرد\": صح، \"كسول\": صح}", line)
+            return singleton, lazy
+
+        def b_register(args, line):
+            container, rest = split_container(args, "سجل_خدمة", line)
+            need(rest, 2, 3, "سجل_خدمة", line)
+            name = to_text(rest[0]).strip()
+            if not name:
+                raise SahlError("اسم الخدمة ماينفعش يكون فاضي", line)
+            singleton, lazy = parse_opts(
+                rest[2] if len(rest) > 2 else None, "سجل_خدمة", line)
+            container["خدمات"][name] = {
+                "factory": rest[1], "singleton": singleton,
+                "instance": None, "ready": False, "بديل": None}
+            if singleton and not lazy:
+                resolve(container, name, line)
+            return True
+
+        def b_override(args, line):
+            container, rest = split_container(args, "بديل_خدمة", line)
+            need(rest, 2, 3, "بديل_خدمة", line)
+            name = to_text(rest[0]).strip()
+            if not name:
+                raise SahlError("اسم الخدمة ماينفعش يكون فاضي", line)
+            singleton, _lazy = parse_opts(
+                rest[2] if len(rest) > 2 else None, "بديل_خدمة", line)
+            entry = container["خدمات"].setdefault(name, {
+                "factory": None, "singleton": singleton,
+                "instance": None, "ready": False, "بديل": None,
+                "من_بديل": True})
+            entry["بديل"] = {"factory": rest[1],
+                             "singleton": singleton,
+                             "instance": None, "ready": False}
+            return True
+
+        def b_restore(args, line):
+            container, rest = split_container(args, "استعد_خدمة", line)
+            need(rest, 1, 1, "استعد_خدمة", line)
+            name = to_text(rest[0])
+            entry = container["خدمات"].get(name)
+            if entry is None or entry.get("بديل") is None:
+                return False
+            entry["بديل"] = None
+            if entry.get("من_بديل"):
+                del container["خدمات"][name]
+            return True
+
+        # ---------- اختبار واجهة ----------
+        def ui_nodes():
+            nodes = [{"اسم": page, "name": page, "نص": page,
+                      "text": page, "وصف": "صفحة", "نوع": "صفحة",
+                      "type": "page", "ظاهر": page == self.current_page,
+                      "visible": page == self.current_page,
+                      "مفعل": True, "enabled": True,
+                      "قابل_ضغط": True, "clickable": True,
+                      "مصدر": "مفسر", "source": "interpreter"}
+                     for page in self._nav_pages]
+            for name, target in self._test_nodes.items():
+                nodes.append({
+                    "اسم": name, "name": name,
+                    "نص": target if isinstance(target, str) else name,
+                    "text": target if isinstance(target, str) else name,
+                    "وصف": name, "نوع": "مسجل", "type": "registered",
+                    "ظاهر": True, "visible": True, "مفعل": True,
+                    "enabled": True,
+                    "قابل_ضغط": self._is_callable(target),
+                    "clickable": self._is_callable(target),
+                    "مصدر": "مفسر", "source": "interpreter"})
+            return nodes
+
+        def find_node(query):
+            q = to_text(query).strip()
+            nodes = ui_nodes()
+            for node in nodes:
+                if q in (node["اسم"], node["نص"], node["وصف"]):
+                    return node
+            for node in nodes:
+                if q and (q in node["نص"] or q in node["وصف"]):
+                    return node
+            return None
+
+        def assert_node(query, name, line):
+            node = find_node(query)
+            if node is None:
+                known = "، ".join(n["اسم"] for n in ui_nodes()) \
+                    or "مفيش عناصر"
+                raise SahlError(
+                    f"تأكد فشل في «{name}»: مفيش عنصر «{query}» — "
+                    f"الموجود: {known}", line)
+            return node
+
+        fns = {
+            "مشتق": b_computed, "حالة_مشتقة": b_computed,
+            "تأثير": b_effect, "الغ_تأثير": b_cancel_effect,
+            "دفعة_حالة": b_batch, "قيمة_سابقة": b_previous,
+            "معلومات_حالة": b_state_info,
+            "حارس_تنقل": b_nav_guard, "حارس_عام": b_global_guard,
+            "الغ_حارس_تنقل": b_remove_guard,
+            "امسح_حراس_التنقل": lambda a, line: (
+                self._guards_global.clear(),
+                self._guards_page.clear(), True)[2],
+            "حراس_التنقل": b_list_guards,
+            "سبب_منع_تنقل": lambda a, line: self._guard_deny_reason,
+            "آخر_تنقل": lambda a, line: dict(self._last_nav),
+            "عرف_رابط_عميق": b_define_deep,
+            "حلل_رابط_عميق": b_parse_deep,
+            "افتح_رابط_عميق": b_open_deep,
+            "بني_رابط_عميق": lambda a, line: build_deep_link(
+                to_text(a[0]), a[1], line),
+            "روابط_عميقة_معرفة": lambda a, line: [
+                {"نمط": p, "pattern": p, "صفحة": pg, "page": pg}
+                for p, pg in self._deep_routes],
+            "امسح_روابط_عميقة": lambda a, line: (
+                self._deep_routes.clear(), True)[1],
+            "نموذج_عرض": b_view_model,
+            "حالة_نموذج": lambda a, line: vm_state_for(
+                as_vm(a[0], "حالة_نموذج", line), to_text(a[1])),
+            "قيمة_نموذج": lambda a, line: vm_state_for(
+                as_vm(a[0], "قيمة_نموذج", line),
+                to_text(a[1]))["__value"]
+            if to_text(a[1]) in as_vm(a[0], "قيمة_نموذج", line)["حالات"]
+            or len(a) < 3 else a[2],
+            "عين_قيمة_نموذج": b_vm_set, "حدث_نموذج": b_vm_update,
+            "لقطة_نموذج": lambda a, line: {
+                k: copy_value(s["__value"]) for k, s in
+                as_vm(a[0], "لقطة_نموذج", line)["حالات"].items()},
+            "صفر_نموذج": lambda a, line: b_vm_update(
+                [as_vm(a[0], "صفر_نموذج", line),
+                 copy_value(as_vm(a[0], "صفر_نموذج", line)["ابتدائي"])],
+                line),
+            "عند_تغير_نموذج": lambda a, line: _vm_subscribe(a, line),
+            "عند_مسح_نموذج": lambda a, line: _vm_on_dispose(a, line),
+            "تخلص_نموذج": lambda a, line: _vm_dispose(a, line),
+            "نماذج_عرض": lambda a, line: sorted(self._view_models),
+            "حالة_بيانات": b_data_state,
+            "عين_تحميل": lambda a, line: data_update(
+                as_vm(a[0], "عين_تحميل", line),
+                {"وضع": "تحميل" if len(a) < 2 or a[1] else "خامل",
+                 "خطأ": ""}, line),
+            "عين_نجاح_بيانات": lambda a, line: data_update(
+                as_vm(a[0], "عين_نجاح_بيانات", line),
+                {"وضع": "نجاح", "بيانات": a[1], "خطأ": ""}, line),
+            "عين_خطأ_بيانات": lambda a, line: data_update(
+                as_vm(a[0], "عين_خطأ_بيانات", line),
+                {"وضع": "خطأ", "خطأ": to_text(a[1])}, line),
+            "حاوية_حقن": lambda a, line: {
+                "__di": True,
+                "اسم": to_text(a[0]) if a else "حاوية",
+                "أب": None, "خدمات": {}},
+            "نطاق_حقن": lambda a, line: _di_scope(a, line),
+            "سجل_خدمة": b_register,
+            "احصل_خدمة": lambda a, line: resolve(
+                split_container(a, "احصل_خدمة", line)[0],
+                to_text(split_container(a, "احصل_خدمة", line)[1][0]),
+                line),
+            "هل_خدمة": lambda a, line: find_entry(
+                split_container(a, "هل_خدمة", line)[0],
+                to_text(split_container(a, "هل_خدمة", line)[1][0])
+            )[1] is not None,
+            "امسح_خدمة": lambda a, line: _di_remove(a, line),
+            "امسح_الخدمات": lambda a, line: _di_clear(a, line),
+            "خدمات_مسجلة": lambda a, line: _di_list(a, line),
+            "بديل_خدمة": b_override, "استعد_خدمة": b_restore,
+            "سجل_عنصر_اختبار": lambda a, line: (
+                self._test_nodes.__setitem__(to_text(a[0]), a[1]),
+                True)[1],
+            "عناصر_واجهة": lambda a, line: ui_nodes(),
+            "شجرة_واجهة": lambda a, line: {
+                "صفحة": self.current_page or "",
+                "page": self.current_page or "",
+                "عناصر": ui_nodes(), "nodes": ui_nodes(),
+                "مصدر": "مفسر", "source": "interpreter"},
+            "ابحث_عنصر_واجهة": lambda a, line: find_node(a[0]),
+            "تأكد_عنصر_موجود": lambda a, line: (
+                assert_node(a[0], "تأكد_عنصر_موجود", line), True)[1],
+            "تأكد_نص_واجهة": lambda a, line: (
+                assert_node(a[0], "تأكد_نص_واجهة", line), True)[1],
+            "اضغط_عنصر_واجهة": lambda a, line: _click_node(a, line),
+            "تأكد_صفحة": lambda a, line: _assert_page(a, line),
+            "لقطة_اختبار": lambda a, line: {
+                "صفحة": self.current_page or "",
+                "page": self.current_page or "",
+                "عمق_تنقل": len(self._nav_stack),
+                "nav_depth": len(self._nav_stack),
+                "معاملات": dict(self._nav_args),
+                "args": dict(self._nav_args),
+                "عناصر": ui_nodes(), "nodes": ui_nodes(),
+                "مصدر": "مفسر", "source": "interpreter"},
+            "امسح_عناصر_اختبار": lambda a, line: (
+                self._test_nodes.clear(), True)[1],
+        }
+
+        def _vm_subscribe(a, line):
+            vm = as_vm(a[0], "عند_تغير_نموذج", line)
+            if not self._is_callable(a[1]):
+                raise SahlError("«عند_تغير_نموذج» مستنية دالة", line)
+            sub_id = vm["تالي"]
+            vm["تالي"] += 1
+            vm["مستمعين"][sub_id] = a[1]
+            return sub_id
+
+        def _vm_on_dispose(a, line):
+            vm = as_vm(a[0], "عند_مسح_نموذج", line)
+            if not self._is_callable(a[1]):
+                raise SahlError("«عند_مسح_نموذج» مستنية دالة", line)
+            vm["عند_مسح"].append(a[1])
+            return True
+
+        def _vm_dispose(a, line):
+            vm = as_vm(a[0], "تخلص_نموذج", line)
+            for fn in list(vm["عند_مسح"]):
+                self._call_flexible(fn, [], line)
+            vm["مستمعين"].clear()
+            if vm["اسم"] and self._view_models.get(vm["اسم"]) is vm:
+                del self._view_models[vm["اسم"]]
+            return True
+
+        def _di_scope(a, line):
+            if a and as_container(a[0]) is not None:
+                parent = a[0]
+                name = to_text(a[1]) if len(a) > 1 else "نطاق"
+            else:
+                parent = self._di_global
+                name = to_text(a[0])
+            return {"__di": True, "اسم": name, "أب": parent,
+                    "خدمات": {}}
+
+        def _di_remove(a, line):
+            container, rest = split_container(a, "امسح_خدمة", line)
+            return container["خدمات"].pop(to_text(rest[0]), None) \
+                is not None
+
+        def _di_clear(a, line):
+            container, _rest = split_container(a, "امسح_الخدمات", line)
+            container["خدمات"].clear()
+            return True
+
+        def _di_list(a, line):
+            container, _rest = split_container(a, "خدمات_مسجلة", line)
+            names, cur = set(), container
+            while cur is not None:
+                names.update(cur["خدمات"])
+                cur = cur["أب"]
+            return sorted(names)
+
+        def _click_node(a, line):
+            node = find_node(a[0])
+            if node is None:
+                return False
+            target = self._test_nodes.get(node["اسم"])
+            if self._is_callable(target):
+                self._call_flexible(target, [], line)
+                return True
+            if node["نوع"] == "صفحة":
+                return self._nav_go(node["اسم"], _kind="اختبار")
+            return False
+
+        def _assert_page(a, line):
+            if (self.current_page or "") != to_text(a[0]):
+                raise SahlError(
+                    f"تأكد فشل في «تأكد_صفحة»: الصفحة الحالية "
+                    f"«{self.current_page or ''}» مش «{a[0]}»", line)
+            return True
+
+        for ar, en, _java, lo, hi in WAVE27_SPECS:
+            fn = fns[ar]
+
+            def make(fn=fn, lo=lo, hi=hi, name=ar):
+                def builtin(a, line):
+                    need(a, lo, hi, name, line)
+                    return fn(a, line)
+                return builtin
+            builtin = make()
+            self.globals.set(ar, ("builtin", builtin))
+            self.globals.set(en, ("builtin", builtin))
+
 
     def _install_wave8(self):
         """انعكاس/تسلسل/تحقق ببيانات الأصناف + إتاحة wave8 كمدمجات."""

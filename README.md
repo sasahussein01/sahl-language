@@ -373,7 +373,10 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
    freestanding من غير libc، وده معلن في `docs/native-wave25.md`.
    وصول وتدويل وتخطيط متكيف (قارئ شاشة، تباين WCAG، تنسيق
    عربي/إنجليزي، فئات حجم شاشة وتابلت/تلفاز) في
-   `docs/adaptive-wave26.md`.
+   `docs/adaptive-wave26.md`. ومعمارية تطبيق (حالة مشتقة/
+   تأثير/دفعة، حراس تنقل وروابط عميقة بأنماط، نموذج عرض،
+   حقن بحاويات وبدائل، اختبار واجهة جوه التطبيق) في
+   `docs/architecture-wave27.md`.
 
 ## الملفات
 
