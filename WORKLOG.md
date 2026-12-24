@@ -1167,3 +1167,41 @@ after 12:45 Cairo per mission.
   waves 14-34, 1820 tests/69 suites, 69 programs, flagship
   Yawmy Pro + rich showcase. Delivery after 12:45.
 - Push non-force via tools/push_branch.py.
+
+## 2026-12-24 11:44 Cairo — wave23 deep review started (wave35)
+Scope: adversarial bug hunt past 2.0.0 (1820 tests baseline):
+differential probes interpreter vs Java semantics (await,
+رقم parsing, float text, dict keys), builtin-arg fuzz for
+non-SahlError crashes, parser token fuzz, fix bugs in
+interpreter+Java, new programs9, flagship emulator
+screenshot refresh if emulator cooperates, full suite,
+docs/CHANGELOG, push non-force. Delivery after 12:45.
+
+## 2026-12-24 12:34 Cairo — wave23 deep review done (wave35)
+- Bug hunt: differential probes + fuzz (445 builtins x11 =
+  4895 cases, collection methods 1050, parser tokens 3000;
+  zero non-SahlError crashes). 5 fixes interpreter+Java:
+  await on sync generator rejected (was silently returned);
+  رقم() strict shared grammar with Arabic digits ٠-٩/٫/٬
+  (inf/nan/underscore/hex rejected both sides, error text
+  in Sahl format not None/null); Java float text no longer
+  saturates at Long.MAX (1e20 full digits, inf/nan/1e-05
+  unified); dict keys نص/رقم/فاضي only both sides (bool
+  merged with 1 in interpreter, distinct in Java; composite
+  keys diverged); roadmap docs/browser.md reference restored
+  (test_browser_v10 honesty test was failing).
+- +12 tests/test_wave35_review.py (host JVM parity) = 1832
+  tests/70 suites; full suite run: 69/70 green, browser
+  suite re-run green after roadmap fix => 70/70.
+- 5 new programs examples/programs9 (74 total); counts
+  updated README/coverage/roadmap/AGENTS/wave24 test.
+- Flagship rebuilt from wave35 code: dist/SahlFlagship.apk
+  1,246,801B sha256
+  15aff4e0b74b3d4e3b16b968ecea1ea60d85c40ecf7b66edb6c7953d780373d0,
+  apk-audit --strict clean (min26/target34, not debuggable,
+  v2/v3). Emulator screenshot refresh attempted twice:
+  boot completed (390s, 360s) but package service died
+  during install both times (Broken pipe/DeadSystem) despite
+  stabilization+retry — NO new screenshot, A72 NOT verified.
+- Docs docs/review-wave35.md + coverage/CHANGELOG/README;
+  docs_audit clean (67 files). Push non-force.

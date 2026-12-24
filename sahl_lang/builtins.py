@@ -493,10 +493,28 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
         check_arity(a, 1, "نص", line); return to_text(a[0])
     def b_num(a, line):
         check_arity(a, 1, "رقم", line)
-        try:
-            f = float(a[0]); return int(f) if f.is_integer() else f
-        except (TypeError, ValueError):
-            raise SahlError(f"مش قادر أحول {a[0]!r} لرقم", line)
+        v = a[0]
+        if isinstance(v, bool):
+            return 1 if v else 0
+        if isinstance(v, (int, float)):
+            f = float(v)
+            return int(f) if f.is_integer() else f
+        if isinstance(v, str):
+            # نحو صارم واحد في المفسر وJava (موجة 35): أرقام
+            # عربية ٠-٩ وفاصلة عشرية ٫ وفاصلة آلاف ٬ مقبولة،
+            # وinf/nan/شرطة سفلية/هيكس مرفوضة في الاتنين بدل
+            # ما كل مسار يقبل اللي التاني يرفضه
+            s = v.strip()
+            for ar, en in zip("٠١٢٣٤٥٦٧٨٩", "0123456789"):
+                s = s.replace(ar, en)
+            s = s.replace("٫", ".").replace("٬", "")
+            import re as _re
+            if _re.fullmatch(
+                    r"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?", s):
+                f = float(s)
+                return int(f) if f.is_integer() else f
+        raise SahlError(
+            f"مش قادر أحول «{to_text(v)}» لرقم", line)
     def b_type(a, line):
         check_arity(a, 1, "نوع", line)
         return {int: "رقم", float: "رقم", str: "نص", bool: "منطقي",

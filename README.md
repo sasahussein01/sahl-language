@@ -7,7 +7,7 @@
 **لغة برمجة عربية مصرية بتبني تطبيقات أندرويد حقيقية (APK)**
 واجهة Material 3 هادية تلقائياً · أيقونات Material رسمية · حركة وLottie · صلاحيات وAPIs الهاتف بعمق
 
-[![Tests](https://img.shields.io/badge/tests-1820%20passing-2F6B45)](#)
+[![Tests](https://img.shields.io/badge/tests-1832%20passing-2F6B45)](#)
 [![Flagship](https://img.shields.io/badge/Yawmy%20Pro%20APK-1.2MB-2F6B45)](#)
 [![Studio](https://img.shields.io/badge/Sahl%20Dev%20Studio-225KB-2F6B45)](#)
 [![Version](https://img.shields.io/badge/version-2.0.0-2F6B45)](#)
@@ -26,6 +26,9 @@
 إصدار رئيسي بعد 21 موجة متواصلة فوق 1.3 (2026-12-24):
 **1820 اختباراً ناجحاً في 69 مجموعة**، و69 برنامجاً في
 `examples/programs` … `programs8`، و13 قالب مشروع.
+مراجعة موجة 35 بعد الإصدار أصلحت 4 فروق تطابق مفسر/Java
+ووصلت لـ1832 اختباراً في 70 مجموعة و74 برنامجاً
+(`docs/review-wave35.md`).
 
 - **لغة أكمل:** نواة موسعة (variadic/انتشار/تفكيك/بتات/
   اتحادات)، أعضاء مشتركة static وطقم `{1، 2}` وkwargs
@@ -446,7 +449,7 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
   و`publish`/`add` و`repl` و`lsp` و`sbom` و`export`
 - `stdlib/` — مكتبات سهل القياسية، و`integrations/` تكاملات
   APIs، و`design/` نظام التصميم، و`templates/` قوالب مشاريع
-- `examples/` — تطبيقات إثبات شجرة كاملة و69 برنامج أمثلة
+- `examples/` — تطبيقات إثبات شجرة كاملة و74 برنامج أمثلة
   وبراهين Lottie وAndroidX وGeckoView وNative وMCP
 - `tests/` — مجموعات اختبار لكل موجة؛ العدد النهائي في `WORKLOG.md`
 - `docs/` — دليل 30 دقيقة ومقارنة وتغطية وخارطة طريق وقياسات

@@ -66,8 +66,28 @@ public final class SahlRT {
         if (v instanceof Boolean) return (Boolean) v ? "صح" : "غلط";
         if (v instanceof Double) {
             double d = (Double) v;
-            if (d == Math.floor(d) && !Double.isInfinite(d)) return String.valueOf((long) d);
-            return String.valueOf(d);
+            // نفس صيغة المفسر (موجة 35): الصحيح الكبير كان بيتلجم
+            // لـ Long.MAX_VALUE بصمت، وInfinity/NaN و1.0E-5
+            // كانوا بيختلفوا عن inf/nan و1e-05 في المفسر
+            if (Double.isNaN(d)) return "nan";
+            if (Double.isInfinite(d)) return d > 0 ? "inf" : "-inf";
+            if (d == Math.floor(d)) {
+                if (Math.abs(d) < 9.0e15) return String.valueOf((long) d);
+                return new java.math.BigDecimal(d).toPlainString();
+            }
+            String s = String.valueOf(d);
+            int e = s.indexOf('E');
+            if (e >= 0) {
+                String mantissa = s.substring(0, e);
+                if (mantissa.endsWith(".0")) {
+                    mantissa = mantissa.substring(
+                            0, mantissa.length() - 2);
+                }
+                int exp = Integer.parseInt(s.substring(e + 1));
+                s = mantissa + "e" + (exp < 0 ? "-" : "+")
+                        + String.format("%02d", Math.abs(exp));
+            }
+            return s;
         }
         if (v instanceof java.util.Set) {
             java.util.Set<?> set = (java.util.Set<?>) v;
@@ -113,8 +133,26 @@ public final class SahlRT {
     public static double num(Object v) {
         if (v instanceof Number) return ((Number) v).doubleValue();
         if (v instanceof Boolean) return (Boolean) v ? 1 : 0;
-        try { return Double.parseDouble(String.valueOf(v).trim()); }
-        catch (Exception e) { throw new RuntimeException("مش قادر أحول «" + v + "» لرقم"); }
+        if (v instanceof String) {
+            // نحو صارم واحد مع المفسر (موجة 35): أرقام عربية
+            // ٠-٩ وفاصلة عشرية ٫ وفاصلة آلاف ٬، ورفض
+            // Infinity/NaN/هيكس اللي parseDouble كان بيقبلها
+            String s = ((String) v).trim();
+            StringBuilder sb = new StringBuilder(s.length());
+            for (int i = 0; i < s.length(); i++) {
+                char c = s.charAt(i);
+                if (c >= '٠' && c <= '٩') sb.append((char) ('0' + c - '٠'));
+                else if (c == '٫') sb.append('.');
+                else if (c == '٬') { /* فاصلة آلاف: تتخطى */ }
+                else sb.append(c);
+            }
+            s = sb.toString();
+            if (s.matches("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)([eE][+-]?\\d+)?")) {
+                return Double.parseDouble(s);
+            }
+        }
+        throw new RuntimeException(
+                "مش قادر أحول «" + text(v) + "» لرقم");
     }
 
     public static boolean truthy(Object v) {
@@ -580,16 +618,30 @@ public final class SahlRT {
         }
         return new SpreadMap((Map<?, ?>) v);
     }
+    // مفتاح قاموس صالح: نص/رقم/فاضي بس (موجة 35) — المنطقي
+    // والقائمة والقاموس والطقم مرفوضين زي المفسر بالظبط،
+    // بدل ما المنطقي يندمج مع 1 هناك ويفضل منفصل هنا
+    public static Object checkDictKey(Object key) {
+        if (key instanceof Boolean || key instanceof List
+                || key instanceof Map
+                || key instanceof java.util.Set) {
+            throw new RuntimeException(
+                    "مفتاح القاموس لازم يكون نص أو رقم أو فاضي، "
+                    + "مش «" + typeOf(key) + "» — المنطقي والقائمة "
+                    + "والقاموس والطقم ماينفعوش مفاتيح");
+        }
+        return key;
+    }
     public static Map<Object, Object> mapSpread(Object... kv) {
         Map<Object, Object> m = new LinkedHashMap<>();
         for (int i = 0; i + 1 < kv.length; i += 2) {
             if (kv[i] instanceof SpreadMap) {
                 for (Map.Entry<?, ?> e
                         : ((SpreadMap) kv[i]).map.entrySet()) {
-                    m.put(e.getKey(), e.getValue());
+                    m.put(checkDictKey(e.getKey()), e.getValue());
                 }
             } else {
-                m.put(kv[i], kv[i + 1]);
+                m.put(checkDictKey(kv[i]), kv[i + 1]);
             }
         }
         return m;
@@ -670,7 +722,9 @@ public final class SahlRT {
     }
     public static Map<Object, Object> map(Object... kv) {
         Map<Object, Object> m = new LinkedHashMap<>();
-        for (int i = 0; i + 1 < kv.length; i += 2) m.put(kv[i], kv[i + 1]);
+        for (int i = 0; i + 1 < kv.length; i += 2) {
+            m.put(checkDictKey(kv[i]), kv[i + 1]);
+        }
         return m;
     }
     // فهرس صحيح بس: 1.5 مش بيتلجم لـ1 بصمت (زي المفسر بالظبط)
@@ -693,6 +747,7 @@ public final class SahlRT {
             return l.get(indexOf(key, l.size()));
         }
         if (obj instanceof Map) {
+            checkDictKey(key);
             Map<Object, Object> m = (Map<Object, Object>) obj;
             // مفتاح مش موجود خطأ عربي زي المفسر، مش فاضي بصمت
             // (القيمة الفاضية المخزنة فعلاً بتترجع عادي)
@@ -788,7 +843,7 @@ public final class SahlRT {
                         "مش قادر أعين العنصر " + text(key));
             }
         } else if (obj instanceof Map) {
-            ((Map<Object, Object>) obj).put(key, val);
+            ((Map<Object, Object>) obj).put(checkDictKey(key), val);
         } else if (obj != null && key instanceof String
                 && memberField(obj, (String) key) != null) {
             try {

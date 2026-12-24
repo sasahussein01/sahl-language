@@ -154,7 +154,7 @@ python3 sahlc.py registry info lib --index registry.json --json   # وكمان r
 | مصمم وسجل موجة 32 | مصمم HTML متعدد الصفحات: `designer --starter-pages 3` تبويبات إضافة/نسخ/حذف/تسمية/أيقونة، تصدير JS=Python، شريط تنقل أول 5 والباقي بـ`تنقل`، `designer --validate design.json`؛ سجل موقّع Ed25519: `registry keygen/sign/verify` و`registry add --trusted-key <hex> --require-signed` (عبث مرفوض دايماً، مفتاح خاص 0600 مبيتطبعش، مفيش سجل مركزي ولا إلغاء مفاتيح) — `docs/designer-registry-wave32.md`، مثال `examples/wave32-showcase` |
 | إصدار ورد موجة 33 | `release` بيربط تبعيات Maven والجسور (Room/WorkManager/Lottie/Gecko) في APK موقّع معتّم + AAB، كاش أوفلاين و`release --fetch-deps` للتنزيل، حزم مكتبات محفوظة في R8؛ رد نداء SAM `رد_جافا("java.lang.Runnable", دالة)` وتلقائي مكان معامل/حقل واجهة بدالة مجردة واحدة (Comparator sort) و`معلومات_رد_جافا` — `docs/release-sam-wave33.md`، مثال `examples/wave33-showcase` |
 | التطبيق الرئيسي (موجة 29) | `examples/flagship-yawmy-pro/` «يومي برو»: تطبيق إنتاجي كامل بسهل بس (مهام/مصروفات/مذاكرة/عادات، حارس تنقل، رابط عميق `sahl29://task/:معرف`، قاعدة جداول، وصول/تدويل/متكيف) — انسخ نمطه لأي تطبيق كبير، `docs/flagship-wave29.md` |
-| برامج وأمثلة جاهزة | 69 برنامجاً `examples/programs/` … `programs8/`، وتطبيقات إثبات بأحجام مقاسة في README (209–257KB من غير تبعيات تقيلة، نور 505KB بخط وأصول) — انسخ النمط منها بدل اختراع صيغة |
+| برامج وأمثلة جاهزة | 74 برنامجاً `examples/programs/` … `programs9/`، وتطبيقات إثبات بأحجام مقاسة في README (209–257KB من غير تبعيات تقيلة، نور 505KB بخط وأصول) — انسخ النمط منها بدل اختراع صيغة |
 
 أدلة سريعة: `docs/learn-in-30-minutes.md` (أمثلة متشغلة بالمفسر)،
 `docs/comparison.md` (مقارنة صريحة بالقياسات والأحجام)،

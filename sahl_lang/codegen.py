@@ -5866,6 +5866,12 @@ __CASES__
                 "«انتظر» مايستناش مولد غير متزامن نفسه — استنى "
                 + "خطوته: انتظر م.التالي() أو انتظر م.الى_قائمة()");
         }
+        if (value instanceof SahlRT.Generator) {
+            throw new RuntimeException(
+                "«انتظر» مايستناش مولد متزامن نفسه — اسحبه "
+                + "بـ م.التالي() أو حوله بـ قائمة(م)، أو عرفه "
+                + "غير_متزامن دالة لو عايز خطوات قابلة للانتظار");
+        }
         if (value instanceof __SahlTask) {
             return ((__SahlTask) value).awaitValue();
         }
@@ -6025,6 +6031,7 @@ __CASES__
             return false;
         }
         if (container instanceof java.util.Map) {
+            SahlRT.checkDictKey(item);
             return ((java.util.Map<?, ?>) container).containsKey(item);
         }
         if (container instanceof String) {

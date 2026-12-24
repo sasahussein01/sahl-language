@@ -3747,6 +3747,22 @@ class Interpreter:
             (isinstance(value, tuple) and bool(value)
              and value[0] == "builtin")
 
+    def _check_dict_key(self, key, line):
+        """مفتاح قاموس صالح: نص/رقم/فاضي بس (موجة 35).
+
+        المنطقي كان بيندمج مع 1/0 في المفسر (صح == 1 في بايثون)
+        وبيفضل مفتاح منفصل في Java، والقائمة/القاموس/الطقم
+        مفاتيحها بتختلف دلالتها بين المسارين — كلها مرفوضة
+        صراحة في الاتنين بدل نتيجة مختلفة بصمت."""
+        if isinstance(key, bool) or isinstance(
+                key, (list, dict, SahlSet)):
+            raise SahlError(
+                "مفتاح القاموس لازم يكون نص أو رقم أو فاضي، "
+                f"مش «{self.value_type_name(key)}» — المنطقي "
+                "والقائمة والقاموس والطقم ماينفعوش مفاتيح",
+                line)
+        return key
+
     def _contains(self, container, item, line):
         if isinstance(container, SahlAsyncGenerator):
             raise SahlError(
@@ -3768,10 +3784,8 @@ class Interpreter:
         if isinstance(container, list):
             return any(self._values_equal(item, x) for x in container)
         if isinstance(container, dict):
-            try:
-                return item in container
-            except TypeError:
-                return False
+            self._check_dict_key(item, line)
+            return item in container
         if isinstance(container, str):
             if not isinstance(item, str):
                 raise SahlError("البحث «في» جوه نص بياخد نص", line)
@@ -3870,6 +3884,14 @@ class Interpreter:
             raise SahlError(
                 "«انتظر» مايستناش مولد غير متزامن نفسه — استنى "
                 "خطوته: انتظر م.التالي() أو انتظر م.الى_قائمة()",
+                line)
+        if isinstance(value, SahlGenerator):
+            # كان بيرجع المولد نفسه بصمت (موجة 35): المولد المتزامن
+            # مش قابل للانتظار، اسحبه أو حوله قائمة
+            raise SahlError(
+                "«انتظر» مايستناش مولد متزامن نفسه — اسحبه "
+                "بـ م.التالي() أو حوله بـ قائمة(م)، أو عرفه "
+                "غير_متزامن دالة لو عايز خطوات قابلة للانتظار",
                 line)
         if isinstance(value, SahlFuture) and value.task is not None:
             value = value.task
@@ -5317,11 +5339,13 @@ class Interpreter:
             try:
                 return items[int(key)]
             except IndexError:
-                raise SahlError(f"مفيش عنصر {key!r} في المدى ده", line)
+                raise SahlError(f"مفيش عنصر {self.fmt(key)} في المدى ده", line)
+        if isinstance(obj, dict):
+            self._check_dict_key(key, line)
         try:
             return obj[key]
         except (KeyError, IndexError, TypeError):
-            raise SahlError(f"مفيش عنصر {key!r} هنا", line)
+            raise SahlError(f"مفيش عنصر {self.fmt(key)} هنا", line)
 
     def _spread_items(self, value, line):
         """عناصر الانتشار ...ق: قائمة/مدى/نص (حروف)/قاموس (مفاتيح)."""
@@ -5434,10 +5458,13 @@ class Interpreter:
             self._validate_field(obj, key, value, line)
             obj.fields[key] = value
             return
+        if isinstance(obj, dict):
+            self._check_dict_key(key, line)
         try:
             obj[key] = value
         except Exception:
-            raise SahlError(f"مش قادر أعين العنصر {key!r}", line)
+            raise SahlError(
+                f"مش قادر أعين العنصر {self.fmt(key)}", line)
 
     def eval(self, node, env):
         kind = node[0]
@@ -5688,11 +5715,15 @@ class Interpreter:
                                 f"مش «{self.value_type_name(spread)}»", k[2])
                         result.update(spread)
                     else:
-                        result[self.eval(k, env)] = self.eval(v, env)
+                        key = self._check_dict_key(
+                            self.eval(k, env),
+                            node[2] if len(node) > 2 else None)
+                        result[key] = self.eval(v, env)
             except TypeError:
                 raise SahlError(
-                    "مفتاح القاموس لازم يكون قيمة ثابتة (نص أو رقم)، "
-                    "مش قائمة أو قاموس", node[2] if len(node) > 2 else None)
+                    "مفتاح القاموس لازم يكون نص أو رقم أو فاضي، "
+                    "مش قائمة أو قاموس أو طقم أو منطقي",
+                    node[2] if len(node) > 2 else None)
             return result
         if kind == "interp":
             return "".join(part if isinstance(part, str)
