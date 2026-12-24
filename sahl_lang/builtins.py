@@ -1910,4 +1910,7 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     # فئات حجم شاشة/تابلت/تلفاز/اتجاه منطقي ----
     from .wave26_adaptive import make_wave26_builtins
     builtins.update(make_wave26_builtins(out, _i18n))
+    # ---- موجة 37 أندرويد وتصميم: منتقيات ومكونات هادية ونوافذ ----
+    from .wave37_design import make_wave37_builtins
+    builtins.update(make_wave37_builtins(out, call_value))
     return builtins

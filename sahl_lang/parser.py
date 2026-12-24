@@ -1158,8 +1158,11 @@ class Parser:
                 right = self.shift_expr()
                 parts.append(("bin", "in", left, right, t.line))
                 left = right
-            elif t.type == "NOT" and self.peek(1).type == "IN":
-                self.advance(); self.advance()
+            elif t.type == "NOTIN" or \
+                    (t.type == "NOT" and self.peek(1).type == "IN"):
+                self.advance()
+                if t.type == "NOT":
+                    self.advance()
                 right = self.shift_expr()
                 parts.append(("bin", "notin", left, right, t.line))
                 left = right
