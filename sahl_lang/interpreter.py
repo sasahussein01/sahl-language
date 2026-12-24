@@ -4813,6 +4813,8 @@ class Interpreter:
             if mod == "رياضيات":
                 self.globals.check_not_const("باي", stmt[2])
                 self.globals.set("باي", math.pi)
+                self.globals.check_not_const("أويلر", stmt[2])
+                self.globals.set("أويلر", math.e)
         elif kind == "type_alias":
             _, name, target, line = stmt
             if name in self.type_aliases or name in self.classes:

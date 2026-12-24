@@ -1239,7 +1239,127 @@ public final class SahlRT {
     public static Object day() { return (long) java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH); }
 
     // ---------- standard library: math ----------
-    public static Object sqrt(Object v) { return norm(Math.sqrt(num(v))); }
+    public static Object sqrt(Object v) {
+        // موجة 40: نفس دلالة المفسر — سالب/غير رقم خطأ عربي،
+        // مش NaN بيتسرب (كان بيعدي في APK ويفشل في المفسر)
+        if (!(v instanceof Number)) {
+            throw new RuntimeException("«جذر» بتاخد رقم واحد: جذر(9) = 3");
+        }
+        double x = ((Number) v).doubleValue();
+        if (x < 0) {
+            throw new RuntimeException(
+                    "«جذر» لعدد سالب مالهاش ناتج حقيقي — جذر(-1) مش رقم حقيقي");
+        }
+        return norm(Math.sqrt(x));
+    }
+
+    // موجة 40: مثلثات ولوغاريتمات — رقم حقيقي منتهي بس وناتج
+    // منتهي، بنفس رسائل المفسر حرفياً (مفيش NaN/Infinity).
+    private static double mathNum(String name, Object v, boolean two) {
+        if (!(v instanceof Number)
+                || !Double.isFinite(((Number) v).doubleValue())) {
+            throw new RuntimeException("«" + name + "» بتاخد "
+                    + (two ? "رقمين بس" : "رقم واحد بس"));
+        }
+        return ((Number) v).doubleValue();
+    }
+    private static Object mathResult(String name, double r) {
+        if (!Double.isFinite(r)) {
+            throw new RuntimeException("«" + name
+                    + "» الناتج كبير قوي (أكبر من أكبر رقم)");
+        }
+        return norm(r);
+    }
+    private static double arcNum(String name, Object v) {
+        double x = mathNum(name, v, false);
+        if (x < -1 || x > 1) {
+            throw new RuntimeException("«" + name
+                    + "» بتاخد رقم بين -1 و1 — بره النطاق ده مفيش زاوية حقيقية");
+        }
+        return x;
+    }
+    private static double logNum(String name, Object v) {
+        double x = mathNum(name, v, false);
+        if (x <= 0) {
+            throw new RuntimeException("«" + name
+                    + "» لعدد صفر أو سالب مالهاش ناتج حقيقي");
+        }
+        return x;
+    }
+    public static Object sin(Object v) {
+        return mathResult("جيب", Math.sin(mathNum("جيب", v, false)));
+    }
+    public static Object cos(Object v) {
+        return mathResult("جيب_تمام", Math.cos(mathNum("جيب_تمام", v, false)));
+    }
+    public static Object tan(Object v) {
+        return mathResult("ظل", Math.tan(mathNum("ظل", v, false)));
+    }
+    public static Object asin(Object v) {
+        return mathResult("قوس_جيب", Math.asin(arcNum("قوس_جيب", v)));
+    }
+    public static Object acos(Object v) {
+        return mathResult("قوس_جيب_تمام",
+                Math.acos(arcNum("قوس_جيب_تمام", v)));
+    }
+    public static Object atan(Object v) {
+        return mathResult("قوس_ظل", Math.atan(mathNum("قوس_ظل", v, false)));
+    }
+    public static Object atan2(Object y, Object x) {
+        return mathResult("قوس_ظل2", Math.atan2(
+                mathNum("قوس_ظل2", y, true), mathNum("قوس_ظل2", x, true)));
+    }
+    public static Object sinh(Object v) {
+        return mathResult("جيب_زائدي",
+                Math.sinh(mathNum("جيب_زائدي", v, false)));
+    }
+    public static Object cosh(Object v) {
+        return mathResult("جيب_تمام_زائدي",
+                Math.cosh(mathNum("جيب_تمام_زائدي", v, false)));
+    }
+    public static Object tanh(Object v) {
+        return mathResult("ظل_زائدي",
+                Math.tanh(mathNum("ظل_زائدي", v, false)));
+    }
+    public static Object log(Object... a) {
+        if (a.length < 1 || a.length > 2) {
+            throw new RuntimeException("«لوغاريتم» بتاخد رقم أو رقمين");
+        }
+        double x = logNum("لوغاريتم", a[0]);
+        if (a.length == 1) return mathResult("لوغاريتم", Math.log(x));
+        double base = mathNum("لوغاريتم", a[1], true);
+        if (base <= 0 || base == 1) {
+            throw new RuntimeException(
+                    "«لوغاريتم» الأساس لازم يكون موجب ومش 1");
+        }
+        return mathResult("لوغاريتم", Math.log(x) / Math.log(base));
+    }
+    public static Object log10(Object v) {
+        return mathResult("لوغاريتم10", Math.log10(logNum("لوغاريتم10", v)));
+    }
+    public static Object log2(Object v) {
+        return mathResult("لوغاريتم2",
+                Math.log(logNum("لوغاريتم2", v)) / Math.log(2));
+    }
+    public static Object exp(Object v) {
+        return mathResult("اسي", Math.exp(mathNum("اسي", v, false)));
+    }
+    public static Object cbrt(Object v) {
+        return mathResult("جذر_تكعيبي",
+                Math.cbrt(mathNum("جذر_تكعيبي", v, false)));
+    }
+    public static Object hypot(Object a, Object b) {
+        return mathResult("وتر", Math.hypot(
+                mathNum("وتر", a, true), mathNum("وتر", b, true)));
+    }
+    public static Object toDegrees(Object v) {
+        return mathResult("حول_لدرجات",
+                Math.toDegrees(mathNum("حول_لدرجات", v, false)));
+    }
+    public static Object toRadians(Object v) {
+        return mathResult("حول_لراديان",
+                Math.toRadians(mathNum("حول_لراديان", v, false)));
+    }
     public static Object pow(Object a, Object b) {
         if (!(a instanceof Number) || !(b instanceof Number)) {
             throw new RuntimeException("«**» قوة للأرقام بس: 2 ** 3 = 8");

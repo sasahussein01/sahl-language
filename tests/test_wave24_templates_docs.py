@@ -43,7 +43,7 @@ def run_sahl(path):
 
 class TemplatesTest(unittest.TestCase):
     def test_thirteen_templates_including_new_six(self):
-        self.assertEqual(len(TEMPLATES), 28)  # +health/recipes/inventory/journal +clinic/library/car/focus (موجة 38)
+        self.assertEqual(len(TEMPLATES), 36)  # +health/recipes/inventory/journal +clinic/library/car/focus (موجة 38) +garden/pets/photography/home (موجة 39) +astronomy/kids/volunteering/events (موجة 40)
         for template in NEW_TEMPLATES:
             self.assertIn(template, TEMPLATES)
 

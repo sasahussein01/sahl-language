@@ -57,7 +57,7 @@ def run_sahl(path):
 
 class NewTemplatesTest(unittest.TestCase):
     def test_registered_with_variants(self):
-        self.assertEqual(len(TEMPLATES), 28)
+        self.assertEqual(len(TEMPLATES), 36)
         for name in NEW_TEMPLATES:
             self.assertIn(name, TEMPLATES)
             self.assertIn(name, _VARIANTS)
@@ -135,20 +135,19 @@ class AgentToolsTest(unittest.TestCase):
     def test_template_catalog_honest_counts(self):
         catalog_tool = load_tool("template_catalog")
         catalog = catalog_tool.build_catalog()
-        self.assertEqual(catalog["registered"], 28)
-        self.assertEqual(catalog["on_disk"], 24)
+        self.assertEqual(catalog["registered"], 36)
+        self.assertEqual(catalog["on_disk"], 36)
         self.assertGreaterEqual(catalog["full_tree"], 20)
-        self.assertEqual(sorted(catalog["variant_only"]),
-                         ["browser", "game", "media", "study"])
+        self.assertEqual(sorted(catalog["variant_only"]), [])  # موجة 40: مفيش variant-only
         self.assertEqual(catalog["problems"], [])
         by_name = {e["name"]: e for e in catalog["templates"]}
         for name in NEW_TEMPLATES:
             self.assertTrue(by_name[name]["full_tree"], name)
             self.assertEqual(by_name[name]["files"], 30, name)
             self.assertEqual(len(by_name[name]["pages"]), 3, name)
-        # القوالب القديمة الأخف متبلغة بناقصها، مش متجملة
-        self.assertFalse(by_name["app"]["full_tree"])
-        self.assertTrue(by_name["app"]["missing_standard"])
+        # موجة 40: القوالب الخفيفة القديمة بقت شجرة كاملة برضه
+        self.assertTrue(by_name["app"]["full_tree"])
+        self.assertEqual(by_name["app"]["missing_standard"], [])
 
     def test_agent_brief_health_and_warnings(self):
         brief_tool = load_tool("agent_brief")

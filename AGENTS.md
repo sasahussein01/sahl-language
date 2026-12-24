@@ -9,12 +9,16 @@
    التطبيق. المترجم بيولد Java في `build/` لوحده — متلمسوش ومتعدلش فيه.
 2. **شجرة كاملة، مش ملف واحد أبداً.** ابدأ دايماً بـ:
    `python3 sahlc.py new <name> --template <template>`
-   القوالب (28): `app` عام، `browser` متصفح، `chat` محادثة،
+   القوالب (36): `app` عام، `browser` متصفح، `chat` محادثة،
    `media` وسائط، `expenses` مصروفات، `todo` مهام، `calculator` حاسبة،
    `store` متجر، `notes` ملاحظات، `weather` طقس، `game` لعبة نقاط،
    `study` مذاكرة، `fitness` نشاط، `bank` بنك، `maps` خرائط، `music` موسيقى، `education` تعليم، `restaurant` مطعم، `travel` سفر، `tasks` مهام، `health` صحة، `recipes` وصفات،
    `inventory` مخزون، `journal` يوميات، `clinic` عيادة،
-   `library` مكتبة، `car` عربية، `focus` تركيز — `docs/templates-examples-wave24.md`.
+   `library` مكتبة، `car` عربية، `focus` تركيز،
+   `garden` حديقة، `pets` حيوانات أليفة، `photography` تصوير،
+   `home` بيت، `astronomy` فلك، `kids` أطفال،
+   `volunteering` تطوع، `events` مناسبات — كلها شجرة كاملة
+   على القرص (موجة 40)، `docs/wave40-templates.md`.
    الهيكل: `src/main.sahl` (كتلة تطبيق وحيدة) + `src/screens/` +
    `src/components/` + `src/services/` + `src/models/` + `src/themes/` +
    `assets/{images,icons,fonts,lottie}` + `tests/` + `docs/` + `config/`
@@ -158,6 +162,8 @@ python3 sahlc.py registry info lib --index registry.json --json   # وكمان r
 | مصمم وسجل موجة 32 | مصمم HTML متعدد الصفحات: `designer --starter-pages 3` تبويبات إضافة/نسخ/حذف/تسمية/أيقونة، تصدير JS=Python، شريط تنقل أول 5 والباقي بـ`تنقل`، `designer --validate design.json`؛ سجل موقّع Ed25519: `registry keygen/sign/verify` و`registry add --trusted-key <hex> --require-signed` (عبث مرفوض دايماً، مفتاح خاص 0600 مبيتطبعش، مفيش سجل مركزي ولا إلغاء مفاتيح) — `docs/designer-registry-wave32.md`، مثال `examples/wave32-showcase` |
 | إصدار ورد موجة 33 | `release` بيربط تبعيات Maven والجسور (Room/WorkManager/Lottie/Gecko) في APK موقّع معتّم + AAB، كاش أوفلاين و`release --fetch-deps` للتنزيل، حزم مكتبات محفوظة في R8؛ رد نداء SAM `رد_جافا("java.lang.Runnable", دالة)` وتلقائي مكان معامل/حقل واجهة بدالة مجردة واحدة (Comparator sort) و`معلومات_رد_جافا` — `docs/release-sam-wave33.md`، مثال `examples/wave33-showcase` |
 | التطبيق الرئيسي (موجة 29) | `examples/flagship-yawmy-pro/` «يومي برو»: تطبيق إنتاجي كامل بسهل بس (مهام/مصروفات/مذاكرة/عادات، حارس تنقل، رابط عميق `sahl29://task/:معرف`، قاعدة جداول، وصول/تدويل/متكيف) — انسخ نمطه لأي تطبيق كبير، `docs/flagship-wave29.md` |
+| مثلثات ولوغاريتمات وشاشات ميتة موجة 40 | `استورد رياضيات`: `جيب/جيب_تمام/ظل` بالراديان + `قوس_جيب/قوس_جيب_تمام/قوس_ظل/قوس_ظل2` + زائدية + `لوغاريتم(ق، أساس؟)/لوغاريتم10/لوغاريتم2` + `اسي`/`جذر_تكعيبي`/`وتر`/`حول_لدرجات`/`حول_لراديان` وثابت `أويلر` — رقم منتهي بس ونطاق معرف وخطأ عربي واحد مفسر/APK (مفيش NaN، و`جذر` سالب بقى خطأ في APK زي المفسر)؛ أداة `tools/dead_screen_audit.py <project> [--json] [--strict]` شاشات ميتة/محتمل ديناميكي/تنقل لصفحة مش معرفة (حارس التنقل مش وصول، ما بتحذفش) — `docs/math-tools-wave40.md` |
+| أندرويد وتصميم موجة 40 | رسوم متقدمة `رسم_رادار(قيم، تسميات؟، سقف؟)`/`رسم_تشتت`/`رسم_شموع` OHLC/`رسم_منطقة` (+`قيمة_*`/`حدث_*`، و`حدث_رسم_منطقة` لأن `حدث_منطقة` محجوز)؛ `عرض_تقويم(سنة، شهر، معلّمة؟)` شبكة واختيار وتنقل؛ `لوحة_كانبان` نقل بالاسم؛ `متصفح_ملفات` شجرة معطاة (مش نظام ملفات الجهاز)؛ `تحكم_وسائط` حالة وردود (مش مشغل صوت) + `موجة_صوتية`؛ `جدول_بيانات` ترتيب أعمدة؛ `شجرة_عناصر` طي بالاسم؛ `لوحة_ألوان` عينات؛ `إدخال_رمز` خانات 4..8؛ `لوحة_توقيع` لمس وعدد خطوط (مش صورة محفوظة)؛ نقية `أيام_في_شهر`/`أول_يوم_في_شهر`/`تنسيق_حجم`/`نسبة_تغير`؛ `مكونات_أندرويد٤٠()` — `docs/wave40-android.md`، مثال `examples/wave40-studio2` |
 | برامج وأمثلة جاهزة | 74 برنامجاً `examples/programs/` … `programs9/`، وتطبيقات إثبات بأحجام مقاسة في README (209–257KB من غير تبعيات تقيلة، نور 505KB بخط وأصول) — انسخ النمط منها بدل اختراع صيغة |
 
 أدلة سريعة: `docs/learn-in-30-minutes.md` (أمثلة متشغلة بالمفسر)،

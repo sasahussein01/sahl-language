@@ -28,6 +28,8 @@ from .wave26_adaptive import WAVE26_ARITY
 from .wave27_arch import WAVE27_ARITY
 from .wave37_design import WAVE37_ARITY, WAVE37_CONTAINER
 from .wave38_android import WAVE38_ARITY, WAVE38_CONTAINER
+from .wave39_android import WAVE39_ARITY, WAVE39_CONTAINER
+from .wave40_android import WAVE40_ARITY, WAVE40_CONTAINER
 
 
 BUILTINS = {
@@ -61,6 +63,17 @@ BUILTINS = {
     "جذر": "SahlRT.sqrt", "قوة": "SahlRT.pow", "مطلق": "SahlRT.abs",
     "ارضية": "SahlRT.floor", "سقف": "SahlRT.ceil", "تقريب": "SahlRT.round",
     "اكبر": "SahlRT.max", "اصغر": "SahlRT.min", "عشوائي": "SahlRT.random",
+    # موجة 40: مثلثات/لوغاريتمات — نفس دلالات المفسر ورسائله
+    "جيب": "SahlRT.sin", "جيب_تمام": "SahlRT.cos", "ظل": "SahlRT.tan",
+    "قوس_جيب": "SahlRT.asin", "قوس_جيب_تمام": "SahlRT.acos",
+    "قوس_ظل": "SahlRT.atan", "قوس_ظل2": "SahlRT.atan2",
+    "جيب_زائدي": "SahlRT.sinh", "جيب_تمام_زائدي": "SahlRT.cosh",
+    "ظل_زائدي": "SahlRT.tanh",
+    "لوغاريتم": "SahlRT.log", "لوغاريتم10": "SahlRT.log10",
+    "لوغاريتم2": "SahlRT.log2", "اسي": "SahlRT.exp",
+    "أسي": "SahlRT.exp", "جذر_تكعيبي": "SahlRT.cbrt",
+    "وتر": "SahlRT.hypot", "حول_لدرجات": "SahlRT.toDegrees",
+    "حول_لراديان": "SahlRT.toRadians",
     "قسم": "SahlRT.split", "وصل": "SahlRT.join",
     "كبير": "SahlRT.upper", "صغير": "SahlRT.lower", "قص": "SahlRT.trim",
     "يحتوي": "SahlRT.containsText", "استبدل": "SahlRT.replace",
@@ -524,6 +537,21 @@ UI_ARITY = {
 
 # دوال مكتبة 1.0 بعدد قيم مضبوط (نفس حدود المفسر في stdlib_registry)
 STD_ARITY = {
+    # موجة 40: مثلثات/لوغاريتمات رياضيات (نفس حدود المفسر)
+    "جيب": (1, 1, "SahlRT.sin"), "جيب_تمام": (1, 1, "SahlRT.cos"),
+    "ظل": (1, 1, "SahlRT.tan"), "قوس_جيب": (1, 1, "SahlRT.asin"),
+    "قوس_جيب_تمام": (1, 1, "SahlRT.acos"),
+    "قوس_ظل": (1, 1, "SahlRT.atan"), "قوس_ظل2": (2, 2, "SahlRT.atan2"),
+    "جيب_زائدي": (1, 1, "SahlRT.sinh"),
+    "جيب_تمام_زائدي": (1, 1, "SahlRT.cosh"),
+    "ظل_زائدي": (1, 1, "SahlRT.tanh"),
+    "لوغاريتم": (1, 2, "SahlRT.log"),
+    "لوغاريتم10": (1, 1, "SahlRT.log10"),
+    "لوغاريتم2": (1, 1, "SahlRT.log2"),
+    "اسي": (1, 1, "SahlRT.exp"), "أسي": (1, 1, "SahlRT.exp"),
+    "جذر_تكعيبي": (1, 1, "SahlRT.cbrt"), "وتر": (2, 2, "SahlRT.hypot"),
+    "حول_لدرجات": (1, 1, "SahlRT.toDegrees"),
+    "حول_لراديان": (1, 1, "SahlRT.toRadians"),
     "حلل_جيسون": (1, 1, "SahlStd.jsonParse"), "json_parse": (1, 1, "SahlStd.jsonParse"), "من_جيسون": (1, 1, "SahlStd.jsonParse"),
     "الى_جيسون": (1, 2, "__sahlToJsonClass"), "json_stringify": (1, 2, "SahlStd.jsonStringify"),
     "هل_جيسون": (1, 1, "SahlStd.jsonIs"), "is_json": (1, 1, "SahlStd.jsonIs"),
@@ -879,6 +907,8 @@ ANDROID_ARITY.update(WAVE26_ARITY)
 ANDROID_ARITY.update(WAVE27_ARITY)
 ANDROID_ARITY.update(WAVE37_ARITY)
 ANDROID_ARITY.update(WAVE38_ARITY)
+ANDROID_ARITY.update(WAVE39_ARITY)
+ANDROID_ARITY.update(WAVE40_ARITY)
 
 
 # دوال محرك الألعاب 2D (wave6) بعدد قيم مضبوط — SahlGame
@@ -1888,6 +1918,11 @@ class Codegen:
                 return "__sahlSelf" if self.extension_receiver else "this"
             if node[1] == "باي":
                 return "Math.PI"
+            if node[1] == "أويلر" and not self.is_local(node[1]) \
+                    and node[1] not in self.fields:
+                # ثابت رياضيات (موجة 40) — متغير محلي بنفس الاسم
+                # بيظلله، عشان مفيش برنامج قديم يتكسر
+                return "Math.E"
             # دالة/صنف كقيمة (متغير د = ضعف): الاسم المجرد مش قيمة
             # Java صالحة، فبنلفه في SahlFn بيمرر المعاملات (مع
             # الافتراضيات) — زي المفسر اللي بيرجع الدالة نفسها.
@@ -2591,6 +2626,20 @@ class Codegen:
                     java_fn = WAVE38_CONTAINER[name]
                     return (f"{java_fn}({container}"
                             f"{', ' + arg_str if arg_str else ''})")
+                # موجة 39 أندرويد وتصميم: زجاج تفاعلي ومكونات حية (حاوية)
+                if name in WAVE39_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE39_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
+                # موجة 40 أندرويد وتصميم: رسوم متقدمة وتقويم وكانبان (حاوية)
+                if name in WAVE40_CONTAINER and name not in self.functions \
+                        and name not in self.classes \
+                        and name not in self.fn_vars:
+                    java_fn = WAVE40_CONTAINER[name]
+                    return (f"{java_fn}({container}"
+                            f"{', ' + arg_str if arg_str else ''})")
                 # موجة 13 تصميم: أزرار/بطاقات متدرجة وزجاجية (حاوية)
                 if name in ("زر_متدرج", "gradient_button"):
                     return f"SahlDesign.gradientButton({container}, {arg_str})"
@@ -2868,7 +2917,9 @@ class Codegen:
                              | set(WAVE13_CONTAINER) | set(WAVE15_ARITY)
                              | set(WAVE15_CONTAINER) | set(WAVE37_ARITY)
                              | set(WAVE37_CONTAINER) | set(WAVE38_ARITY)
-                             | set(WAVE38_CONTAINER) | self.fn_vars)
+                             | set(WAVE38_CONTAINER) | set(WAVE39_ARITY)
+                             | set(WAVE39_CONTAINER) | set(WAVE40_ARITY)
+                             | set(WAVE40_CONTAINER) | self.fn_vars)
                     try:
                         from .stdlib_registry import make_modules
                         for module in make_modules().values():
@@ -8142,6 +8193,8 @@ import com.sahl.runtime.SahlWave26;
 import com.sahl.runtime.SahlWave27;
 import com.sahl.runtime.SahlWave37;
 import com.sahl.runtime.SahlWave38;
+import com.sahl.runtime.SahlWave39;
+import com.sahl.runtime.SahlWave40;
 
 /** Generated by Sahl compiler (سهل) — do not edit by hand. */
 public class MainActivity extends Activity {{

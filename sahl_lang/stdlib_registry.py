@@ -522,7 +522,8 @@ def _http_post_json(a, line):
 # ---------------- توثيق مختصر (LSP hover/completion) ----------------
 
 MODULE_DOCS = {
-    "رياضيات": "مكتبة الرياضيات: جذر، مطلق، قوة، عشوائي…",
+    "رياضيات": "مكتبة الرياضيات: جذر، قوة، جيب/جيب_تمام/ظل، "
+                "لوغاريتم، اسي، وتر، عشوائي، ثابتا باي/أويلر…",
     "نصوص": "مكتبة النصوص: قسم، وصل، كبير، صغير، استبدل…",
     "قوائم": "مكتبة القوائم: رتب، اعكس، مجموع، متوسط…",
     "وقت": "مكتبة الوقت والتاريخ: الان، تاريخ، طابع_زمني، حلل_تاريخ…",
@@ -539,6 +540,24 @@ MODULE_DOCS = {
 }
 
 FUNCTION_DOCS = {
+    "جيب": "جيب(راديان) — جيب الزاوية sin (بالراديان، حول_لراديان للدرجات)",
+    "جيب_تمام": "جيب_تمام(راديان) — جيب تمام الزاوية cos",
+    "ظل": "ظل(راديان) — ظل الزاوية tan",
+    "قوس_جيب": "قوس_جيب(قيمة -1..1) — الزاوية بالراديان asin",
+    "قوس_جيب_تمام": "قوس_جيب_تمام(قيمة -1..1) — الزاوية بالراديان acos",
+    "قوس_ظل": "قوس_ظل(قيمة) — الزاوية بالراديان atan",
+    "قوس_ظل2": "قوس_ظل2(ص، س) — زاوية النقطة (س، ص) بالراديان atan2",
+    "جيب_زائدي": "جيب_زائدي(قيمة) — sinh",
+    "جيب_تمام_زائدي": "جيب_تمام_زائدي(قيمة) — cosh",
+    "ظل_زائدي": "ظل_زائدي(قيمة) — tanh",
+    "لوغاريتم": "لوغاريتم(قيمة، أساس؟) — طبيعي ln، أو بأساس: لوغاريتم(8، 2) = 3",
+    "لوغاريتم10": "لوغاريتم10(قيمة) — لوغاريتم عشري log10",
+    "لوغاريتم2": "لوغاريتم2(قيمة) — لوغاريتم ثنائي log2",
+    "اسي": "اسي(قيمة) — الأس الطبيعي e^قيمة (أسي نفسها)",
+    "جذر_تكعيبي": "جذر_تكعيبي(قيمة) — يقبل السالب: جذر_تكعيبي(-8) = -2",
+    "وتر": "وتر(أ، ب) — طول الوتر sqrt(أ²+ب²) من غير فيض وسيط",
+    "حول_لدرجات": "حول_لدرجات(راديان) — تحويل لدرجات",
+    "حول_لراديان": "حول_لراديان(درجات) — تحويل لراديان",
     "حلل_جيسون": "حلل_جيسون(نص) — يحول نص JSON لقيمة سهل (قاموس/قائمة/…)",
     "json_parse": "json_parse(text) — parse JSON text into a Sahl value",
     "الى_جيسون": "الى_جيسون(قيمة، جميل؟) — يحول قيمة سهل لنص JSON",
@@ -642,6 +661,59 @@ def make_modules(call_value=None):
             raise SahlError(
                 "«قوة» لعدد سالب بأس كسري مالهاش ناتج حقيقي", line)
         return result
+
+    # موجة 40: مثلثات ولوغاريتمات (كانت فجوة جذرية — stdlib كانت
+    # بتحسب لوغاريتم2 بالتنصيف وجيب بتقريب). نفس الدلالات ورسائل
+    # الخطأ في SahlRT.java: رقم حقيقي منتهي بس (المنطقي والنص
+    # مرفوضين)، ونطاق معرف، وناتج منتهي — مفيش NaN/Infinity
+    # بيتسرب للمستخدم لا في المفسر ولا في APK.
+    def _math(name, fn, lo=1, hi=1, domain=None):
+        def run(a, line):
+            if not lo <= len(a) <= hi or any(
+                    not isinstance(v, (int, float))
+                    or isinstance(v, bool) or not math.isfinite(v)
+                    for v in a):
+                raise SahlError(
+                    f"«{name}» بتاخد "
+                    + ("رقم واحد بس" if hi == 1 else
+                       "رقم أو رقمين" if lo == 1 else "رقمين بس"),
+                    line)
+            if domain is not None:
+                problem = domain([float(v) for v in a])
+                if problem:
+                    raise SahlError(problem, line)
+            try:
+                result = fn(*[float(v) for v in a])
+            except OverflowError:
+                raise SahlError(
+                    f"«{name}» الناتج كبير قوي (أكبر من أكبر رقم)",
+                    line)
+            except ValueError:
+                raise SahlError(
+                    f"«{name}» مالهاش ناتج حقيقي للقيم دي", line)
+            if not math.isfinite(result):
+                raise SahlError(
+                    f"«{name}» الناتج كبير قوي (أكبر من أكبر رقم)",
+                    line)
+            return result
+        return run
+
+    def _arc_domain(name):
+        return lambda a: (
+            f"«{name}» بتاخد رقم بين -1 و1 — بره النطاق ده مفيش "
+            "زاوية حقيقية" if not -1 <= a[0] <= 1 else None)
+
+    def _log_domain(name):
+        def check(a):
+            if a[0] <= 0:
+                return (f"«{name}» لعدد صفر أو سالب مالهاش ناتج "
+                        "حقيقي")
+            if len(a) > 1 and (a[1] <= 0 or a[1] == 1):
+                return "«لوغاريتم» الأساس لازم يكون موجب ومش 1"
+            return None
+        return check
+
+    _exp = _math("اسي", math.exp)
     modules = {
         "رياضيات": {
             "جذر": _sqrt, "مطلق": num1(abs),
@@ -650,6 +722,37 @@ def make_modules(call_value=None):
             "قوة": _power,
             "اكبر": lambda a, line: max(a), "اصغر": lambda a, line: min(a),
             "عشوائي": lambda a, line: random.randint(int(a[0]), int(a[1])) if len(a) > 1 else random.random(),
+            # مثلثات بالراديان (حول_لراديان/حول_لدرجات للتحويل)
+            "جيب": _math("جيب", math.sin),
+            "جيب_تمام": _math("جيب_تمام", math.cos),
+            "ظل": _math("ظل", math.tan),
+            "قوس_جيب": _math("قوس_جيب", math.asin,
+                              domain=_arc_domain("قوس_جيب")),
+            "قوس_جيب_تمام": _math(
+                "قوس_جيب_تمام", math.acos,
+                domain=_arc_domain("قوس_جيب_تمام")),
+            "قوس_ظل": _math("قوس_ظل", math.atan),
+            "قوس_ظل2": _math("قوس_ظل2", math.atan2, lo=2, hi=2),
+            "جيب_زائدي": _math("جيب_زائدي", math.sinh),
+            "جيب_تمام_زائدي": _math("جيب_تمام_زائدي", math.cosh),
+            "ظل_زائدي": _math("ظل_زائدي", math.tanh),
+            # لوغاريتم طبيعي، وبأساس اختياري: لوغاريتم(8، 2) = 3
+            "لوغاريتم": _math(
+                "لوغاريتم",
+                lambda x, base=math.e: math.log(x, base),
+                lo=1, hi=2, domain=_log_domain("لوغاريتم")),
+            "لوغاريتم10": _math("لوغاريتم10", math.log10,
+                                 domain=_log_domain("لوغاريتم10")),
+            "لوغاريتم2": _math("لوغاريتم2", math.log2,
+                                domain=_log_domain("لوغاريتم2")),
+            "اسي": _exp, "أسي": _exp,
+            "جذر_تكعيبي": _math(
+                "جذر_تكعيبي",
+                getattr(math, "cbrt", lambda x: (
+                    math.copysign(abs(x) ** (1 / 3), x)))),
+            "وتر": _math("وتر", math.hypot, lo=2, hi=2),
+            "حول_لدرجات": _math("حول_لدرجات", math.degrees),
+            "حول_لراديان": _math("حول_لراديان", math.radians),
         },
         "نصوص": {
             "قسم": _split_text,

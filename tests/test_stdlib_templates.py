@@ -346,8 +346,12 @@ for name, ar_name in TEMPLATES.items():
                not emoji_files, str(emoji_files))
 
     # تشغيل القالب كله بالمفسر بطريقة التجميع (من غير استيراد مسارات)
-    order = ["src/themes/theme.sahl", "src/models/item.sahl",
-             "src/services/storage.sahl"]
+    order = ["src/themes/theme.sahl", "src/state.sahl",
+             "src/models/item.sahl", "src/services/storage.sahl"]
+    svc_folder = os.path.join(base, "src", "services")
+    for f in sorted(os.listdir(svc_folder)):
+        if f.endswith(".sahl") and f != "storage.sahl":
+            order.append(f"src/services/{f}")
     for sub in ["src/components", "src/screens"]:
         folder = os.path.join(base, sub)
         for f in sorted(os.listdir(folder)):

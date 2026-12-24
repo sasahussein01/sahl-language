@@ -20,6 +20,8 @@ from .wave26_adaptive import check_wave26
 from .wave27_arch import check_wave27
 from .wave37_design import check_wave37
 from .wave38_android import check_wave38
+from .wave39_android import check_wave39
+from .wave40_android import check_wave40
 
 KNOWN_TYPES = {"رقم", "نص", "منطقي", "قائمة", "قاموس", "فاضي", "اي", "أي",
                "عنصر", "مدى", "دالة", "number", "string", "bool", "list",
@@ -1529,6 +1531,8 @@ def analyze(stmts, project_mode=False, imported_stmts=None, strict=None):
     check_wave27(stmts, errors)
     check_wave37(stmts, errors)
     check_wave38(stmts, errors)
+    check_wave39(stmts, errors)
+    check_wave40(stmts, errors)
     _check_pages(stmts, errors)
     _check_control_flow(stmts, errors)
     return errors
