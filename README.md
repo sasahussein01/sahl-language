@@ -46,8 +46,10 @@
 - **أدوات وكلاء:** تدقيق شامل، مصمم متعدد الصفحات، سجل
   حزم موقّع Ed25519، وربط Maven كامل في `release`
   الموقّع المعتّم + AAB.
-- **تطبيقات رئيسية أعيد بناؤها من كود 2.0.0:**
+- **تطبيقات رئيسية أعيد بناؤها من الكود الحالي**
+  (الرئيسي من كود موجة 35 بعد 2.0.0، والمعرض من 2.0.0):
   `dist/SahlFlagship.apk` «يومي برو» 1,246,801 بايت
+  sha256 `15aff4e0b74b3d4e3b16b968ecea1ea60d85c40ecf7b66edb6c7953d780373d0`
   (7 صفحات بسهل بس، خط وصور حقيقية) و`dist/SahlRich.apk`
   المعرض الغني 5,027,546 بايت (زجاج سائل وخطوط وصور
   وLottie رسمية مربوطة) — الحجم من محتوى حقيقي، من غير
@@ -481,7 +483,8 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
 
 ## English summary
 
-**Sahl 2.0.0** (1820 tests, 69 suites, 2026-12-24) is an Egyptian-Arabic programming language that builds
+**Sahl 2.0.0** (1820 tests, 69 suites at release; wave-35 post-release
+review: 1832 tests, 70 suites, 2026-12-24) is an Egyptian-Arabic programming language that builds
 real Android APKs. Write apps with Arabic keywords, get a calm
 Material 3 UI with official Material Symbols icons, motion, RTL and
 ar/en localization by default, plus deep Android APIs (full WebView
@@ -497,8 +500,9 @@ static members, sets, full kwargs, lazy and async generators, and
 a strict mode. Maven/AAR dependencies really link (transitive POM
 resolution, lockfile hashes, offline cache) with CameraX/Media3/Room/
 WorkManager bridges; proof APKs run 209–257KB without heavy
-dependencies (flagship Yawmy Pro 1,246,801B and rich showcase
-5,027,546B rebuilt for 2.0.0; official Lottie proof 7.62MB).
+dependencies (flagship Yawmy Pro 1,246,801B rebuilt from wave-35 code,
+sha256 15aff4e0b74b3d4e3b16b968ecea1ea60d85c40ecf7b66edb6c7953d780373d0,
+and rich showcase 5,027,546B rebuilt for 2.0.0; official Lottie proof 7.62MB).
 Verification is build/audit/emulator/host-JVM — not yet verified
 on a Galaxy A72. Tools include REPL, LSP, VS Code extension, interpreter
 debugger/profiler/coverage, local packages, R8 release signing with

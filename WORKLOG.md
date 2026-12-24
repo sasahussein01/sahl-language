@@ -1205,3 +1205,31 @@ docs/CHANGELOG, push non-force. Delivery after 12:45.
   stabilization+retry — NO new screenshot, A72 NOT verified.
 - Docs docs/review-wave35.md + coverage/CHANGELOG/README;
   docs_audit clean (67 files). Push non-force.
+
+## 2026-12-24 12:51 Cairo — wave24 final verification done (12-hour mission close)
+
+- Version verified: `sahl_lang/__init__.py` 2.0.0 and
+  `python3 sahl.py --version` prints Sahl 2.0.0; README badges
+  2.0.0 / 1832 tests.
+- Full suite re-run in this wave 12:36–12:50 Cairo: all
+  70 test suites exit 0, 0 failures (1832 tests by wave
+  counting, incl. wave35 +12). 74 example programs counted
+  in `examples/programs` … `programs9`.
+- Flagship audit: `dist/SahlFlagship.apk` 1,246,801B sha256
+  15aff4e0b74b3d4e3b16b968ecea1ea60d85c40ecf7b66edb6c7953d780373d0,
+  `apk-audit --strict` exit 0 (com.mostafa.yawmypro,
+  min26/target34, debuggable=false, signed v2/v3,
+  2 permissions; versionCode-empty dev-build warning).
+  Rich showcase `dist/SahlRich.apk` 5,027,546B sha256
+  eed98aac5718f600bcd3976e762a3928d48852280017a5da6cd4e2d59778c7bb,
+  audit exit 0 likewise. Flagship project doctor/check/test
+  green (7 pages, 12 Sahl files, tests 1/1).
+- Docs accuracy: README flagship provenance corrected
+  (wave35 code, not plain 2.0.0) + sha256 added, English
+  summary updated to wave35 counts; `tools/docs_audit.py`
+  clean (67 files).
+- Honest limits unchanged: no A72 verification (owner phone
+  test), no VPN tunnel / real payment gateway / gRPC /
+  central registry. 12-hour mission (00:45–12:45 Cairo)
+  closes after 12:45 as commissioned; delivery from here.
+- Push non-force via tools/push_branch.py (README + WORKLOG).
