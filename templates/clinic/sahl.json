@@ -1,0 +1,32 @@
+{
+  "name": "clinic",
+  "nameAr": "عيادتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.clinic",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ع",
+    "gradient": [
+      "#3E6B5E",
+      "#E2EEE9"
+    ]
+  },
+  "description": "قالب عيادة: حجز موعد محلي بتخصص، وصف انتظار، رسوم كشف تقريبية، ونسبة حضور ونقاط التزام."
+}

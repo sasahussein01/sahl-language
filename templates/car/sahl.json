@@ -1,0 +1,32 @@
+{
+  "name": "car",
+  "nameAr": "عربيتي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.car",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ع",
+    "gradient": [
+      "#4A6572",
+      "#E3EBEF"
+    ]
+  },
+  "description": "قالب عربية: تفويلات واستهلاك بنزين، تكلفة رحلة، كيلومترات لحد الصيانة وحالة زيت ونسبة خزان."
+}

@@ -57,7 +57,7 @@ def run_sahl(path):
 
 class NewTemplatesTest(unittest.TestCase):
     def test_registered_with_variants(self):
-        self.assertEqual(len(TEMPLATES), 24)
+        self.assertEqual(len(TEMPLATES), 28)
         for name in NEW_TEMPLATES:
             self.assertIn(name, TEMPLATES)
             self.assertIn(name, _VARIANTS)
@@ -135,9 +135,9 @@ class AgentToolsTest(unittest.TestCase):
     def test_template_catalog_honest_counts(self):
         catalog_tool = load_tool("template_catalog")
         catalog = catalog_tool.build_catalog()
-        self.assertEqual(catalog["registered"], 24)
-        self.assertEqual(catalog["on_disk"], 20)
-        self.assertGreaterEqual(catalog["full_tree"], 16)
+        self.assertEqual(catalog["registered"], 28)
+        self.assertEqual(catalog["on_disk"], 24)
+        self.assertGreaterEqual(catalog["full_tree"], 20)
         self.assertEqual(sorted(catalog["variant_only"]),
                          ["browser", "game", "media", "study"])
         self.assertEqual(catalog["problems"], [])

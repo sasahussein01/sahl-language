@@ -10,7 +10,7 @@
 [![Tests](https://img.shields.io/badge/tests-1832%20passing-2F6B45)](#)
 [![Flagship](https://img.shields.io/badge/Yawmy%20Pro%20APK-1.2MB-2F6B45)](#)
 [![Studio](https://img.shields.io/badge/Sahl%20Dev%20Studio-225KB-2F6B45)](#)
-[![Version](https://img.shields.io/badge/version-2.2.0-2F6B45)](#)
+[![Version](https://img.shields.io/badge/version-2.3.0-2F6B45)](#)
 
 </div>
 

@@ -24,6 +24,9 @@
 | [أمثلة مجموعة 11](guide-examples-programs11.md) | 30 برنامجاً بدوال وحساب | عايز مثال شغال تبدأ منه |
 | [بناء تطبيق صحة](guide-health-app.md) | قالب health ومنطق مؤشر كتلة وماء ونبض | بتبني تطبيق عادات صحية |
 | [وصفات ومخزون ويوميات](guide-recipes-inventory-journal.md) | تحجيم مقادير وتنبيه نفاد ومزاج واستمرارية | بتوسع قالباً من الثلاثة |
+| [عيادة ومكتبة وعربية وتركيز](guide-clinic-library-car-focus.md) | قوالب موجة 38 الأربعة ومنطقها | بتبدأ تطبيق مواعيد/كتب/عربية/تركيز |
+| [أدوات وكلاء موجة 38](guide-agent-tools-wave38.md) | فحص إنشاء قوالب وكتالوج أمثلة ولقطة نواتج | وكيل بيضيف قالب أو مثال أو بيعدل اللغة |
+| [أمثلة مجموعة 12](guide-examples-programs12.md) | 30 برنامجاً: قوائم وخوارزميات وحسابات يومية | عايز مثال شغال تبدأ منه |
 
 ## أدوات مساعدة (موجة 36)
 
@@ -43,6 +46,12 @@
   عربي أو إنجليزي مع أمر تشغيل جاهز.
 - `tools/guide_code_runner.py` — تشغيل كتل كود سهل في أي دليل
   بالمفسر والإبلاغ عن الفشل برقم الكتلة.
+- `tools/template_scaffold_check.py` — إنشاء مشروع مؤقت من كل
+  قالب وفحصه (doctor + دلالة + دخان) والإبلاغ بالاسم.
+- `tools/example_catalog.py` — كتالوج مجموعات أمثلة البرامج:
+  عدّ وعناوين ومشاكل شكلية بالاسم.
+- `tools/program_output_snapshot.py` — لقطة نواتج برامج مجموعة
+  وكشف انحرافها بعد تعديل اللغة.
 
 ```bash
 python3 tools/project_audit.py examples/wave24-showcase
@@ -53,6 +62,9 @@ python3 tools/agent_brief.py templates/health
 python3 tools/template_catalog.py --check
 python3 tools/example_search.py مؤشر كتلة
 python3 tools/guide_code_runner.py docs/guide-health-app.md
+python3 tools/template_scaffold_check.py --only clinic,library,car,focus
+python3 tools/example_catalog.py --only programs12
+python3 tools/program_output_snapshot.py --only programs12
 ```
 
 ## قواعد ثابتة في كل الأدلة

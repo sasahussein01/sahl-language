@@ -1913,4 +1913,7 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     # ---- موجة 37 أندرويد وتصميم: منتقيات ومكونات هادية ونوافذ ----
     from .wave37_design import make_wave37_builtins
     builtins.update(make_wave37_builtins(out, call_value))
+    # ---- موجة 38 أندرويد وتصميم: منتقيات متعددة ومكونات تفاعلية ----
+    from .wave38_android import make_wave38_builtins
+    builtins.update(make_wave38_builtins(out, call_value))
     return builtins

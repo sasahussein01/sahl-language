@@ -1,0 +1,32 @@
+# نقطة دخول قالب عربيتي — كتلة تطبيق واحدة هنا بس
+# الصفحات والمكونات والخدمات والنماذج في ملفاتها، وmain بيجمعهم
+استورد "themes/theme.sahl"
+استورد "state.sahl"
+استورد "models/maintenance.sahl"
+استورد "services/storage.sahl"
+استورد "services/car.sahl"
+استورد "components/header.sahl"
+استورد "components/service_card.sahl"
+استورد "screens/home.sahl"
+استورد "screens/details.sahl"
+استورد "screens/settings.sahl"
+
+تطبيق "عربيتي" {
+    صلاحية "اهتزاز"
+    صلاحية "اشعارات"
+    صفحة "عربيتي" ايقونة "directions_car" {
+        ترويسة_القالب()
+        شاشة_الرئيسية()
+    }
+    صفحة "صيانتي" ايقونة "settings" {
+        شاشة_التفاصيل()
+    }
+    صفحة "الإعدادات" ايقونة "settings" {
+        شاشة_الإعدادات()
+    }
+    شريط_تنقل {
+        عنصر_تنقل "عربيتي" ايقونة "directions_car"
+        عنصر_تنقل "صيانتي" ايقونة "settings"
+        عنصر_تنقل "الإعدادات" ايقونة "settings"
+    }
+}

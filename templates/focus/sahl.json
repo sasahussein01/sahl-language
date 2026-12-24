@@ -1,0 +1,32 @@
+{
+  "name": "focus",
+  "nameAr": "تركيزي",
+  "version": "1.0.0",
+  "language": "sahl",
+  "languageVersion": "0.3",
+  "entry": "src/main.sahl",
+  "package": "com.mostafa.focus",
+  "theme": "calm-light",
+  "designTokens": "design/tokens.json",
+  "permissions": [
+    "اهتزاز",
+    "اشعارات"
+  ],
+  "direction": "rtl",
+  "hot_reload": {
+    "enabled": true,
+    "watch": [
+      "src"
+    ],
+    "debounce_ms": 300
+  },
+  "assets": "assets",
+  "icon": {
+    "letter": "ت",
+    "gradient": [
+      "#4E6B4F",
+      "#E6EFE4"
+    ]
+  },
+  "description": "قالب تركيز: جلسات بومودورو مسجلة، نقاط تركيز، نسبة هدف يومي ورسائل استراحة حسب طول الجلسة."
+}

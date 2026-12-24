@@ -1,0 +1,14 @@
+{
+  "appName": "مكتبتي",
+  "package": "com.mostafa.library",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "orientation": "portrait",
+  "rtl": true,
+  "theme": "calm-light",
+  "accent": "#5A5E7A",
+  "permissions": [
+    "اهتزاز"
+  ],
+  "entry": "src/main.sahl"
+}
