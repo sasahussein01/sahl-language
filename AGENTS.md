@@ -9,10 +9,10 @@
    التطبيق. المترجم بيولد Java في `build/` لوحده — متلمسوش ومتعدلش فيه.
 2. **شجرة كاملة، مش ملف واحد أبداً.** ابدأ دايماً بـ:
    `python3 sahlc.py new <name> --template <template>`
-   القوالب (13): `app` عام، `browser` متصفح، `chat` محادثة،
+   القوالب (20): `app` عام، `browser` متصفح، `chat` محادثة،
    `media` وسائط، `expenses` مصروفات، `todo` مهام، `calculator` حاسبة،
    `store` متجر، `notes` ملاحظات، `weather` طقس، `game` لعبة نقاط،
-   `study` مذاكرة، `fitness` نشاط — `docs/templates-examples-wave24.md`.
+   `study` مذاكرة، `fitness` نشاط، `bank` بنك، `maps` خرائط، `music` موسيقى، `education` تعليم، `restaurant` مطعم، `travel` سفر، `tasks` مهام — `docs/templates-examples-wave24.md`.
    الهيكل: `src/main.sahl` (كتلة تطبيق وحيدة) + `src/screens/` +
    `src/components/` + `src/services/` + `src/models/` + `src/themes/` +
    `assets/{images,icons,fonts,lottie}` + `tests/` + `docs/` + `config/`
