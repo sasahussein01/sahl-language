@@ -12,10 +12,17 @@
 نفس منطق التصدير موجود في Python (``export_sahl``) وفي JS الصفحة،
 والاختبارات بتتحقق إن كود Python بيتحلل وبيعدي الفحص الدلالي.
 
-حدود صريحة: ده مصمم أساسي لشاشة واحدة بمكونات مسطحة — مفيش
-معاينة حية لشكل أندرويد الحقيقي، ولا ربط أحداث غير اهتزاز الزر،
-ولا صفحات متعددة. مكون «بطاقة» بيبدأ بطاقة جديدة وكل اللي بعده
-يدخل جواها لحد البطاقة اللي بعدها.
+صفحات متعددة (موجة 32): تبويبات صفحات في الواجهة (إضافة/نسخ/
+حذف/إعادة تسمية/أيقونة تنقل لكل صفحة)، وتصدير سهل/JSON متعدد
+الصفحات بنفس منطق Python، واسترجاع الصيغة القديمة أحادية
+الشاشة. شريط التنقل بياخد أول 5 صفحات (حد أندرويد العملي) وباقي
+الصفحات بتتصدر وبتتوصل بـ«تنقل» — ده مكتوب تعليقاً في الكود
+المصدّر، مش حذف صامت.
+
+حدود صريحة: مكونات مسطحة جوه بطاقات — مفيش معاينة حية لشكل
+أندرويد الحقيقي، ولا ربط أحداث غير اهتزاز الزر. مكون «بطاقة»
+بيبدأ بطاقة جديدة وكل اللي بعده يدخل جواها لحد البطاقة اللي
+بعدها.
 """
 import html
 import json
@@ -293,49 +300,170 @@ def export_sahl(components, app_name="تطبيقي"):
     return "\n".join(lines) + "\n"
 
 
+MAX_PAGES = 20
+NAV_MAX_PAGES = 5
+_PAGE_KEYS = {"name", "icon", "components"}
+_DESIGN_KEYS = {"app_name", "components", "pages"}
+
+
+def validate_design_document(design):
+    """أخطاء تصميم كامل: [{page, index, error}] (فاضية = سليم).
+
+    بيفحص الصفحات نفسها (اسم فاضي/مكرر، أيقونة غلط، مفاتيح
+    مجهولة، أكتر من MAX_PAGES) ومكونات كل صفحة بموضعها.
+    """
+    errors = []
+
+    def err(page, index, message):
+        errors.append({"page": page, "index": index, "error": message})
+
+    if isinstance(design, list):
+        for e in validate_design(design):
+            err(0, e["index"], e["error"])
+        return errors
+    if not isinstance(design, dict):
+        return [{"page": -1, "index": -1,
+                 "error": "التصميم لازم قاموس أو قائمة مكونات"}]
+    for key in design:
+        if key not in _DESIGN_KEYS:
+            err(-1, -1, f"مفتاح تصميم مش معروف «{key}» "
+                        f"(المتاح: {'، '.join(sorted(_DESIGN_KEYS))})")
+    pages = design.get("pages")
+    if pages is None:
+        for e in validate_design(design.get("components") or []):
+            err(0, e["index"], e["error"])
+        return errors
+    if not isinstance(pages, list) or not pages:
+        err(-1, -1, "pages في التصميم لازم قائمة صفحات غير فاضية")
+        return errors
+    if len(pages) > MAX_PAGES:
+        err(-1, -1, f"التصميم فيه {len(pages)} صفحة والحد "
+                    f"{MAX_PAGES} — قسّمه أو قلّل الصفحات")
+    seen = set()
+    for i, page in enumerate(pages):
+        if not isinstance(page, dict):
+            err(i, -1, f"صفحة رقم {i} مش قاموس JSON")
+            continue
+        for key in page:
+            if key not in _PAGE_KEYS:
+                err(i, -1, f"مفتاح صفحة مش معروف «{key}» "
+                           f"(المتاح: {'، '.join(sorted(_PAGE_KEYS))})")
+        name = str(page.get("name") or "").strip()
+        if not name:
+            err(i, -1, f"صفحة رقم {i} من غير اسم")
+        elif name in seen:
+            err(i, -1, f"اسم صفحة مكرر في التصميم: «{name}»")
+        seen.add(name)
+        icon = str(page.get("icon") or "home").strip()
+        if not _ICON_RE.match(icon):
+            err(i, -1, f"أيقونة صفحة «{name}» غلط: «{icon}» "
+                       "(أيقونة Material بحروف صغيرة وشرطة سفلية)")
+        components = page.get("components")
+        if components is None:
+            components = []
+        if not isinstance(components, list):
+            err(i, -1, f"components صفحة «{name}» لازم قائمة")
+            continue
+        for e in validate_design(components):
+            err(i, e["index"],
+                f"صفحة «{name}»: {e['error']}")
+    return errors
+
+
+def normalize_design(design, app_name=None):
+    """أي صيغة تصميم مقبولة -> {app_name, pages:[{name, icon,
+    components}]} موحدة. غلط = SahlError بأول أخطاء التحقق."""
+    errors = validate_design_document(design)
+    if errors:
+        raise SahlError("تصميم غلط: " + "؛ ".join(
+            e["error"] for e in errors[:3]))
+    if isinstance(design, list):
+        return {"app_name": app_name or "تطبيقي",
+                "pages": [{"name": "الرئيسية", "icon": "home",
+                           "components": design}]}
+    name = app_name or design.get("app_name") or "تطبيقي"
+    if not design.get("pages"):
+        return {"app_name": name,
+                "pages": [{"name": "الرئيسية", "icon": "home",
+                           "components": design.get("components") or []}]}
+    return {"app_name": name, "pages": [
+        {"name": str(pg["name"]).strip(),
+         "icon": str(pg.get("icon") or "home").strip(),
+         "components": pg.get("components") or []}
+        for pg in design["pages"]]}
+
+
 def export_design(design, app_name=None):
-    """تصميم كامل -> كود سهل. صيغ مقبولة (موجة 17)::
+    """تصميم كامل -> كود سهل. صيغ مقبولة::
 
         {"app_name": "...", "components": [...]}          # شاشة واحدة
         {"app_name": "...", "pages": [{"name": "الرئيسية",
+                                        "icon": "home",
                                         "components": [...]}, ...]}
         [...]                                              # قائمة مباشرة
 
-    متعدد الصفحات بيصدّر كتلة صفحة لكل صفحة + شريط تنقل لو أكتر
-    من صفحة، وأسماء المتغيرات متفردة عبر الصفحات كلها.
+    متعدد الصفحات بيصدّر كتلة صفحة لكل صفحة + شريط تنقل بأيقونة
+    كل صفحة (أول 5 صفحات؛ الباقي بيتوصل بـ«تنقل» وده مكتوب
+    تعليقاً)، وأسماء المتغيرات متفردة عبر الصفحات كلها.
     """
-    if isinstance(design, list):
-        return export_sahl(design, app_name or "تطبيقي")
-    if not isinstance(design, dict):
-        raise SahlError("التصميم لازم قاموس أو قائمة مكونات")
-    name = app_name or design.get("app_name") or "تطبيقي"
-    pages = design.get("pages")
-    if not pages:
-        return export_sahl(design.get("components") or [], name)
-    if not isinstance(pages, list) or not all(
-            isinstance(pg, dict) for pg in pages):
-        raise SahlError("pages في التصميم لازم قائمة قواميس {name, components}")
+    if isinstance(design, list) or (
+            isinstance(design, dict) and not design.get("pages")):
+        normalized = normalize_design(design, app_name)
+        return export_sahl(normalized["pages"][0]["components"],
+                           normalized["app_name"])
+    normalized = normalize_design(design, app_name)
+    pages = normalized["pages"]
     used_vars = set()
     lines = ["# اتولد بمصمم سهل البصري — عدّل براحتك، ده كود سهل عادي",
-             f"تطبيق {_quote(name)} {{"]
-    page_names = []
-    for i, page in enumerate(pages):
-        page_name = str(page.get("name") or f"صفحة {i + 1}").strip()
-        if page_name in page_names:
-            raise SahlError(f"اسم صفحة مكرر في التصميم: «{page_name}»")
-        page_names.append(page_name)
-        lines.append(f"    صفحة {_quote(page_name)} {{")
-        lines.extend(_cards_lines(page.get("components") or [],
-                                  used_vars, base=8))
+             f"تطبيق {_quote(normalized['app_name'])} {{"]
+    for page in pages:
+        lines.append(f"    صفحة {_quote(page['name'])} {{")
+        lines.extend(_cards_lines(page["components"], used_vars, base=8))
         lines.append("    }")
-    if len(page_names) > 1:
+    if len(pages) > 1:
         lines.append("    شريط_تنقل {")
-        for page_name in page_names[:5]:
-            lines.append(f'        عنصر_تنقل {_quote(page_name)} '
-                         'ايقونة "home"')
+        for page in pages[:NAV_MAX_PAGES]:
+            lines.append(f"        عنصر_تنقل {_quote(page['name'])} "
+                         f"ايقونة {_quote(page['icon'])}")
         lines.append("    }")
+        extra = pages[NAV_MAX_PAGES:]
+        if extra:
+            names = "، ".join(p["name"] for p in extra)
+            lines.append(
+                f"    # صفحات بره شريط التنقل (الحد {NAV_MAX_PAGES}): "
+                f"{names} — اوصلها بأمر تنقل لاسم الصفحة")
     lines.append("}")
     return "\n".join(lines) + "\n"
+
+
+def default_design(app_name="تطبيقي", starter_pages=1):
+    """تصميم بداية: صفحة واحدة، أو 3 صفحات جاهزة لو starter_pages>=3
+    (رئيسية/إحصائيات/إعدادات) كنقطة انطلاق متعددة الصفحات."""
+    pages = [{"name": "الرئيسية", "icon": "home",
+              "components": default_components()}]
+    if starter_pages and starter_pages >= 2:
+        pages.append({"name": "إحصائيات", "icon": "bar_chart",
+                      "components": [
+                          {"type": "card", "label": "ملخص اليوم"},
+                          {"type": "stat", "label": "المهام المنجزة",
+                           "placeholder": "12", "icon": "task_alt"},
+                          {"type": "progress", "value": 65,
+                           "var": "تقدم_اليوم"},
+                          {"type": "segmented",
+                           "options": "يومي، أسبوعي، شهري",
+                           "var": "فترة_الملخص"}]})
+    if starter_pages and starter_pages >= 3:
+        pages.append({"name": "إعدادات", "icon": "settings",
+                      "components": [
+                          {"type": "card", "label": "التفضيلات"},
+                          {"type": "switch", "label": "الإشعارات",
+                           "var": "مفتاح_الاشعارات"},
+                          {"type": "slider", "label": "حجم الخط",
+                           "value": 50, "var": "حجم_الخط_المختار"},
+                          {"type": "dropdown", "label": "اللغة",
+                           "options": "العربية، English",
+                           "var": "اللغة_المختارة"}]})
+    return {"app_name": app_name or "تطبيقي", "pages": pages}
 
 
 def default_components():
@@ -347,15 +475,28 @@ def default_components():
     ]
 
 
-def generate_designer_html(app_name="تطبيقي", components=None):
-    """صفحة المصمم كاملة كنص HTML مستقل (من غير أي مرجع خارجي)."""
+def generate_designer_html(app_name="تطبيقي", components=None,
+                           design=None, starter_pages=1):
+    """صفحة المصمم كاملة كنص HTML مستقل (من غير أي مرجع خارجي).
+
+    التصميم الابتدائي: ``design`` كامل (متعدد الصفحات) أو
+    ``components`` لشاشة واحدة، أو تصميم بداية بـ``starter_pages``
+    صفحة (1 أو 2 أو 3+). تحقق مبكر: تصميم غلط يفشل هنا مش في
+    المتصفح.
+    """
     palette = [{"type": kind, "name": name, "props": props,
                 "defaults": defaults}
                for kind, (name, props, defaults) in COMPONENTS.items()]
-    initial = components if components is not None else default_components()
-    # تحقق مبكر: تصميم غلط يفشل هنا مش في المتصفح
-    export_sahl(initial, app_name)
-    page = _TEMPLATE.replace("__APP_NAME__", html.escape(app_name or "تطبيقي"))
+    if design is not None:
+        initial = normalize_design(design, app_name)
+    elif components is not None:
+        initial = normalize_design(
+            {"app_name": app_name or "تطبيقي", "components": components})
+    else:
+        initial = default_design(app_name or "تطبيقي", starter_pages)
+    export_design(initial)
+    page = _TEMPLATE.replace("__APP_NAME__",
+                             html.escape(initial["app_name"]))
     page = page.replace("__PALETTE_JSON__",
                         json.dumps(palette, ensure_ascii=False))
     page = page.replace("__INITIAL_JSON__",
@@ -363,16 +504,41 @@ def generate_designer_html(app_name="تطبيقي", components=None):
     return page
 
 
-def write_designer(out="designer.html", app_name="تطبيقي", components=None):
+def write_designer(out="designer.html", app_name="تطبيقي",
+                   components=None, design=None, starter_pages=1):
     parent = os.path.dirname(os.path.abspath(out))
     os.makedirs(parent, exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
-        f.write(generate_designer_html(app_name, components))
+        f.write(generate_designer_html(app_name, components,
+                                       design=design,
+                                       starter_pages=starter_pages))
     return out
 
 
 def main_designer(args):
     """تنفيذ أمر ``designer`` من CLI (انظر cli.py)."""
+    if getattr(args, "validate", None):
+        with open(args.validate, encoding="utf-8") as f:
+            design = json.load(f)
+        errors = validate_design_document(design)
+        normalized = None
+        if not errors:
+            normalized = normalize_design(design)
+        report = {"ok": not errors, "command": "designer validate",
+                  "file": os.path.abspath(args.validate),
+                  "errors": errors,
+                  "pages": len(normalized["pages"]) if normalized else 0,
+                  "page_names": [p["name"] for p in normalized["pages"]]
+                  if normalized else []}
+        if getattr(args, "json", False):
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        elif errors:
+            for e in errors:
+                print(f"غلط: {e['error']}")
+        else:
+            print(f"التصميم سليم: {report['pages']} صفحة "
+                  f"({'، '.join(report['page_names'])})")
+        return 0 if not errors else 1
     if args.from_json:
         with open(args.from_json, encoding="utf-8") as f:
             design = json.load(f)
@@ -380,31 +546,37 @@ def main_designer(args):
         parent = os.path.dirname(os.path.abspath(out))
         os.makedirs(parent, exist_ok=True)
         source = export_design(design, args.app_name)
+        normalized = normalize_design(design, args.app_name)
         with open(out, "w", encoding="utf-8") as f:
             f.write(source)
         if getattr(args, "json", False):
-            pages = design.get("pages") if isinstance(design, dict) else None
             print(json.dumps({"ok": True, "command": "designer",
                               "out": os.path.abspath(out),
-                              "pages": len(pages) if pages else 1,
+                              "pages": len(normalized["pages"]),
+                              "page_names": [p["name"]
+                                             for p in normalized["pages"]],
                               "bytes": len(source.encode("utf-8"))},
                              ensure_ascii=False, indent=2))
         else:
-            print(f"اتصدّر كود سهل من التصميم: {out}")
+            print(f"اتصدّر كود سهل من التصميم: {out} "
+                  f"({len(normalized['pages'])} صفحة)")
         return 0
+    starter = getattr(args, "starter_pages", 1) or 1
     out = write_designer(args.out or "designer.html",
-                         app_name=args.app_name or "تطبيقي")
+                         app_name=args.app_name or "تطبيقي",
+                         starter_pages=starter)
     size_kb = os.path.getsize(out) / 1024
     if getattr(args, "json", False):
         print(json.dumps({"ok": True, "command": "designer",
                           "out": os.path.abspath(out),
                           "bytes": os.path.getsize(out),
+                          "starter_pages": starter,
                           "components": sorted(COMPONENTS)},
                          ensure_ascii=False, indent=2))
         return 0
     print(f"مصمم سهل البصري: {out} ({size_kb:.1f}KB، ملف واحد مستقل)")
-    print("افتحه في أي متصفح: اسحب المكونات أو اضغط عليها، "
-          "عدّل خصائصها، وصدّر كود سهل من تحت")
+    print("افتحه في أي متصفح: بدّل بين الصفحات من التبويبات، اسحب "
+          "المكونات أو اضغط عليها، عدّل خصائصها، وصدّر كود سهل من تحت")
     return 0
 
 
@@ -459,6 +631,16 @@ _TEMPLATE = r"""<!DOCTYPE html>
             font-family:ui-monospace,Consolas,monospace; font-size:14px;
             border:1px solid var(--line); border-radius:12px; padding:10px; }
   .hint { font-size:12px; color:var(--muted); }
+  .page-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .page-tab { border:1px solid var(--line); background:#fbfcfb;
+              border-radius:999px; padding:6px 14px; cursor:pointer;
+              font-size:14px; }
+  .page-tab.active { background:var(--accent); color:var(--accent-ink);
+                     border-color:var(--accent); }
+  .page-fields { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  .page-fields input { flex:1; min-width:110px; padding:7px 10px;
+                       border:1px solid var(--line); border-radius:10px;
+                       font-size:14px; }
 </style>
 </head>
 <body>
@@ -472,6 +654,19 @@ _TEMPLATE = r"""<!DOCTYPE html>
     <div id="palette"></div>
   </section>
   <section>
+    <h2>الصفحات</h2>
+    <div class="page-tabs" id="pageTabs"></div>
+    <div class="page-fields">
+      <input id="pageName" aria-label="اسم الصفحة" placeholder="اسم الصفحة">
+      <input id="pageIcon" aria-label="أيقونة التنقل" placeholder="home"
+             dir="ltr">
+    </div>
+    <div class="actions" style="margin:0 0 10px">
+      <button id="addPage">صفحة جديدة</button>
+      <button id="duplicatePage">نسخ الصفحة</button>
+      <button id="deletePage">حذف الصفحة</button>
+    </div>
+    <p class="hint" id="pageHint"></p>
     <h2>الشاشة</h2>
     <div id="canvas"></div>
     <p class="hint">اسحب أي مكون لإعادة ترتيبه، أو اضغط عليه لتحريره.
@@ -499,8 +694,11 @@ const PALETTE = __PALETTE_JSON__;
 const PROP_NAMES = {label:"النص", placeholder:"نص التلميح", icon:"الأيقونة (Material)",
                     var:"اسم المتغير", value:"القيمة",
                     options:"الخيارات (بفواصل)"};
-let components = __INITIAL_JSON__;
+const INITIAL = __INITIAL_JSON__;
+let pages = INITIAL.pages;
+let currentPage = 0;
 let selected = -1;
+const comps = () => pages[currentPage].components;
 const $ = id => document.getElementById(id);
 const specOf = type => PALETTE.find(p => p.type === type);
 
@@ -520,81 +718,138 @@ function opts(raw, fallback){
 }
 function listLit(list){ return "[" + list.map(quote).join("، ") + "]"; }
 function exportSahl(){
-  const used = new Set(); const cards = []; let current = null;
-  const line = c => {
+  const used = new Set();
+  const line = (c, pad) => {
     const d = specOf(c.type).defaults, g = k => c[k] ?? d[k] ?? "";
     switch (c.type) {
-      case "title": return "        عنوان " + quote(g("label"));
-      case "description": return "        وصف " + quote(g("label"));
-      case "text": return "        متغير " + cleanVar(g("var"),"عرض_النص",used)
+      case "title": return pad + "عنوان " + quote(g("label"));
+      case "description": return pad + "وصف " + quote(g("label"));
+      case "text": return pad + "متغير " + cleanVar(g("var"),"عرض_النص",used)
                           + " = نص_عرض(" + quote(g("label")) + ")";
-      case "input": return "        متغير " + cleanVar(g("var"),"حقل_الادخال",used)
+      case "input": return pad + "متغير " + cleanVar(g("var"),"حقل_الادخال",used)
                            + " = حقل_ادخال(" + quote(g("placeholder")) + ")";
-      case "switch": return "        متغير " + cleanVar(g("var"),"مفتاح_الخيار",used)
+      case "switch": return pad + "متغير " + cleanVar(g("var"),"مفتاح_الخيار",used)
                             + " = مفتاح(" + quote(g("label")) + ")";
-      case "progress": return "        متغير " + cleanVar(g("var"),"شريط_التقدم",used)
+      case "progress": return pad + "متغير " + cleanVar(g("var"),"شريط_التقدم",used)
         + " = شريط_تقدم(" + Math.max(0, Math.min(100, parseInt(g("value")) || 0)) + ")";
-      case "spacer": return "        مسافة "
+      case "spacer": return pad + "مسافة "
         + Math.max(0, Math.min(200, parseInt(g("value")) || 0));
-      case "labeled_input": return "        متغير " + cleanVar(g("var"),"حقل_موسوم_1",used)
+      case "labeled_input": return pad + "متغير " + cleanVar(g("var"),"حقل_موسوم_1",used)
         + " = حقل_موسوم(" + quote(g("label")) + "، " + quote(g("placeholder")) + ")";
       case "segmented": { const o = opts(g("options"), ["يومي","أسبوعي"]);
-        return "        متغير " + cleanVar(g("var"),"فترة_مختارة",used)
+        return pad + "متغير " + cleanVar(g("var"),"فترة_مختارة",used)
         + " = اختيار_مقسم(" + listLit(o) + "، " + quote(o[0]) + ")"; }
-      case "rating": return "        متغير " + cleanVar(g("var"),"تقييم_المستخدم",used)
+      case "rating": return pad + "متغير " + cleanVar(g("var"),"تقييم_المستخدم",used)
         + " = تقييم_نجوم(" + Math.max(0, Math.min(5, parseInt(g("value")) || 0)) + ")";
-      case "stepper": return "        متغير " + cleanVar(g("var"),"الكمية",used)
+      case "stepper": return pad + "متغير " + cleanVar(g("var"),"الكمية",used)
         + " = عداد_كمية(" + Math.max(0, parseInt(g("value")) || 1) + "، 0، 99)";
-      case "slider": return "        متغير " + cleanVar(g("var"),"قيمة_المنزلق",used)
+      case "slider": return pad + "متغير " + cleanVar(g("var"),"قيمة_المنزلق",used)
         + " = منزلق(" + quote(g("label")) + "، 0، 100، "
         + Math.max(0, Math.min(100, parseInt(g("value")) || 50)) + ")";
-      case "checkbox": return "        متغير " + cleanVar(g("var"),"الموافقة",used)
+      case "checkbox": return pad + "متغير " + cleanVar(g("var"),"الموافقة",used)
         + " = مربع_اختيار(" + quote(g("label")) + ")";
-      case "dropdown": return "        متغير " + cleanVar(g("var"),"المدينة_المختارة",used)
+      case "dropdown": return pad + "متغير " + cleanVar(g("var"),"المدينة_المختارة",used)
         + " = قائمة_منسدلة(" + quote(g("label")) + "، "
         + listLit(opts(g("options"), ["القاهرة"])) + ")";
-      case "chips": return "        متغير " + cleanVar(g("var"),"الاهتمامات",used)
+      case "chips": return pad + "متغير " + cleanVar(g("var"),"الاهتمامات",used)
         + " = رقائق_اختيار(" + listLit(opts(g("options"), ["تقنية"])) + "، [])";
-      case "stat": return "        بطاقة_إحصائية(" + quote(g("label")) + "، "
+      case "stat": return pad + "بطاقة_إحصائية(" + quote(g("label")) + "، "
         + quote(g("placeholder")) + "، \"\"، \""
         + (/^[a-z][a-z0-9_]*$/.test(g("icon")) ? g("icon") : "bolt") + "\")";
-      case "empty": return "        حالة_فارغة(\""
+      case "empty": return pad + "حالة_فارغة(\""
         + (/^[a-z][a-z0-9_]*$/.test(g("icon")) ? g("icon") : "search") + "\"، "
         + quote(g("label")) + "، " + quote(g("placeholder")) + ")";
-      case "header": return "        ترويسة_صفحة(" + quote(g("label")) + "، "
+      case "header": return pad + "ترويسة_صفحة(" + quote(g("label")) + "، "
         + quote(g("placeholder")) + "، \""
         + (/^[a-z][a-z0-9_]*$/.test(g("icon")) ? g("icon") : "home") + "\")";
       case "button": {
         const icon = /^[a-z][a-z0-9_]*$/.test(g("icon")) ? ' ايقونة "' + g("icon") + '"' : "";
-        return "        زر " + quote(g("label")) + icon + " {\n"
-             + "            اهتز(30)\n        }";
+        return pad + "زر " + quote(g("label")) + icon + " {\n"
+             + pad + "    اهتز(30)\n" + pad + "}";
       }
     }
     return "";
   };
-  for (const c of components) {
-    if (c.type === "card") { current = {title:(c.label||"").trim(), body:[]};
-                             cards.push(current); continue; }
-    if (!current) { current = {title:"", body:[]}; cards.push(current); }
-    current.body.push(line(c));
-  }
-  if (!cards.length) cards.push({title:"", body:['        وصف "شاشة فاضية"']});
-  let out = "# اتولد بمصمم سهل البصري\nتطبيق "
+  const cardsOf = list => {
+    const cards = []; let current = null;
+    for (const c of list) {
+      if (c.type === "card") { current = {title:(c.label||"").trim(), body:[]};
+                               cards.push(current); continue; }
+      if (!current) { current = {title:"", body:[]}; cards.push(current); }
+      current.body.push(c);
+    }
+    if (!cards.length) cards.push({title:"", body:[]});
+    return cards;
+  };
+  let out = "# اتولد بمصمم سهل البصري — عدّل براحتك، ده كود سهل عادي\nتطبيق "
           + quote($("appName").value || "تطبيقي") + " {\n";
-  for (const card of cards) {
-    out += "    بطاقة {\n";
-    if (card.title) out += "        عنوان " + quote(card.title) + "\n";
-    out += card.body.join("\n") + (card.body.length ? "\n" : "") + "    }\n";
+  if (pages.length === 1) {
+    for (const card of cardsOf(pages[0].components)) {
+      out += "    بطاقة {\n";
+      if (card.title) out += "        عنوان " + quote(card.title) + "\n";
+      const body = card.body.map(c => line(c, "        "));
+      if (!body.length && !card.title)
+        body.push('        وصف "شاشة فاضية — ضيف مكونات من المصمم"');
+      out += body.join("\n") + (body.length ? "\n" : "") + "    }\n";
+    }
+    return out + "}\n";
   }
+  for (const page of pages) {
+    out += "    صفحة " + quote(page.name) + " {\n";
+    for (const card of cardsOf(page.components)) {
+      out += "        بطاقة {\n";
+      if (card.title) out += "            عنوان " + quote(card.title) + "\n";
+      const body = card.body.map(c => line(c, "            "));
+      if (!body.length && !card.title)
+        body.push('            وصف "شاشة فاضية — ضيف مكونات من المصمم"');
+      out += body.join("\n") + (body.length ? "\n" : "") + "        }\n";
+    }
+    out += "    }\n";
+  }
+  out += "    شريط_تنقل {\n";
+  for (const page of pages.slice(0, 5)) {
+    const icon = /^[a-z][a-z0-9_]*$/.test(page.icon || "") ? page.icon : "home";
+    out += "        عنصر_تنقل " + quote(page.name)
+         + ' ايقونة "' + icon + '"\n';
+  }
+  out += "    }\n";
+  if (pages.length > 5)
+    out += "    # صفحات بره شريط التنقل (الحد 5): "
+         + pages.slice(5).map(p => p.name).join("، ")
+         + " — اوصلها بأمر تنقل لاسم الصفحة\n";
   return out + "}\n";
 }
 function previewText(c){
   return c.label || c.placeholder || (c.type === "spacer" ? "مسافة " + (c.value ?? 16)
          : c.type === "progress" ? "تقدم " + (c.value ?? 40) + "%" : specOf(c.type).name);
 }
+function renderTabs(){
+  const tabs = $("pageTabs"); tabs.innerHTML = "";
+  pages.forEach((page, i) => {
+    const tab = document.createElement("button");
+    tab.className = "page-tab" + (i === currentPage ? " active" : "");
+    tab.textContent = page.name;
+    tab.addEventListener("click", () => {
+      currentPage = i; selected = -1; render(); });
+    tabs.appendChild(tab);
+  });
+  if (document.activeElement !== $("pageName"))
+    $("pageName").value = pages[currentPage].name;
+  if (document.activeElement !== $("pageIcon"))
+    $("pageIcon").value = pages[currentPage].icon || "home";
+  $("pageHint").textContent = pages.length > 5
+    ? "شريط التنقل بياخد أول 5 صفحات؛ الباقي بيتوصل بأمر تنقل"
+    : pages.length + " صفحة";
+}
+function uniquePageName(base){
+  let name = base, n = 2;
+  while (pages.some(p => p.name === name)) name = base + " " + (n++);
+  return name;
+}
 function render(){
+  renderTabs();
   const canvas = $("canvas"); canvas.innerHTML = "";
-  components.forEach((c, i) => {
+  comps().forEach((c, i) => {
     const el = document.createElement("div");
     el.className = "comp" + (c.type === "card" ? " card" : "")
                  + (i === selected ? " selected" : "");
@@ -614,10 +869,10 @@ function render(){
 }
 function renderProps(){
   const box = $("props"); box.innerHTML = "";
-  if (selected < 0 || !components[selected]) {
+  if (selected < 0 || !comps()[selected]) {
     box.innerHTML = '<p class="hint">اختار مكون من الشاشة</p>'; return;
   }
-  const c = components[selected];
+  const c = comps()[selected];
   for (const prop of specOf(c.type).props) {
     const lab = document.createElement("label");
     lab.className = "field"; lab.textContent = PROP_NAMES[prop] || prop;
@@ -635,20 +890,20 @@ function renderProps(){
   actions.append(
     mk("فوق", () => move(selected, selected - 1)),
     mk("تحت", () => move(selected, selected + 1)),
-    mk("نسخ", () => { components.splice(selected + 1, 0,
+    mk("نسخ", () => { comps().splice(selected + 1, 0,
                         JSON.parse(JSON.stringify(c))); selected++; render(); }),
-    mk("حذف", () => { components.splice(selected, 1); selected = -1; render(); }));
+    mk("حذف", () => { comps().splice(selected, 1); selected = -1; render(); }));
   box.appendChild(actions);
 }
 function move(from, to){
-  if (to < 0 || to >= components.length) return;
-  const [item] = components.splice(from, 1);
-  components.splice(to, 0, item); selected = to; render();
+  if (to < 0 || to >= comps().length) return;
+  const [item] = comps().splice(from, 1);
+  comps().splice(to, 0, item); selected = to; render();
 }
 function addComponent(type, at){
   const item = Object.assign({type}, JSON.parse(JSON.stringify(specOf(type).defaults)));
-  components.splice(at ?? components.length, 0, item);
-  selected = at ?? components.length - 1; render();
+  comps().splice(at ?? comps().length, 0, item);
+  selected = at ?? comps().length - 1; render();
 }
 function dropAt(event, at){
   let data; try { data = JSON.parse(event.dataTransfer.getData("text/plain")); }
@@ -669,7 +924,7 @@ canvas.addEventListener("dragover", e => { e.preventDefault();
                                             canvas.classList.add("over"); });
 canvas.addEventListener("dragleave", () => canvas.classList.remove("over"));
 canvas.addEventListener("drop", e => { e.preventDefault();
-  canvas.classList.remove("over"); dropAt(e, components.length); });
+  canvas.classList.remove("over"); dropAt(e, comps().length); });
 $("appName").addEventListener("input", render);
 function download(name, text, type){
   const a = document.createElement("a");
@@ -680,14 +935,58 @@ $("downloadSahl").addEventListener("click", () =>
   download("main.sahl", exportSahl(), "text/plain;charset=utf-8"));
 $("copySahl").addEventListener("click", () =>
   navigator.clipboard && navigator.clipboard.writeText(exportSahl()));
+$("addPage").addEventListener("click", () => {
+  if (pages.length >= 20) { $("pageHint").textContent =
+    "الحد الأقصى 20 صفحة"; return; }
+  pages.push({name: uniquePageName("صفحة جديدة"), icon:"home",
+              components:[{type:"card", label:"قسم جديد"},
+                          {type:"description",
+                           label:"وصف قصير هنا"}]});
+  currentPage = pages.length - 1; selected = -1; render();
+});
+$("duplicatePage").addEventListener("click", () => {
+  if (pages.length >= 20) { $("pageHint").textContent =
+    "الحد الأقصى 20 صفحة"; return; }
+  const copy = JSON.parse(JSON.stringify(pages[currentPage]));
+  copy.name = uniquePageName(copy.name + " نسخة");
+  pages.splice(currentPage + 1, 0, copy);
+  currentPage++; selected = -1; render();
+});
+$("deletePage").addEventListener("click", () => {
+  if (pages.length <= 1) { $("pageHint").textContent =
+    "لازم صفحة واحدة على الأقل"; return; }
+  pages.splice(currentPage, 1);
+  currentPage = Math.max(0, currentPage - 1);
+  selected = -1; render();
+});
+$("pageName").addEventListener("input", e => {
+  const name = e.target.value.trim();
+  if (!name) return;
+  if (pages.some((p, i) => i !== currentPage && p.name === name)) {
+    $("pageHint").textContent = "اسم الصفحة مكرر — اختار اسم تاني";
+    return;
+  }
+  pages[currentPage].name = name; render();
+});
+$("pageIcon").addEventListener("input", e => {
+  pages[currentPage].icon = e.target.value.trim() || "home";
+  render();
+});
 $("downloadJson").addEventListener("click", () =>
   download("design.json", JSON.stringify(
-    {app_name:$("appName").value, components}, null, 2), "application/json"));
+    {app_name:$("appName").value, pages}, null, 2), "application/json"));
 $("importJson").addEventListener("change", async e => {
   const design = JSON.parse(await e.target.files[0].text());
-  components = design.components || design;
+  if (Array.isArray(design))
+    pages = [{name:"الرئيسية", icon:"home", components:design}];
+  else if (Array.isArray(design.pages) && design.pages.length)
+    pages = design.pages.map(p => ({name:p.name || "صفحة",
+      icon:p.icon || "home", components:p.components || []}));
+  else
+    pages = [{name:"الرئيسية", icon:"home",
+              components:design.components || []}];
   if (design.app_name) $("appName").value = design.app_name;
-  selected = -1; render();
+  currentPage = 0; selected = -1; render();
 });
 render();
 </script>

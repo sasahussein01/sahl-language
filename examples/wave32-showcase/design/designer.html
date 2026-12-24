@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مصمم سهل البصري — مصمم وسجل موجة 32</title>
+<style>
+  :root { --bg:#f4f6f3; --surface:#ffffff; --ink:#1d2521; --muted:#5c6a62;
+          --line:#d8e0d9; --accent:#2e6f5e; --accent-ink:#ffffff; }
+  * { box-sizing:border-box; font-family:system-ui,"Segoe UI",Tahoma,sans-serif; }
+  body { margin:0; background:var(--bg); color:var(--ink); }
+  header { padding:14px 18px; background:var(--surface);
+           border-bottom:1px solid var(--line); display:flex; gap:10px;
+           align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  header input { flex:1; min-width:140px; padding:8px 10px; font-size:15px;
+                 border:1px solid var(--line); border-radius:10px; }
+  main { display:grid; grid-template-columns:190px 1fr 230px; gap:14px;
+         padding:14px; align-items:start; }
+  @media (max-width:820px){ main{grid-template-columns:1fr;} }
+  section { background:var(--surface); border:1px solid var(--line);
+            border-radius:16px; padding:12px; }
+  section h2 { font-size:14px; margin:0 0 10px; color:var(--muted); }
+  .palette-item { border:1px solid var(--line); border-radius:12px;
+                  padding:10px; margin-bottom:8px; cursor:grab;
+                  background:#fbfcfb; user-select:none; }
+  .palette-item:active { cursor:grabbing; }
+  #canvas { min-height:320px; border:2px dashed var(--line);
+            border-radius:14px; padding:10px; }
+  #canvas.over { border-color:var(--accent); }
+  .comp { border:1px solid var(--line); border-radius:12px; padding:10px;
+          margin-bottom:8px; background:#fbfcfb; cursor:pointer; }
+  .comp.selected { border-color:var(--accent);
+                   box-shadow:0 0 0 2px rgba(46,111,94,.25); }
+  .comp .kind { font-size:11px; color:var(--muted); }
+  .comp .preview { font-size:16px; margin-top:2px; }
+  .comp.card { background:#eef4f0; border-style:solid; }
+  .comp button, .actions button { border:1px solid var(--line);
+      background:var(--surface); border-radius:9px; padding:5px 10px;
+      cursor:pointer; font-size:13px; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .actions button.primary { background:var(--accent);
+                            color:var(--accent-ink); border-color:var(--accent); }
+  label.field { display:block; font-size:13px; color:var(--muted);
+                margin:10px 0 4px; }
+  #props input { width:100%; padding:8px 10px; border:1px solid var(--line);
+                 border-radius:10px; font-size:14px; }
+  #export { width:100%; min-height:220px; direction:rtl; text-align:right;
+            font-family:ui-monospace,Consolas,monospace; font-size:14px;
+            border:1px solid var(--line); border-radius:12px; padding:10px; }
+  .hint { font-size:12px; color:var(--muted); }
+  .page-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .page-tab { border:1px solid var(--line); background:#fbfcfb;
+              border-radius:999px; padding:6px 14px; cursor:pointer;
+              font-size:14px; }
+  .page-tab.active { background:var(--accent); color:var(--accent-ink);
+                     border-color:var(--accent); }
+  .page-fields { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  .page-fields input { flex:1; min-width:110px; padding:7px 10px;
+                       border:1px solid var(--line); border-radius:10px;
+                       font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>مصمم سهل البصري</h1>
+  <input id="appName" value="مصمم وسجل موجة 32" aria-label="اسم التطبيق">
+</header>
+<main>
+  <section>
+    <h2>المكونات — اسحب أو اضغط</h2>
+    <div id="palette"></div>
+  </section>
+  <section>
+    <h2>الصفحات</h2>
+    <div class="page-tabs" id="pageTabs"></div>
+    <div class="page-fields">
+      <input id="pageName" aria-label="اسم الصفحة" placeholder="اسم الصفحة">
+      <input id="pageIcon" aria-label="أيقونة التنقل" placeholder="home"
+             dir="ltr">
+    </div>
+    <div class="actions" style="margin:0 0 10px">
+      <button id="addPage">صفحة جديدة</button>
+      <button id="duplicatePage">نسخ الصفحة</button>
+      <button id="deletePage">حذف الصفحة</button>
+    </div>
+    <p class="hint" id="pageHint"></p>
+    <h2>الشاشة</h2>
+    <div id="canvas"></div>
+    <p class="hint">اسحب أي مكون لإعادة ترتيبه، أو اضغط عليه لتحريره.
+       «بطاقة جديدة» بتفتح بطاقة وكل اللي بعدها يدخل جواها.</p>
+  </section>
+  <section>
+    <h2>الخصائص</h2>
+    <div id="props"><p class="hint">اختار مكون من الشاشة</p></div>
+  </section>
+</main>
+<section style="margin:0 14px 18px">
+  <h2>كود سهل المصدّر</h2>
+  <textarea id="export" readonly></textarea>
+  <div class="actions">
+    <button class="primary" id="downloadSahl">تنزيل .sahl</button>
+    <button id="copySahl">نسخ الكود</button>
+    <button id="downloadJson">حفظ التصميم JSON</button>
+    <label class="hint">استرجاع: <input type="file" id="importJson"
+           accept=".json,application/json"></label>
+  </div>
+</section>
+<script>
+"use strict";
+const PALETTE = [{"type": "title", "name": "عنوان", "props": ["label"], "defaults": {"label": "عنوان جديد"}}, {"type": "description", "name": "وصف", "props": ["label"], "defaults": {"label": "وصف قصير هنا"}}, {"type": "text", "name": "نص عرض", "props": ["label", "var"], "defaults": {"label": "نص يظهر للمستخدم", "var": "عرض_النص"}}, {"type": "input", "name": "حقل إدخال", "props": ["placeholder", "var"], "defaults": {"placeholder": "اكتب هنا", "var": "حقل_الادخال"}}, {"type": "button", "name": "زر", "props": ["label", "icon"], "defaults": {"label": "اضغط هنا", "icon": "add"}}, {"type": "switch", "name": "مفتاح", "props": ["label", "var"], "defaults": {"label": "تفعيل الخيار", "var": "مفتاح_الخيار"}}, {"type": "progress", "name": "شريط تقدم", "props": ["value", "var"], "defaults": {"value": 40, "var": "شريط_التقدم"}}, {"type": "spacer", "name": "مسافة", "props": ["value"], "defaults": {"value": 16}}, {"type": "card", "name": "بطاقة جديدة", "props": ["label"], "defaults": {"label": "قسم جديد"}}, {"type": "labeled_input", "name": "حقل موسوم", "props": ["label", "placeholder", "var"], "defaults": {"label": "البريد الإلكتروني", "placeholder": "name@example.com", "var": "حقل_موسوم_1"}}, {"type": "segmented", "name": "اختيار مقسم", "props": ["options", "var"], "defaults": {"options": "يومي، أسبوعي، شهري", "var": "فترة_مختارة"}}, {"type": "rating", "name": "تقييم نجوم", "props": ["value", "var"], "defaults": {"value": 4, "var": "تقييم_المستخدم"}}, {"type": "stepper", "name": "عداد كمية", "props": ["value", "var"], "defaults": {"value": 1, "var": "الكمية"}}, {"type": "slider", "name": "منزلق", "props": ["label", "value", "var"], "defaults": {"label": "السطوع", "value": 65, "var": "قيمة_المنزلق"}}, {"type": "checkbox", "name": "مربع اختيار", "props": ["label", "var"], "defaults": {"label": "أوافق على الشروط", "var": "الموافقة"}}, {"type": "dropdown", "name": "قائمة منسدلة", "props": ["label", "options", "var"], "defaults": {"label": "المدينة", "options": "القاهرة، الجيزة، الإسكندرية", "var": "المدينة_المختارة"}}, {"type": "chips", "name": "رقائق اختيار", "props": ["options", "var"], "defaults": {"options": "تقنية، سفر، طبخ", "var": "الاهتمامات"}}, {"type": "stat", "name": "بطاقة إحصائية", "props": ["label", "placeholder", "icon"], "defaults": {"label": "المبيعات", "placeholder": "12,400", "icon": "bolt"}}, {"type": "empty", "name": "حالة فارغة", "props": ["label", "placeholder", "icon"], "defaults": {"label": "مفيش نتائج", "placeholder": "جرّب بحث تاني", "icon": "search"}}, {"type": "header", "name": "ترويسة صفحة", "props": ["label", "placeholder", "icon"], "defaults": {"label": "أهلا بيك", "placeholder": "وصف هادي", "icon": "home"}}];
+const PROP_NAMES = {label:"النص", placeholder:"نص التلميح", icon:"الأيقونة (Material)",
+                    var:"اسم المتغير", value:"القيمة",
+                    options:"الخيارات (بفواصل)"};
+const INITIAL = {"app_name": "مصمم وسجل موجة 32", "pages": [{"name": "الرئيسية", "icon": "home", "components": [{"type": "card", "label": "أهلاً بيك"}, {"type": "description", "label": "دي شاشة اتعملت بالمصمم البصري"}, {"type": "input", "placeholder": "اسمك", "var": "حقل_الاسم"}, {"type": "button", "label": "ابدأ", "icon": "play_arrow"}]}, {"name": "إحصائيات", "icon": "bar_chart", "components": [{"type": "card", "label": "ملخص اليوم"}, {"type": "stat", "label": "المهام المنجزة", "placeholder": "12", "icon": "task_alt"}, {"type": "progress", "value": 65, "var": "تقدم_اليوم"}, {"type": "segmented", "options": "يومي، أسبوعي، شهري", "var": "فترة_الملخص"}]}, {"name": "إعدادات", "icon": "settings", "components": [{"type": "card", "label": "التفضيلات"}, {"type": "switch", "label": "الإشعارات", "var": "مفتاح_الاشعارات"}, {"type": "slider", "label": "حجم الخط", "value": 50, "var": "حجم_الخط_المختار"}, {"type": "dropdown", "label": "اللغة", "options": "العربية، English", "var": "اللغة_المختارة"}]}]};
+let pages = INITIAL.pages;
+let currentPage = 0;
+let selected = -1;
+const comps = () => pages[currentPage].components;
+const $ = id => document.getElementById(id);
+const specOf = type => PALETTE.find(p => p.type === type);
+
+function quote(text){ return '"' + String(text ?? "")
+  .replace(/\\/g,"\\\\").replace(/"/g,'\\"').replace(/\n/g,"\\n") + '"'; }
+function cleanVar(raw, fallback, used){
+  let v = String(raw || "").trim().replace(/[^\p{L}\p{N}_]/gu, "_");
+  if (!v || /^[0-9]/.test(v)) v = fallback;
+  const base = v; let n = 2;
+  while (used.has(v)) v = base + "_" + (n++);
+  used.add(v); return v;
+}
+function opts(raw, fallback){
+  const list = Array.isArray(raw) ? raw.map(String)
+    : String(raw || "").split(/[,،]/).map(x => x.trim()).filter(Boolean);
+  return list.length ? list : fallback;
+}
+function listLit(list){ return "[" + list.map(quote).join("، ") + "]"; }
+function exportSahl(){
+  const used = new Set();
+  const line = (c, pad) => {
+    const d = specOf(c.type).defaults, g = k => c[k] ?? d[k] ?? "";
+    switch (c.type) {
+      case "title": return pad + "عنوان " + quote(g("label"));
+      case "description": return pad + "وصف " + quote(g("label"));
+      case "text": return pad + "متغير " + cleanVar(g("var"),"عرض_النص",used)
+                          + " = نص_عرض(" + quote(g("label")) + ")";
+      case "input": return pad + "متغير " + cleanVar(g("var"),"حقل_الادخال",used)
+                           + " = حقل_ادخال(" + quote(g("placeholder")) + ")";
+      case "switch": return pad + "متغير " + cleanVar(g("var"),"مفتاح_الخيار",used)
+                            + " = مفتاح(" + quote(g("label")) + ")";
+      case "progress": return pad + "متغير " + cleanVar(g("var"),"شريط_التقدم",used)
+        + " = شريط_تقدم(" + Math.max(0, Math.min(100, parseInt(g("value")) || 0)) + ")";
+      case "spacer": return pad + "مسافة "
+        + Math.max(0, Math.min(200, parseInt(g("value")) || 0));
+      case "labeled_input": return pad + "متغير " + cleanVar(g("var"),"حقل_موسوم_1",used)
+        + " = حقل_موسوم(" + quote(g("label")) + "، " + quote(g("placeholder")) + ")";
+      case "segmented": { const o = opts(g("options"), ["يومي","أسبوعي"]);
+        return pad + "متغير " + cleanVar(g("var"),"فترة_مختارة",used)
+        + " = اختيار_مقسم(" + listLit(o) + "، " + quote(o[0]) + ")"; }
+      case "rating": return pad + "متغير " + cleanVar(g("var"),"تقييم_المستخدم",used)
+        + " = تقييم_نجوم(" + Math.max(0, Math.min(5, parseInt(g("value")) || 0)) + ")";
+      case "stepper": return pad + "متغير " + cleanVar(g("var"),"الكمية",used)
+        + " = عداد_كمية(" + Math.max(0, parseInt(g("value")) || 1) + "، 0، 99)";
+      case "slider": return pad + "متغير " + cleanVar(g("var"),"قيمة_المنزلق",used)
+        + " = منزلق(" + quote(g("label")) + "، 0، 100، "
+        + Math.max(0, Math.min(100, parseInt(g("value")) || 50)) + ")";
+      case "checkbox": return pad + "متغير " + cleanVar(g("var"),"الموافقة",used)
+        + " = مربع_اختيار(" + quote(g("label")) + ")";
+      case "dropdown": return pad + "متغير " + cleanVar(g("var"),"المدينة_المختارة",used)
+        + " = قائمة_منسدلة(" + quote(g("label")) + "، "
+        + listLit(opts(g("options"), ["القاهرة"])) + ")";
+      case "chips": return pad + "متغير " + cleanVar(g("var"),"الاهتمامات",used)
+        + " = رقائق_اختيار(" + listLit(opts(g("options"), ["تقنية"])) + "، [])";
+      case "stat": return pad + "بطاقة_إحصائية(" + quote(g("label")) + "، "
+        + quote(g("placeholder")) + "، \"\"، \""
+        + (/^[a-z][a-z0-9_]*$/.test(g("icon")) ? g("icon") : "bolt") + "\")";
+      case "empty": return pad + "حالة_فارغة(\""
+        + (/^[a-z][a-z0-9_]*$/.test(g("icon")) ? g("icon") : "search") + "\"، "
+        + quote(g("label")) + "، " + quote(g("placeholder")) + ")";
+      case "header": return pad + "ترويسة_صفحة(" + quote(g("label")) + "، "
+        + quote(g("placeholder")) + "، \""
+        + (/^[a-z][a-z0-9_]*$/.test(g("icon")) ? g("icon") : "home") + "\")";
+      case "button": {
+        const icon = /^[a-z][a-z0-9_]*$/.test(g("icon")) ? ' ايقونة "' + g("icon") + '"' : "";
+        return pad + "زر " + quote(g("label")) + icon + " {\n"
+             + pad + "    اهتز(30)\n" + pad + "}";
+      }
+    }
+    return "";
+  };
+  const cardsOf = list => {
+    const cards = []; let current = null;
+    for (const c of list) {
+      if (c.type === "card") { current = {title:(c.label||"").trim(), body:[]};
+                               cards.push(current); continue; }
+      if (!current) { current = {title:"", body:[]}; cards.push(current); }
+      current.body.push(c);
+    }
+    if (!cards.length) cards.push({title:"", body:[]});
+    return cards;
+  };
+  let out = "# اتولد بمصمم سهل البصري — عدّل براحتك، ده كود سهل عادي\nتطبيق "
+          + quote($("appName").value || "تطبيقي") + " {\n";
+  if (pages.length === 1) {
+    for (const card of cardsOf(pages[0].components)) {
+      out += "    بطاقة {\n";
+      if (card.title) out += "        عنوان " + quote(card.title) + "\n";
+      const body = card.body.map(c => line(c, "        "));
+      if (!body.length && !card.title)
+        body.push('        وصف "شاشة فاضية — ضيف مكونات من المصمم"');
+      out += body.join("\n") + (body.length ? "\n" : "") + "    }\n";
+    }
+    return out + "}\n";
+  }
+  for (const page of pages) {
+    out += "    صفحة " + quote(page.name) + " {\n";
+    for (const card of cardsOf(page.components)) {
+      out += "        بطاقة {\n";
+      if (card.title) out += "            عنوان " + quote(card.title) + "\n";
+      const body = card.body.map(c => line(c, "            "));
+      if (!body.length && !card.title)
+        body.push('            وصف "شاشة فاضية — ضيف مكونات من المصمم"');
+      out += body.join("\n") + (body.length ? "\n" : "") + "        }\n";
+    }
+    out += "    }\n";
+  }
+  out += "    شريط_تنقل {\n";
+  for (const page of pages.slice(0, 5)) {
+    const icon = /^[a-z][a-z0-9_]*$/.test(page.icon || "") ? page.icon : "home";
+    out += "        عنصر_تنقل " + quote(page.name)
+         + ' ايقونة "' + icon + '"\n';
+  }
+  out += "    }\n";
+  if (pages.length > 5)
+    out += "    # صفحات بره شريط التنقل (الحد 5): "
+         + pages.slice(5).map(p => p.name).join("، ")
+         + " — اوصلها بأمر تنقل لاسم الصفحة\n";
+  return out + "}\n";
+}
+function previewText(c){
+  return c.label || c.placeholder || (c.type === "spacer" ? "مسافة " + (c.value ?? 16)
+         : c.type === "progress" ? "تقدم " + (c.value ?? 40) + "%" : specOf(c.type).name);
+}
+function renderTabs(){
+  const tabs = $("pageTabs"); tabs.innerHTML = "";
+  pages.forEach((page, i) => {
+    const tab = document.createElement("button");
+    tab.className = "page-tab" + (i === currentPage ? " active" : "");
+    tab.textContent = page.name;
+    tab.addEventListener("click", () => {
+      currentPage = i; selected = -1; render(); });
+    tabs.appendChild(tab);
+  });
+  if (document.activeElement !== $("pageName"))
+    $("pageName").value = pages[currentPage].name;
+  if (document.activeElement !== $("pageIcon"))
+    $("pageIcon").value = pages[currentPage].icon || "home";
+  $("pageHint").textContent = pages.length > 5
+    ? "شريط التنقل بياخد أول 5 صفحات؛ الباقي بيتوصل بأمر تنقل"
+    : pages.length + " صفحة";
+}
+function uniquePageName(base){
+  let name = base, n = 2;
+  while (pages.some(p => p.name === name)) name = base + " " + (n++);
+  return name;
+}
+function render(){
+  renderTabs();
+  const canvas = $("canvas"); canvas.innerHTML = "";
+  comps().forEach((c, i) => {
+    const el = document.createElement("div");
+    el.className = "comp" + (c.type === "card" ? " card" : "")
+                 + (i === selected ? " selected" : "");
+    el.draggable = true; el.dataset.index = i;
+    el.innerHTML = '<div class="kind"></div><div class="preview"></div>';
+    el.querySelector(".kind").textContent = specOf(c.type).name;
+    el.querySelector(".preview").textContent = previewText(c);
+    el.addEventListener("click", () => { selected = i; render(); });
+    el.addEventListener("dragstart", e =>
+      e.dataTransfer.setData("text/plain", JSON.stringify({move:i})));
+    el.addEventListener("dragover", e => e.preventDefault());
+    el.addEventListener("drop", e => { e.preventDefault(); dropAt(e, i); });
+    canvas.appendChild(el);
+  });
+  renderProps();
+  $("export").value = exportSahl();
+}
+function renderProps(){
+  const box = $("props"); box.innerHTML = "";
+  if (selected < 0 || !comps()[selected]) {
+    box.innerHTML = '<p class="hint">اختار مكون من الشاشة</p>'; return;
+  }
+  const c = comps()[selected];
+  for (const prop of specOf(c.type).props) {
+    const lab = document.createElement("label");
+    lab.className = "field"; lab.textContent = PROP_NAMES[prop] || prop;
+    const input = document.createElement("input");
+    input.value = c[prop] ?? specOf(c.type).defaults[prop] ?? "";
+    input.addEventListener("input", () => {
+      c[prop] = prop === "value" ? Number(input.value) : input.value;
+      render();
+    });
+    box.append(lab, input);
+  }
+  const actions = document.createElement("div"); actions.className = "actions";
+  const mk = (text, fn) => { const b = document.createElement("button");
+    b.textContent = text; b.addEventListener("click", fn); return b; };
+  actions.append(
+    mk("فوق", () => move(selected, selected - 1)),
+    mk("تحت", () => move(selected, selected + 1)),
+    mk("نسخ", () => { comps().splice(selected + 1, 0,
+                        JSON.parse(JSON.stringify(c))); selected++; render(); }),
+    mk("حذف", () => { comps().splice(selected, 1); selected = -1; render(); }));
+  box.appendChild(actions);
+}
+function move(from, to){
+  if (to < 0 || to >= comps().length) return;
+  const [item] = comps().splice(from, 1);
+  comps().splice(to, 0, item); selected = to; render();
+}
+function addComponent(type, at){
+  const item = Object.assign({type}, JSON.parse(JSON.stringify(specOf(type).defaults)));
+  comps().splice(at ?? comps().length, 0, item);
+  selected = at ?? comps().length - 1; render();
+}
+function dropAt(event, at){
+  let data; try { data = JSON.parse(event.dataTransfer.getData("text/plain")); }
+  catch { return; }
+  if (data.add) addComponent(data.add, at);
+  else if (typeof data.move === "number") move(data.move, at);
+}
+for (const spec of PALETTE) {
+  const el = document.createElement("div");
+  el.className = "palette-item"; el.textContent = spec.name; el.draggable = true;
+  el.addEventListener("dragstart", e =>
+    e.dataTransfer.setData("text/plain", JSON.stringify({add:spec.type})));
+  el.addEventListener("click", () => addComponent(spec.type));
+  $("palette").appendChild(el);
+}
+const canvas = $("canvas");
+canvas.addEventListener("dragover", e => { e.preventDefault();
+                                            canvas.classList.add("over"); });
+canvas.addEventListener("dragleave", () => canvas.classList.remove("over"));
+canvas.addEventListener("drop", e => { e.preventDefault();
+  canvas.classList.remove("over"); dropAt(e, comps().length); });
+$("appName").addEventListener("input", render);
+function download(name, text, type){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+$("downloadSahl").addEventListener("click", () =>
+  download("main.sahl", exportSahl(), "text/plain;charset=utf-8"));
+$("copySahl").addEventListener("click", () =>
+  navigator.clipboard && navigator.clipboard.writeText(exportSahl()));
+$("addPage").addEventListener("click", () => {
+  if (pages.length >= 20) { $("pageHint").textContent =
+    "الحد الأقصى 20 صفحة"; return; }
+  pages.push({name: uniquePageName("صفحة جديدة"), icon:"home",
+              components:[{type:"card", label:"قسم جديد"},
+                          {type:"description",
+                           label:"وصف قصير هنا"}]});
+  currentPage = pages.length - 1; selected = -1; render();
+});
+$("duplicatePage").addEventListener("click", () => {
+  if (pages.length >= 20) { $("pageHint").textContent =
+    "الحد الأقصى 20 صفحة"; return; }
+  const copy = JSON.parse(JSON.stringify(pages[currentPage]));
+  copy.name = uniquePageName(copy.name + " نسخة");
+  pages.splice(currentPage + 1, 0, copy);
+  currentPage++; selected = -1; render();
+});
+$("deletePage").addEventListener("click", () => {
+  if (pages.length <= 1) { $("pageHint").textContent =
+    "لازم صفحة واحدة على الأقل"; return; }
+  pages.splice(currentPage, 1);
+  currentPage = Math.max(0, currentPage - 1);
+  selected = -1; render();
+});
+$("pageName").addEventListener("input", e => {
+  const name = e.target.value.trim();
+  if (!name) return;
+  if (pages.some((p, i) => i !== currentPage && p.name === name)) {
+    $("pageHint").textContent = "اسم الصفحة مكرر — اختار اسم تاني";
+    return;
+  }
+  pages[currentPage].name = name; render();
+});
+$("pageIcon").addEventListener("input", e => {
+  pages[currentPage].icon = e.target.value.trim() || "home";
+  render();
+});
+$("downloadJson").addEventListener("click", () =>
+  download("design.json", JSON.stringify(
+    {app_name:$("appName").value, pages}, null, 2), "application/json"));
+$("importJson").addEventListener("change", async e => {
+  const design = JSON.parse(await e.target.files[0].text());
+  if (Array.isArray(design))
+    pages = [{name:"الرئيسية", icon:"home", components:design}];
+  else if (Array.isArray(design.pages) && design.pages.length)
+    pages = design.pages.map(p => ({name:p.name || "صفحة",
+      icon:p.icon || "home", components:p.components || []}));
+  else
+    pages = [{name:"الرئيسية", icon:"home",
+              components:design.components || []}];
+  if (design.app_name) $("appName").value = design.app_name;
+  currentPage = 0; selected = -1; render();
+});
+render();
+</script>
+</body>
+</html>

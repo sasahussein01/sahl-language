@@ -75,6 +75,11 @@ python3 sahlc.py doctor myapp --fix    # إنشاء الناقص من الشجر
 python3 sahlc.py fmt myapp --diff      # فرق التنسيق من غير كتابة؛ lint --fix للإصلاحات الآمنة
 python3 sahlc.py cache status myapp --json  # كاش بناء: status/prune/clean (بيراقب الأصول والمكتبات)
 python3 sahlc.py registry add lib@^1.2 myapp --index registry.json --json  # قيود + تبعيات متعدية
+python3 sahlc.py registry keygen -o key.json  # مفتاح ناشر Ed25519 (خاص 0600، موجة 32)
+python3 sahlc.py registry sign --index registry.json --key key.json
+python3 sahlc.py registry verify --index registry.json --trusted-key <hex> --require-signed
+python3 sahlc.py designer --starter-pages 3 -o designer.html  # مصمم متعدد الصفحات
+python3 sahlc.py designer --validate design.json --json
 python3 sahlc.py registry info lib --index registry.json --json   # وكمان registry outdated myapp
 ```
 
@@ -145,6 +150,7 @@ python3 sahlc.py registry info lib --index registry.json --json   # وكمان r
 | نتيجة وانعكاس وتسلسل وتحقق | `استورد نتيجة` (`نتيجة_نجاح`/`نتيجة_فشل`/`حول_نتيجة`/`اربط_نتيجة`/`حاول_نتيجة`/`فك_نتيجة`) `استورد انعكاس` (`حقول_صنف`/`دوال_صنف`/`احصل_عضو`/`عين_عضو`/`نادي_عضو`) `استورد تسلسل` (`الى_قاموس`/`من_قاموس`/`الى_جيسون_صنف`) `@تحقق(أدنى=0، أقصى=120)` على الحقول + `أخطاء_تحقق` مناطق زمنية في `وقت` (`فرق_منطقة`/`وقت_في_منطقة`) `استورد اختبار` (`تأكد_يساوي`/`اختبار`/`ملخص_اختبارات`) |
 | لغة موجة 30 | أعضاء مشتركة `مشترك متغير/ثابت/دالة` (static، صنف/بيانات/تعداد/واجهة، وصول من الصنف أو النسخة، انعكاس `معلومات_صنف(...)["مشتركة"]`)؛ طقم `{1، 2}` من غير تكرار و`طقم()` فاضي وعمليات `\|`/`&`/`-`/`^` و`<=` جزئي وطرق `ضيف/احذف/اتحاد/تقاطع/جزئي_من` وتحويلات `طقم(قائمة)`/`قائمة(طقم)` ونوع `طقم<رقم>`؛ kwargs `دالة ف(أ، *، ب = 2، **خيارات)` ومسماة بس بعد `...باقي` — `docs/lang-wave30.md`، برامج `examples/programs6/`، مثال `examples/wave30-showcase` (generators في موجة 31) |
 | مولدات كسولة موجة 31 | `دالة ف() { ولد 1 }` بترجع مولد كسول (الجسم مايشتغلش غير عند السحب)، `م.التالي(بديل?)` `م.خطوة()` `م.ارسل(قيمة)` `م.ارمي_في(قيمة)` `م.اقفل()` (اخيرا تنضيف، امسك مابيمسكش القفل)، `ولد من` تفويض بيمرر ارسل/ارمي/اقفل، كسول `حول/صفي/فريدة/خد/اسقط` ووقف بدري `اول/يوجد/الكل/في`، نوع `مولد<رقم>` و`هل_مولد`/`مولد(مجموعة)`؛ مفيش مولدات غير متزامنة وولد ممنوع في انشئ/واجهة/افتراضية، واقطع في كرر بيقفل المولد — `docs/generators-wave31.md`، برامج `examples/programs7/`، مثال `examples/wave31-showcase` |
+| مصمم وسجل موجة 32 | مصمم HTML متعدد الصفحات: `designer --starter-pages 3` تبويبات إضافة/نسخ/حذف/تسمية/أيقونة، تصدير JS=Python، شريط تنقل أول 5 والباقي بـ`تنقل`، `designer --validate design.json`؛ سجل موقّع Ed25519: `registry keygen/sign/verify` و`registry add --trusted-key <hex> --require-signed` (عبث مرفوض دايماً، مفتاح خاص 0600 مبيتطبعش، مفيش سجل مركزي ولا إلغاء مفاتيح) — `docs/designer-registry-wave32.md`، مثال `examples/wave32-showcase` |
 | التطبيق الرئيسي (موجة 29) | `examples/flagship-yawmy-pro/` «يومي برو»: تطبيق إنتاجي كامل بسهل بس (مهام/مصروفات/مذاكرة/عادات، حارس تنقل، رابط عميق `sahl29://task/:معرف`، قاعدة جداول، وصول/تدويل/متكيف) — انسخ نمطه لأي تطبيق كبير، `docs/flagship-wave29.md` |
 | برامج وأمثلة جاهزة | 41 برنامج `examples/programs/` و`programs2/` و`programs3/` و`programs4/`، وتطبيقات إثبات بأحجام مقاسة في README (209–257KB من غير تبعيات تقيلة، نور 505KB بخط وأصول) — انسخ النمط منها بدل اختراع صيغة |
 
@@ -217,7 +223,7 @@ minimal/standard/productivity/commerce/social/media/huge، و`--features`
   كلمة سر المفتاح من البيئة بس. و`release` لسه مش بيربط
   تبعيات Maven خارجية — البناء العادي هو اللي بيربطها.
 - المصحح والمحلل والتغطية على المفسر بس (مش APK)، والحزم محلية
-  بس (مفيش سجل شبكي ولا مصمم واجهة بصري ولا بوابة دفع ولا
+  بس (مفيش سجل مركزي ولا إلغاء مفاتيح ولا بوابة دفع ولا
   gRPC). الألعاب: لوحة 2D + مشهد/فيزياء بسيطة/لمس متعدد
   وعرض OpenGL مكعب مدمج (موجة 21) — مفيش نماذج خارجية ولا
   محرك فيزياء كامل، متدعيش أكتر من docs/media-wave21.md. سهل أندرويد

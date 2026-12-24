@@ -65,6 +65,11 @@ _EPILOG = """أمثلة:
   python3 sahlc.py registry info maps-lib --index registry.json --json
   python3 sahlc.py registry outdated myapp --index registry.json --json
   python3 sahlc.py registry add maps-lib@^1.2 myapp --index registry.json --json
+  python3 sahlc.py registry keygen -o key.json   # مفتاح ناشر Ed25519 (خاص 0600)
+  python3 sahlc.py registry sign --index registry.json --key key.json
+  python3 sahlc.py registry verify --index registry.json --trusted-key <hex> --require-signed
+  python3 sahlc.py designer --starter-pages 3 -o designer.html  # مصمم متعدد الصفحات
+  python3 sahlc.py designer --validate design.json --json
 إعدادات المشروع في sahl.json: name/package/entry/version/permissions/theme
 (theme: sage|night|sand|ocean أو قاموس ألوان) و hot_reload
 ({"enabled": true, "watch": ["src"], "debounce_ms": 300}) و dependencies
@@ -449,14 +454,29 @@ def main(argv=None):
                          ("search", "بحث في الفهرس"),
                          ("info", "كل إصدارات حزمة وتبعياتها"),
                          ("outdated", "حزم المشروع القديمة مقابل السجل"),
-                         ("add", "تنزيل حزمة وتبعياتها والتحقق من sha256 وتثبيتها")):
+                         ("add", "تنزيل حزمة وتبعياتها والتحقق من sha256 وتثبيتها"),
+                         ("keygen", "توليد مفتاح ناشر Ed25519 (موجة 32)"),
+                         ("sign", "توقيع عناصر فهرس محلي بمفتاح الناشر"),
+                         ("verify", "فحص توقيعات عناصر الفهرس")):
         rp = reg.add_parser(_name, help=_help)
+        if _name == "keygen":
+            rp.add_argument("-o", "--out", default=None,
+                            help="ملف المفتاح (افتراضي sahl-registry-key.json)")
+            rp.add_argument("--force", action="store_true",
+                            help="الكتابة فوق ملف مفتاح موجود")
+            rp.add_argument("--json", action="store_true")
+            continue
         rp.add_argument("--index", default=None,
                         help="ملف فهرس JSON أو رابط HTTPS "
                              "(أو SAHL_REGISTRY_INDEX أو ./registry.json)")
         rp.add_argument("--cache-dir", default=None)
         rp.add_argument("--refresh", action="store_true",
                         help="تجاهل كاش الفهرس واجلبه من جديد")
+        rp.add_argument("--trusted-key", action="append", default=[],
+                        metavar="HEX|FILE",
+                        help="مفتاح عام موثوق (يتكرر) — hex أو ملف")
+        rp.add_argument("--require-signed", action="store_true",
+                        help="رفض غير الموقع أو الموقع بمفتاح غير موثوق")
         if _name == "list":
             rp.add_argument("--all-versions", action="store_true")
             rp.add_argument("--json", action="store_true")
@@ -468,6 +488,16 @@ def main(argv=None):
             rp.add_argument("--json", action="store_true")
         elif _name == "outdated":
             rp.add_argument("project", nargs="?", default=".")
+            rp.add_argument("--json", action="store_true")
+        elif _name == "verify":
+            rp.add_argument("--json", action="store_true")
+        elif _name == "sign":
+            rp.add_argument("--key", required=True,
+                            help="ملف مفتاح الناشر الخاص")
+            rp.add_argument("--name", default=None,
+                            help="توقيع حزمة واحدة بس (الافتراضي: الكل)")
+            rp.add_argument("--version", default=None,
+                            help="توقيع إصدار واحد بس")
             rp.add_argument("--json", action="store_true")
         else:
             rp.add_argument("name", help="اسم الحزمة أو name@^1.2 بقيد إصدار")
@@ -481,6 +511,10 @@ def main(argv=None):
     p.add_argument("--app-name", default=None)
     p.add_argument("--from-json", default=None,
                    help="تصدير كود سهل من ملف تصميم JSON بدل توليد المصمم")
+    p.add_argument("--starter-pages", type=int, default=1,
+                   help="صفحات بداية في المصمم (1 أو 2 أو 3+)")
+    p.add_argument("--validate", default=None, metavar="DESIGN_JSON",
+                   help="فحص ملف تصميم (صفحات/مكونات) من غير تصدير")
     p.add_argument("--json", action="store_true", help="مخرجات JSON للوكلاء")
     p = sub.add_parser("cache", help="كاش البناء التزايدي: status/prune/clean")
     cache_sub = p.add_subparsers(dest="cache_cmd", required=True)

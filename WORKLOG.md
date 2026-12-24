@@ -988,3 +988,56 @@ when consumer pulls, suspending at each ولد. Async generators
   language-guide/grammar/coverage/README/AGENTS/CHANGELOG/
   lang-wave30 deferred note; docs_audit clean (63 files).
 - Push non-force via tools/push_branch.py.
+
+## 2026-12-24 10:22 Cairo — wave19 designer multi-page + registry signing started (wave32)
+Scope: remaining gaps picked = visual designer multi-page (HTML UI
+was single-page; Python export already multi) + registry publisher
+signing (index had sha256 only, no signer trust). Implement:
+Ed25519 signing/verification for registry entries with trusted-key
++ require-signed install gate and keygen/sign/verify CLI; designer
+page tabs (add/duplicate/delete/rename/icon), multi-page Sahl/JSON
+export-import parity, design validation. Proof app APK, full suite,
+docs/CHANGELOG, push non-force. Baseline 1755 tests (wave31).
+Deferred honestly: async generators, callback SAM interop,
+release Maven linking.
+
+## 2026-12-24 10:39 Cairo — wave19 designer+registry signing done (wave32)
+- Visual designer multi-page: HTML page tabs (add/duplicate/
+  delete/rename with duplicate guard/per-page nav icon), per-page
+  components, multi-page Sahl+JSON export/import (legacy single
+  formats still import), JS export byte-identical to Python
+  export_design (node headless check in tests), nav first 5
+  pages with explicit comment for the rest (no silent drop),
+  validate_design_document (dup/empty names, bad icon, unknown
+  keys, >20 pages, per-page component errors) +
+  designer --validate/--starter-pages CLI.
+- Registry publisher signing: pure-Python Ed25519
+  (sahl_lang/signing.py, RFC 8032, zero deps, cross-checked vs
+  OpenSSL pkeyutl sign+verify during development; ~50ms/op, not
+  side-channel resistant, stated). registry keygen (0600 key
+  file, no overwrite, seed never printed) / sign (local index
+  only, canonical payload name/version/url/sha256/deps/
+  deprecated/yanked; description unsigned) / verify (exit 1 on
+  problems). Client policy: invalid/malformed signature always
+  rejected; --require-signed rejects unsigned; --trusted-key
+  (repeatable, hex or file) + require rejects untrusted signer,
+  untrusted without require warns; unsigned without config
+  still passes (back-compat, trust is explicit). Signer
+  fingerprint+public key recorded in sahl.json on install.
+  No central registry, no key revocation (stated).
+- Proof: examples/wave32-showcase full tree, 3-page design.json
+  exported verbatim to src/main.sahl, designer.html shipped,
+  registry-demo signed index + sahl-utils .sahlpkg + public key
+  only (throwaway private key deleted); doctor/check/test/fmt
+  clean, dist/SahlWave32.apk 496,515B, apk-audit --strict
+  min26/target34 debuggable=false 1 perm (VIBRATE), SBOM in
+  dist/ and example. No emulator, A72 NOT verified.
+- Tests: +20 tests/test_wave32_designer_registry.py; full suite
+  67 suites (1 initial fail: missing example sbom.cdx.json,
+  generated and suite re-run green) => 1775 by wave counting
+  (1755+20). Docs docs/designer-registry-wave32.md + coverage/
+  roadmap (stale designer/registry lines fixed)/README/AGENTS/
+  CHANGELOG; docs_audit clean (64 files).
+- Deferred honestly: async generators, callback SAM interop,
+  release Maven linking.
+- Push non-force via tools/push_branch.py.

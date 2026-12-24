@@ -1,0 +1,23 @@
+{
+  "packages": [
+    {
+      "name": "sahl-utils",
+      "version": "1.0.0",
+      "description": "مكتبة تجريبية موقعة Ed25519 (موجة 32)",
+      "author": "Sahl",
+      "license": "MIT",
+      "keywords": [
+        "أدوات",
+        "موقعة"
+      ],
+      "url": "sahl-utils-1.0.0.sahlpkg",
+      "sha256": "c61e65a9c9902105b35bb6dcebcd2eb6c090fe306a23ac276530550eb32f048d",
+      "signature": {
+        "alg": "ed25519",
+        "public_key": "718c3cdd7294683ca3f0bdc656ea1751c726f48c38db22cdd9caf55b97823ed3",
+        "key_id": "ed25519:790536069d4d2e50",
+        "signature": "eacc531e306e620193796bb581b6fbf5a9007c4f3938d3d35514d3a279d4fad29c1e2a6cb3ebb4e3492084e5f58be09a6c646c37b3f5c5eb5cc41a687d8cfc0c"
+      }
+    }
+  ]
+}

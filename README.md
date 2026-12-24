@@ -390,6 +390,11 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
    ومولدات كسولة حقيقية (موجة 31): `ولد`/`ولد من`/`ارسل`/
    `ارمي_في`/`اقفل` بكسل مثبت وتسلسلات لا نهائية آمنة —
    `docs/generators-wave31.md` وبرامج `examples/programs7/`.
+   ومصمم بصري متعدد الصفحات بتبويبات وأيقونات تنقل + توقيع
+   ناشر Ed25519 لسجل الحزم (موجة 32):
+   `registry keygen/sign/verify` و`--require-signed` —
+   `docs/designer-registry-wave32.md` ومثال
+   `examples/wave32-showcase`.
 
 ## الملفات
 
@@ -412,9 +417,10 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
 
 ## حدود صريحة وخطوات جاية
 
-- مفيش VPN (البروكسي مش VPN)، ومفيش محرك 3D ولا فيزياء ولا
-  لمس متعدد (Canvas 2D بس)، ومفيش بوابة دفع حقيقية ولا سجل
-  حزم شبكي ولا مصمم واجهة بصري، وgRPC مش مدعوم.
+- مفيش VPN (البروكسي مش VPN) ولا بوابة دفع حقيقية، وgRPC
+  مش مدعوم، ومفيش مولدات غير متزامنة ولا callback SAM
+  لجافا. المصمم متعدد الصفحات والسجل الموقّع شغالين
+  (موجة 32) من غير سجل مركزي ولا إلغاء مفاتيح.
 - ربط Maven من POM بس: مفيش annotation processing (Hilt
   وDAO Room المولّد) ولا Gradle metadata، و`release` لسه
   مش بيربط تبعيات خارجية.
