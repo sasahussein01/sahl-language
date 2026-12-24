@@ -98,12 +98,13 @@ class Programs4Test(unittest.TestCase):
             self.assertEqual(result.stdout.strip(),
                              PROGRAM_OUTPUTS[name], name)
 
-    def test_program_counts_total_41(self):
+    def test_program_counts_total_69(self):
         total = 0
-        for folder in ("programs", "programs2", "programs3", "programs4"):
+        for folder in ("programs", "programs2", "programs3", "programs4",
+                       "programs5", "programs6", "programs7", "programs8"):
             total += len(glob.glob(os.path.join(
                 ROOT, "examples", folder, "*.sahl")))
-        self.assertEqual(total, 41)
+        self.assertEqual(total, 69)
 
 
 class DocsAuditTest(unittest.TestCase):
@@ -141,7 +142,7 @@ class DocsAuditTest(unittest.TestCase):
             self.assertIn(f"`{template}`", agents)
         coverage = open(os.path.join(ROOT, "docs", "coverage.md"),
                         encoding="utf-8").read()
-        self.assertIn("41 برنامج", coverage)
+        self.assertIn("69 برنامجاً", coverage)
         guide = open(os.path.join(ROOT, "docs", "language-guide.md"),
                      encoding="utf-8").read()
         self.assertNotIn("لسه مفيش وراثة", guide)

@@ -7,10 +7,10 @@
 **لغة برمجة عربية مصرية بتبني تطبيقات أندرويد حقيقية (APK)**
 واجهة Material 3 هادية تلقائياً · أيقونات Material رسمية · حركة وLottie · صلاحيات وAPIs الهاتف بعمق
 
-[![Tests](https://img.shields.io/badge/tests-1261%20passing-2F6B45)](#)
-[![APK](https://img.shields.io/badge/Yawmy%20APK-249KB-2F6B45)](#)
+[![Tests](https://img.shields.io/badge/tests-1820%20passing-2F6B45)](#)
+[![Flagship](https://img.shields.io/badge/Yawmy%20Pro%20APK-1.2MB-2F6B45)](#)
 [![Studio](https://img.shields.io/badge/Sahl%20Dev%20Studio-225KB-2F6B45)](#)
-[![Version](https://img.shields.io/badge/version-1.3.0-2F6B45)](#)
+[![Version](https://img.shields.io/badge/version-2.0.0-2F6B45)](#)
 
 </div>
 
@@ -20,6 +20,42 @@
 > وكل صلاحيات وAPIs الهاتف متاحة من كود سهل، وطريق JNI/Native موجود في الخطة للأجزاء
 > اللي محتاجة سرعة قصوى. الفرق إنك بتكتب بالمصري وبتصميم جاهز هادي.
 
+
+## جديد في 2.0 — مهمة تطوير 12 ساعة (موجات 14–34)
+
+إصدار رئيسي بعد 21 موجة متواصلة فوق 1.3 (2026-12-24):
+**1820 اختباراً ناجحاً في 69 مجموعة**، و69 برنامجاً في
+`examples/programs` … `programs8`، و13 قالب مشروع.
+
+- **لغة أكمل:** نواة موسعة (variadic/انتشار/تفكيك/بتات/
+  اتحادات)، أعضاء مشتركة static وطقم `{1، 2}` وkwargs
+  كاملة `**خيارات`، ومولدات كسولة حقيقية `ولد` ومولدات
+  غير متزامنة — مفسر وJava بنفس الدلالات، من غير كسل مزيف.
+- **واجهة ومعمارية:** مكونات غنية، وصول وتدويل وتخطيط
+  متكيف (تابلت/تلفاز)، مشتق/تأثير/دفعة حالة، حراس تنقل،
+  روابط عميقة بأنماط `:معامل`، نموذج عرض، حقن بنطاقات،
+  ومساعدات اختبار واجهة.
+- **أندرويد بعمق:** بيانات وجداول وشبكة، أندرويد أعمق
+  (وسائط/إشعارات/أمان جهاز)، تداخل Java مكتوب النوع ورد
+  نداء SAM، ألعاب وOpenGL وفيزياء بسيطة ولمس متعدد،
+  أمان وإصدار معتّم، ذكاء بأدوات وخادم MCP، ناتيف C
+  مكتوب النوع برد نداء.
+- **أدوات وكلاء:** تدقيق شامل، مصمم متعدد الصفحات، سجل
+  حزم موقّع Ed25519، وربط Maven كامل في `release`
+  الموقّع المعتّم + AAB.
+- **تطبيقات رئيسية أعيد بناؤها من كود 2.0.0:**
+  `dist/SahlFlagship.apk` «يومي برو» 1,246,801 بايت
+  (7 صفحات بسهل بس، خط وصور حقيقية) و`dist/SahlRich.apk`
+  المعرض الغني 5,027,546 بايت (زجاج سائل وخطوط وصور
+  وLottie رسمية مربوطة) — الحجم من محتوى حقيقي، من غير
+  حشو. تدقيق `apk-audit --strict`: min26/target34،
+  debuggable=false، توقيع v2/v3.
+- **بصراحة:** التحقق بناء وتدقيق ومحاكي وJVM مضيف؛
+  التشغيل على Galaxy A72 لسه تجربة صاحبه. مفيش نفق VPN
+  ولا بوابة دفع حقيقية ولا gRPC ولا سجل مركزي — الحدود
+  الكاملة في `docs/roadmap.md` والمقارنة في
+  `docs/comparison.md` والتغطية في `docs/coverage.md`.
+  ملاحظات الإصدار: `CHANGELOG.md` قسم 2.0.0.
 
 ## جديد في 1.3 — تصميم غني وأدوات وكلاء
 
@@ -410,7 +446,7 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
   و`publish`/`add` و`repl` و`lsp` و`sbom` و`export`
 - `stdlib/` — مكتبات سهل القياسية، و`integrations/` تكاملات
   APIs، و`design/` نظام التصميم، و`templates/` قوالب مشاريع
-- `examples/` — تطبيقات إثبات شجرة كاملة و41 برنامج أمثلة
+- `examples/` — تطبيقات إثبات شجرة كاملة و69 برنامج أمثلة
   وبراهين Lottie وAndroidX وGeckoView وNative وMCP
 - `tests/` — مجموعات اختبار لكل موجة؛ العدد النهائي في `WORKLOG.md`
 - `docs/` — دليل 30 دقيقة ومقارنة وتغطية وخارطة طريق وقياسات
@@ -421,7 +457,8 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
 
 ## حدود صريحة وخطوات جاية
 
-- مفيش VPN (البروكسي مش VPN) ولا بوابة دفع حقيقية، وgRPC
+- مفيش نفق VPN (VpnService بحلقة محلية بس؛ البروكسي مش VPN)
+  ولا بوابة دفع حقيقية، وgRPC
   مش مدعوم. المولدات غير المتزامنة شغالة (موجة 34). رد نداء SAM لجافا
   شغال (موجة 33، واجهات دالة واحدة بس). المصمم متعدد
   الصفحات والسجل الموقّع شغالين
@@ -441,7 +478,7 @@ python3 sahlc.py export examples/pro_app.sahl -o project.zip  # مشروع + Git
 
 ## English summary
 
-**Sahl 1.0** is an Egyptian-Arabic programming language that builds
+**Sahl 2.0.0** (1820 tests, 69 suites, 2026-12-24) is an Egyptian-Arabic programming language that builds
 real Android APKs. Write apps with Arabic keywords, get a calm
 Material 3 UI with official Material Symbols icons, motion, RTL and
 ar/en localization by default, plus deep Android APIs (full WebView
@@ -452,16 +489,20 @@ certificate pinning) — all through official Android APIs and user
 permission consent. The language has default/named parameters, null
 safety, ranges, string interpolation, collection operations, sealed
 classes, extensions, annotations, generics with bounds and variance,
-match expressions, structured concurrency with channels and flow, and
+match expressions, structured concurrency with channels and flow,
+static members, sets, full kwargs, lazy and async generators, and
 a strict mode. Maven/AAR dependencies really link (transitive POM
 resolution, lockfile hashes, offline cache) with CameraX/Media3/Room/
 WorkManager bridges; proof APKs run 209–257KB without heavy
-dependencies (Noor 505KB with font/assets; official Lottie proof
-7.62MB). Tools include REPL, LSP, VS Code extension, interpreter
+dependencies (flagship Yawmy Pro 1,246,801B and rich showcase
+5,027,546B rebuilt for 2.0.0; official Lottie proof 7.62MB).
+Verification is build/audit/emulator/host-JVM — not yet verified
+on a Galaxy A72. Tools include REPL, LSP, VS Code extension, interpreter
 debugger/profiler/coverage, local packages, R8 release signing with
 real AAB when bundletool is present, and an SBOM command. Honest
 limits: no language exceeds Android OS limits or bypasses permission
-consent; no VPN, no 3D/physics, no annotation processing or Gradle
+consent; no VPN tunnel (local-loop VpnService only), no external 3D
+models or full physics engine, no annotation processing or Gradle
 metadata, no gRPC, Android only, and the interpreter is slow by
 design admission — compiled Java is the performance path. Full spec
 in SPEC.md, coverage in docs/coverage.md, roadmap in docs/roadmap.md.

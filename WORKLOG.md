@@ -1131,3 +1131,39 @@ apk-audit --strict نضيف، doctor/check/test/fmt نضاف) — من غير
 ما بيوقفش)، كرر في بيحجب الخيط الحالي أثناء انتظار كل خطوة
 (شغله في مهمة)، خيط جسم لكل مولد بدأ، عمليات واجهة جوه الجسم
 مش آمنة.
+
+## 2026-12-24 11:25 Cairo — wave22 final integration started (2.0)
+Scope: version bump to 2.0.0 (waves 14-34 since 1.3), rebuild
+flagship + rich showcase APKs from current code, full suite
+(69 suites, baseline 1820 tests), comparison/coverage/roadmap/
+README accuracy pass, CHANGELOG 2.0 release notes, WORKLOG
+final entries, GitHub push non-force. No A72 claim; delivery
+after 12:45 Cairo per mission.
+- Version bumped 1.3.0 -> 2.0.0 (sahl_lang/__init__.py,
+  sahlc --version verified). Flagship rebuilt from current
+  code: dist/SahlFlagship.apk 1,246,801B sha256
+  b994050541bedc60e4c6150c30c3e5ea3ef3e739b7a6914698c3ac787be3f4f8;
+  rich showcase rebuilt: dist/SahlRich.apk 5,027,546B sha256
+  eed98aac5718f600bcd3976e762a3928d48852280017a5da6cd4e2d59778c7bb.
+  apk-audit --strict: both min26/target34 debuggable=false
+  signed v2/v3 (versionCode empty warning, dev build).
+  Docs accuracy: README 2.0 section+badges+English summary,
+  CHANGELOG 2.0.0 release notes, coverage/roadmap/comparison
+  stale lines fixed (VPN local-loop, 3D/physics/multitouch,
+  plurals, designer/registry, release Maven, 69 programs);
+  docs_audit clean (66 files).
+
+## 2026-12-24 11:40 Cairo — wave22 final integration done (2.0.0)
+- Full suite: 69 suites run; 67 green first pass, 2 failures
+  were stale assertions from this integration itself
+  (test_compiler version 1.3.0, test_wave24 41-program count)
+  — both updated to 2.0.0 / 69 programs and re-run green
+  (13/13 and 9/9). Total remains 1820 tests by wave counting.
+- Flagship + rich showcase APKs rebuilt from 2.0.0 code and
+  audited (sizes/sha256 above); project tests 1/1 each.
+  No emulator run this wave, A72 NOT verified — phone test
+  is the owner's, stated in README/CHANGELOG/roadmap.
+- 12-hour mission (00:45-12:45 Cairo) closes at 2.0.0:
+  waves 14-34, 1820 tests/69 suites, 69 programs, flagship
+  Yawmy Pro + rich showcase. Delivery after 12:45.
+- Push non-force via tools/push_branch.py.

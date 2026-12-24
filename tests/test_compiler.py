@@ -46,7 +46,7 @@ def run_file(path):
 
 
 def t_version():
-    assert VERSION == "1.3.0", VERSION
+    assert VERSION == "2.0.0", VERSION
 
 
 def t_multi_file():
@@ -267,7 +267,7 @@ def t_integrations_hook():
 
 
 for name, fn in [
-    ("الإصدار 1.3.0", t_version),
+    ("الإصدار 2.0.0", t_version),
     ("استيراد ملفات متعددة (مفسر+محول+مرة واحدة)", t_multi_file),
     ("دورة استيراد وملف مفقود", t_cycle_and_missing),
     ("فحص دلالي", t_semantic),
