@@ -222,6 +222,27 @@ public final class SahlGame {
         }
     }
 
+    /** موجة 21: الوصول للوحة الجارية من SahlWave21 (نفس الحزمة). */
+    static GameView currentView(String what) { return current(what); }
+
+    /** عند_لمس_متعدد(لوحة، دالة(نقاط، نوع)) — كل الأصابع. */
+    public static Object onMultiTouch(Object board, Object fn) {
+        GameView v = asBoard(board);
+        if (v == null) return false;
+        v.multiTouchFn = fn;
+        return true;
+    }
+
+    public static Object simulateMultiTouch(Object board, Object points,
+                                            Object... args) {
+        GameView v = asBoard(board);
+        if (v == null || v.multiTouchFn == null) return false;
+        String kind = args.length > 0 && args[0] != null
+                ? SahlRT.text(args[0]) : "نزول";
+        SahlRT.callFn(v.multiTouchFn, points, kind);
+        return true;
+    }
+
     private static GameView current(String what) {
         GameView v = CURRENT.get();
         if (v == null) {
@@ -522,6 +543,9 @@ public final class SahlGame {
         int bgColor = 0xFFFBFBF9;
         volatile Object drawFn;
         volatile Object touchFn;
+        volatile Object multiTouchFn;
+        // موجة 21: كاميرا/شفافية بتتصفر كل إطار (تتعين جوه عند_رسم)
+        float camX, camY, camZoom = 1f, drawAlpha = 1f;
         volatile boolean running;
         volatile boolean surfaceReady;
         volatile boolean userPaused;
@@ -677,9 +701,11 @@ public final class SahlGame {
                 CURRENT.set(this);
                 try {
                     canvas = c;
+                    camX = 0; camY = 0; camZoom = 1f; drawAlpha = 1f;
                     if (c != null) {
                         c.scale(density(), density());
                         c.drawColor(bgColor);
+                        c.save();
                     }
                     Object fn = drawFn;
                     if (fn != null) {
@@ -693,6 +719,10 @@ public final class SahlGame {
                                 20, 44, paint);
                     }
                 } catch (Throwable e) {
+                    if (c != null) {
+                        try { c.restore(); } catch (Exception ignored) {}
+                        c.save();
+                    }
                     // خطأ في كود اللعبة: نعرضه ونوقف مؤقتاً بدل ما
                     // نكرره 60 مرة في الثانية ونغرق الجهاز.
                     lastError = e.getMessage() == null
@@ -710,6 +740,9 @@ public final class SahlGame {
                         } catch (Exception ignored) {}
                     }
                 } finally {
+                    if (c != null) {
+                        try { c.restore(); } catch (Exception ignored) {}
+                    }
                     canvas = null;
                     CURRENT.remove();
                     if (c != null) {
@@ -758,6 +791,10 @@ public final class SahlGame {
                     performClick();
                     break;
                 case MotionEvent.ACTION_CANCEL: kind = "إلغاء"; break;
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    kind = "نزول"; break;
+                case MotionEvent.ACTION_POINTER_UP:
+                    kind = "رفع"; break;
                 default: return super.onTouchEvent(e);
             }
             if (fn != null) {
@@ -766,7 +803,25 @@ public final class SahlGame {
                     lastError = err.getMessage();
                 }
             }
+            dispatchMulti(e, kind);
             return true;
+        }
+
+        /** موجة 21: كل نقاط اللمس الحالية لقائمة قواميس {س،ص،معرف}. */
+        void dispatchMulti(MotionEvent e, String kind) {
+            Object mfn = multiTouchFn;
+            if (mfn == null) return;
+            float d = density();
+            java.util.List<Object> points = new ArrayList<>();
+            for (int i = 0; i < e.getPointerCount(); i++) {
+                Map<Object, Object> pt = new HashMap<>();
+                pt.put("س", (double) (e.getX(i) / d));
+                pt.put("ص", (double) (e.getY(i) / d));
+                pt.put("معرف", (long) e.getPointerId(i));
+                points.add(pt);
+            }
+            try { SahlRT.callFn(mfn, points, kind); }
+            catch (Throwable err) { lastError = err.getMessage(); }
         }
 
         @Override public boolean performClick() {

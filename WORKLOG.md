@@ -539,3 +539,53 @@ emulator/A72 this wave. Full suite 55 suites: runner 1554+1
 miscount (test_wave13_manifest "1 passed" exit 0, verified
 manually) = 1555 real = 1543 + 12 new tests/test_wave20_libs.
 Docs docs/libs-wave20.md + dependencies/CHANGELOG/AGENTS.
+
+## 2026-12-24 04:13 Cairo — wave8 games/media/3D started (wave21)
+Scope: 2D engine depth (scene/entities/particles/camera/sprite
+sheet/tilemap/multitouch), physics depth (circle/ray/spring/
+substeps), audio waveforms/melody, image filters + video info/
+frame, real OpenGL ES 3D view + mesh projection; proof game/
+media APK + emulator screenshot if boot allows, full suite,
+docs/CHANGELOG, GitHub push non-force. Baseline 1555 tests.
+Existing: لوحة_لعبة SurfaceView, جسم_فيزيائي AABB, منظر_ثلاثي
+software Canvas, image resize/crop/rotate. Emulator AVD sahl
+booting in background from 04:13 (TCG, ~15min historically).
+
+## 2026-12-24 05:03 Cairo — wave21 games/media/3D done (wave8)
+2D depth: مشهد_لعبة/كيان_لعبة/اضف/احذف/ابحث/خطوة_مشهد
+(collective physics+pairwise resolve, substeps)/رسم_مشهد,
+deterministic جسيمات_انفجار+خطوة/رسم, عين_كاميرا/اعد/اهتزاز,
+خريطة_بلاطات+رسم/بلاطة_عند/صلبة, اطار_حركة+رسم_سبرايت_مقطوع,
+رسم_صورة_مدورة/مستطيل_مدور/قوس/مضلع/تدرج/شفافية_رسم/
+عرض_نص_لعبة, عند_لمس_متعدد (all pointers, SahlGame dispatch)
++محاكاة. Physics: تصادم_دائرة_مستطيل, انعكاس_سرعة,
+نابض_فيزياء, شعاع_فيزياء raycast, خطوة_فيزياء_دقيقة,
+حرك_نحو, منحنى_حركة (6 easings), زاوية/دوران_نحو.
+Audio: نغمة_موجة stereo pan (5 waveforms), لحن_لعبة,
+صوت_انفجار, عينة_موجة pure. Image: مرشح_صورة (7 filters,
+interp+Bitmap), اقلب_صورة, لون_مهيمن/متوسط. Video/audio:
+معلومات_فيديو/صوت + صورة_من_فيديو frame (MediaMetadata
+Retriever, local file; interpreter explicit unavailable).
+3D: عرض_ثلاثي_حقيقي GLSurfaceView OpenGL ES2 rotating
+colored cube + دوران/سرعة/حالة, شبكة_ثلاثي+رسم_شبكة_ثلاثي
+(painter+shading), اسقاط_ثلاثي, اضاءة_وجه. Semantic literal
+checks for wave/filter/easing names. Pure semantics identical
+interp/Java (same LCG seeds/formulas).
+Proof examples/wave21-showcase + dist/SahlWave21.apk
+447,431B; emulator AVD sahl Android 28 TCG: installed
+(broken-pipe reply but package present), launched, game page
+screenshot assets/emulator-wave21-game.png (entities/tiles/
+arc/polygon/sprite/rotated rect live), touch raised score
+to 1, no app FATAL, process alive. GL page NOT screenshot-
+verified: bottom-nav tap did not switch page on slow emulator
+(uiautomator coords tried) — GL proof is build/dex only.
+Not A72. Limits: no external 3D models/textures, physics
+simple AABB/circle not Box2D, video local-only no trim/merge,
+شفافية_رسم affects wave21 draws only.
+Tests: new tests/test_wave21_media.py 18; full suite 56
+suites all exit 0 after generating showcase sbom.cdx.json
+(release_audit initially failed on missing SBOM, fixed and
+rerun 13/13) = 1555 baseline + 18 = 1573 checks by wave
+counting (runner regex undercounts checkmark suites).
+Docs docs/media-wave21.md + game/coverage/emulator-proof/
+CHANGELOG/AGENTS row. Push non-force via tools/push_branch.py.

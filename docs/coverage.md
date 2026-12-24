@@ -148,8 +148,10 @@ Actions، محرر وترمينال كمكونات داخل التطبيقات،
 خدمة أمامية، عمل مجدول JobScheduler، إشعارات غنية، روابط عميقة،
 هدف مشاركة، بصمة حيوية، وSAF بدالة رد شغالين
 (docs/android-plus.md، examples/android-plus). **لسه:** VPN،
-محرك ألعاب 3D وفيزياء، بوابة دفع حقيقية. Canvas لعبة 2D
-شغال (لوحة_لعبة SurfaceView، docs/game.md).
+بوابة دفع حقيقية، نماذج 3D خارجية ومحرك فيزياء كامل.
+الألعاب: Canvas 2D (لوحة_لعبة) + مشهد/كيانات/جسيمات/بلاطات/
+لمس متعدد/فيزياء بسيطة أعمق + OpenGL ES مكعب مدمج وشبكة
+برمجية (موجة 21، docs/media-wave21.md).
 
 ## أمثلة إثبات (سهل بس، من غير Java/Kotlin في كود التطبيق)
 
@@ -167,6 +169,7 @@ Actions، محرر وترمينال كمكونات داخل التطبيقات،
 | `examples/files` ملفات سهل | ملفات وبحث واختر_ملف/صورة ومشاركة | `dist/SahlFiles.apk` 245KB |
 | `examples/game` صياد النجوم | لعبة 2D أشكال وتصادم ونقاط | `dist/SahlGame.apk` 249KB |
 | `examples/game2` صياد النجوم 2 | محرك Canvas: SurfaceView وحلقة 60fps ولمس وسبرايت وتصادم وصوت | `examples/game2/build/StarCatcher2.apk` 206KB، محاكي موجة 7 |
+| `examples/wave21-showcase` موجة الألعاب 21 | مشهد فيزياء/جسيمات/بلاطات/سبرايت/لمس متعدد + OpenGL + موجات صوت | `dist/SahlWave21.apk` 437KB |
 | `examples/weather-app` طقس سهل | Open-Meteo حقيقي وGPS ورسوم ساعة و7 أيام | `dist/SahlWeather.apk` 245KB |
 | `examples/notes-pro` ملاحظات برو | بحث ووسوم وتثبيت وحفظ آمن وPIN وبصمة | `dist/SahlNotesPro.apk` 249KB |
 | `examples/large-app` يومي | 9 صفحات: مصروفات ومهام وملاحظات وإحصائيات وتحليلات | `dist/Yawmy.apk` 249KB، محاكي |

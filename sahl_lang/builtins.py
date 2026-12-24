@@ -1655,4 +1655,9 @@ def make_builtins(out, after, background, call_value=None, i18n_state=None):
     # ---- موجة 20 مكتبات: تداخل جافا مكتوب النوع ----
     from .wave20_libs import make_wave20_builtins
     builtins.update(make_wave20_builtins())
+    # ---- موجة 21 ألعاب/وسائط/ثلاثي: مشهد/جسيمات/كاميرا/بلاطات/
+    # فيزياء أعمق/موجات صوت/مرشحات صورة/فيديو/OpenGL ----
+    from .wave21_media import make_wave21_builtins
+    builtins.update(make_wave21_builtins(out, _game_current,
+                                         call_value))
     return builtins
